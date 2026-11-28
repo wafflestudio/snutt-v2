@@ -14,7 +14,7 @@ CREATE TABLE map_structure
 (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
     name       VARCHAR(64) NOT NULL DEFAULT '',
-    polygon    JSON        NOT NULL,
+    polygon    JSON        NULL,
     floors     INT         NULL,
     source     VARCHAR(16) NOT NULL,
     created_at DATETIME(6) NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE map_building
     name_eng        VARCHAR(128) NOT NULL DEFAULT '',
     latitude        DOUBLE       NOT NULL,
     longitude       DOUBLE       NOT NULL,
-    structure_id    BIGINT       NULL,
+    structure_id    BIGINT       NOT NULL,
     source          VARCHAR(16)  NOT NULL,
     created_at      DATETIME(6)  NOT NULL,
     updated_at      DATETIME(6)  NOT NULL,
