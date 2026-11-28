@@ -56,3 +56,7 @@ CREATE TABLE sugang_sync_push_outbox
     updated INT NOT NULL,
     deleted INT NOT NULL
 );
+
+-- 동기화 1단계가 남은 일을 넣기 전에 이미 기록한 (강의 변경, 시간표)를 시간표 id로 찾는다(findTimetablePairs, processed 조건 없음).
+-- (processed, timetable_id) 인덱스는 앞 열 조건이 없으면 인덱스 전체를 읽으므로 timetable_id 인덱스를 따로 둔다.
+CREATE INDEX idx_sugang_sync_pending_timetable_timetable ON sugang_sync_pending_timetable (timetable_id);
