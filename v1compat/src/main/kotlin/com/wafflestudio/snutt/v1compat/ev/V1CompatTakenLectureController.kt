@@ -202,7 +202,7 @@ class V1CompatCourseSearchController(
     ): LegacyLectureIdResponse {
         val course =
             courseRepository.findByCourseNumberAndInstructor(courseNumber, instructor)
-                ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+                ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         return LegacyLectureIdResponse(id = course.id!!)
     }
 
@@ -210,10 +210,11 @@ class V1CompatCourseSearchController(
     fun getCourseIdByLectureId(
         @RequestParam semesterLectureSnuttId: String,
     ): LegacyLectureIdResponse {
-        val lectureId = v1Ids.id(V1IdTable.LECTURE, semesterLectureSnuttId)
+        // snutt-ev는 강의나 과목을 찾지 못하면 24001(COURSE_NOT_FOUND)로 응답한다.
+        val lectureId = v1Ids.id(V1IdTable.LECTURE, semesterLectureSnuttId, ErrorType.COURSE_NOT_FOUND)
         val courseId =
             lectureRepository.findByIdOrNull(lectureId)?.courseId
-                ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+                ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         return LegacyLectureIdResponse(id = courseId, snuttId = semesterLectureSnuttId)
     }
 
