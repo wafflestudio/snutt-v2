@@ -23,15 +23,14 @@ CREATE TABLE map_structure
 
 CREATE TABLE map_walk_edge
 (
-    id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    node_a_id           BIGINT       NOT NULL,
-    node_b_id           BIGINT       NOT NULL,
-    kind                VARCHAR(16)  NOT NULL,
-    structure_id        BIGINT       NULL,
-    is_estimated        BOOLEAN      NOT NULL DEFAULT FALSE,
-    source              VARCHAR(16)  NOT NULL,
-    created_at          DATETIME(6)  NOT NULL,
-    updated_at          DATETIME(6)  NOT NULL,
+    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+    node_a_id    BIGINT      NOT NULL,
+    node_b_id    BIGINT      NOT NULL,
+    kind         VARCHAR(16) NOT NULL,
+    structure_id BIGINT      NULL,
+    source       VARCHAR(16) NOT NULL,
+    created_at   DATETIME(6) NOT NULL,
+    updated_at   DATETIME(6) NOT NULL,
     CONSTRAINT fk_map_walk_edge_node_a FOREIGN KEY (node_a_id) REFERENCES map_walk_node (id),
     CONSTRAINT fk_map_walk_edge_node_b FOREIGN KEY (node_b_id) REFERENCES map_walk_node (id),
     CONSTRAINT fk_map_walk_edge_structure FOREIGN KEY (structure_id) REFERENCES map_structure (id),
@@ -59,28 +58,16 @@ CREATE TABLE map_building
 
 CREATE TABLE map_entrance
 (
-    id                       BIGINT AUTO_INCREMENT PRIMARY KEY,
-    structure_id             BIGINT       NOT NULL,
-    node_id                  BIGINT       NOT NULL,
-    floor                    VARCHAR(8)   NULL,
-    source                   VARCHAR(16)  NOT NULL,
-    created_at               DATETIME(6)  NOT NULL,
-    updated_at               DATETIME(6)  NOT NULL,
+    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+    structure_id BIGINT      NOT NULL,
+    node_id      BIGINT      NOT NULL,
+    floor        VARCHAR(8)  NULL,
+    source       VARCHAR(16) NOT NULL,
+    created_at   DATETIME(6) NOT NULL,
+    updated_at   DATETIME(6) NOT NULL,
     CONSTRAINT uk_map_entrance UNIQUE (structure_id, node_id),
     CONSTRAINT fk_map_entrance_structure FOREIGN KEY (structure_id) REFERENCES map_structure (id),
     CONSTRAINT fk_map_entrance_node FOREIGN KEY (node_id) REFERENCES map_walk_node (id)
-);
-
-CREATE TABLE map_access_point
-(
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    building_id BIGINT      NOT NULL,
-    node_id     BIGINT      NOT NULL,
-    created_at  DATETIME(6) NOT NULL,
-    updated_at  DATETIME(6) NOT NULL,
-    CONSTRAINT uk_map_access_point UNIQUE (building_id, node_id),
-    CONSTRAINT fk_map_access_point_building FOREIGN KEY (building_id) REFERENCES map_building (id),
-    CONSTRAINT fk_map_access_point_node FOREIGN KEY (node_id) REFERENCES map_walk_node (id)
 );
 
 CREATE TABLE map_transit_stop
@@ -100,42 +87,30 @@ CREATE TABLE map_transit_stop
 
 CREATE TABLE map_transit_line
 (
-    id                   BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name                 VARCHAR(32) NOT NULL,
-    kind                 VARCHAR(16) NOT NULL,
-    headway_min          INT         NOT NULL,
-    source               VARCHAR(16) NOT NULL,
-    created_at           DATETIME(6) NOT NULL,
-    updated_at           DATETIME(6) NOT NULL,
-    CONSTRAINT uk_map_transit_line_name UNIQUE (name)
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(32) NOT NULL,
+    direction   INT         NOT NULL,
+    kind        VARCHAR(16) NOT NULL,
+    headway_min INT         NOT NULL,
+    source      VARCHAR(16) NOT NULL,
+    created_at  DATETIME(6) NOT NULL,
+    updated_at  DATETIME(6) NOT NULL,
+    CONSTRAINT uk_map_transit_line UNIQUE (name, direction)
 );
 
 CREATE TABLE map_transit_line_stop
 (
-    id                    BIGINT AUTO_INCREMENT PRIMARY KEY,
-    line_id               BIGINT      NOT NULL,
-    run_no                INT         NOT NULL,
-    seq                   INT         NOT NULL,
-    stop_id               BIGINT      NOT NULL,
-    display_name          VARCHAR(64) NULL,
-    ride_sec_to_next      INT         NULL,
-    road_m_to_next        INT         NULL,
-    path_to_next          JSON        NULL,
-    created_at            DATETIME(6) NOT NULL,
-    updated_at            DATETIME(6) NOT NULL,
-    CONSTRAINT uk_map_transit_line_stop UNIQUE (line_id, run_no, seq),
+    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
+    line_id          BIGINT      NOT NULL,
+    seq              INT         NOT NULL,
+    stop_id          BIGINT      NOT NULL,
+    display_name     VARCHAR(64) NULL,
+    ride_sec_to_next INT         NULL,
+    road_m_to_next   INT         NULL,
+    path_to_next     JSON        NULL,
+    created_at       DATETIME(6) NOT NULL,
+    updated_at       DATETIME(6) NOT NULL,
+    CONSTRAINT uk_map_transit_line_stop UNIQUE (line_id, seq),
     CONSTRAINT fk_map_transit_line_stop_line FOREIGN KEY (line_id) REFERENCES map_transit_line (id),
     CONSTRAINT fk_map_transit_line_stop_stop FOREIGN KEY (stop_id) REFERENCES map_transit_stop (id)
 );
-
-CREATE TABLE map_state
-(
-    id         BIGINT      NOT NULL PRIMARY KEY,
-    version    BIGINT      NOT NULL,
-    created_at DATETIME(6) NOT NULL,
-    updated_at DATETIME(6) NOT NULL,
-    CONSTRAINT ck_map_state_single_row CHECK (id = 1)
-);
-
-INSERT INTO map_state (id, version, created_at, updated_at)
-VALUES (1, 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));
