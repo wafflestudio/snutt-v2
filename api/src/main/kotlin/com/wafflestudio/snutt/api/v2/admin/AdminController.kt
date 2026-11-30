@@ -48,6 +48,7 @@ data class InsertNotificationRequest(
     val type: NotificationType = NotificationType.NORMAL,
     val deeplink: String? = null,
     val sendPush: Boolean = false,
+    val shouldSendAsDataMessage: Boolean = false,
 )
 
 data class AdminConfigWriteRequest(
@@ -137,6 +138,7 @@ class AdminController(
                 title = LocalizedMessage(ko = body.title, en = body.titleEn?.takeIf { it.isNotBlank() } ?: body.title),
                 body = LocalizedMessage(ko = body.message, en = body.messageEn?.takeIf { it.isNotBlank() } ?: body.message),
                 urlScheme = body.deeplink,
+                shouldSendAsDataMessage = body.shouldSendAsDataMessage,
             )
         when {
             !body.sendPush -> notificationService.sendNotification(message.toNotification(userId, body.type))
