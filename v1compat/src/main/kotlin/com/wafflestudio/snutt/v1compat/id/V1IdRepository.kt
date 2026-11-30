@@ -78,5 +78,5 @@ class V1IdRepository(
     fun v1Id(
         type: V1IdTable,
         id: Long,
-    ): String = v1Ids(type, listOf(id)).getValue(id)
+    ): String = v1Ids(type, listOf(id))[id] ?: throw SnuttException(type.notFound)
 }

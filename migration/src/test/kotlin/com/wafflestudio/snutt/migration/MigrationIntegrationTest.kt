@@ -215,11 +215,14 @@ class MigrationIntegrationTest {
     @Test
     fun `알림 종류는 이름으로 저장된다`() {
         assertEquals(
-            "snutt://timetable-lecture?timetableId=$timetableId&lectureId=$lectureId" +
-                "&timetableIdV2=${context.timetableIds.getValue(
-                    timetableId.toHexString(),
-                )}&lectureIdV2=${context.lectureIds.getValue(lectureId.toHexString())}",
+            "snutt://timetable-lecture?timetableId=${context.timetableIds.getValue(timetableId.toHexString())}" +
+                "&lectureId=${context.lectureIds.getValue(lectureId.toHexString())}",
             jdbc.queryForObject("SELECT deeplink FROM notification WHERE type = 'LECTURE_UPDATE'", String::class.java),
+        )
+        assertEquals(
+            "snutt-dev://diary?lectureId=${context.lectureIds.getValue(lectureId.toHexString())}" +
+                "&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+            jdbc.queryForObject("SELECT deeplink FROM notification WHERE type = 'DIARY'", String::class.java),
         )
         assertEquals(
             listOf("DIARY", "LECTURE_UPDATE"),
@@ -357,6 +360,7 @@ class MigrationIntegrationTest {
                     .append("created_at", Date()),
                 Document("_id", ObjectId())
                     .append("user_id", userWithBoth)
+                    .append("deeplink", "snutt-dev://diary?lectureId=$lectureId&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4")
                     .append("title", "일기장")
                     .append("message", "본문")
                     .append("type", 7)

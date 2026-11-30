@@ -283,6 +283,13 @@ class ValidateStep(
             if (invalid > 0) failures += "$table: 잘못된 idv1 $invalid"
         }
 
+        val leakedObjectIds =
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE deeplink REGEXP '[0-9a-fA-F]{24}'",
+                Long::class.java,
+            ) ?: 0L
+        if (leakedObjectIds > 0L) failures += "알림 deeplink에 구 ObjectId가 남아 있다: ${leakedObjectIds}건"
+
         if (context.resolutions.isNotEmpty()) {
             log.warn("원본이 v2 제약을 위반해 손본 항목:")
             context.resolutions.forEach { (reason, count) -> log.warn("  - {}: {}건", reason, count) }
