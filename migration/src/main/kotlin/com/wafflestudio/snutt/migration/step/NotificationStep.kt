@@ -6,6 +6,7 @@ import com.wafflestudio.snutt.migration.MigrationContext
 import com.wafflestudio.snutt.migration.MigrationStep
 import com.wafflestudio.snutt.migration.MigrationSupport
 import com.wafflestudio.snutt.migration.MongoSource
+import com.wafflestudio.snutt.migration.id
 import com.wafflestudio.snutt.migration.instant
 import com.wafflestudio.snutt.migration.oid
 import com.wafflestudio.snutt.migration.orNow
@@ -28,7 +29,7 @@ class NotificationStep(
         val ids = IdSequence()
         writer(
             "notification",
-            listOf("id", "user_id", "title", "message", "type", "deeplink", "created_at", "updated_at"),
+            listOf("id", "idv1", "user_id", "title", "message", "type", "deeplink", "created_at", "updated_at"),
         ).use { out ->
             mongo.each("notifications") { doc ->
                 val ownerExternalId = doc.oid("user_id")
@@ -40,6 +41,7 @@ class NotificationStep(
                 val createdAt = doc.instant("created_at").orNow().toSqlTimestamp()
                 out.add(
                     ids.next(),
+                    doc.id(),
                     userId,
                     doc.requireStr("title"),
                     doc.requireStr("message"),
@@ -53,24 +55,20 @@ class NotificationStep(
         log.info("알림 이관: {}건", ids.peek() - 1)
     }
 
+    // 구앱은 딥링크의 id를 v1compat 응답의 id와 로컬 매치하므로 링크에는 v2 id가 들어가고, 구앱은 POST /v1/deeplinks/resolve로 ObjectId를 받는다.
     private fun rewriteDeeplink(value: String?): String? {
         val deeplink = value ?: return null
         if (!OBJECT_ID.containsMatchIn(deeplink)) return deeplink
         val scheme = if (deeplink.startsWith(DEV_SCHEME)) DEV_SCHEME else PROD_SCHEME
+        val lectureId = LECTURE_ID.find(deeplink)?.let { context.lectureIds[it.groupValues[1].lowercase()] }
         return when {
             deeplink.contains("://timetable-lecture") -> {
-                val timetableId = TIMETABLE_ID.find(deeplink)?.let { context.timetableIds[it.groupValues[1]] }
-                val lectureId = LECTURE_ID.find(deeplink)?.let { context.lectureIds[it.groupValues[1]] }
+                val timetableId = TIMETABLE_ID.find(deeplink)?.let { context.timetableIds[it.groupValues[1].lowercase()] }
                 if (timetableId == null || lectureId == null) return unresolvedDeeplink()
                 "${scheme}timetable-lecture?timetableId=$timetableId&lectureId=$lectureId"
             }
-            deeplink.contains("://bookmarks") -> {
-                val lectureId =
-                    LECTURE_ID
-                        .find(deeplink)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.let(context.lectureIds::get) ?: return unresolvedDeeplink()
+            deeplink.contains("://bookmarks") || deeplink.contains("://diary") -> {
+                if (lectureId == null) return unresolvedDeeplink()
                 deeplink.replace(LECTURE_ID, "lectureId=$lectureId")
             }
             else -> unresolvedDeeplink()
