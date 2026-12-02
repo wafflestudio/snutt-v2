@@ -11,7 +11,6 @@ K_STEPS, K_CONNECTOR, K_INDOOR = 1, 3, 4
 PROFILES = ("fast", "gentle", "nostairs", "rain")
 HEADWAYS = {"교내 순환셔틀": 5, "관악02-1": 6, "관악02-2": 20, "5511": 10, "5513": 12, "5516": 7}
 CAMPUS_BUFFER_M = 30
-BUILDING_BUFFER_M = 50
 ENTRANCE_MATCH_M = 0.5
 EXCLUDED_STRUCTURES = {
     "way/424950825", "way/424950826", "way/567075030", "way/605436086", "way/606880347", "way/1138173337",
@@ -231,22 +230,11 @@ def floors_of(tags):
     return int(v) if v.isdigit() else None
 
 
-def prune(g, src, rings, polygons, buildings):
-    pts = list(zip(g.lat, g.lon))
+def prune(g, src, rings, buildings):
     campus = [(r, ring_bbox(r, CAMPUS_BUFFER_M)) for r in rings]
-    numbered = [(r, ring_bbox(r, BUILDING_BUFFER_M)) for r in polygons]
-    building_points = [(b["lat"], b["lon"]) for b in buildings]
-
-    def near(p):
-        if any(near_ring(p, r, CAMPUS_BUFFER_M, bb) for r, bb in campus):
-            return True
-        if any(dist_m(p[0], p[1], q[0], q[1]) <= BUILDING_BUFFER_M for q in building_points):
-            return True
-        return any(near_ring(p, r, BUILDING_BUFFER_M, bb) for r, bb in numbered)
-
-    is_near = [near(p) for p in pts]
-    keep = {i for i in range(len(g.ea)) if is_near[g.ea[i]] and is_near[g.eb[i]]}
-    reason = Counter(area=len(keep))
+    in_campus = [any(near_ring(p, r, CAMPUS_BUFFER_M, bb) for r, bb in campus) for p in zip(g.lat, g.lon)]
+    keep = {i for i in range(len(g.ea)) if in_campus[g.ea[i]] and in_campus[g.eb[i]]}
+    reason = Counter(campus=len(keep))
 
     pair_edges = defaultdict(list)
     for i in range(len(g.ea)):
@@ -272,12 +260,6 @@ def prune(g, src, rings, polygons, buildings):
                     if i not in keep:
                         keep.add(i)
                         reason["building_route"] += 1
-
-    alive = {x for i in keep for x in (g.ea[i], g.eb[i])}
-    for i in range(len(g.ea)):
-        if g.kind[i] in (K_CONNECTOR, K_INDOOR) and i not in keep and g.ea[i] in alive and g.eb[i] in alive:
-            keep.add(i)
-            reason["connector_indoor"] += 1
 
     adj = defaultdict(list)
     for i in keep:
@@ -328,9 +310,8 @@ def build(src):
     for f in features:
         for no in f["properties"]["building_nos"]:
             poly_of[no] = f["properties"]["idx"]
-    numbered_rings = [s["ring"] for s, f in zip(structures, features) if f["properties"]["building_nos"]]
 
-    keep, reason = prune(full, src, campus_rings(src["osm"]), numbered_rings, buildings)
+    keep, reason = prune(full, src, campus_rings(src["osm"]), buildings)
     alive = sorted({x for i in keep for x in (full.ea[i], full.eb[i])})
     node_id = {old: new for new, old in enumerate(alive, start=1)}
 
