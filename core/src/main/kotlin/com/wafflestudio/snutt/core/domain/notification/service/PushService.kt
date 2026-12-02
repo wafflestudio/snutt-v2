@@ -1,6 +1,8 @@
 package com.wafflestudio.snutt.core.domain.notification.service
 
 import com.wafflestudio.snutt.core.common.client.Language
+import com.wafflestudio.snutt.core.common.push.DevicePush
+import com.wafflestudio.snutt.core.common.push.DevicePushRewriter
 import com.wafflestudio.snutt.core.common.push.LocalizedPushMessage
 import com.wafflestudio.snutt.core.common.push.PushClient
 import com.wafflestudio.snutt.core.common.push.TargetedPushMessage
@@ -28,6 +30,7 @@ class PushService(
     private val deviceService: DeviceService,
     private val pushPreferenceRepository: PushPreferenceRepository,
     private val notificationRepository: NotificationRepository,
+    private val devicePushRewriter: DevicePushRewriter? = null,
 ) {
     fun sendTargetedPushes(
         messagesByUserId: Map<Long, LocalizedPushMessage>,
@@ -78,12 +81,13 @@ class PushService(
         if (activeUserIds.isEmpty()) return
         val devicesByUserId = userDeviceRepository.findPushTargets(activeUserIds).groupBy { it.userId }
         val messages =
-            deduplicated.flatMap { push ->
-                push.userIds
-                    .filter { it in activeUserIds }
-                    .flatMap { userId -> devicesByUserId[userId].orEmpty() }
-                    .map { target -> TargetedPushMessage(target.fcmRegistrationId, push.message.of(target.language)) }
-            }
+            deduplicated
+                .flatMap { push ->
+                    push.userIds
+                        .filter { it in activeUserIds }
+                        .flatMap { userId -> devicesByUserId[userId].orEmpty() }
+                        .map { target -> DevicePush(target, push.message.of(target.language)) }
+                }.let(::toTargetedMessages)
         afterCommit { deliver(messages) }
     }
 
@@ -95,9 +99,15 @@ class PushService(
         val disabledUserIds = pushPreferenceRepository.findDisabledUserIds(messagesByUserId.keys, preferenceType).toSet()
         val targets = messagesByUserId.filterKeys { it !in disabledUserIds }
         if (targets.isEmpty()) return emptyList()
-        return userDeviceRepository.findPushTargets(targets.keys).mapNotNull { target ->
-            targets[target.userId]?.let { TargetedPushMessage(target.fcmRegistrationId, it.of(target.language)) }
-        }
+        return userDeviceRepository
+            .findPushTargets(targets.keys)
+            .mapNotNull { target -> targets[target.userId]?.let { DevicePush(target, it.of(target.language)) } }
+            .let(::toTargetedMessages)
+    }
+
+    private fun toTargetedMessages(pushes: List<DevicePush>): List<TargetedPushMessage> {
+        if (pushes.isEmpty()) return emptyList()
+        return (devicePushRewriter?.rewrite(pushes) ?: pushes).map { TargetedPushMessage(it.target.fcmRegistrationId, it.message) }
     }
 
     private fun deliver(messages: List<TargetedPushMessage>) {
