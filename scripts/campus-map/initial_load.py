@@ -334,14 +334,7 @@ def build(src):
     alive = sorted({x for i in keep for x in (full.ea[i], full.eb[i])})
     node_id = {old: new for new, old in enumerate(alive, start=1)}
 
-    incident = defaultdict(list)
-    for e in E:
-        incident[int(e["a"])].append(e)
-        incident[int(e["b"])].append(e)
-    node_rows = []
-    for old in alive:
-        interpolated = all(e["bridge_tunnel"] == "1" for e in incident[old])
-        node_rows.append((node_id[old], lat[old], lon[old], elev[old], "INTERPOLATED" if interpolated else "DEM"))
+    node_rows = [(node_id[old], lat[old], lon[old], elev[old]) for old in alive]
 
     grid = defaultdict(list)
     cell = 0.0002
@@ -553,7 +546,7 @@ def write_sql(path, rows):
         out.write("-- 출처: OpenStreetMap(ODbL), 서울대 캠퍼스맵, AWS Terrain Tiles, 서울 열린데이터광장, 서울대 학내교통 안내\n")
         out.write("SET NAMES utf8mb4;\nSET @now = UTC_TIMESTAMP(6);\nSTART TRANSACTION;\n\n")
         insert(out, "map_walk_node",
-               ["id", "latitude", "longitude", "elevation_m", "elevation_source", "source", "created_at", "updated_at"],
+               ["id", "latitude", "longitude", "elevation_m", "source", "created_at", "updated_at"],
                [stamp(r, "OSM") for r in rows["node"]])
         insert(out, "map_structure", ["id", "name", "polygon", "floors", "source", "created_at", "updated_at"],
                [stamp(r) for r in rows["structure"]])
