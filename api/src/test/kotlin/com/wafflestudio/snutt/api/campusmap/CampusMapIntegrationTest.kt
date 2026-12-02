@@ -4,7 +4,6 @@ import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
 import com.wafflestudio.snutt.core.domain.building.model.Campus
 import com.wafflestudio.snutt.core.domain.building.model.GeoCoordinate
 import com.wafflestudio.snutt.core.domain.building.model.PlaceInfo
-import com.wafflestudio.snutt.core.domain.campusmap.model.ElevationSource
 import com.wafflestudio.snutt.core.domain.campusmap.model.MapBuilding
 import com.wafflestudio.snutt.core.domain.campusmap.model.MapEntrance
 import com.wafflestudio.snutt.core.domain.campusmap.model.MapSource
@@ -73,7 +72,6 @@ class CampusMapIntegrationTest : AbstractApiIntegrationTest() {
                 latitude = 37.46 + northM / 111194.93,
                 longitude = 126.95 + eastM / (111194.93 * cos(Math.toRadians(37.46))),
                 elevationM = 100.0,
-                elevationSource = ElevationSource.DEM,
                 source = MapSource.OSM,
             ),
         )
