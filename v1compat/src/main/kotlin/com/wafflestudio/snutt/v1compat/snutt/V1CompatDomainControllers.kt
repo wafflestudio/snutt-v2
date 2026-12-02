@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.common.client.ClientInfo
 import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.select
+import com.wafflestudio.snutt.core.common.compat.V1Deeplinks
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.LectureCategoryPre2025
 import com.wafflestudio.snutt.core.common.enums.Semester
@@ -352,6 +353,9 @@ class V1CompatNotificationController(
             )
         if (explicit > 0) legacyNotificationRepository.markChecked(user.id!!, Instant.now())
         val externalIdByUserId = v1Ids.v1Ids(V1IdTable.USER, notifications.mapNotNull { it.userId })
+        val deeplinkIds = V1Deeplinks.idsOf(notifications.map { it.deeplink })
+        val timetableIdV1s = v1Ids.v1Ids(V1IdTable.TIMETABLE, deeplinkIds.timetableIds)
+        val lectureIdV1s = v1Ids.v1Ids(V1IdTable.LECTURE, deeplinkIds.lectureIds)
         return notifications.map {
             LegacyNotificationDto(
                 id = it.idV1,
@@ -359,7 +363,7 @@ class V1CompatNotificationController(
                 title = clientInfo.language.select(it.title, it.titleEn),
                 message = clientInfo.language.select(it.message, it.messageEn),
                 type = it.type.value,
-                deeplink = it.deeplink,
+                deeplink = V1Deeplinks.toV1(it.deeplink, timetableIdV1s, lectureIdV1s),
                 createdAt = checkNotNull(it.createdAt),
             )
         }

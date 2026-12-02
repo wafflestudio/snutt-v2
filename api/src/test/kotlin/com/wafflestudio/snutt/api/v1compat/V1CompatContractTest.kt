@@ -24,8 +24,11 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRep
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
+import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
+import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -68,6 +71,9 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
 
     @Autowired
     lateinit var userRepository: UserRepository
+
+    @Autowired
+    lateinit var timetableRepository: TimetableRepository
 
     @Autowired
     lateinit var transactionTemplate: TransactionTemplate
@@ -313,6 +319,41 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         assertTrue(notification["_id"].isString)
         assertTrue(notification["_id"].asString().matches(Regex("[0-9a-f]{24}")))
         assertEquals(userId, notification["user_id"].asString())
+    }
+
+    @Test
+    fun `v1 알림 목록은 딥링크의 v2 id를 ObjectId로 바꾸고 저장값은 유지한다`() {
+        val owner = userRepository.findByLocalIdAndActiveTrue("v1user")!!.id!!
+        val timetable =
+            timetableRepository.save(
+                Timetable(userId = owner, year = 2026, semester = Semester.AUTUMN, title = "딥링크 시간표", themeId = 2L, isPrimary = false),
+            )
+        val lecture = lectureRepository.findAll().single()
+        val objectIdLink = "snutt-dev://timetable-lecture?timetableId=${timetable.idV1}&lectureId=${lecture.idV1}"
+        val deeplinks =
+            listOf(
+                "snutt-dev://timetable-lecture?timetableId=${timetable.id}&lectureId=${lecture.id}",
+                "snutt-dev://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture.id}",
+                "snutt-dev://diary?lectureId=${lecture.id}&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+                "snutt-dev://diary?lectureId=${lecture.id!! + 1000}&courseTitle=x",
+                objectIdLink,
+                "snutt-dev://friends?openDrawer=true",
+                "https://wafflestudio.com/?lectureId=${lecture.id}",
+            )
+        deeplinks.forEach { notificationRepository.save(Notification(userId = owner, title = "알림", message = "내용", deeplink = it)) }
+
+        val notifications = body(v1Get("/v1/notification?limit=${deeplinks.size}", legacyToken))
+        val received = (0 until notifications.size()).map { notifications[it].get("deeplink")?.asString() }.reversed()
+
+        assertEquals(objectIdLink, received[0])
+        assertEquals("snutt-dev://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture.idV1}", received[1])
+        assertEquals(
+            "snutt-dev://diary?lectureId=${lecture.idV1}&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+            received[2],
+        )
+        assertNull(received[3])
+        assertEquals(deeplinks.drop(4), received.drop(4))
+        assertEquals(deeplinks.toSet(), notificationRepository.findAll().map { it.deeplink }.toSet())
     }
 
     @Test
