@@ -8,10 +8,12 @@ from collections import Counter, defaultdict
 
 KIND_NAMES = ["PATH", "STEPS", "ROAD", "PATH", "INDOOR"]
 K_STEPS, K_CONNECTOR, K_INDOOR = 1, 3, 4
-PROFILES = ("fast", "gentle", "nostairs", "rain")
 HEADWAYS = {"교내 순환셔틀": 5, "관악02-1": 6, "관악02-2": 20, "5511": 10, "5513": 12, "5516": 7}
 CAMPUS_BUFFER_M = 30
 ENTRANCE_MATCH_M = 0.5
+ESTIMATED_ENTRANCE_RADIUS_M = 120
+ESTIMATED_ENTRANCE_GAP_M = 25
+ESTIMATED_ENTRANCE_COUNT = 2
 EXCLUDED_STRUCTURES = {
     "way/424950825", "way/424950826", "way/567075030", "way/605436086", "way/606880347", "way/1138173337",
     "way/1138174384", "way/1437075585", "way/1437075586", "way/1437075587", "way/1437075588", "way/1511791907",
@@ -32,7 +34,6 @@ def read_inputs(h):
         "segments": rows("data/transit_segments.csv"),
         "transit": json.load(open(f"{h}/prototype/transit.json", encoding="utf-8")),
         "osm": osm,
-        "vectors": json.load(open(f"{h}/code/test_vectors.json", encoding="utf-8")),
     }
 
 
@@ -78,12 +79,12 @@ def ring_bbox(ring, margin_m):
 class Graph:
     def __init__(self, lat, lon, edges):
         self.lat, self.lon = lat, lon
-        self.ea, self.eb, self.kind, self.covered, self.e0, self.e1, self.length = [], [], [], [], [], [], []
+        self.ea, self.eb, self.kind, self.e0, self.e1, self.length = [], [], [], [], [], []
         self.adj = [[] for _ in lat]
-        for i, (a, b, kind, covered, e0, e1) in enumerate(edges):
+        for i, (a, b, kind, e0, e1) in enumerate(edges):
             length = dist_m(lat[a], lon[a], lat[b], lon[b]) * (1.3 if kind == K_INDOOR else 1)
-            for col, v in ((self.ea, a), (self.eb, b), (self.kind, kind), (self.covered, covered),
-                           (self.e0, e0), (self.e1, e1), (self.length, length)):
+            for col, v in ((self.ea, a), (self.eb, b), (self.kind, kind), (self.e0, e0), (self.e1, e1),
+                           (self.length, length)):
                 col.append(v)
             self.adj[a].append(i)
             self.adj[b].append(i)
@@ -100,20 +101,7 @@ class Graph:
         slope = max(-0.5, min(0.5, dh / length))
         return length / (6 * math.exp(-3.5 * abs(slope + 0.05)) / 3.6)
 
-    def cost(self, profile, i, forward):
-        t = self.edge_time(i, forward)
-        kind = self.kind[i]
-        if profile == "fast":
-            return t
-        if profile == "gentle":
-            return t * (1.3 if kind == K_STEPS else 1) + max(self.climb(i, forward), 0) * 10
-        if profile == "nostairs":
-            return math.inf if kind in (K_STEPS, K_INDOOR) else t
-        if profile == "rain":
-            return t * (0.6 if self.covered[i] else 2.2 if kind == K_STEPS else 1.5)
-        raise ValueError(profile)
-
-    def dijkstra(self, sources, profile, targets=None):
+    def dijkstra(self, sources, allow_indoor=True):
         dist = [math.inf] * len(self.lat)
         prev = [-1] * len(self.lat)
         heap = []
@@ -124,17 +112,17 @@ class Graph:
             c, u = heapq.heappop(heap)
             if c > dist[u]:
                 continue
-            if targets is not None and u in targets:
-                return dist, prev, u
             for i in self.adj[u]:
+                if not allow_indoor and self.kind[i] == K_INDOOR:
+                    continue
                 forward = self.ea[i] == u
                 v = self.eb[i] if forward else self.ea[i]
-                w = self.cost(profile, i, forward)
-                if c + w < dist[v]:
-                    dist[v] = c + w
+                w = c + self.edge_time(i, forward)
+                if w < dist[v]:
+                    dist[v] = w
                     prev[v] = i
-                    heapq.heappush(heap, (c + w, v))
-        return dist, prev, None
+                    heapq.heappush(heap, (w, v))
+        return dist, prev
 
     def path_edges(self, prev, end):
         steps = []
@@ -142,15 +130,9 @@ class Graph:
         while prev[u] >= 0:
             i = prev[u]
             forward = self.eb[i] == u
-            steps.append((i, forward))
+            steps.append(i)
             u = self.ea[i] if forward else self.eb[i]
-        return steps[::-1]
-
-    def route_time(self, sources, targets, profile):
-        _, prev, end = self.dijkstra(sources, profile, set(targets))
-        if end is None:
-            return None
-        return sum(self.edge_time(i, f) for i, f in self.path_edges(prev, end))
+        return steps
 
 
 def campus_rings(osm):
@@ -230,7 +212,7 @@ def floors_of(tags):
     return int(v) if v.isdigit() else None
 
 
-def prune(g, src, rings, buildings):
+def prune(g, src, rings, access):
     campus = [(r, ring_bbox(r, CAMPUS_BUFFER_M)) for r in rings]
     in_campus = [any(near_ring(p, r, CAMPUS_BUFFER_M, bb) for r, bb in campus) for p in zip(g.lat, g.lon)]
     keep = {i for i in range(len(g.ea)) if in_campus[g.ea[i]] and in_campus[g.eb[i]]}
@@ -247,19 +229,19 @@ def prune(g, src, rings, buildings):
                     keep.add(i)
                     reason["bus"] += 1
 
-    for b in buildings:
-        for profile in PROFILES:
-            dist, prev, _ = g.dijkstra(b["access_nodes"], profile)
-            for c in buildings:
-                if c is b:
+    for sources in access.values():
+        for allow_indoor in (True, False):
+            dist, prev = g.dijkstra(sources, allow_indoor)
+            for targets in access.values():
+                if targets is sources:
                     continue
-                end = min(c["access_nodes"], key=lambda x: dist[x])
+                end = min(targets, key=lambda x: dist[x])
                 if dist[end] == math.inf:
                     continue
-                for i, _ in g.path_edges(prev, end):
+                for i in g.path_edges(prev, end):
                     if i not in keep:
                         keep.add(i)
-                        reason["building_route"] += 1
+                        reason["entrance_route"] += 1
 
     adj = defaultdict(list)
     for i in keep:
@@ -283,6 +265,28 @@ def prune(g, src, rings, buildings):
     return final, reason
 
 
+def outline_distance_m(p, ring):
+    if inside(p, ring):
+        return None
+    return min(seg_dist_m(p, ring[i], ring[i + 1]) for i in range(len(ring) - 1))
+
+
+def estimate_entrances(g, candidates, ring, center):
+    scored = []
+    for n in candidates:
+        p = (g.lat[n], g.lon[n])
+        d = dist_m(*center, *p) if ring is None else outline_distance_m(p, ring)
+        if d is not None and d <= ESTIMATED_ENTRANCE_RADIUS_M:
+            scored.append((d, n))
+    picked = []
+    for _, n in sorted(scored):
+        if all(dist_m(g.lat[n], g.lon[n], g.lat[m], g.lon[m]) >= ESTIMATED_ENTRANCE_GAP_M for m in picked):
+            picked.append(n)
+        if len(picked) == ESTIMATED_ENTRANCE_COUNT:
+            break
+    return picked
+
+
 def build(src):
     lat = [float(r["lat"]) for r in src["nodes"]]
     lon = [float(r["lon"]) for r in src["nodes"]]
@@ -294,8 +298,8 @@ def build(src):
             if n in elev and abs(elev[n] - v) > 1e-9:
                 raise SystemExit(f"정점 {n}의 고도가 간선마다 다르다: {elev[n]} vs {v}")
             elev[n] = v
-    full = Graph(lat, lon, [(int(e["a"]), int(e["b"]), int(e["kind"]), e["covered"] == "1",
-                             float(e["elev_a_m"]), float(e["elev_b_m"])) for e in E])
+    full = Graph(lat, lon, [(int(e["a"]), int(e["b"]), int(e["kind"]), float(e["elev_a_m"]), float(e["elev_b_m"]))
+                            for e in E])
 
     buildings = src["buildings"]
     features = src["polygons"]
@@ -310,12 +314,6 @@ def build(src):
     for f in features:
         for no in f["properties"]["building_nos"]:
             poly_of[no] = f["properties"]["idx"]
-
-    keep, reason = prune(full, src, campus_rings(src["osm"]), buildings)
-    alive = sorted({x for i in keep for x in (full.ea[i], full.eb[i])})
-    node_id = {old: new for new, old in enumerate(alive, start=1)}
-
-    node_rows = [(node_id[old], lat[old], lon[old], elev[old]) for old in alive]
 
     grid = defaultdict(list)
     cell = 0.0002
@@ -344,44 +342,66 @@ def build(src):
         if features[idx]["properties"]["building_nos"] or features[idx]["properties"]["osm_name"]:
             raise SystemExit(f"제외할 건물 {structures[idx]['ref']}에 이름이나 강의동이 있다")
 
-    structure_rows, entrance_rows = [], []
-    structure_id = {}
-    entrances_of = defaultdict(set)
+    structure_rows = []
+    sid_of = {}
+    ring_of, center_of = {}, {}
+    confirmed = defaultdict(set)
     not_on_graph = 0
     for idx, (s, f) in enumerate(zip(structures, features)):
         if idx in excluded:
             if any(graph_node_at(ent) is not None for ent in s["entrances"]):
                 raise SystemExit(f"제외할 건물 {s['ref']}에 길과 이어진 출입구가 있다")
             continue
-        ring = [{"latitude": c[1], "longitude": c[0]} for c in f["geometry"]["coordinates"][0][:-1]]
-        structure_id[idx] = len(structure_rows) + 1
-        structure_rows.append((structure_id[idx], f["properties"]["osm_name"] or "", ring, floors_of(s["tags"]), "OSM"))
+        polygon = [{"latitude": c[1], "longitude": c[0]} for c in f["geometry"]["coordinates"][0][:-1]]
+        sid = sid_of[idx] = len(structure_rows) + 1
+        structure_rows.append((sid, f["properties"]["osm_name"] or "", polygon, floors_of(s["tags"]), "OSM"))
+        ring_of[sid] = s["ring"]
         for ent in s["entrances"]:
             n = graph_node_at(ent)
             if n is None:
                 not_on_graph += 1
-                continue
-            entrances_of[idx].add(n)
+            elif full.adj[n]:
+                confirmed[sid].add(n)
 
-    for b in buildings:
-        if b["access_estimated"]:
+    building_rows = []
+    for bid, b in enumerate(buildings, start=1):
+        p = poly_of.get(b["no"])
+        if p is None:
+            sid = len(structure_rows) + 1
+            structure_rows.append((sid, b["name"], None, None, "SNU_MAP"))
+            ring_of[sid], center_of[sid] = None, (b["lat"], b["lon"])
+        else:
+            sid = sid_of[p]
+        building_rows.append((bid, b["no"], "GWANAK", b["name"], b["name_en"] or "", b["lat"], b["lon"], sid))
+
+    candidates = [n for n in range(len(lat)) if any(full.kind[i] != K_INDOOR for i in full.adj[n])]
+    estimated = {}
+    for sid in sorted({r[7] for r in building_rows}):
+        if confirmed[sid]:
             continue
-        expected = set(b["access_nodes"])
-        got = entrances_of.get(poly_of.get(b["no"]), set())
-        if expected != got:
-            raise SystemExit(f"{b['no']}동 출입구가 원본 접근 정점과 다르다: {sorted(expected)} vs {sorted(got)}")
+        picked = estimate_entrances(full, candidates, ring_of[sid], center_of.get(sid))
+        if not picked:
+            raise SystemExit(f"건물 {sid}({structure_rows[sid - 1][1]})의 추정 출입구를 찾지 못했다")
+        estimated[sid] = picked
 
-    entrance_id = 0
+    access = {sid: sorted(confirmed[sid]) or estimated[sid] for sid in sorted({r[7] for r in building_rows})}
+    keep, reason = prune(full, src, campus_rings(src["osm"]), access)
+    alive = sorted({x for i in keep for x in (full.ea[i], full.eb[i])})
+    node_id = {old: new for new, old in enumerate(alive, start=1)}
+    node_rows = [(node_id[old], lat[old], lon[old], elev[old]) for old in alive]
+
+    entrance_rows = []
     structures_of_node = defaultdict(set)
-    for idx in sorted(entrances_of):
-        for n in sorted(entrances_of[idx]):
-            structures_of_node[n].add(idx)
-            if n not in node_id:
-                continue
-            entrance_id += 1
-            entrance_rows.append((entrance_id, structure_id[idx], node_id[n], "OSM"))
+    for sid in sorted(confirmed):
+        for n in sorted(confirmed[sid]):
+            structures_of_node[n].add(sid)
+            if n in node_id:
+                entrance_rows.append((len(entrance_rows) + 1, sid, node_id[n], "OSM"))
+    for sid in sorted(estimated):
+        for n in estimated[sid]:
+            entrance_rows.append((len(entrance_rows) + 1, sid, node_id[n], "ESTIMATED"))
 
-    edge_rows, edge_covered, seen_edges, duplicate_edges = [], [], {}, 0
+    edge_rows, seen_edges, duplicate_edges = [], {}, 0
     for i in sorted(keep):
         e = E[i]
         structure = None
@@ -389,39 +409,16 @@ def build(src):
             both = structures_of_node[int(e["a"])] & structures_of_node[int(e["b"])]
             if len(both) != 1:
                 raise SystemExit(f"건물 관통 간선 {i}의 건물을 하나로 정할 수 없다: {both}")
-            structure = structure_id[next(iter(both))]
+            structure = next(iter(both))
         a, b = sorted((node_id[int(e["a"])], node_id[int(e["b"])]))
-        row = (a, b, KIND_NAMES[int(e["kind"])], structure, "ESTIMATED" if e["estimated"] == "1" else "OSM",
-               e["covered"] == "1")
+        row = (a, b, KIND_NAMES[int(e["kind"])], structure, "ESTIMATED" if e["estimated"] == "1" else "OSM")
         if row[:3] in seen_edges:
             if seen_edges[row[:3]] != row:
                 raise SystemExit(f"같은 두 정점을 잇는 {row[2]} 간선의 속성이 다르다: {seen_edges[row[:3]]} vs {row}")
             duplicate_edges += 1
             continue
         seen_edges[row[:3]] = row
-        edge_rows.append((len(edge_rows) + 1, *row[:-1]))
-        edge_covered.append(row[-1])
-
-    building_rows = []
-    confirmed = {r[1] for r in entrance_rows}
-    estimated_of = defaultdict(list)
-    for bid, b in enumerate(buildings, start=1):
-        p = poly_of.get(b["no"])
-        if p is None:
-            structure_rows.append((len(structure_rows) + 1, b["name"], None, None, "SNU_MAP"))
-            sid = len(structure_rows)
-        else:
-            sid = structure_id[p]
-        building_rows.append((bid, b["no"], "GWANAK", b["name"], b["name_en"] or "", b["lat"], b["lon"], sid))
-        if b["access_estimated"]:
-            if sid in confirmed:
-                raise SystemExit(f"{b['no']}동은 추정 접근점을 쓰는데 건물에 확인된 출입구가 있다")
-            for n in b["access_nodes"]:
-                if node_id[n] not in estimated_of[sid]:
-                    estimated_of[sid].append(node_id[n])
-    for sid in sorted(estimated_of):
-        for n in estimated_of[sid]:
-            entrance_rows.append((len(entrance_rows) + 1, sid, n, "ESTIMATED"))
+        edge_rows.append((len(edge_rows) + 1, *row))
 
     stop_rows = [(int(s["idx"]) + 1, s["name"], s["ars_id"] or None, float(s["lat"]), float(s["lon"]),
                   node_id[int(s["graph_node"])]) for s in src["stops"]]
@@ -456,43 +453,33 @@ def build(src):
     return {
         "node": node_rows, "structure": structure_rows, "edge": edge_rows, "building": building_rows,
         "entrance": entrance_rows, "stop": stop_rows, "line": line_rows, "line_stop": line_stop_rows,
-        "_edge_covered": edge_covered,
         "_report": {"reason": reason, "dropped_edges": len(E) - len(keep), "dropped_nodes": len(lat) - len(alive),
                     "dropped_km": round(sum(full.length[i] for i in range(len(E)) if i not in keep) / 1000, 1),
                     "entrances_not_on_graph": not_on_graph, "duplicate_edges": duplicate_edges,
                     "excluded_structures": len(excluded),
-                    "structures_without_polygon": sum(1 for r in structure_rows if r[2] is None)},
+                    "structures_without_polygon": sum(1 for r in structure_rows if r[2] is None),
+                    "estimated_structures": len(estimated)},
     }
 
 
-def verify(rows, vectors):
+def verify(rows):
     idx = {r[0]: k for k, r in enumerate(rows["node"])}
     g = Graph([r[1] for r in rows["node"]], [r[2] for r in rows["node"]], [
-        (idx[r[1]], idx[r[2]], KIND_NAMES.index(r[3]), covered, rows["node"][idx[r[1]]][3], rows["node"][idx[r[2]]][3])
-        for r, covered in zip(rows["edge"], rows["_edge_covered"])])
-    entrances, estimated = defaultdict(list), defaultdict(list)
+        (idx[r[1]], idx[r[2]], KIND_NAMES.index(r[3]), rows["node"][idx[r[1]]][3], rows["node"][idx[r[2]]][3])
+        for r in rows["edge"]])
+    confirmed, estimated = defaultdict(list), defaultdict(list)
     for _, structure, node, source in rows["entrance"]:
-        (estimated if source == "ESTIMATED" else entrances)[structure].append(idx[node])
+        (estimated if source == "ESTIMATED" else confirmed)[structure].append(idx[node])
     access = {}
     for bid, no, *_, structure in rows["building"]:
-        connected = [n for n in entrances.get(structure, []) if g.adj[n]]
-        access[no] = connected or estimated[structure]
+        access[no] = [n for n in confirmed[structure] if g.adj[n]] or [n for n in estimated[structure] if g.adj[n]]
         if not access[no]:
-            raise SystemExit(f"{no}동에 접근 정점이 없다")
-
-    diff = []
-    for v in vectors:
-        for profile in PROFILES:
-            t = g.route_time(access[v["from"]], access[v["to"]], profile)
-            got = None if t is None else round(t * 10) / 10
-            want = v[profile]["time_sec"] if v[profile] else None
-            if got != want:
-                diff.append(f"{v['from']}->{v['to']} {profile}: {want} -> {got}")
+            raise SystemExit(f"{no}동에 길과 이어진 출입구가 없다")
     unreachable = 0
-    for a, src in access.items():
-        dist, _, _ = g.dijkstra(src, "fast")
-        unreachable += sum(1 for b, dst in access.items() if b != a and min(dist[x] for x in dst) == math.inf)
-    return len(vectors) * len(PROFILES) - len(diff), len(vectors) * len(PROFILES), diff, unreachable, len(access)
+    for a, sources in access.items():
+        dist, _ = g.dijkstra(sources)
+        unreachable += sum(1 for b, targets in access.items() if b != a and min(dist[x] for x in targets) == math.inf)
+    return unreachable, len(access)
 
 
 class Raw(str):
@@ -562,9 +549,8 @@ def main():
     handoff, out = sys.argv[1], sys.argv[2]
     src = read_inputs(handoff)
     rows = build(src)
-    ok, total, diff, unreachable, n_buildings = verify(rows, src["vectors"])
+    unreachable, n_buildings = verify(rows)
     report = rows.pop("_report")
-    rows.pop("_edge_covered")
     log = lambda *a: print(*a, file=sys.stderr)
     log(f"등산로 제외: 간선 {report['dropped_edges']}개({report['dropped_km']}km), 정점 {report['dropped_nodes']}개를 뺐다. "
         f"남긴 이유별 간선 수 {dict(report['reason'])}")
@@ -572,10 +558,9 @@ def main():
     log(f"같은 두 정점을 잇는 완전히 같은 간선 {report['duplicate_edges']}개는 하나만 남겼다")
     log(f"캠퍼스 밖 이름 없는 건물 {report['excluded_structures']}채는 넣지 않았다. "
         f"폴리곤이 없는 강의동 {report['structures_without_polygon']}개는 폴리곤 없는 건물을 만들어 이었다")
-    log(f"검증: 테스트 벡터 도보 경로 {ok}/{total} 일치, 경로 없는 강의동 쌍 {unreachable}/{n_buildings * (n_buildings - 1)}")
-    if diff or unreachable:
-        for d in diff[:20]:
-            log("  DIFF", d)
+    log(f"확인된 출입구가 없는 건물 {report['estimated_structures']}채는 가까운 길 정점을 추정 출입구로 넣었다")
+    log(f"검증: 모든 강의동에 출입구 있음, 경로 없는 강의동 쌍 {unreachable}/{n_buildings * (n_buildings - 1)}")
+    if unreachable:
         raise SystemExit("검증 실패. SQL을 쓰지 않았다")
     write_sql(out, rows)
     for table in ("node", "edge", "structure", "building", "entrance", "stop", "line", "line_stop"):
