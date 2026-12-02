@@ -1,3 +1,5 @@
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+
 plugins {
     `java-library`
     `java-test-fixtures`
@@ -15,14 +17,18 @@ noArg {
 }
 
 dependencies {
+    api(enforcedPlatform(SpringBootPlugin.BOM_COORDINATES))
+    api(platform("io.jsonwebtoken:jjwt-bom:0.13.0"))
+    implementation(enforcedPlatform("com.oracle.oci.sdk:oci-java-sdk-bom:3.103.0"))
+
     api("org.springframework:spring-web")
     api("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.security:spring-security-crypto")
-    implementation("io.jsonwebtoken:jjwt-api:0.13.0")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
+    implementation("io.jsonwebtoken:jjwt-api")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-mysql")
     api("com.linecorp.kotlin-jdsl:jpql-dsl:3.9.0")
