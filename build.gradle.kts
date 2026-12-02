@@ -30,7 +30,7 @@ subprojects {
 
     dependencies {
         implementation(enforcedPlatform(SpringBootPlugin.BOM_COORDINATES))
-        implementation(enforcedPlatform("com.oracle.oci.sdk:oci-java-sdk-bom:3.103.0"))
+
         implementation("org.jetbrains.kotlin:kotlin-reflect")
         implementation("tools.jackson.module:jackson-module-kotlin")
 
