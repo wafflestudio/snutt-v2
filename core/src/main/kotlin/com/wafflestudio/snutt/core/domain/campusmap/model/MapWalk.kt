@@ -14,12 +14,6 @@ enum class MapSource {
     ADMIN,
 }
 
-enum class ElevationSource {
-    DEM,
-    INTERPOLATED,
-    MANUAL,
-}
-
 enum class WalkEdgeKind {
     PATH,
     STEPS,
@@ -34,8 +28,6 @@ class MapWalkNode(
     var longitude: Double,
     @Column(name = "elevation_m")
     var elevationM: Double,
-    @Enumerated(EnumType.STRING)
-    var elevationSource: ElevationSource,
     @Enumerated(EnumType.STRING)
     var source: MapSource,
 ) : BaseEntity()
