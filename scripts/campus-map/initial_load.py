@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 KIND_NAMES = ["PATH", "STEPS", "ROAD", "PATH", "INDOOR"]
 K_STEPS, K_CONNECTOR, K_INDOOR = 1, 3, 4
 PROFILES = ("fast", "gentle", "nostairs", "rain")
-HEADWAYS = {"교내 순환셔틀": 5, "관악02-1": 6, "관악02-2": 20}
+HEADWAYS = {"교내 순환셔틀": 5, "관악02-1": 6, "관악02-2": 20, "5511": 10, "5513": 12, "5516": 7}
 CAMPUS_BUFFER_M = 30
 BUILDING_BUFFER_M = 50
 ENTRANCE_MATCH_M = 0.5
@@ -448,6 +448,9 @@ def build(src):
     segs_of = defaultdict(list)
     for s in src["segments"]:
         segs_of[int(s["line_idx"])].append(s)
+    line_names = {ln["name"] for ln in src["transit"]["lines"]}
+    if line_names != set(HEADWAYS):
+        raise SystemExit(f"배차간격이 없는 노선 {sorted(line_names - set(HEADWAYS))}, 데이터에 없는 노선 {sorted(set(HEADWAYS) - line_names)}")
     line_rows, line_stop_rows = [], []
     directions = Counter()
     for li, ln in enumerate(src["transit"]["lines"]):
@@ -456,7 +459,7 @@ def build(src):
             raise SystemExit(f"노선 {ln['name']}({li})의 정류장 순서가 transit.json과 다르다")
         kind, source = {"city": ("CITY_BUS", "SEOUL_BUS"), "shuttle": ("SHUTTLE", "SNU_MAP")}[ln["kind"]]
         line_id = len(line_rows) + 1
-        line_rows.append((line_id, ln["name"], directions[ln["name"]], kind, HEADWAYS.get(ln["name"], ln["hw"]), source))
+        line_rows.append((line_id, ln["name"], directions[ln["name"]], kind, HEADWAYS[ln["name"]], source))
         directions[ln["name"]] += 1
         for seq, stop in enumerate(ln["stops"]):
             seg = segs[seq] if seq < len(segs) else None
