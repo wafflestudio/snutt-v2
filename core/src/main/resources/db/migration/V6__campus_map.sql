@@ -4,7 +4,6 @@ CREATE TABLE map_walk_node
     latitude         DOUBLE      NOT NULL,
     longitude        DOUBLE      NOT NULL,
     elevation_m      DOUBLE      NOT NULL,
-    elevation_source VARCHAR(16) NOT NULL,
     source           VARCHAR(16) NOT NULL,
     created_at       DATETIME(6) NOT NULL,
     updated_at       DATETIME(6) NOT NULL
