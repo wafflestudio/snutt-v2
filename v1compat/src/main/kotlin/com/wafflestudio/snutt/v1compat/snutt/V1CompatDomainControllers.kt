@@ -17,6 +17,7 @@ import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigServi
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.feedback.service.FeedbackService
 import com.wafflestudio.snutt.core.domain.friend.model.Friend
+import com.wafflestudio.snutt.core.domain.friend.service.FriendLinkTokenProvider
 import com.wafflestudio.snutt.core.domain.friend.service.FriendService
 import com.wafflestudio.snutt.core.domain.friend.service.FriendState
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
@@ -205,6 +206,8 @@ private fun legacyFriend(
 class V1CompatFriendController(
     private val v1Ids: V1IdRepository,
     private val friendService: FriendService,
+    private val friendLinkTokenProvider: FriendLinkTokenProvider,
+    private val legacyFriendLinks: LegacyFriendLinkResolver,
     private val timetableService: TimetableService,
 ) {
     @GetMapping("")
@@ -276,7 +279,8 @@ class V1CompatFriendController(
         @V1CurrentUser user: User,
         @PathVariable requestToken: String,
     ): LegacyFriendDto {
-        val (friend, partner) = friendService.acceptFriendByLink(user.id!!, requestToken)
+        val fromUserId = friendLinkTokenProvider.parse(requestToken) ?: legacyFriendLinks.senderId(requestToken)
+        val (friend, partner) = friendService.acceptFriendLinkFrom(user.id!!, fromUserId)
         return legacyFriend(friend, partner, user.id!!)
     }
 

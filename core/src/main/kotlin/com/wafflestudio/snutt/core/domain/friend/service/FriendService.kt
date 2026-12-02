@@ -152,6 +152,14 @@ class FriendService(
     ): Pair<Friend, User> {
         val fromUserId =
             friendLinkTokenProvider.parse(requestToken) ?: throw SnuttException(ErrorType.FRIEND_LINK_NOT_FOUND)
+        return acceptFriendLinkFrom(userId, fromUserId)
+    }
+
+    @Transactional
+    fun acceptFriendLinkFrom(
+        userId: Long,
+        fromUserId: Long,
+    ): Pair<Friend, User> {
         val fromUser =
             userRepository.findByIdAndActiveTrue(fromUserId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         if (fromUser.id == userId) throw SnuttException(ErrorType.SELF_FRIEND_REQUEST)

@@ -30,10 +30,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.http.HttpMethod
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.client.RestClient
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -71,6 +73,9 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
 
     @Autowired
     lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    lateinit var redisTemplate: StringRedisTemplate
 
     private lateinit var legacyToken: String
     private lateinit var userId: String
@@ -150,6 +155,64 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         legacyToken: String? = null,
         language: Language? = null,
     ): ResponseEntity<String> = v1Send(HttpMethod.GET, uri, null, legacyToken, language)
+
+    private fun registerV1(localId: String): String {
+        val registered = v1Post("/v1/auth/register_local", """{"id":"$localId","password":"password1","email":"$localId@snu.ac.kr"}""")
+        assertEquals(200, registered.statusCode.value(), "body=${registered.body}")
+        return body(registered)["token"].asString()
+    }
+
+    private fun saveLegacyFriendLink(
+        key: String,
+        senderIdV1: String,
+    ) {
+        redisTemplate.opsForValue().set("friend-link:$key", senderIdV1, Duration.ofDays(14))
+    }
+
+    @Test
+    fun `기존 서버가 발급한 친구 초대 링크로 친구가 된다`() {
+        val receiverToken = registerV1("v1receiver")
+        saveLegacyFriendLink("legacyKey01", userId)
+
+        val accepted = v1Post("/v1/friends/accept-link/legacyKey01", "{}", receiverToken)
+        assertEquals(200, accepted.statusCode.value(), "body=${accepted.body}")
+        assertEquals(userId, body(accepted)["userId"].asString())
+        assertEquals(userId, body(v1Get("/v1/friends?state=active", receiverToken))["content"][0]["userId"].asString())
+        assertEquals(userId, redisTemplate.opsForValue().get("friend-link:legacyKey01"))
+
+        val duplicate = v1Post("/v1/friends/accept-link/legacyKey01", "{}", receiverToken)
+        assertEquals(409, duplicate.statusCode.value())
+        assertEquals(40902L, body(duplicate)["errcode"].asLong())
+    }
+
+    @Test
+    fun `기존 형식 친구 초대 링크의 실패 응답`() {
+        val receiverToken = registerV1("v1receiver")
+
+        val missing = v1Post("/v1/friends/accept-link/missingKey1", "{}", receiverToken)
+        assertEquals(404, missing.statusCode.value())
+        assertEquals(40409L, body(missing)["errcode"].asLong())
+
+        saveLegacyFriendLink("unknownUser", "0123456789abcdef01234567")
+        val unknown = v1Post("/v1/friends/accept-link/unknownUser", "{}", receiverToken)
+        assertEquals(404, unknown.statusCode.value())
+        assertEquals(0x4004L, body(unknown)["errcode"].asLong())
+
+        saveLegacyFriendLink("selfLink001", userId)
+        val self = v1Post("/v1/friends/accept-link/selfLink001", "{}", legacyToken)
+        assertEquals(409, self.statusCode.value())
+        assertEquals(40903L, body(self)["errcode"].asLong())
+    }
+
+    @Test
+    fun `v2가 발급한 친구 초대 링크도 v1 API로 수락한다`() {
+        val receiverToken = registerV1("v1receiver")
+        val requestToken = body(v1Get("/v1/friends/generate-link", legacyToken))["requestToken"].asString()
+
+        val accepted = v1Post("/v1/friends/accept-link/$requestToken", "{}", receiverToken)
+        assertEquals(200, accepted.statusCode.value(), "body=${accepted.body}")
+        assertEquals(userId, body(accepted)["userId"].asString())
+    }
 
     @Test
     fun `v1 로그인은 credentialHash 토큰을 발급한다`() {
