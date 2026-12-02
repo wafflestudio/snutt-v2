@@ -18,7 +18,6 @@ enum class WalkEdgeKind {
     PATH,
     STEPS,
     ROAD,
-    CONNECTOR,
     INDOOR,
 }
 
