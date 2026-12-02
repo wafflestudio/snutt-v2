@@ -9,7 +9,7 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
 
     steps:
       - name: Checkout
@@ -26,7 +26,7 @@ jobs:
         run: ./gradlew ktlintCheck
 
   test:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
 
     steps:
       - name: Checkout
@@ -43,7 +43,7 @@ jobs:
         run: ./gradlew test
 
   deploy:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     needs: [ lint, test ]
     if: github.event_name != 'pull_request'
 
