@@ -207,7 +207,7 @@ class V1CompatFriendController(
     private val v1Ids: V1IdRepository,
     private val friendService: FriendService,
     private val friendLinkTokenProvider: FriendLinkTokenProvider,
-    private val legacyFriendLinks: LegacyFriendLinkRepository,
+    private val legacyFriendLinks: LegacyFriendLinkResolver,
     private val timetableService: TimetableService,
 ) {
     @GetMapping("")
