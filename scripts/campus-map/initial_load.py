@@ -6,7 +6,7 @@ import math
 import sys
 from collections import Counter, defaultdict
 
-KIND_NAMES = ["PATH", "STEPS", "ROAD", "CONNECTOR", "INDOOR"]
+KIND_NAMES = ["PATH", "STEPS", "ROAD", "PATH", "INDOOR"]
 K_STEPS, K_CONNECTOR, K_INDOOR = 1, 3, 4
 PROFILES = ("fast", "gentle", "nostairs", "rain")
 HEADWAYS = {"교내 순환셔틀": 5, "관악02-1": 6, "관악02-2": 20}
