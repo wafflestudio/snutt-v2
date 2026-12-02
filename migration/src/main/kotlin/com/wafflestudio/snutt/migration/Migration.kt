@@ -163,6 +163,7 @@ object MigrationSupport {
         const val THEME_MISSING = "테마를 찾을 수 없어 기본 테마로 대체"
         const val TIMETABLE_TITLE_DUPLICATE = "같은 학기에 제목이 중복되어 번호를 붙임"
         const val TIMETABLE_LECTURE_USER_MISSING = "사용자가 없는 시간표의 강의를 제외"
+        const val TIMETABLE_LECTURE_DUPLICATE = "같은 시간표에 같은 강의 항목이 중복되어 첫 항목만 남김"
         const val DEVICE_USER_MISSING = "사용자가 없는 기기를 제외"
         const val DEVICE_REGISTRATION_DUPLICATE = "같은 FCM 등록 토큰의 활성 기기가 중복되어 이전 항목을 비활성화"
         const val DEVICE_REGISTRATION_MISSING = "FCM 등록 토큰이 없는 기기를 비활성화"

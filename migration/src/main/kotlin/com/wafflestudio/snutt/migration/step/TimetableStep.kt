@@ -84,7 +84,11 @@ class TimetableStep(
                     val entryIds = HashSet<String>()
                     doc.docs("lecture_list").forEach { item ->
                         val entryId = item.id()
-                        check(entryIds.add(entryId)) { "시간표 $externalId 안에 강의 ObjectId $entryId 가 중복된다. 원본을 정리한 뒤 다시 이관해야 한다" }
+                        // v1에서 수정은 첫 항목에만 반영됐으므로 첫 항목을 남긴다.
+                        if (!entryIds.add(entryId)) {
+                            context.resolved(MigrationSupport.ResolutionReasons.TIMETABLE_LECTURE_DUPLICATE)
+                            return@forEach
+                        }
                         val lectureId = lectureIds.next()
                         context.timetableLectureIds[externalId to entryId] = lectureId
                         lectures.add(*item.toRow(lectureId, id, updatedAt, context.themePalettes.getValue(themeId)))
