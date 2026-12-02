@@ -1,3 +1,5 @@
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+
 plugins {
     `java-library`
     `java-test-fixtures`
@@ -15,6 +17,7 @@ noArg {
 }
 
 dependencies {
+    api(enforcedPlatform(SpringBootPlugin.BOM_COORDINATES))
     api("org.springframework:spring-web")
     api("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-restclient")
