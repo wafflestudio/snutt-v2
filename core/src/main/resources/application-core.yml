@@ -18,7 +18,7 @@ snutt:
     config-profile: DEFAULT
   auth:
     jwt:
-      access-token-ttl: PT10M
+      access-token-ttl: PT2H
       password-reset-token-ttl: PT15M
     refresh-token-ttl: P180D
 
