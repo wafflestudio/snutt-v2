@@ -41,7 +41,12 @@ class LectureBuildingSync(
     private val lectureBuildingRepository: LectureBuildingRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val snuMapClient = restClientBuilder.baseUrl(snuMapBaseUrl).build()
+    private val snuMapClient =
+        restClientBuilder
+            .baseUrl(snuMapBaseUrl)
+            .defaultHeader("User-Agent", USER_AGENT)
+            .defaultHeader("Referer", REFERER)
+            .build()
 
     private fun searchSnuMap(buildingNumber: String): SnuMapSearchResult {
         val body =
@@ -110,6 +115,13 @@ class LectureBuildingSync(
         latitude: Double?,
         longitude: Double?,
     ): GeoCoordinate? = if (latitude != null && longitude != null) GeoCoordinate(latitude, longitude) else null
+
+    companion object {
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/86.0.4240.80 Safari/537.36"
+        private const val REFERER = "https://map.snu.ac.kr/web/main.action"
+    }
 
     private fun SnuMapSearchResult.mostProbableItem(buildingNumber: String): SnuMapSearchItem? =
         searchList
