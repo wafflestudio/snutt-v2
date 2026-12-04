@@ -7,6 +7,7 @@ import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
 import com.wafflestudio.snutt.core.domain.auth.service.TokenPair
 import com.wafflestudio.snutt.core.domain.user.service.PasswordResetService
+import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import org.springframework.web.bind.annotation.PathVariable
@@ -28,6 +29,10 @@ data class LoginLocalRequest(
 
 data class SocialLoginRequest(
     @field:NotBlank val token: String,
+)
+
+data class LegacyTokenExchangeRequest(
+    @field:NotBlank val legacyToken: String,
 )
 
 data class RefreshRequest(
@@ -83,6 +88,7 @@ private fun TokenPair.toResponse(userId: Long) =
 class AuthController(
     private val authService: AuthService,
     private val passwordResetService: PasswordResetService,
+    private val legacyTokenService: LegacyTokenService,
 ) {
     @Public
     @PostMapping("/register")
@@ -110,6 +116,15 @@ class AuthController(
     ): TokenResponse {
         if (provider == AuthProvider.LOCAL) throw SnuttException(ErrorType.INVALID_PARAMETER)
         val user = authService.loginSocial(provider, request.token)
+        return authService.issueTokens(user).toResponse(user.id!!)
+    }
+
+    @Public
+    @PostMapping("/token/exchange")
+    fun exchangeLegacyToken(
+        @Valid @RequestBody request: LegacyTokenExchangeRequest,
+    ): TokenResponse {
+        val user = legacyTokenService.authenticate(request.legacyToken)
         return authService.issueTokens(user).toResponse(user.id!!)
     }
 
