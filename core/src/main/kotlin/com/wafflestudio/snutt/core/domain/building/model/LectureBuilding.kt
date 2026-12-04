@@ -15,7 +15,5 @@ class LectureBuilding(
     @Enumerated(EnumType.STRING)
     var campus: Campus,
     @JdbcTypeCode(SqlTypes.JSON)
-    var locationInDms: GeoCoordinate? = null,
-    @JdbcTypeCode(SqlTypes.JSON)
     var locationInDecimal: GeoCoordinate? = null,
 ) : V1Entity()

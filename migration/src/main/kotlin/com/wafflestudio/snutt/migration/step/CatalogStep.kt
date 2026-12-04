@@ -77,7 +77,6 @@ class CatalogStep(
                 "building_name_kor",
                 "building_name_eng",
                 "campus",
-                "location_in_dms",
                 "location_in_decimal",
                 "created_at",
                 "updated_at",
@@ -93,7 +92,6 @@ class CatalogStep(
                     doc.requireStr("buildingNameEng"),
                     doc.requireStr("campus"),
                     doc.doc("locationInDMS")?.toGeoJson(),
-                    doc.doc("locationInDecimal")?.toGeoJson(),
                     now,
                     now,
                 )

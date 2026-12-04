@@ -1,7 +1,7 @@
 package com.wafflestudio.snutt.batch
 
-import com.wafflestudio.snutt.batch.sugangsnu.LectureBuildingSync
 import com.wafflestudio.snutt.batch.sugangsnu.RegistrationPeriodExtractor
+import com.wafflestudio.snutt.batch.sugangsnu.SnuMapApi
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuCoursebookCondition
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuLectureApi
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuLectureEnricher
@@ -68,10 +68,10 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
     lateinit var sugangSnuLectureEnricher: SugangSnuLectureEnricher
 
     @MockitoBean
-    lateinit var lectureBuildingSync: LectureBuildingSync
+    lateinit var registrationPeriodExtractor: RegistrationPeriodExtractor
 
     @MockitoBean
-    lateinit var registrationPeriodExtractor: RegistrationPeriodExtractor
+    lateinit var snuMapApi: SnuMapApi
 
     @BeforeEach
     fun seed() {
