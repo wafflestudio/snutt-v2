@@ -34,12 +34,14 @@ class UserAuthInterceptor(
                 ?: throw SnuttException(ErrorType.MISSING_ACCESS_TOKEN)
 
         val payload = accessTokenService.verify(token)
-        val user =
-            userService.findActive(payload.userId)?.takeIf { it.tokenVersion == payload.tokenVersion }
-                ?: throw SnuttException(ErrorType.INVALID_ACCESS_TOKEN)
-        if (handler.has(AdminOnly::class.java) && !user.isAdmin) throw SnuttException(ErrorType.USER_NOT_ADMIN)
-        if (handler.has(EmailVerifiedRequired::class.java) && !user.isEmailVerified) {
-            throw SnuttException(ErrorType.EMAIL_NOT_VERIFIED)
+        val adminOnly = handler.has(AdminOnly::class.java)
+        val emailVerifiedRequired = handler.has(EmailVerifiedRequired::class.java)
+        if (adminOnly || emailVerifiedRequired) {
+            val user =
+                userService.findActive(payload.userId)?.takeIf { it.tokenVersion == payload.tokenVersion }
+                    ?: throw SnuttException(ErrorType.INVALID_ACCESS_TOKEN)
+            if (adminOnly && !user.isAdmin) throw SnuttException(ErrorType.USER_NOT_ADMIN)
+            if (emailVerifiedRequired && !user.isEmailVerified) throw SnuttException(ErrorType.EMAIL_NOT_VERIFIED)
         }
 
         request.setAttribute(USER_ID_ATTRIBUTE, payload.userId)

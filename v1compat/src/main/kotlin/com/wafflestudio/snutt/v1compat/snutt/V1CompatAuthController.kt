@@ -66,16 +66,6 @@ data class LegacyMaskedEmailRequest(
     val userId: String,
 )
 
-data class LegacyTokenExchangeRequest(
-    val legacyToken: String,
-)
-
-data class LegacyTokenExchangeResponse(
-    val userId: String,
-    val accessToken: String,
-    val refreshToken: String,
-)
-
 data class LegacyMaskedEmailResponse(
     val email: String,
 )
@@ -124,20 +114,6 @@ class V1CompatAuthController(
     fun loginApple(
         @RequestBody body: LegacySocialLoginRequest,
     ): LegacyLoginResponse = socialLogin(AuthProvider.APPLE, body.token)
-
-    @V1Public
-    @PostMapping("/token/exchange")
-    fun exchangeLegacyToken(
-        @RequestBody body: LegacyTokenExchangeRequest,
-    ): LegacyTokenExchangeResponse {
-        val user = legacyTokenService.authenticate(body.legacyToken)
-        val tokens = authService.issueTokens(user)
-        return LegacyTokenExchangeResponse(
-            userId = user.idV1,
-            accessToken = tokens.accessToken,
-            refreshToken = tokens.refreshToken,
-        )
-    }
 
     @V1Public
     @PostMapping("/id/find")
