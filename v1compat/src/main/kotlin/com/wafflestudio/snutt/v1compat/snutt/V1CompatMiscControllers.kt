@@ -166,8 +166,7 @@ data class LegacyLectureBuildingDto(
     val buildingNameKor: String,
     val buildingNameEng: String,
     val campus: String,
-    @param:JsonProperty("locationInDMS")
-    val locationInDms: LegacyGeoCoordinateDto?,
+    val locationInDMS: LegacyGeoCoordinateDto?,
     val locationInDecimal: LegacyGeoCoordinateDto?,
 )
 
@@ -198,7 +197,7 @@ class V1CompatBuildingController(
             buildingNameKor = buildingNameKor,
             buildingNameEng = buildingNameEng,
             campus = campus.name,
-            locationInDms = locationInDms?.toLegacy(),
+            locationInDMS = locationInDecimal?.toLegacy(),
             locationInDecimal = locationInDecimal?.toLegacy(),
         )
 

@@ -19,13 +19,9 @@ data class SnuMapSearchResult(
 
 data class SnuMapSearchItem(
     @param:JsonProperty("lat_val")
-    val latitudeInDms: Double?,
+    val latitude: Double?,
     @param:JsonProperty("lon_val")
-    val longitudeInDms: Double?,
-    @param:JsonProperty("lat_val1")
-    val latitudeInDecimal: Double?,
-    @param:JsonProperty("lon_val1")
-    val longitudeInDecimal: Double?,
+    val longitude: Double?,
     @param:JsonProperty("vil_dong_nm")
     val buildingNumber: String?,
     val name: String,
@@ -91,8 +87,7 @@ class LectureBuildingSync(
                 buildingNameKor = item.name,
                 buildingNameEng = item.englishName.orEmpty(),
                 campus = Campus.GWANAK,
-                locationInDms = coordinate(item.latitudeInDms, item.longitudeInDms) ?: current?.locationInDms,
-                locationInDecimal = coordinate(item.latitudeInDecimal, item.longitudeInDecimal) ?: current?.locationInDecimal,
+                locationInDecimal = coordinate(item.latitude, item.longitude) ?: current?.locationInDecimal,
             )
         when {
             current == null -> lectureBuildingRepository.save(fetched)
@@ -103,13 +98,11 @@ class LectureBuildingSync(
     private fun LectureBuilding.sameAs(other: LectureBuilding): Boolean =
         buildingNameKor == other.buildingNameKor &&
             buildingNameEng == other.buildingNameEng &&
-            locationInDms == other.locationInDms &&
             locationInDecimal == other.locationInDecimal
 
     private fun LectureBuilding.copyFrom(other: LectureBuilding) {
         buildingNameKor = other.buildingNameKor
         buildingNameEng = other.buildingNameEng
-        locationInDms = other.locationInDms
         locationInDecimal = other.locationInDecimal
     }
 

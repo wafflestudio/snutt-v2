@@ -496,7 +496,6 @@ CREATE TABLE lecture_building
     building_name_kor   VARCHAR(64)  NOT NULL,
     building_name_eng   VARCHAR(128) NOT NULL DEFAULT '',
     campus              VARCHAR(16)  NOT NULL,
-    location_in_dms     JSON         NULL,
     location_in_decimal JSON         NULL,
     created_at          DATETIME(6)  NOT NULL,
     updated_at          DATETIME(6)  NOT NULL,
