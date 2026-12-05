@@ -21,7 +21,7 @@ import org.springframework.web.servlet.HandlerMapping
 import java.net.URI
 
 val ErrorType.problemType: URI
-    get() = URI.create("/problems/$code")
+    get() = URI.create("/problems/${name.lowercase().replace('_', '-')}")
 
 @RestControllerAdvice
 class SnuttExceptionHandler {
