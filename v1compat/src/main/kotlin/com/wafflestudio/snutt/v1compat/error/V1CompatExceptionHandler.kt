@@ -69,7 +69,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.MISSING_ACCESS_TOKEN -> V1Error(HttpStatus.UNAUTHORIZED, 0x2001)
             ErrorType.NOT_MY_EVALUATION -> V1Error(HttpStatus.FORBIDDEN, 40301)
             ErrorType.WRONG_API_KEY -> V1Error(HttpStatus.FORBIDDEN, 0x2000)
-            ErrorType.INVALID_ACCESS_TOKEN -> V1Error(HttpStatus.FORBIDDEN, 0x2002)
+            ErrorType.INVALID_ACCESS_TOKEN, ErrorType.INVALID_LEGACY_TOKEN -> V1Error(HttpStatus.FORBIDDEN, 0x2002)
             ErrorType.USER_NOT_ADMIN -> V1Error(HttpStatus.FORBIDDEN, 0x2003)
             ErrorType.UNREGISTERED_LOCAL_ID -> V1Error(HttpStatus.FORBIDDEN, 0x2004)
             ErrorType.PASSWORD_MISMATCH -> V1Error(HttpStatus.FORBIDDEN, 0x2005)
