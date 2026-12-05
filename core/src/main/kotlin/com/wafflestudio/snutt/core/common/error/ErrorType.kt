@@ -194,6 +194,11 @@ enum class ErrorType(
         LocalizedMessage(ko = "앱을 완전히 종료한 뒤, 로그인을 다시 시도해 주시기 바랍니다", en = "Please close the app completely and sign in again"),
         LocalizedMessage(ko = "로그인 실패", en = "Sign-in failed"),
     ),
+    INVALID_LEGACY_TOKEN(
+        HttpStatus.UNAUTHORIZED,
+        LocalizedMessage(ko = "앱을 완전히 종료한 뒤, 로그인을 다시 시도해 주시기 바랍니다", en = "Please close the app completely and sign in again"),
+        LocalizedMessage(ko = "로그인 실패", en = "Sign-in failed"),
+    ),
     USER_NOT_ADMIN(
         HttpStatus.FORBIDDEN,
         LocalizedMessage(ko = "Admin 사용자가 아닙니다. 운영진에게 문의 주시기 바랍니다", en = "You aren't an admin user. Please contact the SNUTT team"),
