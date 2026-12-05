@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController
 
 data class UserResponse(
     val id: Long,
+    val localId: String?,
     val nickname: String,
     val nicknameTag: String,
     val email: String?,
@@ -36,6 +37,7 @@ data class UpdateUserRequest(
 private fun User.toResponse(authProviders: List<AuthProvider>) =
     UserResponse(
         id = id!!,
+        localId = localId,
         nickname = nickname,
         nicknameTag = nicknameTag,
         email = email,
