@@ -57,6 +57,7 @@ class OpenApiConfig {
         builder
             .addOpenApiCustomizer {
                 it.components.securitySchemes(securitySchemes(OS_TYPE, CLIENT_KEY, BEARER))
+                it.documentProblemResponses()
                 it.info.description(clientHeadersDescription(CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
