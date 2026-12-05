@@ -59,7 +59,7 @@ class BookmarkController(
     ): Boolean = bookmarkService.existsBookmarkLecture(userId, lectureId)
 
     @PostMapping("/lectures/{lectureId}")
-    fun addLecture(
+    fun addBookmarkLecture(
         @CurrentUserId userId: Long,
         @PathVariable lectureId: Long,
     ) {
@@ -67,7 +67,7 @@ class BookmarkController(
     }
 
     @DeleteMapping("/lectures/{lectureId}")
-    fun deleteLecture(
+    fun deleteBookmarkLecture(
         @CurrentUserId userId: Long,
         @PathVariable lectureId: Long,
     ) {

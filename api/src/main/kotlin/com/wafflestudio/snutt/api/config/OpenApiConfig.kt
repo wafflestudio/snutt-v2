@@ -7,10 +7,7 @@ import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
 import com.wafflestudio.snutt.v1compat.auth.V1Public
 import com.wafflestudio.snutt.v1compat.ev.V1_EV_PATH
 import io.swagger.v3.oas.models.OpenAPI
-import io.swagger.v3.oas.models.Operation
 import io.swagger.v3.oas.models.media.Schema
-import io.swagger.v3.oas.models.media.StringSchema
-import io.swagger.v3.oas.models.parameters.HeaderParameter
 import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
 import org.springdoc.core.models.GroupedOpenApi
@@ -31,46 +28,59 @@ class OpenApiConfig {
 
     @Bean
     fun v2OpenApi(): GroupedOpenApi =
-        GroupedOpenApi
-            .builder()
-            .group("v2")
-            .pathsToMatch("/v2/**")
+        v2Group(
+            GroupedOpenApi
+                .builder()
+                .group("v2")
+                .pathsToMatch("/v2/**")
+                .pathsToExclude(V2_ADMIN_PATHS),
+        )
+
+    @Bean
+    fun v2AdminOpenApi(): GroupedOpenApi = v2Group(GroupedOpenApi.builder().group("v2-admin").pathsToMatch(V2_ADMIN_PATHS))
+
+    @Bean
+    fun v1CompatOpenApi(): GroupedOpenApi =
+        v1CompatGroup(
+            GroupedOpenApi
+                .builder()
+                .group("v1compat")
+                .pathsToMatch("/v1/**")
+                .pathsToExclude("$V1_EV_PATH/**", V1_ADMIN_PATHS),
+        )
+
+    @Bean
+    fun v1CompatAdminOpenApi(): GroupedOpenApi =
+        v1CompatGroup(GroupedOpenApi.builder().group("v1compat-admin").pathsToMatch(V1_ADMIN_PATHS))
+
+    private fun v2Group(builder: GroupedOpenApi.Builder): GroupedOpenApi =
+        builder
             .addOpenApiCustomizer {
                 it.components.securitySchemes(securitySchemes(OS_TYPE, CLIENT_KEY, BEARER))
+                it.info.description(clientHeadersDescription(CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
                 val requirement = SecurityRequirement().addList(OS_TYPE).addList(CLIENT_KEY)
                 if (!handler.has(Public::class.java)) requirement.addList(BEARER)
-                operation.addSecurityItem(requirement).withHeaders(handler, CLIENT_HEADERS)
+                operation.addSecurityItem(requirement)
             }.build()
 
-    @Bean
-    fun v1CompatOpenApi(): GroupedOpenApi =
-        GroupedOpenApi
-            .builder()
-            .group("v1compat")
-            .pathsToMatch("/v1/**")
-            .pathsToExclude("$V1_EV_PATH/**")
+    private fun v1CompatGroup(builder: GroupedOpenApi.Builder): GroupedOpenApi =
+        builder
             .addOpenApiCustomizer {
                 it.components.securitySchemes(securitySchemes(LEGACY_API_KEY, LEGACY_TOKEN))
+                it.info.description(clientHeadersDescription(listOf("x-os-type") + CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
                 val requirement = SecurityRequirement().addList(LEGACY_API_KEY)
                 if (!handler.has(V1Public::class.java)) requirement.addList(LEGACY_TOKEN)
-                operation.addSecurityItem(requirement).withHeaders(handler, listOf("x-os-type") + CLIENT_HEADERS)
+                operation.addSecurityItem(requirement)
             }.build()
 
     private fun securitySchemes(vararg names: String): Map<String, SecurityScheme> = names.associateWith { SECURITY_SCHEMES.getValue(it) }
 
-    private fun Operation.withHeaders(
-        handler: HandlerMethod,
-        headers: List<String>,
-    ): Operation {
-        if (handler.methodParameters.any { it.hasParameterAnnotation(CurrentClient::class.java) }) {
-            headers.forEach { addParametersItem(HeaderParameter().name(it).required(false).schema(StringSchema())) }
-        }
-        return this
-    }
+    private fun clientHeadersDescription(headers: List<String>): String =
+        "모든 요청에 클라이언트 정보 헤더를 보낸다: ${headers.joinToString { "`$it`" }}. 응답의 문구 언어는 `x-language`를 따른다."
 
     private fun OpenAPI.dropNullVariants() {
         components.schemas?.values?.forEach { schema ->
@@ -93,6 +103,9 @@ class OpenApiConfig {
         private const val BEARER = "bearer"
         private const val LEGACY_API_KEY = "legacyApiKey"
         private const val LEGACY_TOKEN = "legacyToken"
+
+        private const val V2_ADMIN_PATHS = "/v2/admin/**"
+        private const val V1_ADMIN_PATHS = "/v1/admin/**"
 
         private val SECURITY_SCHEMES =
             mapOf(
