@@ -295,7 +295,7 @@ class V1CompatFriendController(
     }
 
     @GetMapping("/{friendId}/coursebooks", "/{friendId}/registered-course-books")
-    fun getCoursebooks(
+    fun getFriendCoursebooks(
         @V1CurrentUser user: User,
         @PathVariable friendId: String,
     ): List<LegacyFriendCoursebookDto> {
@@ -422,7 +422,7 @@ class V1CompatBookmarkController(
         LegacyExistsResponse(exists = bookmarkService.existsBookmarkLecture(user.id!!, v1Ids.id(V1IdTable.LECTURE, lectureId)))
 
     @PostMapping("/lecture")
-    fun addLecture(
+    fun addBookmarkLecture(
         @V1CurrentUser user: User,
         @RequestBody body: LegacyBookmarkLectureRequest,
     ) {
@@ -430,7 +430,7 @@ class V1CompatBookmarkController(
     }
 
     @DeleteMapping("/lecture")
-    fun deleteLecture(
+    fun deleteBookmarkLecture(
         @V1CurrentUser user: User,
         @RequestBody body: LegacyBookmarkLectureRequest,
     ) {

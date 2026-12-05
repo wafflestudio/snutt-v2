@@ -137,7 +137,7 @@ class FriendController(
     }
 
     @GetMapping("/{friendId}/coursebooks")
-    fun getCoursebooks(
+    fun getFriendCoursebooks(
         @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
     ): List<YearAndSemesterResponse> {
