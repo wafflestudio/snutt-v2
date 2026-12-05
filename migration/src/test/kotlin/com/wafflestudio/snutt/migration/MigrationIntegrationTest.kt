@@ -184,6 +184,12 @@ class MigrationIntegrationTest {
     }
 
     @Test
+    fun `한 시간표에 같은 강의 항목이 중복되면 첫 항목만 남긴다`() {
+        assertEquals(2L, jdbc.queryForObject("SELECT COUNT(*) FROM timetable_lecture", Long::class.java))
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.TIMETABLE_LECTURE_DUPLICATE])
+    }
+
+    @Test
     fun `친구 관계의 Mongo ObjectId를 idv1로 보존한다`() {
         assertEquals(friendId.toHexString(), jdbc.queryForObject("SELECT idv1 FROM friend", String::class.java))
     }
@@ -346,6 +352,11 @@ class MigrationIntegrationTest {
                             .append("course_title", "직접 만든 강의")
                             .append("class_time_json", listOf(classTime(4)))
                             .append("colorIndex", 1),
+                        Document("_id", timetableLectureId)
+                            .append("lecture_id", lectureId)
+                            .append("course_title", "중복으로 남은 사본")
+                            .append("class_time_json", listOf(classTime(0), classTime(2)))
+                            .append("colorIndex", 5),
                     ),
                 ),
         )
