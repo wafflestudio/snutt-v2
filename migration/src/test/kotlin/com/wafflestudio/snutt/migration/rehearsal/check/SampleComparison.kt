@@ -21,7 +21,8 @@ import kotlin.random.Random
 /**
  * seed를 고정한 무작위 표본 사용자마다 v1 원본과 v2 결과를 필드 단위로 대조한다.
  *
- * v1 id → v2 id는 이관이 남기는 표(MigrationContext)로만 찾는다(v2에 v1 id가 남지 않는다). 값의 기대치는 원본에서 직접 계산한다.
+ * v1 id → v2 행은 이관이 보존한 `idv1`(원본 ObjectId)로 찾는다. v1compat이 구 앱 요청의 ObjectId를 찾는 것과 같은 경로다.
+ * 이관이 내부에 남기는 표(MigrationContext)와 맞는지도 함께 본다. 값의 기대치는 원본에서 직접 계산한다.
  * 시간표 강의는 저장 형태(override)가 아니라 앱이 보는 값(override가 없으면 강의 값)을 v1 문서와 비교한다.
  */
 class SampleComparison(
@@ -38,7 +39,21 @@ class SampleComparison(
     private val json = JsonMapper.builder().build()
     private val mismatches = mutableListOf<String>()
     private var compared = 0L
-    private val v1UserOf: Map<Long, String> by lazy { context.userIds.entries.associate { (hex, id) -> id to hex } }
+    private val v1UserOf: Map<Long, String> by lazy {
+        v2.queryForList("SELECT id, idv1 FROM `user`").associate { (it["id"] as Number).toLong() to it["idv1"] as String }
+    }
+
+    /** `idv1`로 찾은 v2 id. 이관 내부 표의 값과 다르면 불일치로 남긴다. */
+    private fun byIdv1(
+        where: String,
+        sql: String,
+        expected: Long?,
+        vararg args: Any,
+    ): Long? {
+        val id = v2.queryForList(sql, Long::class.java, *args).singleOrNull()
+        if (id != null || expected != null) check(where, "idv1로 찾은 id", expected, id)
+        return id
+    }
 
     fun run(
         size: Int,
@@ -46,7 +61,7 @@ class SampleComparison(
     ): Result {
         val sample = sample(source.users.keys, size, seed)
         sample.forEach { hex ->
-            val v2Id = context.userIds[hex]
+            val v2Id = byIdv1("user $hex", "SELECT id FROM `user` WHERE idv1 = ?", context.userIds[hex], hex)
             if (v2Id == null) {
                 mismatches += "$hex: v2 사용자 없음"
                 return@forEach
@@ -113,7 +128,7 @@ class SampleComparison(
         check("user $hex", "timetable 수", timetables.size, v2.count("SELECT COUNT(*) FROM timetable WHERE user_id = ?", userId))
         timetables.forEach { doc ->
             val where = "timetable ${doc.id()}"
-            val id = context.timetableIds[doc.id()]
+            val id = byIdv1(where, "SELECT id FROM timetable WHERE idv1 = ?", context.timetableIds[doc.id()], doc.id())
             if (id == null) {
                 mismatches += "$where: v2 시간표 없음"
                 return@forEach
@@ -147,7 +162,15 @@ class SampleComparison(
         item: Document,
     ) {
         val where = "timetable $timetableHex lecture ${item.id()}"
-        val id = context.timetableLectureIds[timetableHex to item.id()]
+        // 시간표를 복사하면 강의 항목 ObjectId가 그대로라 여러 시간표에 같은 값이 있다. 시간표와 함께 찾는다.
+        val id =
+            byIdv1(
+                where,
+                "SELECT tl.id FROM timetable_lecture tl JOIN timetable t ON t.id = tl.timetable_id WHERE t.idv1 = ? AND tl.idv1 = ?",
+                context.timetableLectureIds[timetableHex to item.id()],
+                timetableHex,
+                item.id(),
+            )
         if (id == null) {
             mismatches += "$where: v2 시간표 강의 없음"
             return

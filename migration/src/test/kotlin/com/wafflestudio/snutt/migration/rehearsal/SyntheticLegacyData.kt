@@ -15,14 +15,19 @@ import kotlin.random.Random
  *
  * 문서 모양은 migration 단계가 읽는 필드(step 패키지)와 v1 데이터 클래스를 따른다. migration의 정리 규칙(ResolutionReasons)이
  * 모두 한 번 이상 걸리도록 레거시 이상 데이터를 섞는다: 같은 아이디·인증 이메일(대소문자만 다름)·소셜 계정·토큰의 활성 계정,
- * isEmailVerified 없는 계정, 탈퇴 계정의 친구·기기, 같은 개설의 강의 문서 둘, 공백만 다른 EV 과목, 주인 없는 시간표·테마·알림,
- * 같은 학기 같은 제목·대표 시간표 둘, 범위 밖 팔레트 번호, 잘못된 색, 사라진 강의를 담은 북마크, 사용자가 없는 공감·신고 등.
+ * isEmailVerified 없는 계정, 탈퇴 계정의 친구·기기, 공백만 다른 EV 과목, 주인 없는 시간표·테마·알림,
+ * 같은 학기 같은 제목·대표 시간표 둘, 범위 밖 팔레트 번호, 잘못된 색, 사라진 강의를 담은 북마크, 사용자가 없는 공감·신고,
+ * 강의 항목 ObjectId가 원본과 같은 복사한 시간표 등.
+ *
+ * 이관이 자동으로 합치지 않고 중단하는 중복 원본(같은 개설의 강의 문서, 같은 게시 테마의 중복 다운로드, 같은 사용자 쌍의 친구 관계,
+ * 한 시간표 안의 같은 강의 ObjectId)은 넣지 않는다. [duplicateOffering]이면 같은 개설의 강의 문서 둘을 넣어 이관이 중단되는 덤프를 만든다.
  *
  * [sensitive]에는 마스킹 뒤 덤프에 남으면 안 되는 원문(개인정보 흉내)을 모은다.
  */
 class SyntheticLegacyData(
     seed: Long,
     private val userCount: Int = 60,
+    private val duplicateOffering: Boolean = false,
 ) {
     private val random = Random(seed)
     private val base: Instant = Instant.parse("2026-03-02T00:00:00Z")
@@ -74,7 +79,10 @@ class SyntheticLegacyData(
 
     val users = mutableListOf<User>()
     private val lectures = mutableListOf<Lecture>()
-    private lateinit var duplicateLecture: Lecture
+
+    /** [duplicateOffering]일 때 같은 개설의 두 강의 문서 ObjectId(먼저 넣은 것, 나중 것). */
+    var duplicateOfferingIds: Pair<String, String>? = null
+        private set
 
     fun write(
         mongo: MongoDatabase,
@@ -156,9 +164,12 @@ class SyntheticLegacyData(
                 lectures += lecture(year, semester, "M1522.${i.toString().padStart(6, '0')}", "001", "과목 $i", instructor, times)
             }
         }
-        // ★ 같은 개설의 강의 문서 둘(두 번째는 강사가 다르다)
-        val original = lectures.first()
-        duplicateLecture = lecture(original.year, original.semester, original.courseNumber, "001", original.title, "다른강사", original.times)
+        if (duplicateOffering) {
+            // 같은 개설의 강의 문서 둘(두 번째는 강사가 다르다). 이관은 합치지 않고 두 ObjectId를 남기며 중단한다.
+            val original = lectures.first()
+            val duplicate = lecture(original.year, original.semester, original.courseNumber, "001", original.title, "다른강사", original.times)
+            duplicateOfferingIds = original.id.toHexString() to duplicate.id.toHexString()
+        }
     }
 
     private fun lecture(
@@ -294,21 +305,6 @@ class SyntheticLegacyData(
                     .append("updatedAt", at(-100L + index)),
             )
             themesByUser[user.id] = id
-            if (index == 0) {
-                // ★ 같은 게시 테마를 두 번 받음
-                add(
-                    "timetableTheme",
-                    Document("_id", oid())
-                        .append("userId", user.id)
-                        .append("name", "공개 봄 테마")
-                        .append("colors", palette)
-                        .append("isCustom", true)
-                        .append("status", "DOWNLOADED")
-                        .append("origin", Document("originId", publishedId.toHexString()).append("authorId", owner.id.toHexString()))
-                        .append("createdAt", at(-90))
-                        .append("updatedAt", at(-90)),
-                )
-            }
         }
         // ★ 주인 없는 테마
         add(
@@ -341,6 +337,15 @@ class SyntheticLegacyData(
                 )
             }
         }
+        // ★ 복사한 시간표. v1 복사는 강의 항목 _id를 그대로 두어 같은 강의 ObjectId가 두 시간표에 있다(timetable_lecture는 (시간표, idv1)로 유일).
+        val original = docs.getValue("timetables").first()
+        add(
+            "timetables",
+            Document(original)
+                .append("_id", oid())
+                .append("title", "${original.getString("title")} 복사본")
+                .append("is_primary", false),
+        )
         // ★ 주인 없는 시간표
         timetable(User(oid(), true), 2026 to 1, "주인 없는 시간표", primary = false, themeId = null)
     }
@@ -412,8 +417,7 @@ class SyntheticLegacyData(
             if (index % 2 == 0) {
                 val refs =
                     lectures.shuffled(random).take(3).map { it.id } +
-                        (if (index % 6 == 0) listOf(missingLecture) else emptyList()) +
-                        (if (index == 0) listOf(lectures.first().id, duplicateLecture.id) else emptyList()) // ★ 합쳐지는 개설 둘
+                        (if (index % 6 == 0) listOf(missingLecture) else emptyList())
                 add(
                     "bookmarks",
                     Document("_id", oid())
@@ -477,7 +481,6 @@ class SyntheticLegacyData(
         (0 until all.size - 1 step 2).forEach { i ->
             friend(all[i], all[i + 1], accepted = i % 4 == 0)
         }
-        friend(all[3], all[2], accepted = false) // ★ 같은 쌍의 반대 방향
         friend(all[0], User(oid(), true), accepted = true) // ★ 없는 사용자
     }
 

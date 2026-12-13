@@ -89,7 +89,6 @@ class MigrationRehearsalTest {
             "같은 이메일이 인증된 활성 계정이 여럿이라 인증 상태를 해제",
             "같은 소셜 계정을 쓰는 활성 계정이 여럿이라 소셜 로그인 수단을 제거",
             "같은 구 토큰을 가진 활성 계정이 여럿이라 토큰을 이관하지 않음",
-            "같은 (연도, 학기, 교과목번호, 분반)의 강의가 중복되어 하나로 합침",
             "구 ev course 중복을 하나로 합쳐 이관",
             "강의와 강의평이 모두 없는 course를 제외",
             "사용자가 없는 시간표를 제외",
@@ -97,18 +96,34 @@ class MigrationRehearsalTest {
             "같은 학기의 대표 시간표가 여럿이라 가장 최근에 수정한 시간표만 대표로 남김",
             "범위 밖의 구 팔레트 번호를 정규화",
             "올바르지 않은 사용자 지정 색상 대신 팔레트 색상을 사용",
-            "동일한 온라인 테마의 중복 다운로드를 합침",
             "기존 다운로드 내용을 비공개 스냅샷으로 보존",
-            "하나로 합쳐진 강의를 가리키는 북마크 항목을 제외",
             "같은 사용자·강의의 빈자리 알림이 중복되어 제외",
             "같은 FCM 등록 토큰의 활성 기기가 중복되어 이전 항목을 비활성화",
             "탈퇴한 사용자의 친구 관계를 제외",
-            "같은 사용자 쌍의 친구 관계가 중복되어 하나만 남김",
             "사용자가 없는 강의평 공감을 제외",
             "사용자가 없는 강의평 신고를 제외",
             "대상을 찾을 수 없는 알림 deeplink를 제거",
         ).forEach { assertTrue(it in exercised) { "합성 데이터가 '$it' 규칙을 거치지 않는다: $exercised" } }
         assertTrue(report.counts.first { it.label.startsWith("user.is_email_verified NULL") }.actual > 0)
+    }
+
+    @Test
+    fun `같은 개설의 강의 문서가 둘이면 이관이 두 ObjectId를 남기고 중단한다`() {
+        // 이관은 중복 원본을 자동으로 합치지 않는다. 운영 덤프의 중복을 정리하기 전에는 리허설이 실패하고 정리할 문서를 알려 줘야 한다.
+        val duplicated = SyntheticLegacyData(seed = 7, duplicateOffering = true)
+        val mongo = RehearsalContainers.mongoClient.getDatabase(SOURCE_DB)
+        mongo.drop()
+        RehearsalContainers.recreateDatabase(SOURCE_EV)
+        duplicated.write(mongo, RehearsalContainers.jdbc(SOURCE_EV))
+        val dir = work.resolve("raw-duplicate-offering")
+        RehearsalContainers.dumpMongo(SOURCE_DB, dir.resolve(DumpMasking.MONGO_FILE))
+        RehearsalContainers.dumpMysql(SOURCE_EV, dir.resolve(DumpMasking.EV_FILE))
+        mongo.drop()
+
+        val report = rehearse(dir, work.resolve("report-duplicate-offering"), allowUnmasked = true)
+        val (first, second) = duplicated.duplicateOfferingIds!!
+        assertTrue(!report.passed)
+        assertTrue(report.failures.any { "중복 강의 개설" in it && first in it && second in it }) { report.failures.joinToString("\n") }
     }
 
     @Test

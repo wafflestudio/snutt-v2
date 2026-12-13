@@ -162,7 +162,7 @@ object Rehearsal {
                 leftover.toString(),
             )
         val secondResolutions = LinkedHashMap(secondContext.resolutions)
-        val second = report.phase("멱등성: 2회차 지문") { Fingerprint.of(v2) }
+        val second = report.phase("멱등성: 2회차 지문") { Fingerprint.of(v2, source.objectIdsForFingerprint()) }
         report.checks +=
             CheckResult("멱등성·재실행", "2회차(--truncate) 실행", secondError == null, "예외 없음", secondError?.message ?: "예외 없음")
         report.checks +=
@@ -263,9 +263,21 @@ object Rehearsal {
         report.phase("parity 표본 역할 파일") { writeParityRoles(source, options) }
         val firstResolutions = LinkedHashMap(context.resolutions)
 
-        val first = report.phase("멱등성: 1회차 지문") { Fingerprint.of(v2) }
+        val first = report.phase("멱등성: 1회차 지문") { Fingerprint.of(v2, source.objectIdsForFingerprint()) }
         return firstResolutions to first
     }
+
+    /** 이관이 원본 없는 행에 idv1을 새로 발급하는 테이블과 그 테이블의 원본 ObjectId([Fingerprint]). */
+    private fun SourceIndex.objectIdsForFingerprint(): Map<String, Set<String>> =
+        mapOf(
+            "lecture" to offeringOf.keys,
+            "published_theme" to
+                mongo
+                    .getCollection("timetableTheme")
+                    .find()
+                    .map { it["_id"].toString() }
+                    .toHashSet(),
+        )
 
     /**
      * parity 스냅샷 모드(`paritySnapshotTest`)가 읽는 역할 파일. 구 토큰이 이관되는(로그인 수단이 있고 토큰이 하나뿐인) 활성 사용자에서
