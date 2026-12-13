@@ -56,6 +56,9 @@ import java.time.ZoneId
  * 쿼리 수가 같음(N+1 없음)과 그 값을 함께 검증한다. #60~#66에서 통합한 조회가 다시 쪼개지면 여기서 깨진다.
  *
  * 기대값을 바꿔야 하면 실패 메시지의 SQL 목록을 보고 늘어난 쿼리가 행마다 반복되는 것이 아닌지 먼저 확인한다.
+ *
+ * v2 요청은 access token만으로 인증해 사용자 행을 읽지 않는다(#93). v1 요청은 레거시 토큰과 사용자 행 2개를 읽고,
+ * 응답에 다른 사용자의 ObjectId가 들어가면 `V1IdRepository.v1Ids`로 한 번에 바꾼다(#83).
  */
 class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired lateinit var userRepository: UserRepository
@@ -117,7 +120,7 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
     fun `시간표 목록은 시간표 수와 관계없이 쿼리 수가 같다`() {
         fillTimetable(fixtures.timetable(me, autumn, "첫 시간표", false), 2)
         val (before, after) =
-            assertQueryCountStable(select = 6, grow = { repeat(3) { fillTimetable(fixtures.timetable(me, autumn, "추가$it", false), 2) } }) {
+            assertQueryCountStable(select = 5, grow = { repeat(3) { fillTimetable(fixtures.timetable(me, autumn, "추가$it", false), 2) } }) {
                 body(get("/v2/timetables", token))
             }
         // v1 가입이 만든 기본 시간표 1개가 함께 나온다.
@@ -131,7 +134,7 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         fillTimetable(timetable, 1)
         val (before, after) =
             assertQueryCountStable(
-                select = 6,
+                select = 5,
                 grow = { fillTimetable(timetable, 4) },
             ) { body(get("/v2/timetables/${timetable.id}", token)) }
         assertEquals(1, before["lectures"].size())
@@ -143,7 +146,8 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         val timetable = fixtures.timetable(me, autumn, "상세", false)
         fillTimetable(timetable, 1)
         val (before, after) =
-            assertQueryCountStable(select = 8, grow = { fillTimetable(timetable, 4) }) { body(v1Get("/v1/tables/${timetable.id}")) }
+            // ObjectId → PK 조회가 하나 붙는다. 시간표 행은 소유 확인과 표시용으로 두 번 읽는다(강의 수와 무관).
+            assertQueryCountStable(select = 9, grow = { fillTimetable(timetable, 4) }) { body(v1Get("/v1/tables/${timetable.idV1}")) }
         assertEquals(1, before["lecture_list"].size())
         assertEquals(5, after["lecture_list"].size())
 
@@ -163,7 +167,7 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         val timetable = fixtures.timetable(me, autumn, "리마인더", false)
         fillTimetable(timetable, 1).forEach { setReminder(timetable, it) }
         val (before, after) =
-            assertQueryCountStable(select = 3, grow = { fillTimetable(timetable, 3).forEach { setReminder(timetable, it) } }) {
+            assertQueryCountStable(select = 2, grow = { fillTimetable(timetable, 3).forEach { setReminder(timetable, it) } }) {
                 body(get("/v2/timetables/${timetable.id}/lectures/reminders", token))
             }
         assertEquals(1, before.size())
@@ -235,7 +239,8 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         evaluationBy(course, me)
         evaluationBy(course, fixtures.user())
         val (before, after) =
-            assertQueryCountStable(select = 7, grow = { repeat(3) { evaluationBy(course, fixtures.user()) } }) {
+            // 작성자 ObjectId를 한 번에 찾는 쿼리가 하나 더 붙는다(강의평 수와 무관).
+            assertQueryCountStable(select = 8, grow = { repeat(3) { evaluationBy(course, fixtures.user()) } }) {
                 body(v1Get("/v1/ev-service/v1/lectures/${course.id}/evaluations?include_mine=true"))
             }
         assertEquals(2, before["content"].size())
@@ -276,12 +281,13 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         val timetable = fixtures.timetable(me, spring)
         takenLecture(timetable, spring)
         val grow = { repeat(3) { takenLecture(timetable, spring) } }
-        val (before, after) = assertQueryCountStable(select = 6, grow = grow) { body(get("/v2/users/me/lectures/latest", token)) }
+        val (before, after) = assertQueryCountStable(select = 5, grow = grow) { body(get("/v2/users/me/lectures/latest", token)) }
         assertEquals(1, before.size())
         assertEquals(4, after.size())
 
         val (v1Before, v1After) =
-            assertQueryCountStable(select = 8, grow = { takenLecture(timetable, spring) }) {
+            // 강의평 작성자 ObjectId를 한 번에 찾는 쿼리가 붙는다.
+            assertQueryCountStable(select = 9, grow = { takenLecture(timetable, spring) }) {
                 body(v1Get("/v1/ev-service/v1/users/me/lectures/latest"))
             }
         assertEquals(4, v1Before["content"].size())
@@ -295,7 +301,7 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         befriend(fixtures.user())
         val (before, after) =
             assertQueryCountStable(
-                select = 3,
+                select = 2,
                 grow = { repeat(4) { befriend(fixtures.user()) } },
             ) { body(get("/v2/friends?state=ACTIVE", token)) }
         assertEquals(1, before.size())
@@ -314,7 +320,7 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         val timetable = fixtures.timetable(friendUser, autumn)
         fillTimetable(timetable, 1)
         val (before, after) =
-            assertQueryCountStable(select = 7, grow = { fillTimetable(timetable, 3) }) {
+            assertQueryCountStable(select = 6, grow = { fillTimetable(timetable, 3) }) {
                 body(get("/v2/friends/${friend.id}/primary-table?year=2026&semester=AUTUMN", token))
             }
         assertEquals(1, before["lectures"].size())
@@ -328,11 +334,12 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         notify(me.id)
         notify(null)
         val grow = { repeat(3) { notify(me.id) } }
-        val (before, after) = assertQueryCountStable(select = 3, grow = grow) { body(get("/v2/notifications", token))["content"] }
+        val (before, after) = assertQueryCountStable(select = 2, grow = grow) { body(get("/v2/notifications", token))["content"] }
         assertEquals(3, after.size() - before.size())
 
         val (v1Before, v1After) =
-            assertQueryCountStable(select = 3, grow = { notify(null) }) { body(v1Get("/v1/notification")) }
+            // 알림 user_id의 ObjectId를 한 번에 찾는 쿼리가 붙는다.
+            assertQueryCountStable(select = 4, grow = { notify(null) }) { body(v1Get("/v1/notification")) }
         assertEquals(after.size(), v1Before.size())
         assertEquals(after.size() + 1, v1After.size())
     }
@@ -354,12 +361,13 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
             }
         submitDiary(Semester.AUTUMN, questions.take(1))
         val grow = { listOf(Semester.AUTUMN, Semester.SPRING, Semester.SPRING).forEach { submitDiary(it, questions) } }
-        val (before, after) = assertQueryCountStable(select = 4, grow = grow) { body(get("/v2/diaries/me", token)) }
+        val (before, after) = assertQueryCountStable(select = 3, grow = grow) { body(get("/v2/diaries/me", token)) }
         assertEquals(1, before.size())
         assertEquals(2, after.size())
 
         val (v1Before, v1After) =
-            assertQueryCountStable(select = 5, grow = { submitDiary(Semester.AUTUMN, questions) }) { ok(v1Get("/v1/diary/my")).toString() }
+            // 강의 ObjectId를 한 번에 찾는 쿼리가 붙는다.
+            assertQueryCountStable(select = 6, grow = { submitDiary(Semester.AUTUMN, questions) }) { ok(v1Get("/v1/diary/my")).toString() }
         assertEquals(4, Regex("qc-diary-entry").findAll(v1Before).count())
         assertEquals(5, Regex("qc-diary-entry").findAll(v1After).count())
     }
@@ -369,7 +377,7 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
     @Test
     fun `테마 목록은 사용자 테마 수와 관계없이 쿼리 수가 같다`() {
         addTheme()
-        val (before, after) = assertQueryCountStable(select = 5, grow = { repeat(3) { addTheme() } }) { body(get("/v2/themes", token)) }
+        val (before, after) = assertQueryCountStable(select = 4, grow = { repeat(3) { addTheme() } }) { body(get("/v2/themes", token)) }
         assertEquals(after.size() - 3, before.size())
     }
 
@@ -379,14 +387,14 @@ class QueryCountIntegrationTest : AbstractApiIntegrationTest() {
         val grow = { repeat(3) { bookmarkAndWatch() } }
         val (before, after) =
             assertQueryCountStable(
-                select = 3,
+                select = 2,
                 grow = grow,
             ) { body(get("/v2/bookmarks?year=2026&semester=AUTUMN", token)) }
         assertEquals(1, before["lectures"].size())
         assertEquals(4, after["lectures"].size())
 
         val (vBefore, vAfter) =
-            assertQueryCountStable(select = 2, grow = {
+            assertQueryCountStable(select = 1, grow = {
                 bookmarkAndWatch()
             }) { body(get("/v2/vacancy-notifications/lectures", token)) }
         assertEquals(4, vBefore["lectures"].size())
