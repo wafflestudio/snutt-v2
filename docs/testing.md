@@ -22,6 +22,8 @@
 | `perf` | `@PerfTest` | `./gradlew perfTest` | 운영 분포 데이터에서 실행계획(EXPLAIN) 검증 |
 | `stress` | `@StressTest` | `./gradlew stressTest` | 대량 데이터·동시성 부하 |
 | `stress-known-failure` | `@StressKnownFailure` | `./gradlew stressKnownFailureTest` | stress가 재현한 버그. 고칠 때까지 실패하는 것이 정상이다 |
+| `cutover` | `@CutoverTest` | `./gradlew cutoverTest` | 구 클라이언트 요청으로 v1 → down → v2 컷오버 재현 ([cutover-e2e.md](cutover-e2e.md)). v1 컨테이너가 필요하다 |
+| `cutover-known-failure` | `@CutoverKnownFailure` | `./gradlew cutoverKnownFailureTest` | cutover가 찾은 v2 결함 재현. 고쳐지기 전까지 실패가 정상 |
 | `rehearsal` | `@RehearsalTest` | `./gradlew rehearsalTest` | 마이그레이션 리허설 도구를 합성 덤프로 끝까지 돌림 ([migration-rehearsal.md](migration-rehearsal.md)) |
 | `live` | `@LiveTest` | `./gradlew liveTest` (사람이 직접. CI는 수동 실행 `live.yml`만) | 실제 외부 사이트 smoke. 수강편람 엑셀이 파서·fixture와 맞는지 |
 
@@ -44,7 +46,8 @@
 | rehearsal | `./gradlew rehearsalTest` | `rehearsal.yml` | `migration/**`, Flyway, testFixtures가 바뀐 PR | O | | O | `rehearsal-report` |
 | mutation | `./gradlew pitest` | `mutation.yml` | | | 일요일 04:00 KST | O | `pitest-report` (항상 올림) |
 | live smoke | `./gradlew liveTest` | `live.yml` | | | | O만 (IP 밴 위험, 스케줄 금지) | `live-report` |
-| known-failure | `parityKnownFailureTest`, `stressKnownFailureTest` | 없음 | | | | 로컬에서만 | - |
+| cutover | `./gradlew cutoverTest`, `./gradlew :parity:cutoverLab` | 없음 | | | | 로컬에서만 | - |
+| known-failure | `parityKnownFailureTest`, `stressKnownFailureTest`, `cutoverKnownFailureTest` | 없음 | | | | 로컬에서만 | - |
 | 운영 덤프 | `paritySnapshotTest`, `:migration:maskDump`, `:migration:rehearse` | 없음 | | | | 로컬에서만 (덤프 필요) | - |
 
 - PR 경로 필터는 각 워크플로의 `paths`가 기준이다. 워크플로 파일 자체가 바뀐 PR에서도 돈다.
