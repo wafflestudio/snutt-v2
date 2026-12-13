@@ -28,8 +28,12 @@ test('인증된 사용자: 강의평 작성·좋아요 후 기준 화면을 남�
   await ev.page.goto('/main');
   if (/\/verify$/.test(ev.page.url())) {
     expect(p.email?.endsWith('@snu.ac.kr'), `${p.name} 의 email 이 @snu.ac.kr 이어야 웹뷰에서 인증할 수 있다`).toBe(true);
-    const afterSeq = await lastMailSeq(p.email!);
-    await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => mailCode(await waitForMail(p.email!, { afterSeq, withCode: true })));
+    let seq = await lastMailSeq(p.email!);
+    await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => {
+      const mail = await waitForMail(p.email!, { afterSeq: seq, withCode: true });
+      seq = mail.seq;
+      return mailCode(mail);
+    });
   }
   await ev.gotoMain();
   // 남의 강의평(다른 네이티브 페르소나의 글 제외)이 있고, 아직 안 쓴 강의를 고른다

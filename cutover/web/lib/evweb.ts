@@ -2,7 +2,7 @@
  * 강의평 웹뷰(snutt-ev-web) 화면 조작. 셀렉터는 배포 ref 의 e2e/ 스펙과 소스의 data-testid 를 따른다.
  * data-testid 가 없는 곳(내 강의평 메뉴, 검색 태그 시트)은 화면 글자로 찾는다.
  */
-import { expect, type Locator, type Page, type Response } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
 
 export class EvWeb {
   constructor(readonly page: Page) {}
@@ -64,20 +64,34 @@ export class EvWeb {
     });
   }
 
-  /** /verify 화면에서 메일 인증. emailLocalPart 는 @snu.ac.kr 앞부분, getCode 는 메일 요청 뒤 불린다. */
-  async verifyEmail(emailLocalPart: string, getCode: () => Promise<string>) {
+  /**
+   * /verify 화면에서 메일 인증. nextCode 는 새 인증 메일의 코드를 기다려 돌려준다.
+   * 배포된 웹은 코드를 Number(code) 로 보내서 0 으로 시작하는 코드는 서버가 거절한다. 랩 v1 에서도 똑같이 거절됨을
+   * 확인했다(v1 기존 버그, 컷오버와 무관). 그런 코드가 오면 사용자가 하듯 틀린 코드 안내를 본 뒤 다시 요청한다.
+   */
+  async verifyEmail(emailLocalPart: string, nextCode: () => Promise<string>, { maxRetries = 5 } = {}) {
     await expect(this.page).toHaveURL(/\/verify$/);
     await this.id('verify-email-input').fill(emailLocalPart);
-    const requested = this.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/user\/email\/verification$/.test(r.url()));
-    await this.id('verify-request-code-button').click();
-    const req = await requested;
-    expect(req.ok(), `인증 메일 요청 응답 ${req.status()} ${await req.text().catch(() => '')}`).toBe(true);
-    const code = await getCode();
-    await this.id('verify-code-input').fill(code);
-    const verified = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));
-    await this.id('verify-submit-button').click();
-    const res = await verified;
-    expect(res.ok(), `코드 확인 응답 ${res.status()} (웹은 코드를 Number(code) 로 보낸다: ${res.request().postData()}, 메일 코드 ${code})`).toBe(true);
+    for (let attempt = 0; ; attempt++) {
+      const requested = this.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/user\/email\/verification$/.test(r.url()));
+      await this.id('verify-request-code-button').click();
+      const req = await requested;
+      expect(req.ok(), `인증 메일 요청 응답 ${req.status()} ${await req.text().catch(() => '')}`).toBe(true);
+      const code = await nextCode();
+      await this.id('verify-code-input').fill(code);
+      const verified = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));
+      await this.id('verify-submit-button').click();
+      const res = await verified;
+      if (code.startsWith('0') && attempt < maxRetries) {
+        expect(res.status(), '0 으로 시작하는 코드는 v1 과 같이 거절된다').toBe(400);
+        await expect(this.id('verify-warning-text')).toHaveText('인증번호가 틀렸습니다. 다시 시도해주세요');
+        test.info().annotations.push({ type: 'known-v1-bug', description: `인증코드 ${code}: 웹이 숫자로 보내 앞자리 0 이 빠져 거절됨 → 다시 요청` });
+        await this.id('verify-code-input').fill('');
+        continue;
+      }
+      expect(res.ok(), `코드 확인 응답 ${res.status()} (보낸 본문 ${res.request().postData()}, 메일 코드 ${code})`).toBe(true);
+      break;
+    }
     await expect(this.page).toHaveURL(/\/main$/);
     await expect(this.id('main-category-picker')).toBeVisible();
   }

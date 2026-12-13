@@ -56,14 +56,26 @@ test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', as
   await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue(created.custom.instructor);
   await expect.soft(wc.color(created.custom.colorIndex), 'pre 에서 고른 색이 그대로여야 한다').toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('main-lecture-edit-form-instructor').fill('컷오버 뒤 교수');
-  await wc.color(7).click();
   await wc.submitLectureEdit();
+
+  // 색 바꾸기는 따로 본다: PC 웹은 시간표 테마와 상관없이 SNUTT 1~9 를 보여 주고, v1 은 어느 번호든 받았다.
+  await wc.openLecture(created.custom.title);
+  await wc.color(7).click();
+  const colorRes = page.waitForResponse((r) => r.request().method() === 'PUT' && /\/v1\/tables\/[^/]+\/lecture\/[^/]+$/.test(r.url()));
+  await page.getByTestId('main-lecture-edit-dialog-submit').click();
+  const colorResponse = await colorRes;
+  expect.soft(colorResponse.ok(), `색 7 로 바꾸기 응답 ${colorResponse.status()} ${await colorResponse.text().catch(() => '')}`).toBe(true);
+  if (!colorResponse.ok()) {
+    await wc.id('error-dialog-confirm').getByRole('button').click().catch(() => {});
+    await page.getByTestId('main-lecture-edit-dialog-cancel').click();
+  }
+
   await page.reload();
   await wc.expectMainReady();
   await wc.selectTimetable(created.timetable);
   await wc.openLecture(created.custom.title);
   await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue('컷오버 뒤 교수');
-  await expect(wc.color(7)).toHaveAttribute('aria-selected', 'true');
+  if (colorResponse.ok()) await expect(wc.color(7)).toHaveAttribute('aria-selected', 'true');
   await wc.deleteOpenLecture();
   await expect(wc.listItem(created.custom.title)).toHaveCount(0);
 
@@ -237,36 +249,50 @@ test('새 흐름: 회원가입하면 바로 로그인된다', async ({ newContex
   expect((await wc.storedToken()).session, '가입 직후 토큰은 sessionStorage 에 남는다').toBeTruthy();
 });
 
-test('새 흐름: 아이디 찾기 메일, 비밀번호 재설정(메일 코드), 마이페이지 비밀번호 변경', async ({ newContext, diag }) => {
-  // 옛 비밀번호로 로그인해 보는 것은 일부러 낸 실패다
-  diag.expectFailure('POST', /^\/v1\/auth\/login_local$/, [401, 403, 404]);
+test('새 흐름: 아이디 찾기 메일', async ({ newContext }) => {
   const p = await persona('web-password');
   expect(p.email, 'web-password 페르소나는 랩이 메일을 잡는 이메일이 있어야 한다').toBeTruthy();
   const wc = new WebClient(await (await newContext()).newPage());
   await wc.goto('/');
-
   const findSeq = await lastMailSeq(p.email!);
   await expect(await wc.findId(p.email!)).toHaveText('이메일이 전송되었어요');
   const idMail = await waitForMail(p.email!, { afterSeq: findSeq });
   expect(mailMentions(idMail, p.localId!), '아이디 찾기 메일에 아이디가 있어야 한다').toBe(true);
-  await wc.id('login-find-id-cancel').click();
+});
 
+/*
+ * 배포된 PC 웹은 1단계(email/check)가 돌려준 가린 주소(lab*****@snu.ac.kr)를 그대로 2단계(email/send)에 보낸다.
+ * 랩 v1 은 이 요청을 400 errcode 40021("앱 버전을 업데이트해주세요")로 거절했다(v1 에서도 이 흐름은 끝까지 못 간다).
+ * v2 는 200 {"message":"ok"} 를 주지만 메일을 보내지 않는다. 그래서 이 테스트는 코드 메일을 기다리다 실패한다(발견 사항).
+ */
+test('새 흐름: 비밀번호 재설정(메일 코드)', async ({ newContext }) => {
+  const p = await persona('web-password');
+  const wc = new WebClient(await (await newContext()).newPage());
+  await wc.goto('/');
   const resetSeq = await lastMailSeq(p.email!);
   const resetPassword = 'cutoverReset3!';
   await wc.resetPassword(p.localId!, async () => mailCode(await waitForMail(p.email!, { afterSeq: resetSeq, withCode: true })), resetPassword);
-
-  await wc.login(p.localId!, p.password!, { keep: false });
-  await expect(wc.id('error-message'), '옛 비밀번호로는 로그인되면 안 된다').not.toHaveText('');
   await wc.login(p.localId!, resetPassword, { keep: false });
   await wc.expectMainReady(p.localId);
+});
 
+test('새 흐름: 마이페이지 비밀번호 변경 후 새 비밀번호로 로그인', async ({ newContext, diag }) => {
+  const p = await persona('web-password');
+  // 옛 비밀번호로 로그인해 보는 것은 일부러 낸 실패다
+  diag.expectFailure('POST', /^\/v1\/auth\/login_local$/, [401, 403, 404]);
+  const wc = new WebClient(await (await newContext()).newPage());
+  await wc.goto('/');
+  await wc.login(p.localId!, p.password!, { keep: false });
+  await wc.expectMainReady(p.localId);
   await wc.gotoMyPage();
-  expect(await wc.changePassword(resetPassword, NEW_PASSWORD)).toBe('비밀번호가 변경되었습니다.');
+  expect(await wc.changePassword(p.password!, NEW_PASSWORD)).toBe('비밀번호가 변경되었습니다.');
   // 변경 응답으로 받은 새 토큰으로 계속 쓸 수 있어야 한다
   await wc.page.reload();
   await wc.expectMainReady(p.localId);
   await wc.gotoMyPage();
   await wc.logout();
+  await wc.login(p.localId!, p.password!, { keep: false });
+  await expect(wc.id('error-message'), '옛 비밀번호로는 로그인되면 안 된다').not.toHaveText('');
   await wc.login(p.localId!, NEW_PASSWORD, { keep: false });
   await wc.expectMainReady(p.localId);
 });

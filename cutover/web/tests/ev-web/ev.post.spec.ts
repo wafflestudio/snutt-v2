@@ -134,6 +134,10 @@ test('이메일 미인증 사용자: 메일 코드로 인증하고 메인으로 
   await ev.page.goto('/main');
   await expect(ev.page).toHaveURL(/\/verify$/);
 
-  const afterSeq = await lastMailSeq(p.email!);
-  await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => mailCode(await waitForMail(p.email!, { afterSeq, withCode: true })));
+  let seq = await lastMailSeq(p.email!);
+  await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => {
+    const mail = await waitForMail(p.email!, { afterSeq: seq, withCode: true });
+    seq = mail.seq;
+    return mailCode(mail);
+  });
 });
