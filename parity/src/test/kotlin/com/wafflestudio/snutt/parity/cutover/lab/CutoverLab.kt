@@ -1,0 +1,393 @@
+package com.wafflestudio.snutt.parity.cutover.lab
+
+import com.wafflestudio.snutt.core.common.client.LocalizedMessage
+import com.wafflestudio.snutt.core.common.push.Deeplink
+import com.wafflestudio.snutt.core.common.push.DeeplinkResolver
+import com.wafflestudio.snutt.core.common.push.LocalizedPushMessage
+import com.wafflestudio.snutt.core.domain.notification.model.NotificationType
+import com.wafflestudio.snutt.core.domain.notification.model.toNotification
+import com.wafflestudio.snutt.core.domain.notification.service.PushService
+import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
+import com.wafflestudio.snutt.core.test.IntegrationContainers
+import com.wafflestudio.snutt.parity.env.ParityContainers
+import com.wafflestudio.snutt.parity.env.ParityEnvironment
+import com.wafflestudio.snutt.parity.scenario.legacyApiKey
+import org.springframework.jdbc.core.JdbcTemplate
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+/** lab 설정. 시스템 프로퍼티 `cutover.*`로 바꾼다. */
+data class LabConfig(
+    val frontHost: String = System.getProperty("cutover.front-host", "0.0.0.0"),
+    val frontPort: Int = System.getProperty("cutover.front-port", "18080").toInt(),
+    val controlHost: String = System.getProperty("cutover.control-host", "127.0.0.1"),
+    val controlPort: Int = System.getProperty("cutover.control-port", "18081").toInt(),
+    val outDir: Path = Paths.get(System.getProperty("cutover.out", "cutover/out")).toAbsolutePath(),
+    val corsOrigins: List<String> =
+        System
+            .getProperty(
+                "cutover.cors-origins",
+                "http://localhost:*,http://127.0.0.1:*",
+            ).split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() },
+    val downMode: DownMode = DownMode.valueOf(System.getProperty("cutover.down-mode", "UNAVAILABLE_503")),
+    /** 앱이 이 lab에 붙을 때 쓰는 주소(안내용). Android 에뮬레이터는 호스트를 10.0.2.2로 본다. */
+    val publicBaseUrls: List<String> =
+        System
+            .getProperty("cutover.public-base-urls", "http://10.0.2.2:18080,http://localhost:18080")
+            .split(',')
+            .map { it.trim() },
+)
+
+/** 이관 한 번의 결과. */
+data class MigrationReport(
+    val startedAt: String,
+    val stopV1Ms: Long,
+    val migrationMs: Long,
+    val v2StartMs: Long,
+    val totalMs: Long,
+    val failure: String?,
+    val resolutions: Map<String, Any?>,
+)
+
+/**
+ * cutover lab. v1(snutt + snutt-ev 컨테이너) → down → v2(같은 JVM의 Spring 앱)를 고정 포트 하나 뒤에서 바꿔 끼운다.
+ * 실행: `./gradlew :parity:cutoverLab`. 같은 객체를 replay 테스트가 JVM 안에서 직접 쓴다. 문서: docs/cutover-e2e.md.
+ */
+class CutoverLab(
+    val config: LabConfig = LabConfig(),
+) {
+    val runId: String = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now(ZoneOffset.UTC))
+    val traffic = TrafficLog(config.outDir.resolve("traffic-$runId.jsonl"))
+    val proxy = FrontProxy(config.frontHost, config.frontPort, traffic, config.corsOrigins)
+    private val captureSink = CaptureSink()
+
+    @Volatile
+    var phase: String = "starting"
+        private set
+
+    @Volatile
+    var busy: String? = null
+        private set
+
+    lateinit var seed: LabSeed
+        private set
+
+    var migration: MigrationReport? = null
+        private set
+
+    val phaseLog = mutableListOf<Map<String, Any?>>()
+
+    val frontUrl: String get() = "http://127.0.0.1:${config.frontPort}"
+
+    /** 컨테이너를 띄우고 시드를 넣은 뒤 v1 단계로 연다. */
+    @Synchronized
+    fun start() {
+        captureSink.start()
+        ParityContainers.captureUrl = "http://host.docker.internal:${captureSink.port}/capture"
+        System.setProperty("parity.report-dir", config.outDir.resolve("logs").toString())
+        proxy.switch(Route.Down(config.downMode))
+        reset()
+    }
+
+    /** 처음 상태로: v2를 내리고 DB를 지운 뒤 v1을 새로 띄워 시드를 넣는다. */
+    @Synchronized
+    fun reset() {
+        busy = "reset"
+        try {
+            proxy.switch(Route.Down(config.downMode))
+            phase = "starting"
+            LabV2.stop()
+            ParityContainers.stopV1Servers()
+            ParityContainers.startStores()
+            LabV2.recreateDatabase()
+            Captures.clear()
+            SocialStubs.clear()
+            migration = null
+            ParityContainers.startV1Servers()
+            seed = LabSeed(LabSeed.v1Client(ParityContainers.v1SnuttUrl))
+            seed.seed()
+            proxy.switch(Route.Backend("v1", ParityContainers.v1SnuttUrl))
+            enter("v1")
+        } finally {
+            busy = null
+        }
+    }
+
+    @Synchronized
+    fun down(mode: DownMode = config.downMode) {
+        proxy.switch(Route.Down(mode))
+        enter("down", mode.name)
+    }
+
+    /** down에서 v1으로 돌아간다(v1이 아직 떠 있을 때만). */
+    @Synchronized
+    fun backToV1() {
+        check(ParityContainers.v1Running) { "v1이 이미 내려갔다(이관 후에는 /reset)" }
+        proxy.switch(Route.Backend("v1", ParityContainers.v1SnuttUrl))
+        enter("v1")
+    }
+
+    /**
+     * 운영 컷오버 순서: 앞단을 down으로 바꾸고(v1 정지), v1 컨테이너를 내린 뒤, 그 순간의 Mongo·EV 데이터를 실제 migration 단계로
+     * v2 DB에 옮기고, v2를 띄워 앞단을 v2로 바꾼다. 이관이 실패하면 down에 머문다.
+     */
+    @Synchronized
+    fun cutover(mode: DownMode = config.downMode): MigrationReport {
+        check(phase == "v1" || phase == "down") { "v1 또는 down 단계에서만 컷오버한다(지금 $phase)" }
+        busy = "cutover"
+        val started = System.nanoTime()
+        val startedAt = Instant.now().toString()
+        try {
+            proxy.switch(Route.Down(mode))
+            enter("down", "cutover:${mode.name}")
+            runCatching { seed.refreshNotificationDeeplinks() }
+            val stopStarted = System.nanoTime()
+            ParityContainers.stopV1Servers()
+            val stopMs = msSince(stopStarted)
+
+            val migrateStarted = System.nanoTime()
+            var failure: String? = null
+            var resolutions: Map<String, Any?> = emptyMap()
+            try {
+                val (jdbc, dataSource) = LabV2.migrationTarget()
+                dataSource.use {
+                    val context = ParityEnvironment.migrate(jdbc)
+                    resolutions =
+                        context.resolutions.toMap() + ("users" to context.userIds.size) + ("timetables" to context.timetableIds.size)
+                }
+            } catch (e: Throwable) {
+                failure = e.toString()
+            }
+            val migrateMs = msSince(migrateStarted)
+            if (failure != null) {
+                return MigrationReport(startedAt, stopMs, migrateMs, 0, msSince(started), failure, resolutions).also { migration = it }
+            }
+            val v2Started = System.nanoTime()
+            LabV2.start()
+            val v2Ms = msSince(v2Started)
+            proxy.switch(Route.Backend("v2", LabV2.url))
+            enter("v2")
+            return MigrationReport(startedAt, stopMs, migrateMs, v2Ms, msSince(started), null, resolutions).also { migration = it }
+        } finally {
+            busy = null
+        }
+    }
+
+    fun stop() {
+        proxy.close()
+        captureSink.stop()
+        LabV2.stop()
+        ParityContainers.stopV1Servers()
+    }
+
+    private fun enter(
+        next: String,
+        detail: String? = null,
+    ) {
+        phase = next
+        phaseLog += mapOf("at" to Instant.now().toString(), "phase" to next, "detail" to detail)
+        traffic.marker(next, "phase -> $next${detail?.let { " ($it)" } ?: ""}")
+    }
+
+    private fun msSince(nanos: Long) = Duration.ofNanos(System.nanoTime() - nanos).toMillis()
+
+    fun persona(name: String): Persona = seed.personas[name] ?: error("모르는 페르소나 $name")
+
+    /** 지금 단계의 백엔드에 직접 붙는 클라이언트(트리거용, 트래픽 기록에 남지 않는다). */
+    private fun backend(): LabHttp =
+        when (phase) {
+            "v1" -> LabSeed.v1Client(ParityContainers.v1SnuttUrl)
+            "v2" -> LabSeed.v1Client(LabV2.url)
+            else -> error("$phase 단계에서는 서버 이벤트를 만들 수 없다")
+        }
+
+    // ---- 트리거: UI 테스트가 만들 수 없는 서버 이벤트 ----
+
+    /**
+     * 알림(+푸시). v1: deeplink가 없으면 관리자 API `POST /v1/admin/insert_noti`(v1 코드가 알림과 푸시를 만든다), deeplink가 있으면
+     * 서버가 만든 것과 같은 모양의 알림 문서를 넣는다(v1 관리자 API는 deeplink를 받지 않고, 푸시는 나가지 않는다).
+     * v2: 관리자 API와 같은 `PushService.sendPushAndNotification`(push=false면 알림만).
+     */
+    fun triggerNotification(
+        personaName: String,
+        title: String,
+        message: String,
+        deeplink: String?,
+        push: Boolean,
+        type: Int,
+    ): Map<String, Any?> {
+        val persona = persona(personaName)
+        return when (phase) {
+            "v1" ->
+                if (deeplink != null) {
+                    mapOf("notificationId" to seed.insertNotification(persona.userId, title, message, type, deeplink), "push" to false)
+                } else {
+                    val response =
+                        backend()
+                            .post(
+                                "/v1/admin/insert_noti",
+                                mapOf("userId" to persona.userId, "title" to title, "body" to message, "insertFcm" to push, "type" to type),
+                                persona("admin").token,
+                            ).require2xx("insert_noti")
+                    mapOf("response" to response.json, "push" to push)
+                }
+            "v2" -> {
+                val userId = v2UserId(persona)
+                val localized =
+                    LocalizedPushMessage(
+                        title = LocalizedMessage.same(title),
+                        body = LocalizedMessage.same(message),
+                        urlScheme = deeplink,
+                    )
+                val notificationType = NotificationType.entries.first { it.value == type }
+                if (push) {
+                    LabV2
+                        .bean(
+                            PushService::class.java,
+                        ).sendPushAndNotification(listOf(userId), localized, notificationType, PushPreferenceType.NORMAL)
+                } else {
+                    LabV2
+                        .bean(com.wafflestudio.snutt.core.domain.notification.service.NotificationService::class.java)
+                        .sendNotification(localized.toNotification(userId, notificationType))
+                }
+                mapOf("userId" to userId, "push" to push)
+            }
+            else -> error("$phase 단계에서는 알림을 만들 수 없다")
+        }
+    }
+
+    /**
+     * 빈자리 알림. v1은 배치가 보내므로 lab에서는 서버가 남기는 알림 문서(type 4, `snutt://vacancy`)만 넣는다(푸시 없음).
+     * v2는 배치 `VacancyNotificationJob`과 같은 메시지 모양(url_scheme vacancy, 안드로이드 긴급)으로 `PushService`를 부른다.
+     */
+    fun triggerVacancy(personaName: String): Map<String, Any?> {
+        val persona = persona(personaName)
+        return when (phase) {
+            "v1" ->
+                mapOf(
+                    "notificationId" to
+                        seed.insertNotification(persona.userId, "빈자리 알림", "인공지능 개론(001) 강의에 빈자리가 생겼습니다.", 4, "snutt://vacancy"),
+                    "push" to false,
+                )
+            "v2" -> {
+                val resolver = LabV2.bean(DeeplinkResolver::class.java)
+                val message =
+                    LocalizedPushMessage(
+                        title = LocalizedMessage.same("빈자리 알림"),
+                        body = LocalizedMessage.same("인공지능 개론(001) 강의에 빈자리가 생겼습니다."),
+                        urlScheme = resolver.build(Deeplink.Vacancy),
+                        isUrgentOnAndroid = true,
+                    )
+                LabV2
+                    .bean(PushService::class.java)
+                    .sendPushAndNotification(
+                        listOf(v2UserId(persona)),
+                        message,
+                        NotificationType.LECTURE_VACANCY,
+                        PushPreferenceType.VACANCY_NOTIFICATION,
+                    )
+                mapOf("push" to true)
+            }
+            else -> error("$phase 단계에서는 알림을 만들 수 없다")
+        }
+    }
+
+    /** 친구 요청. 지금 단계의 서버 API(`POST /v1/friends`)로 보낸다. 받는 사람에게 푸시가 간다. */
+    fun triggerFriendRequest(
+        from: String,
+        to: String,
+    ): Map<String, Any?> {
+        val target = persona(to)
+        val response = backend().post("/v1/friends", mapOf("nickname" to target.nickname), persona(from).token)
+        return mapOf("status" to response.status, "body" to response.json)
+    }
+
+    /** 강의 일기장 알림 배치를 지금 돌린다(v1 관리자 API, v2 `DiaryScheduler`). */
+    fun triggerDiary(): Map<String, Any?> =
+        when (phase) {
+            "v1" -> {
+                val response = backend().post("/v1/admin/diary/notifier/trigger", null, persona("admin").token)
+                mapOf("status" to response.status)
+            }
+            "v2" -> {
+                LabV2.bean(com.wafflestudio.snutt.api.scheduler.DiaryScheduler::class.java).sendDiaryNotificationsNow()
+                mapOf("status" to 200)
+            }
+            else -> error("$phase 단계에서는 만들 수 없다")
+        }
+
+    fun v2UserId(persona: Persona): Long =
+        JdbcTemplate(
+            com.zaxxer.hikari.HikariDataSource().apply {
+                jdbcUrl = IntegrationContainers.mysql.jdbcUrl
+                username = IntegrationContainers.mysql.username
+                password = IntegrationContainers.mysql.password
+                maximumPoolSize = 1
+            },
+        ).let { jdbc ->
+            try {
+                jdbc.queryForObject("SELECT id FROM `user` WHERE idv1 = ?", Long::class.java, persona.userId)!!
+            } finally {
+                (jdbc.dataSource as com.zaxxer.hikari.HikariDataSource).close()
+            }
+        }
+
+    fun status(): Map<String, Any?> =
+        linkedMapOf(
+            "phase" to phase,
+            "busy" to busy,
+            "runId" to runId,
+            "frontPort" to config.frontPort,
+            "baseUrls" to config.publicBaseUrls,
+            "downMode" to config.downMode.name,
+            "corsOrigins" to config.corsOrigins,
+            "apiKeys" to apiKeys(),
+            "headers" to
+                mapOf(
+                    "apiKey" to "x-access-apikey",
+                    "token" to "x-access-token",
+                    "clientLabelOverride" to "x-cutover-client",
+                ),
+            "backends" to
+                mapOf(
+                    "v1" to if (ParityContainers.v1Running) ParityContainers.v1SnuttUrl else null,
+                    "v2" to if (LabV2.running) LabV2.url else null,
+                ),
+            "personas" to if (this::seed.isInitialized) seed.personas.values.map { it.toStatus() } else emptyList<Any>(),
+            "links" to
+                if (this::seed.isInitialized) {
+                    mapOf(
+                        "friendLinkTokens" to seed.links.friendLinkTokens,
+                        "notificationDeeplinks" to seed.links.notificationDeeplinks,
+                        "pushUrlSchemes" to
+                            Captures.pushes.mapNotNull { push ->
+                                push.urlScheme?.let {
+                                    mapOf(
+                                        "server" to push.server,
+                                        "seq" to push.seq,
+                                        "urlScheme" to it,
+                                    )
+                                }
+                            },
+                    )
+                } else {
+                    emptyMap()
+                },
+            "seedWarnings" to if (this::seed.isInitialized) seed.warnings else emptyList<String>(),
+            "migration" to migration,
+            "phaseLog" to phaseLog,
+            "trafficLog" to traffic.file.toString(),
+        )
+
+    companion object {
+        /** 앱 플랫폼별 레거시 apikey. lab의 v1·v2가 같은 테스트 비밀키로 검증한다(운영 apikey는 통하지 않는다). */
+        fun apiKeys(): Map<String, String> = listOf("ios", "android", "web").associateWith { legacyApiKey(it) }
+    }
+}

@@ -26,6 +26,7 @@ import org.springframework.util.ClassUtils;
  * 계정을 파싱한다. v2 테스트가 PushClient·MailClient·UploadUriIssuer를 빈 mock으로 바꾸는 것과 같은 SDK 경계를 v1에서도
  * 끊는다. {@code parity.stub-bean-classes}에 적힌 클래스의 빈은 생성자를 거치지 않은 무동작 객체로 바뀌고,
  * {@code parity.lazy-bean-names}에 적힌 빈은 쓰는 곳이 없으면 만들어지지 않게 lazy로 바뀐다.
+ * {@code parity.capture-url}이 있으면 stub이 받은 호출(메일·푸시)을 그 주소로 보낸다({@link StubCapture}, cutover lab용).
  */
 public class V1ShimInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
     static final String STUB_STRING = "https://parity.invalid/v1-stub";
@@ -34,6 +35,8 @@ public class V1ShimInitializer implements ApplicationContextInitializer<Configur
     public void initialize(ConfigurableApplicationContext context) {
         Set<String> stubClasses = split(context.getEnvironment().getProperty("parity.stub-bean-classes", ""));
         Set<String> lazyBeans = split(context.getEnvironment().getProperty("parity.lazy-bean-names", ""));
+        String captureUrl = context.getEnvironment().getProperty("parity.capture-url", "");
+        StubCapture.configure(captureUrl.isEmpty() ? null : captureUrl);
         context.addBeanFactoryPostProcessor(new StubPostProcessor(stubClasses, lazyBeans));
     }
 
@@ -101,6 +104,7 @@ public class V1ShimInitializer implements ApplicationContextInitializer<Configur
             default:
                 break;
         }
+        StubCapture.record(method, args);
         Class<?> returnType = method.getReturnType();
         if (returnType == String.class) {
             return STUB_STRING;

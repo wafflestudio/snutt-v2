@@ -64,6 +64,8 @@ subprojects {
     // rehearsal은 마이그레이션 리허설 도구를 합성 덤프로 끝까지 돌린다(컨테이너 여러 번 복원, 수십 초). docs/migration-rehearsal.md.
     // live는 실제 외부 사이트(sugang.snu.ac.kr)를 호출하므로 사람이 직접 `./gradlew liveTest`로만 돌린다.
     // stress-known-failure는 stress가 재현한 버그를 고정한 테스트다. 고칠 때까지 test와 stressTest에서 빠진다.
+    // cutover는 v1 → down → v2 컷오버를 구 클라이언트 요청으로 재현하는 replay 스위트다(docs/cutover-e2e.md). v1 컨테이너가 필요하다.
+    // cutover-known-failure는 cutover가 찾은 v2 결함 재현이다. 고칠 때까지 cutoverTest에서 빠진다.
     val separatedTags =
         mapOf(
             "parity" to "parityTest",
@@ -74,9 +76,11 @@ subprojects {
             "parity-snapshot" to "paritySnapshotTest",
             "stress-known-failure" to "stressKnownFailureTest",
             "rehearsal" to "rehearsalTest",
+            "cutover" to "cutoverTest",
+            "cutover-known-failure" to "cutoverKnownFailureTest",
         )
     // 다른 태그와 함께 붙을 수 있는 보조 태그. 자기 전용 태스크가 아니면 항상 뺀다.
-    val auxiliaryTags = setOf("parity-known-failure", "parity-snapshot", "stress-known-failure")
+    val auxiliaryTags = setOf("parity-known-failure", "parity-snapshot", "stress-known-failure", "cutover-known-failure")
 
     tasks.named<Test>("test") {
         useJUnitPlatform { excludeTags(*separatedTags.keys.toTypedArray()) }

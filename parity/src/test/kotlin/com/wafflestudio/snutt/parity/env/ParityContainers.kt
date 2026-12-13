@@ -55,17 +55,41 @@ object ParityContainers {
     val v1SnuttUrl get() = "http://${snutt.host}:${snutt.getMappedPort(8080)}"
 
     private var started = false
+    private var storesStarted = false
+
+    /**
+     * v1 서버가 보내는 메일·푸시를 받을 주소(cutover lab). 값이 있으면 shim이 stub 호출을 이 주소로 POST하고,
+     * 컨테이너가 호스트에 닿도록 `host.docker.internal`을 붙인다. parity는 쓰지 않는다.
+     */
+    var captureUrl: String? = null
 
     @Synchronized
     fun start() {
         if (started) return
-        val snuttJar = requiredFile("parity.v1.snutt-jar")
-        val evJar = requiredFile("parity.v1.ev-jar")
-        val shimJar = requiredFile("parity.v1.shim-jar")
+        startStores()
+        startV1Servers()
+        started = true
+    }
+
+    /** v1 저장소(Mongo, v1 Valkey, EV DB)만 띄운다. v2 MySQL은 [IntegrationContainers]가 띄운다. */
+    @Synchronized
+    fun startStores() {
+        if (storesStarted) return
         mysql.isRunning
         listOf(mongo, v1Redis).parallelStream().forEach { it.start() }
         createEvDatabase()
+        storesStarted = true
+    }
 
+    val v1Running: Boolean get() = this::snutt.isInitialized && snutt.isRunning
+
+    /** v1 snutt·snutt-ev 컨테이너를 띄운다. 저장소는 [startStores]로 먼저 떠 있어야 한다. */
+    @Synchronized
+    fun startV1Servers() {
+        val snuttJar = requiredFile("parity.v1.snutt-jar")
+        val evJar = requiredFile("parity.v1.ev-jar")
+        val shimJar = requiredFile("parity.v1.shim-jar")
+        val capture = captureUrl
         ev =
             v1Container("v1-ev", evJar)
                 .withCopyFileToContainer(MountableFile.forClasspathResource("parity/v1/ev-application.yml"), "/app/parity.yml")
@@ -107,9 +131,17 @@ object ParityContainers {
                     "--spring.data.redis.database=0",
                     "--snutt.secret-key=$LEGACY_SECRET_KEY",
                     "--api.server.snuttev.base-url=http://${bridgeIp(ev)}:8080",
+                    *listOfNotNull(capture?.let { "--parity.capture-url=$it" }).toTypedArray(),
                 ).waitingFor(Wait.forLogMessage(".*Started SnuttApplicationKt.*\\n", 1).withStartupTimeout(startupTimeout))
         snutt.start()
-        started = true
+    }
+
+    /** v1 snutt·snutt-ev 컨테이너를 내린다. 저장소는 남는다. */
+    @Synchronized
+    fun stopV1Servers() {
+        if (this::snutt.isInitialized) snutt.stop()
+        if (this::ev.isInitialized) ev.stop()
+        started = false
     }
 
     /** 외부 Mongo 덤프를 넣는다. `--drop`이라 덤프의 컬렉션·인덱스(운영 유일 제약 포함)로 바뀐다. */
@@ -163,6 +195,7 @@ object ParityContainers {
         Files.deleteIfExists(log)
         return GenericContainer(v1JavaImage)
             .withExposedPorts(8080)
+            .apply { if (captureUrl != null) withExtraHost("host.docker.internal", "host-gateway") }
             .withCopyFileToContainer(MountableFile.forHostPath(jar.toPath()), "/app/app.jar")
             .withLogConsumer { frame: OutputFrame -> appendLog(log, frame) }
     }

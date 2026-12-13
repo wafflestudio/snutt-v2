@@ -24,6 +24,8 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-crypto")
     testImplementation("org.testcontainers:testcontainers-mysql")
     testImplementation("com.mysql:mysql-connector-j")
+    // cutover lab은 v2를 띄우기 전에 이관 대상 스키마를 v2와 같은 Flyway 스크립트로 만든다.
+    testImplementation("org.flywaydb:flyway-core")
     testImplementation("tools.jackson.dataformat:jackson-dataformat-yaml")
     testImplementation("io.jsonwebtoken:jjwt-api:0.13.0")
     testRuntimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
@@ -104,7 +106,32 @@ val checkV1Jars =
         }
     }
 
-listOf("parityTest", "parityKnownFailureTest", "paritySnapshotTest").forEach { name ->
+val v1JarProperties =
+    mapOf(
+        "parity.v1.snutt-jar" to snuttJar.absolutePath,
+        "parity.v1.ev-jar" to evJar.absolutePath,
+        "parity.v1.shim-jar" to
+            v1ShimJar
+                .get()
+                .archiveFile
+                .get()
+                .asFile.absolutePath,
+    )
+
+// cutover lab과 replay 스위트가 넘겨받는 설정(docs/cutover-e2e.md).
+val cutoverPropertyKeys =
+    listOf(
+        "cutover.front-host",
+        "cutover.front-port",
+        "cutover.control-host",
+        "cutover.control-port",
+        "cutover.cors-origins",
+        "cutover.down-mode",
+        "cutover.public-base-urls",
+        "cutover.out",
+    )
+
+listOf("parityTest", "parityKnownFailureTest", "paritySnapshotTest", "cutoverTest", "cutoverKnownFailureTest").forEach { name ->
     tasks.named<Test>(name) {
         dependsOn(buildSnuttJar, buildEvJar, checkV1Jars, v1ShimJar)
         systemProperty("parity.v1.snutt-jar", snuttJar.absolutePath)
@@ -138,4 +165,33 @@ listOf("parityTest", "parityKnownFailureTest", "paritySnapshotTest").forEach { n
         }
         maxHeapSize = providers.systemProperty("parity.heap").orElse("1g").get()
     }
+}
+
+listOf("cutoverTest", "cutoverKnownFailureTest").forEach { name ->
+    tasks.named<Test>(name) {
+        systemProperty("cutover.out", rootProject.file("cutover/out").absolutePath)
+        // replay 스위트는 lab을 JVM 안에서 띄운다. 따로 띄운 lab과 포트가 겹치지 않게 기본 포트를 바꾼다.
+        systemProperty("cutover.front-port", "18180")
+        systemProperty("cutover.control-port", "18181")
+        cutoverPropertyKeys.forEach { key -> providers.systemProperty(key).orNull?.let { systemProperty(key, it) } }
+        outputs.upToDateWhen { false }
+        maxHeapSize = providers.systemProperty("cutover.heap").orElse("1536m").get()
+    }
+}
+
+// 오래 떠 있는 cutover lab. 앱(에뮬레이터, 브라우저)이 고정 포트 하나로 붙고, 제어 API로 v1 → down → v2를 바꾼다. docs/cutover-e2e.md.
+tasks.register<JavaExec>("cutoverLab") {
+    description = "cutover lab을 띄운다(앞단 :18080, 제어 API 127.0.0.1:18081). Ctrl+C로 끈다."
+    group = "application"
+    dependsOn(buildSnuttJar, buildEvJar, checkV1Jars, v1ShimJar, tasks.named("testClasses"))
+    val testSourceSet = sourceSets["test"]
+    classpath = testSourceSet.runtimeClasspath
+    mainClass.set("com.wafflestudio.snutt.parity.cutover.lab.CutoverLabMain")
+    workingDir = rootProject.projectDir
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+    v1JarProperties.forEach { (key, value) -> systemProperty(key, value) }
+    systemProperty("user.timezone", "UTC")
+    systemProperty("cutover.out", rootProject.file("cutover/out").absolutePath)
+    cutoverPropertyKeys.forEach { key -> providers.systemProperty(key).orNull?.let { systemProperty(key, it) } }
+    maxHeapSize = providers.systemProperty("cutover.heap").orElse("1536m").get()
 }

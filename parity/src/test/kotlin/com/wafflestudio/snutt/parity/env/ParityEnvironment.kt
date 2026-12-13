@@ -73,7 +73,7 @@ object ParityEnvironment {
 
     val mongoClient: MongoClient by lazy { MongoClients.create(ParityContainers.mongoUri) }
 
-    private val evSource: EvSource by lazy {
+    val evSource: EvSource by lazy {
         EvSource(ParityContainers.evJdbcUrl, ParityContainers.MYSQL_ROOT_USER, ParityContainers.mysqlRootPassword)
     }
 
@@ -170,7 +170,8 @@ object ParityEnvironment {
         return out
     }
 
-    private fun resetV1() {
+    /** v1 저장소(Mongo 문서, EV 표, v1 Redis)를 비운다. cutover lab도 처음 시드를 넣기 전에 부른다. */
+    fun resetV1() {
         val db = mongoClient.getDatabase(ParityContainers.MONGO_DATABASE)
         // drop하면 v1이 기동할 때 만든 인덱스(유일 제약 포함)가 사라진다. 문서만 지운다.
         db.listCollectionNames().forEach { db.getCollection(it).deleteMany(Document()) }
@@ -192,8 +193,11 @@ object ParityEnvironment {
         v1Redis.connection.use { it.serverCommands().flushAll() }
     }
 
-    /** migration 모듈의 MigrationRunner와 같은 순서로 같은 단계를 돈다(Spring 없이 직접 조립). */
-    private fun migrate(target: JdbcTemplate): MigrationContext {
+    /** 지금 v1 저장소. 데이터 소스가 데이터를 넣을 때 쓴다. */
+    fun legacyStores(): LegacyStores = LegacyStores(mongoClient.getDatabase(ParityContainers.MONGO_DATABASE), evSource.jdbc)
+
+    /** migration 모듈의 MigrationRunner와 같은 순서로 같은 단계를 돈다(Spring 없이 직접 조립). cutover lab도 이 함수로 이관한다. */
+    fun migrate(target: JdbcTemplate): MigrationContext {
         val context = MigrationContext()
         val mongo = MongoSource(mongoClient, ParityContainers.MONGO_DATABASE)
         val ev = evSource
