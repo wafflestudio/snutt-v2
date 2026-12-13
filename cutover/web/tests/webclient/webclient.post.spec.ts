@@ -125,9 +125,9 @@ test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관�
   await wc.openLecture(custom);
   await wc.deleteOpenLecture();
 
+  const already = await wc.bookmarkedTitles();
   await wc.search('');
-  const target = wc.listItems.filter({ hasNot: page.getByText(added, { exact: true }) }).first();
-  const bookmarked = (await target.getByTestId('main-lecture-listitem-title').innerText()).trim();
+  const { item: target, title: bookmarked } = await wc.firstResultExcept([added, ...already]);
   await wc.addBookmark(target);
   await expect(wc.listItem(bookmarked)).toHaveCount(1);
   await wc.removeBookmark(wc.listItem(bookmarked));
@@ -183,7 +183,7 @@ test('로그인 유지 없이 열어 둔 탭(sessionStorage)도 그대로 로그
   await expect(wc.landing).toBeVisible();
 });
 
-test('소셜 전용 계정: 연동 표시가 컷오버 전과 같고, 아이디/비밀번호를 추가해 그것으로 로그인할 수 있다', async ({ newContext }) => {
+test('소셜 전용 계정: 연동 표시가 컷오버 전과 같고, 아이디/비밀번호를 추가해 그것으로 로그인할 수 있다', async ({ newContext, diag }) => {
   const created = loadJson<WebCreated>('webclient/created.json');
   const page = await (await newContext({ storageState: requireStorage('webclient-social') })).newPage();
   const wc = new WebClient(page);
@@ -191,15 +191,25 @@ test('소셜 전용 계정: 연동 표시가 컷오버 전과 같고, 아이디/
   await wc.expectMainReady();
   await captureMyPageReference(wc, 'web-social');
 
+  // 아이디/비밀번호를 붙이면 서버가 토큰을 새로 준다(POST /v1/user/password 응답의 token). 배포된 PC 웹은 그 토큰을 버리고
+  // 옛 토큰을 계속 써서 곧바로 8194 → "인증정보가 올바르지 않아요" 가 뜬다. v1 도 똑같다(랩 v1 에서 google 페르소나로
+  // 같은 호출을 해 옛 토큰이 8194 가 되는 것을 확인했다). 컷오버와 무관한 기존 동작이라 v1 과 같은지만 본다.
+  diag.expectFailure('GET', /^\/v1\//, [403], { errcode: 8194, after: Date.now() });
   const newId = `cut${created.run}`.slice(0, 20);
   const res = await wc.addIdPassword(newId, NEW_PASSWORD);
   expect(res.ok(), `아이디 추가 응답 ${res.status()}`).toBe(true);
-  await expect(page.getByTestId('mypage-change-password-old'), '로컬 아이디가 생기면 비밀번호 관리 행으로 바뀐다').toBeVisible();
-  await expect(wc.myInfo).toHaveText(`${newId}님`);
+  expect(((await res.json()) as { token?: string }).token, '응답에 새 토큰').toBeTruthy();
+  await expect(wc.wrongTokenDialog, 'v1 과 같은 기존 동작: 옛 토큰이 무효가 되어 대화상자가 뜬다').toBeVisible();
+  await wc.wrongTokenDialog.click();
+  await expect(wc.landing).toBeVisible();
 
-  await wc.logout();
   await wc.login(newId, NEW_PASSWORD, { keep: false });
+  // 로그인은 되지만(아래 /v1/user/info 200) 앞서 뜬 대화상자 상태가 앱에 남아 다시 보일 수 있다(v1 과 같은 클라이언트 동작).
+  // 사용자가 새로 고친 것처럼 첫 화면을 다시 연다.
+  await wc.goto('/');
   await wc.expectMainReady(newId);
+  await wc.gotoMyPage();
+  await expect(page.getByTestId('mypage-change-password-old'), '로컬 아이디가 생겼으니 비밀번호 관리 행').toBeVisible();
 });
 
 test('새 흐름: 로그아웃 → 다시 로그인(로그인 유지)', async ({ newContext }) => {

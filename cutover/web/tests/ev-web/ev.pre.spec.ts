@@ -13,6 +13,7 @@ import {
   evState,
   lecturesUsedByOthers,
   openWebView,
+  reviewTextsOfOthers,
   type EvCreated,
 } from './shared';
 
@@ -31,21 +32,30 @@ test('인증된 사용자: 강의평 작성·좋아요 후 기준 화면을 남�
     await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => mailCode(await waitForMail(p.email!, { afterSeq, withCode: true })));
   }
   await ev.gotoMain();
-  const lectureId = await ev.pickLectureFromFeed(lecturesUsedByOthers(native));
+  // 남의 강의평(다른 네이티브 페르소나의 글 제외)이 있고, 아직 안 쓴 강의를 고른다
+  const avoid = reviewTextsOfOthers(native);
+  const exclude = lecturesUsedByOthers(native);
+  let lectureId = 0;
+  let likedText = '';
+  for (let tries = 0; tries < 10 && !likedText; tries++) {
+    lectureId = await ev.pickLectureFromFeed(exclude);
+    const texts = await ev.cards.locator('[data-testid=collapsable-text-content]').allInnerTexts();
+    likedText = texts.map((t) => t.trim().slice(0, 20)).find((t) => t && !avoid.some((a) => a.startsWith(t) || t.startsWith(a))) ?? '';
+    exclude.push(lectureId);
+  }
+  expect(likedText, '좋아요를 누를 남의 강의평이 있는 강의가 피드에 있어야 한다(랩 시드)').toBeTruthy();
 
   const run = Date.now().toString(36);
   const marker = `[컷오버 ${native} ${run}]`;
   await ev.writeEvaluation(lectureId, evContent(marker));
   await expect(ev.card(marker)).toHaveCount(1);
 
-  // 남의 강의평 하나에 좋아요가 눌린 상태로 만든다
-  const other = ev.cards.filter({ hasNotText: marker }).first();
-  await expect(other, '이 강의에 남의 강의평이 있어야 한다(랩 시드)').toBeVisible();
-  const likedText = (await other.getByTestId('collapsable-text-content').innerText()).trim().slice(0, 20);
+  // 그 강의평에 좋아요가 눌린 상태로 만든다
+  const other = ev.cards.filter({ hasText: likedText }).first();
   if ((await other.getByTestId('like-button').getAttribute('aria-checked')) !== 'true') await ev.toggleLike(other);
   await expect(other.getByTestId('like-button')).toHaveAttribute('aria-checked', 'true');
 
-  const created: EvCreated = { native, run, token, unverifiedToken: '', lectureId, marker, likedText };
+  const created: EvCreated = { native, run, token, unverifiedToken: '', lectureId, marker, likedText, myReviewTexts: [] };
   saveJson(evState(native), created);
 
   // 기준 화면: 네이티브가 여는 딥링크 그대로
@@ -55,6 +65,8 @@ test('인증된 사용자: 강의평 작성·좋아요 후 기준 화면을 남�
   await expect.poll(() => messages, '닫기 버튼은 네이티브에 close 를 보낸다').toContainEqual(JSON.stringify({ name: 'close' }));
 
   await captureMyEvaluationsReference(ev);
+  const mine = await ev.id('my-evaluations-evaluation-card').locator('[data-testid=collapsable-text-content]').allInnerTexts();
+  saveJson(evState(native), { ...created, myReviewTexts: mine.map((t) => t.trim().slice(0, 20)) });
   await captureMainReference(ev);
   await saveStorage(context, `ev-${native}`);
 });

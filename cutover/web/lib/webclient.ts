@@ -199,6 +199,22 @@ export class WebClient {
     expect((await res).ok(), '강의 삭제 응답').toBe(true);
   }
 
+  /** 관심강좌 탭의 강의 제목들 */
+  async bookmarkedTitles(): Promise<string[]> {
+    await this.openTab('bookmark');
+    await expect(this.listItems.first().or(this.page.getByText('관심 강좌가 없습니다.')).first()).toBeVisible();
+    return (await this.listItems.getByTestId('main-lecture-listitem-title').allInnerTexts()).map((t) => t.trim());
+  }
+
+  /** 지금 검색 결과에서 제목이 skip 에 없는 첫 강의 */
+  async firstResultExcept(skip: string[]): Promise<{ item: Locator; title: string }> {
+    await expect(this.listItems.first()).toBeVisible();
+    const titles = (await this.listItems.getByTestId('main-lecture-listitem-title').allInnerTexts()).map((t) => t.trim());
+    const index = titles.findIndex((t) => !skip.includes(t));
+    if (index < 0) throw new Error(`검색 결과에 ${skip.join(', ')} 말고 다른 강의가 없다`);
+    return { item: this.listItems.nth(index), title: titles[index] };
+  }
+
   /** 관심강좌 추가 → "관심강좌 탭으로 이동" 확인까지. 끝나면 관심강좌 탭이 열려 있다. */
   async addBookmark(item: Locator) {
     const res = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/v1/bookmarks/lecture'));

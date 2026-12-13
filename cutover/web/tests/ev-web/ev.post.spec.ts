@@ -55,8 +55,8 @@ test('좋아요 취소·다시 좋아요, 신고', async ({ newContext, native }
 
   const res = await ev.report(liked(), `컷오버 E2E 신고 ${created.run}`);
   expect(res.ok(), `신고 응답 ${res.status()}`).toBe(true);
-  // 대화상자는 닫혀도 DOM 에 남는다(숨김)
-  await expect(ev.id('detail-evaluation-report-reason')).toBeHidden();
+  // 대화상자는 닫혀도 DOM 에 남고(투명) 성공하면 입력이 비워진다
+  await expect(ev.id('detail-evaluation-report-reason')).toHaveValue('');
 });
 
 test('pre 에 쓴 강의평을 고치고 지우고, 새로 쓴다', async ({ newContext, native }) => {

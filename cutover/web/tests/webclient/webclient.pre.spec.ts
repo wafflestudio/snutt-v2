@@ -60,9 +60,10 @@ test('web-main: 로그인 유지로 로그인하고 시간표·강의·관심강
   await wc.color(5).click();
   await wc.submitLectureEdit();
 
+  const already = await wc.bookmarkedTitles();
   await wc.search('');
-  const candidate = wc.listItems.filter({ hasNot: page.getByText(created.lecture, { exact: true }) }).first();
-  created.bookmark = (await candidate.getByTestId('main-lecture-listitem-title').innerText()).trim();
+  const { item: candidate, title } = await wc.firstResultExcept([created.lecture, ...already]);
+  created.bookmark = title;
   await wc.addBookmark(candidate);
   await expect(wc.listItem(created.bookmark)).toHaveCount(1);
 

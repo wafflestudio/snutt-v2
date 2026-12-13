@@ -17,6 +17,8 @@ export type EvCreated = {
   marker: string;
   /** 좋아요를 눌러 둔 남의 강의평 내용 앞부분 */
   likedText: string;
+  /** 이 페르소나가 쓴 강의평 내용 앞부분들(다른 네이티브 프로젝트가 좋아요 대상에서 뺀다) */
+  myReviewTexts: string[];
 };
 
 export const evState = (native: Native) => `ev/${native}.json`;
@@ -26,6 +28,13 @@ export function lecturesUsedByOthers(native: Native): number[] {
   return (['android', 'ios'] as const)
     .filter((n) => n !== native && hasState(evState(n)))
     .map((n) => loadJson<EvCreated>(evState(n)).lectureId);
+}
+
+/** 다른 네이티브 프로젝트의 페르소나가 쓴 강의평. 그 글에 좋아요를 누르면 그쪽 기준 화면(좋아요 수)이 바뀐다. */
+export function reviewTextsOfOthers(native: Native): string[] {
+  return (['android', 'ios'] as const)
+    .filter((n) => n !== native && hasState(evState(n)))
+    .flatMap((n) => loadJson<EvCreated>(evState(n)).myReviewTexts ?? []);
 }
 
 export const evContent = (marker: string, suffix = '') =>
