@@ -53,6 +53,8 @@ subprojects {
 
     tasks.withType<Test> {
         systemProperty("spring.profiles.active", "test")
+        // 운영 main()이 TimeZone.setDefault(UTC)를 하므로 테스트 JVM도 로컬 타임존과 무관하게 UTC로 맞춘다.
+        systemProperty("user.timezone", "UTC")
         useJUnitPlatform()
     }
 }
