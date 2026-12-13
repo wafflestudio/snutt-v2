@@ -92,6 +92,7 @@ class LabSeed(
         diaryDefinitions()
         admin()
         rich()
+        rich("webrich", "labwebrich")
         friend()
         newbie()
         unverified()
@@ -452,20 +453,27 @@ class LabSeed(
         return persona
     }
 
-    private fun rich() {
+    /**
+     * 데이터가 많은 로컬 사용자. `rich`는 Android·iOS·replay가, 같은 내용의 `webrich`는 웹 E2E가 쓴다(한 lab에서 클라이언트들이
+     * 같은 사용자의 데이터를 서로 바꾸지 않게). 친구 관계와 친구 초대 링크는 `rich`에만 만든다.
+     */
+    private fun rich(
+        name: String = "rich",
+        localId: String = "labrich",
+    ) {
         val p =
             localPersona(
-                "rich",
+                name,
                 "데이터가 많은 로컬 사용자(이메일 인증, 여러 학기 시간표, 직접 만든 강의, 북마크, 테마, 빈자리 알림, 일기장, 리마인더, 딥링크 알림, 강의평)",
-                "labrich",
+                localId,
                 "labpass12",
-                "labrich@snu.ac.kr",
-                "fcm-lab-rich",
+                "$localId@snu.ac.kr",
+                "fcm-lab-$name",
             )
-        step("rich: 이메일 인증") { verifyEmail(p) }
+        step("$name: 이메일 인증") { verifyEmail(p) }
         var main: String? = null
         var planB: String? = null
-        step("rich: 시간표") {
+        step("$name: 시간표") {
             main = createTimetable(p, 2026, 3, "가을 메인")
             planB = createTimetable(p, 2026, 3, "가을 플랜B")
             val spring = createTimetable(p, 2026, 1, "봄 학기")
@@ -480,12 +488,12 @@ class LabSeed(
             addCustomLecture(p, lastYear, "스터디", 5, 600, 720)
             v1.post("/v1/tables/$main/primary", null, p.token).require2xx("대표 시간표")
         }
-        step("rich: 북마크") {
+        step("$name: 북마크") {
             listOf("writing", "online").forEach {
                 v1.post("/v1/bookmarks/lecture", mapOf("lecture_id" to lecture(it)), p.token).require2xx("북마크 $it")
             }
         }
-        step("rich: 테마") {
+        step("$name: 테마") {
             val created =
                 v1
                     .post(
@@ -509,11 +517,11 @@ class LabSeed(
                     ).require2xx("테마 받기")
             p.ids["downloadedThemeId"] = downloaded.text("id")
         }
-        step("rich: 빈자리 알림") {
+        step("$name: 빈자리 알림") {
             v1.post("/v1/vacancy-notifications/lectures/${lecture("online")}", null, p.token).require2xx("빈자리 알림")
             p.ids["vacancyLectureId"] = lecture("online")
         }
-        step("rich: 강의 일기장") {
+        step("$name: 강의 일기장") {
             val question =
                 mongo
                     .getCollection("diaryQuestion")
@@ -534,7 +542,7 @@ class LabSeed(
                 ).require2xx("일기 쓰기")
         }
         refreshTimetables(p)
-        step("rich: 리마인더") {
+        step("$name: 리마인더") {
             val os =
                 p.timetables
                     .first { it["id"] == main }
@@ -548,7 +556,7 @@ class LabSeed(
                     p.token,
                 ).require2xx("리마인더")
         }
-        step("rich: 딥링크 알림") {
+        step("$name: 딥링크 알림") {
             val os =
                 p.timetables
                     .first { it["id"] == main }
@@ -573,7 +581,7 @@ class LabSeed(
             insertNotification(p.userId, "강의 일기장", "오늘 수업은 어땠나요?", 7, "snutt://diary?lectureId=${lecture("os")}&courseTitle=운영체제")
             insertNotification(p.userId, "공지", "딥링크 없는 알림", 0, null)
         }
-        step("rich: 강의평") {
+        step("$name: 강의평") {
             val semesterLectures =
                 ParityEnvironment.evSource.jdbc.queryForList(
                     "SELECT sl.id FROM semester_lecture sl JOIN lecture l ON l.id = sl.lecture_id " +
@@ -597,8 +605,10 @@ class LabSeed(
             }
             p.ids["evaluatedSemesterLectureIds"] = semesterLectures
         }
-        step("rich: 친구 초대 링크") {
-            links.friendLinkTokens["rich"] = v1.get("/v1/friends/generate-link", p.token).require2xx("초대 링크").text("requestToken")
+        if (name == "rich") {
+            step("$name: 친구 초대 링크") {
+                links.friendLinkTokens["rich"] = v1.get("/v1/friends/generate-link", p.token).require2xx("초대 링크").text("requestToken")
+            }
         }
     }
 

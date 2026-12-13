@@ -1,0 +1,23 @@
+# 시간표 강의 상세 → 강의평(lecture_detail_review_button) → 강의평 시트(웹뷰, <review_base_url>/detail?id=…&on_back=close).
+# 시트 안 웹이 그 강의의 강의평 요약과 이 랩 사용자의 강의평을 그린다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- tapOn:
+    point: "93%,6%"
+- tapOn: "현재 시간표 목록"
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "강의 상세 보기"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "강의평"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "강의평"
+- extendedWaitUntil:
+    visible: "[0-9]+개의 강의평"
+    timeout: 20000
+- assertVisible: "랩 사용자가 쓴 강의평입니다.*"
+- takeScreenshot: review_detail
+- tapOn: "시트 닫기"

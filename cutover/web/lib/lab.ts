@@ -62,7 +62,12 @@ export type TrafficReport = {
 const PATHS = {
   status: '/status',
   mail: (to: string) => `/mail?to=${encodeURIComponent(to)}`,
-  traffic: (client: string, phase: Phase) => `/traffic/summary?phase=${phase}&client=${encodeURIComponent(client)}`,
+  // 같은 랩을 여러 단계·클라이언트가 함께 쓰므로 이 단계 시작 표시(scripts/stage.mjs) 뒤의 요청만 본다(랩 since=).
+  traffic: (client: string, phase: Phase) =>
+    `/traffic/summary?phase=${phase}&client=${encodeURIComponent(client)}` +
+    (process.env.STAGE && process.env.STAGE_STARTED_AT
+      ? `&since=${encodeURIComponent(`web-e2e ${process.env.STAGE} start ${process.env.STAGE_STARTED_AT}`)}`
+      : ''),
   mark: (label: string) => `/traffic/mark?label=${encodeURIComponent(label)}`,
 };
 
@@ -105,20 +110,20 @@ export async function labStatus({ fresh = false } = {}): Promise<LabStatus> {
 }
 
 /**
- * 역할 → 랩 페르소나 기본 연결 (랩 커밋 990eee22 의 시드 기준).
+ * 역할 → 랩 페르소나 기본 연결. rich 와 같은 데이터를 가진 webrich 를 쓴다(같은 랩에서 Android·iOS 가 rich 를 바꾸므로).
  * 랩에 이메일 인증된 로컬 계정이 rich 하나뿐이라 ev-ios 는 friend 를 pre(v1)에서 UI 로 인증해 쓴다.
  * 커스텀 테마도 rich 에만 있어서(이미 게시됨) 테마 마켓 pre 는 네이티브처럼 API 로 커스텀 테마를 만든다.
  */
 const DEFAULT_PERSONAS: Record<Role, string> = {
-  'web-main': 'rich',
+  'web-main': 'webrich',
   'web-delete': 'newbie',
   'web-social': 'kakao',
   'web-password': 'multi',
-  'ev-android': 'rich',
+  'ev-android': 'webrich',
   'ev-ios': 'friend',
   'ev-unverified-android': 'unverified',
   'ev-unverified-ios': 'admin',
-  'tm-android': 'rich',
+  'tm-android': 'webrich',
   'tm-ios': 'friend',
 };
 const personaMap: Record<Role, string> = { ...DEFAULT_PERSONAS, ...JSON.parse(process.env.LAB_PERSONAS ?? '{}') };

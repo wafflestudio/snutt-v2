@@ -107,6 +107,10 @@ settings() {
   # 남는 음성 입력 IME(com.google.android.tts)는 둔다. IME 가 하나도 없으면 Maestro 가 한글 입력용 자체 IME 를 켜지 못한다
   # ("Maestro IME is not active").
   adbs shell pm disable-user --user 0 com.google.android.inputmethod.latin >/dev/null 2>&1 || true
+  # 웹뷰(강의평 15174, 테마 마켓 15175)와 그 빌드가 구운 API 주소(localhost:18080)를 에뮬레이터의 localhost 에서 호스트로 잇는다.
+  # 앱이 시작할 때 강의평 탭 웹뷰를 미리 불러오므로 앱 실행 전에 둔다.
+  local port
+  for port in 15174 15175 "${WEB_BAKED_API_PORT:-18080}"; do adbs reverse "tcp:$port" "tcp:$port" >/dev/null; done
   demo
 }
 

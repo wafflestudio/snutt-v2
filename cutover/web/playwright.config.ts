@@ -15,7 +15,8 @@ const server = (app: string, port: number) => ({
   command: `node build/serve.mjs ${app} ${variant}`,
   url: `http://localhost:${port}/${app === 'webclient' ? '' : 'api/health-check'}`,
   // 남아 있던 옛 서버(다른 빌드·API 주소)를 모르고 쓰지 않도록 재사용하지 않는다. 포트가 차 있으면 실패한다.
-  reuseExistingServer: false,
+  // 예외: cutover/run-all.sh 는 Android 앱 웹뷰도 같은 서버를 쓰도록 강의평·테마 마켓을 먼저 띄우고 REUSE_SERVERS=1 을 준다.
+  reuseExistingServer: process.env.REUSE_SERVERS === '1',
   timeout: 60_000,
   stdout: 'pipe' as const,
 });

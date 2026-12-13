@@ -1,6 +1,7 @@
 package com.wafflestudio.snutt.parity.cutover.lab
 
 import com.wafflestudio.snutt.core.common.client.LocalizedMessage
+import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.push.Deeplink
 import com.wafflestudio.snutt.core.common.push.DeeplinkResolver
 import com.wafflestudio.snutt.core.common.push.LocalizedPushMessage
@@ -344,6 +345,95 @@ class CutoverLab(
             }
             else -> error("$phase 단계에서는 만들 수 없다")
         }
+
+    /**
+     * v2가 실제로 만드는 모양의 딥링크로 알림+푸시를 보낸다(v2 단계만). 딥링크는 v2 빈 `DeeplinkResolver`로 만들고 id는 v2 DB의 숫자 PK다.
+     * - `timetable-lecture`: 수강편람 동기화(batch SugangSnuSyncService)의 강의 변경 알림과 같은 `Deeplink.TimetableLecture(시간표, 강의)`.
+     *   그 페르소나의 가장 최근 학기 대표 시간표(없으면 가장 최근 시간표)에서 수강편람 강의 하나.
+     * - `bookmarks`: 같은 동기화의 관심강좌 알림 `Deeplink.Bookmarks(year, semester, lecture)`. 그 페르소나의 첫 관심강좌.
+     * - `diary`: 일기장 배치(DiaryScheduler)와 같은 `Deeplink.Diary(lecture, courseTitle)`. 위 시간표의 강의.
+     * batch 모듈은 lab의 v2에 없으므로 메시지 모양(딥링크)만 같게 만들고 `PushService`로 보낸다.
+     * `/trigger/diary`가 특정 사용자에게 푸시를 보내지 않는 이유: 배치는 오늘 요일에 수업이 있는 대표 시간표만 고르고
+     * 그중 `snutt.diary.push-sample-rate` 비율만 표본으로 뽑는다(DiaryScheduler.diaryPushes). rich의 대표 시간표는 월~목 수업뿐이다.
+     */
+    fun triggerV2Deeplink(
+        personaName: String,
+        kind: String,
+        push: Boolean,
+    ): Map<String, Any?> {
+        check(phase == "v2") { "v2 단계에서만 만든다(지금 $phase)" }
+        val persona = persona(personaName)
+        val userId = v2UserId(persona)
+        val jdbc = v2Jdbc()
+        try {
+            val timetableLecture =
+                jdbc
+                    .queryForList(
+                        "SELECT t.id AS timetable_id, l.id AS lecture_id, l.course_title FROM timetable t " +
+                            "JOIN timetable_lecture tl ON tl.timetable_id = t.id JOIN lecture l ON l.id = tl.lecture_id " +
+                            "WHERE t.user_id = ? ORDER BY t.year DESC, t.semester DESC, t.is_primary DESC, t.id, tl.id LIMIT 1",
+                        userId,
+                    ).firstOrNull()
+            val deeplink =
+                when (kind) {
+                    "timetable-lecture" -> {
+                        val row = timetableLecture ?: error("${persona.name}의 시간표에 수강편람 강의가 없다")
+                        Deeplink.TimetableLecture((row["timetable_id"] as Number).toLong(), (row["lecture_id"] as Number).toLong())
+                    }
+                    "bookmarks" -> {
+                        val row =
+                            jdbc
+                                .queryForList(
+                                    "SELECT l.id, l.year, l.semester FROM bookmark_lecture b JOIN lecture l ON l.id = b.lecture_id " +
+                                        "WHERE b.user_id = ? ORDER BY b.id LIMIT 1",
+                                    userId,
+                                ).firstOrNull() ?: error("${persona.name}에게 관심강좌가 없다")
+                        Deeplink.Bookmarks(
+                            (row["year"] as Number).toInt(),
+                            Semester.entries.first { it.value == (row["semester"] as Number).toInt() },
+                            (row["id"] as Number).toLong(),
+                        )
+                    }
+                    "diary" -> {
+                        val row = timetableLecture ?: error("${persona.name}의 시간표에 수강편람 강의가 없다")
+                        Deeplink.Diary((row["lecture_id"] as Number).toLong(), row["course_title"] as String)
+                    }
+                    else -> throw IllegalArgumentException("kind는 timetable-lecture | bookmarks | diary")
+                }
+            val urlScheme = LabV2.bean(DeeplinkResolver::class.java).build(deeplink)
+            val (type, preference) =
+                when (kind) {
+                    "diary" -> NotificationType.DIARY to PushPreferenceType.DIARY
+                    else -> NotificationType.LECTURE_UPDATE to PushPreferenceType.LECTURE_UPDATE
+                }
+            val message =
+                LocalizedPushMessage(
+                    title = LocalizedMessage.same("lab $kind"),
+                    body = LocalizedMessage.same("v2가 만든 $kind 딥링크"),
+                    urlScheme = urlScheme,
+                )
+            if (push) {
+                LabV2.bean(PushService::class.java).sendPushAndNotification(listOf(userId), message, type, preference)
+            } else {
+                LabV2
+                    .bean(com.wafflestudio.snutt.core.domain.notification.service.NotificationService::class.java)
+                    .sendNotification(message.toNotification(userId, type))
+            }
+            return mapOf("userId" to userId, "urlScheme" to urlScheme, "push" to push)
+        } finally {
+            (jdbc.dataSource as com.zaxxer.hikari.HikariDataSource).close()
+        }
+    }
+
+    private fun v2Jdbc(): JdbcTemplate =
+        JdbcTemplate(
+            com.zaxxer.hikari.HikariDataSource().apply {
+                jdbcUrl = IntegrationContainers.mysql.jdbcUrl
+                username = IntegrationContainers.mysql.username
+                password = IntegrationContainers.mysql.password
+                maximumPoolSize = 1
+            },
+        )
 
     fun v2UserId(persona: Persona): Long =
         JdbcTemplate(

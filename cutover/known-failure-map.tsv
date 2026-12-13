@@ -1,0 +1,9 @@
+# run-all 요약이 실패 줄을 known-failures.yml(parity/src/test/resources/cutover)의 id 로 잇는 표. 탭 구분: 클라이언트	정규식	id
+# 클라이언트: web | android | android-traffic(Android 트래픽 판정의 이상 응답 줄) | *
+# id 가 app: 로 시작하면 서버와 무관한 앱 동작(v1 에서도 같음)이다. 새 줄은 근거(리포트 경로)를 확인한 뒤에만 더한다.
+android-traffic	GET /v1/tables/\{n\} -> 404 errcode=40400	notification-deeplink-v2-ids
+android-traffic	POST /v1/friends/accept-link/\S+ -> 404 errcode=40409	v1-friend-link
+android	notif-timetable-lecture$	notification-deeplink-v2-ids
+android	notif-bookmarks$	notification-deeplink-v2-ids
+android	/newbie/friends_view$|/kakao/friends_view$	v1-friend-link
+android	reset-mail-unverified-email	unverified-email-reset-silent

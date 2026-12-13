@@ -166,18 +166,29 @@ class TrafficLog(
 
         private val OBJECT_ID = Regex("^[0-9a-fA-F]{24}$")
         private val NUMBER = Regex("^-?[0-9]+$")
-        private val OPAQUE = Regex("^[A-Za-z0-9_\\-.=%]{20,}$")
+        private val OPAQUE = Regex("^[A-Za-z0-9_\\-.=%:]{20,}$")
 
-        /** 경로 템플릿: ObjectId → `{oid}`, 숫자 → `{n}`, 긴 불투명 값(토큰, JWT) → `{token}`. */
-        fun template(path: String): String =
-            path.split('/').joinToString("/") { segment ->
-                when {
-                    OBJECT_ID.matches(segment) -> "{oid}"
-                    NUMBER.matches(segment) -> "{n}"
-                    OPAQUE.matches(segment) -> "{token}"
-                    else -> segment
-                }
-            }
+        /** 바로 뒤 세그먼트가 길이와 상관없이 비밀값인 경로: FCM 등록 토큰(`/user/device/{id}`), v1 친구 초대 토큰(11자). */
+        private val SECRET_AFTER = setOf("device", "accept-link")
+
+        /**
+         * 경로 템플릿: ObjectId → `{oid}`, 숫자 → `{n}`, 긴 불투명 값(토큰, JWT, FCM 등록 토큰) → `{token}`,
+         * [SECRET_AFTER] 다음 세그먼트 → `{token}`. 요약·리포트에는 템플릿만 쓰므로 원래 토큰이 남지 않는다.
+         */
+        fun template(path: String): String {
+            val segments = path.split('/')
+            return segments
+                .mapIndexed { index, segment ->
+                    when {
+                        segment.isEmpty() -> segment
+                        index > 0 && segments[index - 1] in SECRET_AFTER -> "{token}"
+                        OBJECT_ID.matches(segment) -> "{oid}"
+                        NUMBER.matches(segment) -> "{n}"
+                        OPAQUE.matches(segment) -> "{token}"
+                        else -> segment
+                    }
+                }.joinToString("/")
+        }
 
         /**
          * 요청을 보낸 클라이언트 이름. `x-cutover-client` 헤더가 있으면 그 값, 없으면 `x-os-type`/`x-app-version`,

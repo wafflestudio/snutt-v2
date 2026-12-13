@@ -112,6 +112,12 @@ class ControlApi(
                         "POST /trigger/vacancy" -> lab.triggerVacancy(param("persona") ?: "rich")
                         "POST /trigger/friend-request" -> lab.triggerFriendRequest(param("from") ?: "newbie", param("to") ?: "rich")
                         "POST /trigger/diary" -> lab.triggerDiary()
+                        "POST /trigger/deeplink" ->
+                            lab.triggerV2Deeplink(
+                                personaName = param("persona") ?: "rich",
+                                kind = param("kind") ?: throw IllegalArgumentException("kind가 필요하다"),
+                                push = param("push")?.toBoolean() ?: true,
+                            )
                         "POST /traffic/mark" -> {
                             lab.traffic.marker(lab.phase, param("label") ?: "mark")
                             mapOf(

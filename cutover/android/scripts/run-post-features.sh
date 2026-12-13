@@ -21,7 +21,7 @@ tt_delete()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timeta
 stage_post_features() {
   ensure_env
   [[ "$("$LAB" phase)" == v2 ]] || die "post 기능 워크는 랩이 v2 일 때"
-  "$LAB" mark "android post features $RUN_TAG"
+  "$LAB" mark "android post features $RUN_TAG" >/dev/null
   logcat_mark
   local SOFT=1 tag="$RUN_TAG"
 
@@ -88,7 +88,7 @@ stage_post_features() {
   run "$FEATURE_OUT" rich features/account_nickname.yaml -e "NEW_NICK=E2E$tag"
   # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동(NotificationsViewModel → DeeplinkParser)
   notif_taps "$FEATURE_OUT"
-  web_views "$FEATURE_OUT"
+  web_views "$FEATURE_OUT" download
   "$APPST" save post-rich-walk
   logcat_save "$FEATURE_OUT"
   "$S/check-traffic.sh" v2 post-features || FAILURES+=("traffic/post-features")
@@ -117,34 +117,40 @@ notif_taps() {  # notif_taps <stage> [baseline|check]
   # timetable-lecture → DeeplinkTimetableLectureDetail: "해당 시간표로 이동" 버튼. 실패 문구가 없어야 한다.
   notif_tap "$stage" "$mode" timetable-lecture "운영체제 강의실이 바뀌었습니다" "해당 시간표로 이동" "시간표에서 삭제된 강좌입니다"
   # bookmarks → DeeplinkBookmarkLectureDetail: 강의명. "관심강좌 목록에서 삭제된 강좌입니다" 가 아니어야 한다.
-  notif_tap "$stage" "$mode" bookmarks "관심 강좌가 바뀌었습니다" "대학 글쓰기 1" "관심강좌 목록에서 삭제된 강좌입니다"
+  notif_tap "$stage" "$mode" bookmarks "관심 강좌가 바뀌었습니다" "인공지능 개론" "관심강좌 목록에서 삭제된 강좌입니다"
   # friends → 홈의 친구 탭
   notif_tap "$stage" "$mode" friends "친구 요청이 왔습니다" "친구 시간표" "__none__"
 }
 
-# 강의평 탭·테마 마켓 웹뷰. cutover/web 의 로컬 빌드(강의평 15174, 테마 마켓 15175)가 떠 있고 그 빌드가 구운 API 포트
-# (WEB_BAKED_API_PORT)를 알 때만 돈다. 에뮬레이터의 localhost:<포트> 를 호스트로 돌린다(adb reverse): 웹 서버 두 개와,
-# 웹 빌드의 API 포트 → 이 랩 앞단. Next SSR 요청은 호스트에서 구운 포트로 바로 가므로 그 포트의 랩이 이 랩이 아니면 어긋난다.
+# 강의평 탭·테마 마켓 웹뷰(앱이 심은 쿠키로 웹이 인증된 화면을 그리는지). cutover/web 의 강의평(15174)·테마 마켓(15175) 서버가
+# 떠 있을 때만 돈다(cutover/run-all.sh 가 띄운다). 에뮬레이터의 localhost:15174/15175/18080 은 emu.sh 가 adb reverse 로 호스트에 잇는다.
+# 웹 빌드는 브라우저 쪽 API 주소(LAB_API_URL, http://localhost:18080)를 굽고 Next SSR 은 호스트에서 같은 주소를 부르므로
+# 데스크톱 Playwright 와 에뮬레이터가 같은 빌드를 쓴다.
+# mode: view(pre: 강의평 탭·내 강의평, 강의 상세의 강의평 시트, 테마 마켓) | download(post: + 웹에서 테마 담기 → 네이티브 목록)
 web_views() {
-  local stage="$1" SOFT=1 ok=1 port
-  for port in 15174 15175; do curl -fsS -o /dev/null -m 3 "http://127.0.0.1:$port/" || ok=0; done
-  if [[ -z "${WEB_BAKED_API_PORT:-}" || "$ok" == 0 ]]; then
-    log "웹 서버(15174/15175) 또는 WEB_BAKED_API_PORT 가 없어 강의평 탭·테마 마켓 웹뷰 플로를 건너뛴다"
-    echo "web_views skipped: servers up=$ok WEB_BAKED_API_PORT=${WEB_BAKED_API_PORT:-}" >> "$REPORTS_DIR/skipped.txt"
+  local stage="$1" mode="${2:-view}" SOFT=1 ok=1 port
+  for port in 15174 15175; do curl -fsS -o /dev/null -m 3 "http://127.0.0.1:$port/api/health-check" || ok=0; done
+  if [[ "$ok" == 0 ]]; then
+    log "웹뷰 서버(15174/15175)가 없어 강의평 탭·테마 마켓 웹뷰 플로를 건너뛴다(cutover/run-all.sh 또는 node cutover/web/build/serve.mjs)"
+    echo "web_views $stage skipped: web servers not up" >> "$REPORTS_DIR/skipped.txt"
     return 0
   fi
-  adbs reverse tcp:15174 tcp:15174 >/dev/null; adbs reverse tcp:15175 tcp:15175 >/dev/null
-  adbs reverse "tcp:$WEB_BAKED_API_PORT" "tcp:$LAB_FRONT_PORT" >/dev/null
   run "$stage" rich features/reviews_web.yaml
-  run "$stage" rich features/theme_market.yaml
-  adbs reverse --remove-all >/dev/null 2>&1 || true
+  run "$stage" rich features/review_from_lecture.yaml -e "LECTURE_RE=운영체제"
+  if [[ "$mode" == download ]]; then
+    # 웹 E2E 의 webrich 가 v1 에서 올린 "랩 공개 테마"(rich 는 아직 담지 않았다)
+    run "$stage" rich features/theme_market_download.yaml -e "PUBLISHER_RE=$(re_escape "$(p webrich nickname | sed 's/#.*//')")" -e "THEME_NAME=랩 공개 테마"
+  else
+    run "$stage" rich features/theme_market.yaml
+  fi
 }
 
 stage_post_links() {
   ensure_env
   [[ "$("$LAB" phase)" == v2 ]] || die "post 링크는 랩이 v2 일 때"
   has rich || return 0
-  "$LAB" mark "android post links $RUN_TAG"
+  "$LAB" mark "android post links $RUN_TAG" >/dev/null
+  mkdir -p "$REPORTS_DIR/post/links"
   logcat_mark
   local SOFT=1 L="$S/links.sh" i=0 link host expect reject
   "$APPST" restore post-rich-walk 2>/dev/null || "$APPST" restore post-rich
@@ -157,7 +163,7 @@ stage_post_links() {
     case "$host" in
       notifications) expect="운영체제 강의실이 바뀌었습니다" ;;
       vacancy) expect="수강신청 사이트" ;;
-      bookmarks) expect="대학 글쓰기 1" ;;
+      bookmarks) expect="인공지능 개론" ;;
       diary) expect="오늘 수강한 '운영체제' 에 대한 의견을 남겨보세요\\." ;;
       # 앱의 푸시 경로는 TimetableLecture(tableId) 라 timetableId 쿼리를 쓰지 않고 홈으로 간다(앱 동작, 서버 무관).
       timetable-lecture) expect="서랍 메뉴" ;;
@@ -173,6 +179,12 @@ stage_post_links() {
   local before; before="$("$LAB" pushes rich v2 | wc -l)"
   "$LAB" trigger vacancy "persona=rich" >/dev/null || FAILURES+=("post/links/trigger-vacancy")
   "$LAB" trigger diary >/dev/null || FAILURES+=("post/links/trigger-diary")
+  # v2 가 만드는 딥링크 모양(수강편람 동기화의 강의 변경·관심강좌 알림, 일기장 배치). 일기장 배치는 오늘 수업이 있는 대표 시간표만
+  # 표본으로 고르므로 rich 에게 오지 않을 수 있어 랩 /trigger/deeplink 로 같은 딥링크를 rich 에게 보낸다.
+  local kind
+  for kind in timetable-lecture bookmarks diary; do
+    "$LAB" trigger deeplink "persona=rich" "kind=$kind" > "$REPORTS_DIR/post/links/trigger-$kind.json" || FAILURES+=("post/links/trigger-deeplink-$kind")
+  done
   sleep 3
   local j=0
   while IFS= read -r push; do
@@ -183,6 +195,8 @@ stage_post_links() {
     case "$host" in
       vacancy) expect="수강신청 사이트" ;;
       diary) expect="오늘 수강한 .* 에 대한 의견을 남겨보세요\\." ;;
+      bookmarks) expect="관심강좌" ;;
+      # 푸시 경로는 TimetableLecture(tableId) 라 timetableId 를 쓰지 않고 홈으로 간다(앱 동작)
       *) expect="서랍 메뉴" ;;
     esac
     printf '%s\n' "$push" > "$REPORTS_DIR/post/links/push-v2-$j.json"
@@ -196,41 +210,36 @@ stage_post_links() {
 stage_post_fresh() {
   ensure_env
   [[ "$("$LAB" phase)" == v2 ]] || die "post 새 흐름은 랩이 v2 일 때"
-  "$LAB" mark "android post fresh $RUN_TAG"
+  "$LAB" mark "android post fresh $RUN_TAG" >/dev/null
   logcat_mark
   local SOFT=1 tag="$RUN_TAG" st=post/fresh
-  # newbie: rich 가 v1 에서 발급한 카카오 초대 링크 → 친구가 된다 → 비밀번호 변경 → 콜드 스타트 유지 → 로그아웃 → 새 비밀번호 로그인 → 탈퇴
-  if has newbie; then
-    local pw1 pw2 token
-    pw1="$(p newbie password)"; pw2="E2e${tag}pw2"
-    "$APPST" restore post-newbie
-    run "$st" newbie common/launch.yaml
+  # kakao(소셜 전용): rich 가 v1 에서 발급한 카카오 초대 링크를 연다 → rich 와 친구가 된다.
+  # (newbie 는 같은 랩의 웹 E2E 가 post 에서 탈퇴시키므로 건드리지 않는다.)
+  if has rich && [[ " ${SOCIAL[*]} " == *" kakao "* ]]; then
+    local token
+    "$APPST" restore post-kakao
+    run "$st" kakao common/launch.yaml
     token="$("$LAB" friend-token rich || true)"
-    if [[ -n "$token" ]] && has rich; then
+    if [[ -n "$token" ]]; then
       LINKS_STAGE=post/fresh "$S/links.sh" kakao "kakao-v1-token" "$token" "친구 시간표|.*친구가 되었습니다.*" || FAILURES+=("$st/kakao-link")
       # rich 는 기능 워크 끝에서 닉네임을 E2E<tag> 로 바꿨다(account_nickname). 랩 /status 는 v1 시절 닉네임이다.
-      run "$st" newbie features/friends_view.yaml -e "FRIEND_NICK_RE=E2E$tag#[0-9]+"
+      run "$st" kakao features/friends_view.yaml -e "FRIEND_NICK_RE=E2E$tag#[0-9]+"
     else
       FAILURES+=("$st/kakao-link(no v1 token)")
     fi
-    run "$st" newbie features/change_password.yaml -e "USER_PW=$pw1" -e "NEW_PW=$pw2"
-    run "$st" newbie common/launch.yaml
-    run "$st" newbie common/assert_home.yaml
-    run "$st" newbie common/logout.yaml
-    run "$st" newbie common/login_local.yaml -e "USER_PW=$pw2"
-    run "$st" newbie features/delete_account.yaml
-    run "$st" newbie common/login_local_expect_fail.yaml -e "USER_PW=$pw2"
   fi
   # 미인증 이메일로 비밀번호 재설정 메일: v1 기준선(pre)과 같아야 한다
-  if has friend; then
-    "$APPST" restore post-friend
+  if has unverified; then
+    "$APPST" restore post-unverified
     reset_mail_probe "$st"
-    local pre_got post_got
-    pre_got="$(awk -F'\t' '$1=="pre"{print $2}' "$REPORTS_DIR/reset-unverified-email.tsv" 2>/dev/null | tail -1)"
-    post_got="$(awk -F'\t' -v s="$st" '$1==s{print $2}' "$REPORTS_DIR/reset-unverified-email.tsv" | tail -1)"
-    [[ -z "$pre_got" || "$pre_got" == "$post_got" ]] || FAILURES+=("$st/friend/reset-mail-unverified-email(v1=$pre_got v2=$post_got)")
+    # 메일이 왔는지와 앱이 코드 입력 화면으로 넘어갔는지를 v1 기준선과 비교한다(v1: 404 16388 로 막아 오류, 메일 없음).
+    local pre_line post_line
+    pre_line="$(awk -F'\t' '$1=="pre"{print $2"/"$3}' "$REPORTS_DIR/reset-unverified-email.tsv" 2>/dev/null | tail -1)"
+    post_line="$(awk -F'\t' -v s="$st" '$1==s{print $2"/"$3}' "$REPORTS_DIR/reset-unverified-email.tsv" | tail -1)"
+    [[ -z "$pre_line" || "$pre_line" == "$post_line" ]] || FAILURES+=("$st/unverified/reset-mail-unverified-email(v1 mail/app=$pre_line v2=$post_line)")
   fi
   # 새 가입 → 이메일 인증(랩 메일 코드) → 홈. 새 사용자의 새 휴대폰이라 앱 데이터를 지우고 시작한다.
+  # (결과 디렉터리 이름은 newbie 지만 새로 만든 계정이다.)
   local nid="e2e${tag}new" npw="E2e${tag}pw4"
   adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale
   run "$st" newbie common/launch.yaml
@@ -240,6 +249,15 @@ stage_post_fresh() {
   local code; code="$("$LAB" mail-code "$nid@snu.ac.kr" 8 || true)"; [[ -n "$code" ]] || code="$("$LAB" mail-code "$nid@snu.ac.kr" || true)"
   if [[ -n "$code" ]]; then run "$st" newbie features/signup_verify_code.yaml -e "CODE=$code"
   else FAILURES+=("$st/signup-mail-code-missing"); fi
+  # 새 사용자: 비밀번호 변경 → 콜드 스타트 유지 → 로그아웃 → 새 비밀번호 로그인 → 탈퇴 → 탈퇴 계정 로그인 거부
+  local npw2="E2e${tag}pw5" U=(-e "USER_ID=$nid")
+  run "$st" newbie features/change_password.yaml "${U[@]}" -e "USER_PW=$npw" -e "NEW_PW=$npw2"
+  run "$st" newbie common/launch.yaml
+  run "$st" newbie common/assert_home.yaml
+  run "$st" newbie common/logout.yaml
+  run "$st" newbie common/login_local.yaml "${U[@]}" -e "USER_PW=$npw2"
+  run "$st" newbie features/delete_account.yaml
+  run "$st" newbie common/login_local_expect_fail.yaml "${U[@]}" -e "USER_PW=$npw2"
   # rich: 로그아웃 → 아이디 찾기(메일에 아이디) → 비밀번호 재설정(메일 코드) → 새 비밀번호로 로그인
   if has rich; then
     local email id pw3

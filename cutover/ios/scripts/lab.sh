@@ -96,7 +96,9 @@ case "$cmd" in
         + (.data // {}) + (if .urlScheme then { url_scheme: .urlScheme } else {} end)' ;;
   mark) post "/traffic/mark?label=$(urlenc "${1:?label}")" >/dev/null ;;
   findings)
-    get "/traffic/summary?phase=$(urlenc "${1:?phase}")&client=$(urlenc "$LAB_CLIENT")" \
+    # 이 실행의 pre 시작 표시(state RUN_START_MARK) 뒤 요청만(랩 since=). 같은 랩에서 앞 실행의 요청이 섞이지 않게.
+    since="$(state_get RUN_START_MARK)"
+    get "/traffic/summary?phase=$(urlenc "${1:?phase}")&client=$(urlenc "$LAB_CLIENT")${since:+&since=$(urlenc "$since")}" \
       | jq -r '.groups[]? | (
           (.serverErrors[]? | ["5xx", .what, (.count|tostring)]),
           (.notServed[]?    | ["404/405", .what, (.count|tostring)]),

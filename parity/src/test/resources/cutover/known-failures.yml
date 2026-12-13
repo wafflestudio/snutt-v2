@@ -78,6 +78,14 @@
     이유를 보여 줬다. v2는 그 이메일의 계정이 없다고 보고 200을 주고 메일을 보내지 않는다(V1CompatAuthController.kt:128-134 →
     PasswordResetService.requestReset). 재설정이 안 되는 것은 같지만 v2에서는 오지 않는 메일을 기다리게 된다.
 
+- id: unverified-email-reset-silent
+  check: reset-unverified
+  reason: >-
+    Android·iOS 비밀번호 재설정은 아이디로 찾은 이메일 전체를 사용자가 다시 입력해 /email/send에 보낸다. 그 이메일이 인증되지 않았으면
+    v1은 404 errcode 16388(해당 정보로 가입된 사용자가 없습니다)로 막아 앱이 오류를 보여 줬다. v2는 인증된 이메일만 찾고
+    (PasswordResetService.requestReset → findByEmailAndIsEmailVerifiedTrueAndActiveTrue) 200을 준 뒤 메일을 보내지 않는다.
+    앱은 코드 입력 화면으로 넘어가 오지 않는 코드를 기다린다(Android E2E cutover/android reset-unverified-email.tsv).
+
 # ---------------------------------------------------------------------------
 # 의도한 차이(parity allowed-diffs.yml과 같은 근거)
 # ---------------------------------------------------------------------------

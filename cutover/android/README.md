@@ -78,8 +78,7 @@ rich 가 v1 에서 발급한 카카오 초대 토큰을 newbie 가 연다(그 �
 판정은 결정적인 것만: Maestro 단언, 스크린샷 픽셀 비교, 저장된 토큰 해시(`appstate.sh assert-token`), 랩 트래픽 요약.
 알림함 탭은 pre(v1)에서 같은 확인을 돌려 기준선(`notif-taps.tsv`)을 남긴다. post 에서 실패했는데 v1 에서도 실패했으면 컷오버와
 무관한 앱 동작으로 `app-findings.txt` 에, v1 에서 되던 것이 실패하면 `failures.txt` 에 남긴다.
-트래픽 판정은 랩 요약 API 대신 트래픽 로그 원본에서 같은 분류를 직접 계산하고, 이 실행의 pre 시작(`RUN_START_TS`) 뒤 요청만 센다.
-랩 요약은 `/reset` 뒤에도 같은 로그를 이어 써서 앞 실행의 요청이 섞이기 때문이다.
+트래픽 판정은 랩 `GET /traffic/summary?since=<pre 시작 표시>` 로 이 실행의 요청만 센다.
 
 ## 빌드가 출시본과 다른 점
 

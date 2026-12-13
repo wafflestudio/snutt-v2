@@ -1,5 +1,5 @@
-# 더보기 → 테마 마켓(웹뷰, theme_market_base_url). theme_market_webview_error "네트워크 연결을 확인해주세요" 가 아니어야 한다.
-# 웹 서버(cutover/web)가 있을 때만 돈다.
+# 더보기 → 테마 마켓(웹뷰, theme_market_base_url = cutover/web 의 테마 마켓 빌드 /download). 앱이 심은 쿠키로 인증된 웹이
+# 공개 테마 목록을 그린다. 오류 화면(theme_market_webview_error, "다시 불러오기")이 아니어야 한다.
 appId: ${APP_ID}
 ---
 - runFlow: ../common/home.yaml
@@ -8,11 +8,8 @@ appId: ${APP_ID}
     env:
       ROW: "테마 마켓"
 - extendedWaitUntil:
-    visible: "테마 마켓"
-    timeout: 10000
-- waitForAnimationToEnd:
-    timeout: 8000
-- assertNotVisible: "네트워크 연결을 확인해주세요"
+    visible: "SNUTT 테마 마켓"
+    timeout: 20000
 - assertNotVisible: "다시 불러오기"
 - takeScreenshot: theme_market
 - back

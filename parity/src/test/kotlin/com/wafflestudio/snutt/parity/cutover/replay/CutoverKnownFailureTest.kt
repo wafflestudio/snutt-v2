@@ -32,6 +32,9 @@ class CutoverKnownFailureTest {
         v1Deeplinks =
             lab.seed.links.notificationDeeplinks
                 .getValue("rich")
+        // 브라우저 E2E 가 찾은 차이(BrowserCases)는 v1 단계에서 데이터와 기준 응답을 먼저 남겨야 v2 와 비교할 수 있다.
+        browser = BrowserCases(lab)
+        browser.prepareOnV1()
         assertNull(lab.cutover().failure)
     }
 
@@ -111,5 +114,10 @@ class CutoverKnownFailureTest {
     @Test
     fun `masked-email-reset-silent - 마스킹된 이메일로 재설정 메일을 요청하면 v1처럼 40021로 막는다`() {
         assertEquals(emptyList<String>(), browser("reset-masked"))
+    }
+
+    @Test
+    fun `unverified-email-reset-silent - 인증하지 않은 이메일로 재설정 메일을 요청하면 v1처럼 404 16388로 막는다`() {
+        assertEquals(emptyList<String>(), browser("reset-unverified"))
     }
 }

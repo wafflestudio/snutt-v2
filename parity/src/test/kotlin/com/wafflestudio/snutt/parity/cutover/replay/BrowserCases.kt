@@ -31,6 +31,7 @@ class BrowserCases(
     var v1PutOverPalette: Int = 0
     lateinit var v1MaskedSend: LabResponse
     lateinit var maskedEmail: String
+    lateinit var v1UnverifiedSend: LabResponse
 
     /**
      * v1 단계. rich의 새 시간표(2026-2학기 "색 실험")에 받은 테마(밥의 공개 테마, 색 2개)를 지정하고 강의 둘을 넣어 팔레트 번호 5와 3을 준다.
@@ -66,6 +67,9 @@ class BrowserCases(
         maskedEmail =
             call("POST", "/v1/auth/password/reset/email/check", mapOf("user_id" to "labfriend"), null).require2xx("마스킹 이메일").text("email")
         v1MaskedSend = call("POST", "/v1/auth/password/reset/email/send", mapOf("user_email" to maskedEmail), null)
+        // 인증하지 않은 이메일(unverified). Android E2E 가 찾은 차이: 앱은 v1 의 404 를 보고 오류를 띄운다.
+        v1UnverifiedSend =
+            call("POST", "/v1/auth/password/reset/email/send", mapOf("user_email" to lab.persona("unverified").email), null)
     }
 
     private fun search(title: String): JsonNode =
@@ -149,6 +153,23 @@ class BrowserCases(
                     "friend",
                     "POST /v1/auth/password/reset/email/send {user_email: $maskedEmail}",
                     "v1 ${v1MaskedSend.status} ${v1MaskedSend.body.take(100)} → v2 ${send.status} ${send.body.take(60)}, 보낸 메일 ${sent}통",
+                )
+        }
+        // g. 인증하지 않은 이메일로 재설정 메일 요청(Android·iOS 의 비밀번호 재설정은 아이디로 찾은 이메일 전체를 보낸다)
+        val unverifiedEmail = lab.persona("unverified").email!!
+        val beforeUnverified = com.wafflestudio.snutt.parity.cutover.lab.Captures.mails.size
+        val unverifiedSend = call("POST", "/v1/auth/password/reset/email/send", mapOf("user_email" to unverifiedEmail), null)
+        Thread.sleep(300)
+        val unverifiedSent = com.wafflestudio.snutt.parity.cutover.lab.Captures.mails.size - beforeUnverified
+        if (unverifiedSend.status != v1UnverifiedSend.status) {
+            out +=
+                Finding(
+                    "reset-unverified",
+                    "android-3.13.2",
+                    "unverified",
+                    "POST /v1/auth/password/reset/email/send {user_email: <unverified>}",
+                    "v1 ${v1UnverifiedSend.status} ${v1UnverifiedSend.body.take(100)} → v2 ${unverifiedSend.status} " +
+                        "${unverifiedSend.body.take(60)}, 보낸 메일 ${unverifiedSent}통",
                 )
         }
         return out

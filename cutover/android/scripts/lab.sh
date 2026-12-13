@@ -27,7 +27,7 @@ load_config
 require curl jq
 
 LAB_CLIENT="${LAB_CLIENT:-android/$(state_get APP_VERSION)}"
-export LAB_SINCE="${LAB_SINCE:-$(state_get RUN_START_TS)}"
+LAB_SINCE_MARK="${LAB_SINCE_MARK:-$(state_get RUN_START_MARK)}"
 PIDFILE="$BUILD_DIR/lab.pid"
 
 get()  { curl -fsS --max-time "${2:-20}" "$LAB_CONTROL_URL$1"; }
@@ -47,9 +47,9 @@ case "$cmd" in
     need_mem 4 "cutover lab"
     mkdir -p "$BUILD_DIR" "$REPORTS_DIR"
     llog="$REPORTS_DIR/lab.log"
-    log "랩 기동: $LAB_DIR (front $LAB_FRONT_PORT, control $LAB_CONTROL_PORT) log=$llog"
+    log "랩 기동: ${LAB_DIR:-repo} (front $LAB_FRONT_PORT, control $LAB_CONTROL_PORT) log=$llog"
     (
-      cd "${LAB_DIR:?}"
+      cd "${LAB_DIR:-$(cd "$AND_E2E_DIR/../.." && pwd)}"
       setsid nohup ./gradlew :parity:cutoverLab \
         -Dcutover.front-port="$LAB_FRONT_PORT" -Dcutover.control-port="$LAB_CONTROL_PORT" \
         -Dcutover.public-base-urls="http://10.0.2.2:$LAB_FRONT_PORT,http://localhost:$LAB_FRONT_PORT" \
@@ -121,26 +121,12 @@ case "$cmd" in
   pushes)
     q="persona=$(urlenc "${1:?name}")"; [[ -n "${2:-}" ]] && q+="&server=$(urlenc "$2")"
     get "/push?$q" | jq -c '.[]' ;;
-  mark) post "/traffic/mark?label=$(urlenc "${1:?label}")" >/dev/null ;;
-  # 판정은 랩의 /traffic/summary 와 같은 분류(TrafficLog.kt TrafficSummary)를 트래픽 로그 원본에서 직접 계산한다.
-  # 랩 요약은 랩 프로세스가 뜬 뒤 전부를 세고 /reset 해도 로그가 이어져, 같은 랩에서 앞서 돌린 실행의 요청이 섞인다.
-  # 그래서 이 실행이 시작한 시각(state RUN_START_TS, pre 시작 표시) 뒤의 요청만 본다.
+  mark) post "/traffic/mark?label=$(urlenc "${1:?label}")" | jq -r '.seq // empty' ;;
+  # 이 실행의 pre 시작 표시(state RUN_START_MARK) 뒤에 받은 요청만 센다(랩 since=). 표시가 없으면 전부.
   summary)
-    f="$(get /status | jq -r .trafficLog)"
-    jq -c --arg phase "${1:?phase}" --arg client "$LAB_CLIENT" --arg since "$LAB_SINCE" '
-      select(.method != "MARK" and .phase == $phase and .client == $client and .ts >= $since)' "$f" \
-    | jq -s --arg since "$LAB_SINCE" '
-      def line: "\(.method) \(.template) -> \(.status)" + (if (.errcode|type)=="number" then " errcode=\(.errcode)" else "" end)
-                + (if (.note|type)=="string" then " (\(.note))" else "" end);
-      def counted: group_by(line) | map({what: (.[0]|line), count: length}) | sort_by(-.count);
-      { since: $since, total: length, groups: [ {
-          requests: length,
-          serverErrors: (map(select(.status >= 500)) | counted),
-          notServed: (map(select(.status == 404 or .status == 405)) | counted),
-          authErrors: (map(select(.errcode == 8192 or .errcode == 8193 or .errcode == 8194)) | counted),
-          otherClientErrors: (map(select(.status >= 400 and .status < 500 and .status != 404 and .status != 405
-                               and (.errcode == 8192 or .errcode == 8193 or .errcode == 8194 | not))) | counted),
-          endpoints: (map("\(.method) \(.template)") | unique) } ] }' ;;
+    q="phase=$(urlenc "${1:?phase}")&client=$(urlenc "$LAB_CLIENT")"
+    [[ -n "$LAB_SINCE_MARK" ]] && q+="&since=$(urlenc "$LAB_SINCE_MARK")"
+    get "/traffic/summary?$q" ;;
   findings)
     "$0" summary "${1:?phase}" | jq -r '.groups[]? | (
           (.serverErrors[]? | ["5xx", .what, (.count|tostring)]),
@@ -149,9 +135,10 @@ case "$cmd" in
         ) | @tsv' ;;
   traffic-lines)
     phase="${1:?phase}"; re="${2:?regex}"
+    export LAB_SINCE_SEQ="$(state_get RUN_START_SEQ)"
     f="$(get /status | jq -r .trafficLog)"
     jq -c --arg phase "$phase" --arg client "$LAB_CLIENT" --arg re "$re" '
-      select(.phase == $phase and .client == $client and .ts >= ($ENV.LAB_SINCE // ""))
+      select(.phase == $phase and .client == $client and .seq > ($ENV.LAB_SINCE_SEQ // "0" | tonumber))
       | select(("\(.method) \(.template) -> \(.status)") | test($re))
       | {ts, method, path, query, status, errcode, note, requestBody, responseBody: ((.responseBody // "") | .[0:400])}' "$f" ;;
   *) sed -n '2,24p' "$0"; exit 2 ;;

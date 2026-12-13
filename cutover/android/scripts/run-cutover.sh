@@ -104,9 +104,9 @@ stage_pre() {
   ensure_env
   [[ "$("$LAB" phase)" == v1 ]] || die "pre 는 랩이 v1 일 때 돌린다 (지금 $("$LAB" phase)). 다시 시드: lab.sh reset"
   [[ -f "$APK" ]] || die "APK 가 없다: $APK (build-app.sh)"
-  "$LAB" mark "android pre start $RUN_TAG $APP_VERSION"
-  # 트래픽 판정은 이 시각 뒤의 요청만 본다(lab.sh summary).
-  state_set RUN_START_TS "$(date -u +%Y-%m-%dT%H:%M:%S)"
+  # 트래픽 판정은 이 표시 뒤의 요청만 본다(lab.sh summary, 랩 /traffic/summary since=).
+  state_set RUN_START_MARK "android pre start $RUN_TAG $APP_VERSION"
+  state_set RUN_START_SEQ "$("$LAB" mark "android pre start $RUN_TAG $APP_VERSION")"
   logcat_mark
   # 새로 설치(유일한 설치). 이후 단계는 이 설치를 그대로 쓴다.
   adbs uninstall "$APP_ID" >/dev/null 2>&1 || true
@@ -134,6 +134,7 @@ stage_pre() {
     run pre "$name" stages/pre_login.yaml
     if [[ "$name" == rich ]]; then
       run pre rich stages/pre_state_rich.yaml -e "FRIEND_NICK=$(p unverified nickname)" -e "FRIEND_NICK_RE=$(nick_re unverified)"
+      web_views pre/webviews view
     fi
     local kind=basic; [[ "$name" == rich ]] && kind=rich
     run pre/shots "$name" stages/snapshots.yaml -e "KIND=$kind"
@@ -141,22 +142,22 @@ stage_pre() {
     if [[ "$name" == rich ]]; then notif_taps pre/baseline baseline; fi
     token_check pre "$name"
     "$APPST" save "pre-$name"
-    # friend 의 이메일은 등록만 하고 인증하지 않았다(랩 시드). v1 이 그 주소로 비밀번호 재설정 메일을 보내는지 기준선을 남긴다.
-    if [[ "$name" == friend ]]; then reset_mail_probe pre; fi
+    # unverified 의 이메일은 등록만 하고 인증하지 않았다(랩 시드). v1 이 그 주소로 비밀번호 재설정 메일을 보내는지 기준선을 남긴다.
+    if [[ "$name" == unverified ]]; then reset_mail_probe pre; fi
   done
   logcat_save pre
   "$S/check-traffic.sh" v1 pre
 }
 
-# 비밀번호 재설정 메일: 미인증 이메일(friend). 결과 "<stage>\t<코드 있음|없음>" 을 reset-unverified-email.tsv 에.
+# 비밀번호 재설정 메일: 미인증 이메일(unverified). 결과 "<stage>\t<코드 있음|없음>" 을 reset-unverified-email.tsv 에.
 reset_mail_probe() {
-  local stage="$1" SOFT=1 email; email="$(p friend email)"
+  local stage="$1" SOFT=1 email; email="$(p unverified email)"
   local before; before="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
-  run "$stage/reset-probe" friend common/launch.yaml
-  run "$stage/reset-probe" friend common/logout.yaml
+  run "$stage/reset-probe" unverified common/launch.yaml
+  run "$stage/reset-probe" unverified common/logout.yaml
   # 측정만 한다(코드 입력 화면까지 가는지는 서버 응답에 달렸다): 플로 실패를 FAILURES 에 넣지 않는다.
   local screen=code-screen
-  maestro_run "$REPORTS_DIR/$stage/reset-probe/friend" "$MAESTRO_DIR/features/reset_password_request.yaml" "${ENV_ARGS[@]}" || screen=no-code-screen
+  maestro_run "$REPORTS_DIR/$stage/reset-probe/unverified" "$MAESTRO_DIR/features/reset_password_request.yaml" "${ENV_ARGS[@]}" || screen=no-code-screen
   sleep 4
   local after; after="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
   local got=no; (( after > before )) && got=yes
@@ -183,7 +184,7 @@ stage_down() {
     logcat_mark
     rich_background_on_v1 "down/$mode"
     "$S/observe.sh" "$out" "0-background-v1"
-    "$LAB" mark "android down $mode $RUN_TAG"
+    "$LAB" mark "android down $mode $RUN_TAG" >/dev/null
     "$LAB" set-phase down "$mode"
     # 1) 재개: 프로세스가 살아 있는 앱을 다시 앞으로
     adbs shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
@@ -218,7 +219,7 @@ stage_down() {
 stage_post_survival() {
   ensure_env
   if [[ "$("$LAB" phase)" != v2 ]]; then "$LAB" set-phase v2 503; fi
-  "$LAB" mark "android post start $RUN_TAG"
+  "$LAB" mark "android post start $RUN_TAG" >/dev/null
   logcat_mark
   local out="$REPORTS_DIR/post/survival"
   mkdir -p "$out"

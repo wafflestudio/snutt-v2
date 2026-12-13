@@ -70,6 +70,7 @@ stage_pre() {
   [[ "$("$LAB" phase)" == v1 ]] || die "pre 는 랩이 v1 일 때 돌린다 (지금 $("$LAB" phase))"
   "$S/tls-proxy.sh" start
   "$S/tls-proxy.sh" check
+  state_set RUN_START_MARK "ios pre start $RUN_TAG"
   "$LAB" mark "ios pre start $RUN_TAG"
   for name in "${PERSONAS[@]}"; do
     "$S/sim.sh" ensure "$name" >/dev/null
