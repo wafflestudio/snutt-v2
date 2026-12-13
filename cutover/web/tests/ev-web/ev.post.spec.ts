@@ -2,7 +2,7 @@
  * post (랩 phase v2): pre 의 쿠키(v1 토큰 포함)를 그대로 가진 웹뷰가 v2 에서도 같은 화면을 보이고, 모든 기능이 되는지.
  */
 import { expect, test } from '../../lib/fixtures';
-import { mailCode, persona, waitForMail } from '../../lib/lab';
+import { lastMailSeq, mailCode, persona, waitForMail } from '../../lib/lab';
 import { nativeChangeTheme } from '../../lib/native';
 import { loadJson, requireStorage } from '../../lib/state';
 import {
@@ -15,7 +15,7 @@ import {
   type EvCreated,
 } from './shared';
 
-test.describe.configure({ mode: 'serial' });
+// 테스트끼리 기대는 데이터가 없도록 짰다. 하나가 실패해도 나머지 기능은 계속 본다(serial 이면 뒤가 건너뛰어진다).
 
 const restored = async (newContext: Parameters<typeof openWebView>[0], native: 'android' | 'ios') => {
   const created = loadJson<EvCreated>(evState(native));
@@ -55,7 +55,8 @@ test('좋아요 취소·다시 좋아요, 신고', async ({ newContext, native }
 
   const res = await ev.report(liked(), `컷오버 E2E 신고 ${created.run}`);
   expect(res.ok(), `신고 응답 ${res.status()}`).toBe(true);
-  await expect(ev.id('detail-evaluation-report-reason')).toHaveCount(0);
+  // 대화상자는 닫혀도 DOM 에 남는다(숨김)
+  await expect(ev.id('detail-evaluation-report-reason')).toBeHidden();
 });
 
 test('pre 에 쓴 강의평을 고치고 지우고, 새로 쓴다', async ({ newContext, native }) => {
@@ -133,5 +134,6 @@ test('이메일 미인증 사용자: 메일 코드로 인증하고 메인으로 
   await ev.page.goto('/main');
   await expect(ev.page).toHaveURL(/\/verify$/);
 
-  await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async (since) => mailCode(await waitForMail(p.email!, { since })));
+  const afterSeq = await lastMailSeq(p.email!);
+  await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => mailCode(await waitForMail(p.email!, { afterSeq, withCode: true })));
 });

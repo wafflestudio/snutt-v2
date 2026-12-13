@@ -4,7 +4,7 @@ import { test as base, expect, type Browser, type BrowserContext, type BrowserCo
 import { LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
 import type { Native } from './native';
 
-type ApiError = { method: string; url: string; status: number; errcode?: number; body?: string };
+type ApiError = { method: string; url: string; status: number; errcode?: number; body?: string; at: number };
 
 /** 테스트 한 건 동안 브라우저에서 관찰한 것. 리포트에 diagnostics.json 으로 붙는다. */
 export class Diagnostics {
@@ -20,8 +20,15 @@ export class Diagnostics {
    * 테스트가 일부러 낸 실패 응답(예: 탈퇴한 계정으로 로그인)을 위반에서 뺀다.
    * 뺀 응답은 .state/expected/<stage>.json 에 남겨 트래픽 판정에서도 같은 건수만큼 뺀다.
    */
-  expectFailure(method: string, path: RegExp, statuses: number[]) {
-    this.allowed.push((e) => e.method === method && path.test(new URL(e.url).pathname) && statuses.includes(e.status));
+  expectFailure(method: string, path: RegExp, statuses: number[], { errcode, after }: { errcode?: number; after?: number } = {}) {
+    this.allowed.push(
+      (e) =>
+        e.method === method &&
+        path.test(new URL(e.url).pathname) &&
+        statuses.includes(e.status) &&
+        (errcode === undefined || e.errcode === errcode) &&
+        (after === undefined || e.at >= after),
+    );
   }
 
   expectedFailures(): ApiError[] {
@@ -63,7 +70,7 @@ export class Diagnostics {
       } catch {
         /* JSON 이 아닌 본문 */
       }
-      this.apiErrors.push({ method: res.request().method(), url, status: res.status(), errcode, body: body.slice(0, 500) });
+      this.apiErrors.push({ method: res.request().method(), url, status: res.status(), errcode, body: body.slice(0, 500), at: Date.now() });
     });
   }
 }
@@ -167,7 +174,8 @@ export class Ref {
       fs.writeFileSync(file, actual);
     } else if (STAGE === 'post') {
       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);
-      expect(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));
+      // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다
+      expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));
     }
   }
 
@@ -175,8 +183,10 @@ export class Ref {
   async shot(name: string, target: Page | Locator, options: { mask?: Locator[]; fullPage?: boolean } = {}) {
     const page = 'page' in target ? target.page() : target;
     await page.evaluate(() => document.fonts.ready);
-    if (STAGE === 'pre' || STAGE === 'post') {
+    if (STAGE === 'pre') {
       await expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options });
+    } else if (STAGE === 'post') {
+      await expect.soft(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options });
     } else {
       const body = await target.screenshot({ animations: 'disabled', caret: 'hide', ...options });
       await test.info().attach(`${name}.png`, { contentType: 'image/png', body });

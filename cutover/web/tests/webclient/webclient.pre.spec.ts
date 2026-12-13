@@ -29,8 +29,6 @@ test('web-main: 로그인 유지로 로그인하고 시간표·강의·관심강
   await page.getByTestId('logo').click();
   await wc.expectMainReady(p.localId);
 
-  // 시드된 기존 상태 그대로의 첫 화면 (사용자가 컷오버 전에 보던 화면)
-  await captureMainReference(wc, 'seeded');
 
   const run = Date.now().toString(36);
   const created: WebCreated = {
@@ -73,6 +71,8 @@ test('web-main: 로그인 유지로 로그인하고 시간표·강의·관심강
   // 새로고침해도 그대로인지 보고 나서 기준 화면을 찍는다
   await page.reload();
   await wc.expectMainReady(p.localId);
+  // 새로 연 첫 화면(기본 학기·기본 시간표) 그대로. 시드된 시간표와 방금 만든 시간표 탭이 함께 보인다.
+  await captureMainReference(wc, 'default');
   await wc.selectTimetable(created.timetable);
   await captureMainReference(wc, 'created');
   await captureMyPageReference(wc, 'web-main');

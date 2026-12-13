@@ -65,15 +65,14 @@ export class EvWeb {
   }
 
   /** /verify 화면에서 메일 인증. emailLocalPart 는 @snu.ac.kr 앞부분, getCode 는 메일 요청 뒤 불린다. */
-  async verifyEmail(emailLocalPart: string, getCode: (since: Date) => Promise<string>) {
+  async verifyEmail(emailLocalPart: string, getCode: () => Promise<string>) {
     await expect(this.page).toHaveURL(/\/verify$/);
-    const since = new Date();
     await this.id('verify-email-input').fill(emailLocalPart);
     const requested = this.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/user\/email\/verification$/.test(r.url()));
     await this.id('verify-request-code-button').click();
     const req = await requested;
     expect(req.ok(), `인증 메일 요청 응답 ${req.status()} ${await req.text().catch(() => '')}`).toBe(true);
-    const code = await getCode(since);
+    const code = await getCode();
     await this.id('verify-code-input').fill(code);
     const verified = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));
     await this.id('verify-submit-button').click();

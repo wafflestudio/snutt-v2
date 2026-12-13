@@ -143,14 +143,18 @@ export async function mails(to: string): Promise<Mail[]> {
   return asArray<Mail>(await control<unknown>(PATHS.mail(to)));
 }
 
-/** 받는 주소로 since 이후에 온 가장 최근 메일. 올 때까지 기다린다. */
-export async function waitForMail(to: string, { since, timeoutMs = 20_000 }: { since: Date; timeoutMs?: number }): Promise<Mail> {
+/** 지금까지 그 주소로 온 마지막 메일 번호. 메일을 부르는 동작 직전에 잡아 두고 waitForMail 에 넘긴다. */
+export async function lastMailSeq(to: string): Promise<number> {
+  return Math.max(0, ...(await mails(to)).map((m) => m.seq));
+}
+
+/** afterSeq 다음에 그 주소로 온 첫 메일(withCode 면 코드가 든 메일). 올 때까지 기다린다. */
+export async function waitForMail(to: string, { afterSeq, withCode = false, timeoutMs = 20_000 }: { afterSeq: number; withCode?: boolean; timeoutMs?: number }): Promise<Mail> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const list = (await mails(to)).filter((m) => new Date(m.at).getTime() >= since.getTime() - 1000);
-    const last = list.at(-1);
-    if (last) return last;
-    if (Date.now() > deadline) throw new Error(`${to} 로 온 메일이 랩에 잡히지 않았다 (since ${since.toISOString()})`);
+    const found = (await mails(to)).filter((m) => m.seq > afterSeq && (!withCode || m.code)).sort((a, b) => a.seq - b.seq)[0];
+    if (found) return found;
+    if (Date.now() > deadline) throw new Error(`${to} 로 온 메일(seq > ${afterSeq}${withCode ? ', 코드 있음' : ''})이 랩에 잡히지 않았다`);
     await new Promise((r) => setTimeout(r, 500));
   }
 }

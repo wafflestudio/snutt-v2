@@ -3,12 +3,12 @@
  * 순서: 기존 세션 유지 → 기준 화면 비교 → 만든 데이터 확인·수정·삭제 → 기능 한 바퀴 → 새 흐름(로그아웃·로그인·가입·찾기·변경).
  */
 import { expect, test } from '../../lib/fixtures';
-import { mailCode, mailMentions, persona, waitForMail } from '../../lib/lab';
+import { lastMailSeq, mailCode, mailMentions, persona, waitForMail } from '../../lib/lab';
 import { loadJson, requireStorage, restoreSessionStorage } from '../../lib/state';
 import { WebClient } from '../../lib/webclient';
 import { captureMainReference, captureMyPageReference, type WebCreated } from './shared';
 
-test.describe.configure({ mode: 'serial' });
+// 테스트끼리 기대는 데이터가 없도록 짰다. 하나가 실패해도 나머지 기능은 계속 본다(serial 이면 뒤가 건너뛰어진다).
 
 const NEW_PASSWORD = 'cutoverPw2!';
 
@@ -29,7 +29,7 @@ test('기존 로그인 유지 세션: 다시 로그인하지 않아도 로그인
     loadJson<string | null>('webclient/display-mode.json'),
   );
 
-  await captureMainReference(wc, 'seeded');
+  await captureMainReference(wc, 'default');
   await wc.selectTimetable(created.timetable);
   await captureMainReference(wc, 'created');
   await captureMyPageReference(wc, 'web-main');
@@ -54,7 +54,7 @@ test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', as
   // 직접 만든 강의: 기존 값이 그대로 열리고 고칠 수 있다
   await wc.openLecture(created.custom.title);
   await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue(created.custom.instructor);
-  await expect(wc.color(created.custom.colorIndex)).toHaveAttribute('aria-selected', 'true');
+  await expect.soft(wc.color(created.custom.colorIndex), 'pre 에서 고른 색이 그대로여야 한다').toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('main-lecture-edit-form-instructor').fill('컷오버 뒤 교수');
   await wc.color(7).click();
   await wc.submitLectureEdit();
@@ -69,7 +69,7 @@ test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', as
 
   // 검색으로 넣은 강의: pre 에서 바꾼 색이 남아 있고, 뺄 수 있다
   await wc.openLecture(created.lecture);
-  await expect(wc.color(5)).toHaveAttribute('aria-selected', 'true');
+  await expect.soft(wc.color(5), 'pre 에서 바꾼 색이 그대로여야 한다').toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('main-lecture-edit-dialog-cancel').click();
   await wc.removeLectureFromCurrent(created.lecture);
   await expect(wc.listItem(created.lecture)).toHaveCount(0);
@@ -108,9 +108,6 @@ test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관�
   const plain = await wc.search('');
   expect(plain.postDataJSON()).toMatchObject({ title: '' });
   await expect(wc.listItems.first()).toBeVisible();
-  const filtered = await wc.searchWithFirstFilter();
-  expect(JSON.stringify(filtered.request.postDataJSON()), '필터 값이 검색 요청에 실려야 한다').toContain(filtered.label);
-  await expect(wc.listItems.first().or(page.getByText('검색 결과가 없습니다.')).first()).toBeVisible();
 
   await wc.search('');
   const added = await wc.addFirstAddableResult();
@@ -135,6 +132,11 @@ test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관�
   await expect(wc.listItem(bookmarked)).toHaveCount(1);
   await wc.removeBookmark(wc.listItem(bookmarked));
   await expect(wc.listItem(bookmarked)).toHaveCount(0);
+
+  // 상세조건은 검색창에 남아 이후 검색에도 걸리므로 맨 마지막에 본다
+  const filtered = await wc.searchWithFirstFilter();
+  expect(JSON.stringify(filtered.request.postDataJSON()), '필터 값이 검색 요청에 실려야 한다').toContain(filtered.label);
+  await expect(wc.listItems.first().or(page.getByText('검색 결과가 없습니다.')).first()).toBeVisible();
 
   await wc.removeLectureFromCurrent(added);
   await wc.deleteTimetable(title);
@@ -170,6 +172,8 @@ test('로그인 유지 없이 열어 둔 탭(sessionStorage)도 그대로 로그
   await wc.expectMainReady(p.localId);
 
   await wc.gotoMyPage();
+  // 탈퇴 직후 클라이언트가 지운 토큰으로 내 정보를 한 번 더 부른다(8194). 탈퇴 뒤에 온 것만 예상된 실패로 친다.
+  diag.expectFailure('GET', /^\/v1\/(user\/info|users\/me\/auth-providers)$/, [403], { errcode: 8194, after: Date.now() });
   expect((await wc.closeAccount()).ok(), '탈퇴 응답').toBe(true);
   await expect(wc.landing).toBeVisible();
   expect(await wc.storedToken()).toEqual({ local: null, session: null });
@@ -231,15 +235,15 @@ test('새 흐름: 아이디 찾기 메일, 비밀번호 재설정(메일 코드)
   const wc = new WebClient(await (await newContext()).newPage());
   await wc.goto('/');
 
-  const findSince = new Date();
+  const findSeq = await lastMailSeq(p.email!);
   await expect(await wc.findId(p.email!)).toHaveText('이메일이 전송되었어요');
-  const idMail = await waitForMail(p.email!, { since: findSince });
+  const idMail = await waitForMail(p.email!, { afterSeq: findSeq });
   expect(mailMentions(idMail, p.localId!), '아이디 찾기 메일에 아이디가 있어야 한다').toBe(true);
   await wc.id('login-find-id-cancel').click();
 
-  const resetSince = new Date();
+  const resetSeq = await lastMailSeq(p.email!);
   const resetPassword = 'cutoverReset3!';
-  await wc.resetPassword(p.localId!, async () => mailCode(await waitForMail(p.email!, { since: resetSince })), resetPassword);
+  await wc.resetPassword(p.localId!, async () => mailCode(await waitForMail(p.email!, { afterSeq: resetSeq, withCode: true })), resetPassword);
 
   await wc.login(p.localId!, p.password!, { keep: false });
   await expect(wc.id('error-message'), '옛 비밀번호로는 로그인되면 안 된다').not.toHaveText('');

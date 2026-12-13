@@ -6,7 +6,7 @@ import { nativeChangeTheme } from '../../lib/native';
 import { loadJson, requireStorage } from '../../lib/state';
 import { captureMyReference, openThemeMarket, tmState, type TmCreated } from './shared';
 
-test.describe.configure({ mode: 'serial' });
+// 테스트끼리 기대는 데이터가 없도록 짰다. 하나가 실패해도 나머지 기능은 계속 본다(serial 이면 뒤가 건너뛰어진다).
 
 const restored = async (newContext: Parameters<typeof openThemeMarket>[0], native: 'android' | 'ios') => {
   const created = loadJson<TmCreated>(tmState(native));
@@ -53,9 +53,14 @@ test('내리기 → 다시 게시', async ({ newContext, native }) => {
 test('다운로드 탭: Best·친구, 전체 보기, 남의 테마 담기', async ({ newContext, native }) => {
   const { created, tm } = await restored(newContext, native);
   await tm.gotoDownload();
-  const others = tm.marketCards.filter({ hasNotText: created.publishName });
-  await expect(others.first(), 'Best 에 남의 테마가 있어야 한다(랩 시드)').toBeVisible();
-  await tm.download(others.first());
+  await expect(tm.marketCards.filter({ hasNotText: created.publishName }).first(), 'Best 에 남의 테마가 있어야 한다(랩 시드)').toBeVisible();
+
+  // 담기: 이 페르소나가 아직 받지 않은 테마여야 한다(시드의 Best 테마는 이미 받은 것일 수 있다).
+  // 다른 네이티브 프로젝트가 pre 에 게시한 테마를 검색해서 담는다.
+  const other = (['android', 'ios'] as const).find((n) => n !== native)!;
+  const otherName = loadJson<TmCreated>(tmState(other)).publishName;
+  await tm.search(otherName);
+  await tm.download(tm.marketCards.filter({ hasText: otherName }).first());
 
   await tm.goto('/download/best');
   await expect(tm.marketCards.first()).toBeVisible();
