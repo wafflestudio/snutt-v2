@@ -1,0 +1,70 @@
+import path from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+import { ORIGINS, PORTS, REPORT_DIR, STAGE, STATE_DIR } from './lib/env';
+import { nativeContextOptions, type Native } from './lib/native';
+
+const variant = STAGE === 'mock' ? 'mock' : 'lab';
+const dir = STAGE === 'mock' ? 'mock' : 'tests';
+const match = `**/*.${STAGE}.spec.ts`;
+
+const server = (app: string, port: number) => ({
+  command: `node build/serve.mjs ${app} ${variant}`,
+  url: `http://localhost:${port}/${app === 'webclient' ? '' : 'api/health-check'}`,
+  reuseExistingServer: true,
+  timeout: 60_000,
+  stdout: 'pipe' as const,
+});
+
+const webview = (name: string, app: 'ev-web' | 'theme-market', native: Native) => ({
+  name,
+  testDir: `${dir}/${app}`,
+  testMatch: match,
+  use: { ...nativeContextOptions(native), native, baseURL: app === 'ev-web' ? ORIGINS.evWeb : ORIGINS.themeMarket },
+});
+
+export default defineConfig<{ native: Native }>({
+  // 단계가 앞 단계의 상태에 기대므로 순서대로 한 워커에서 돈다. 프로젝트도 아래 적힌 순서로 실행된다.
+  workers: 1,
+  fullyParallel: false,
+  retries: 0,
+  forbidOnly: true,
+  timeout: 90_000,
+  expect: { timeout: 10_000, toHaveScreenshot: { maxDiffPixels: 0 } },
+  outputDir: path.join(REPORT_DIR, 'artifacts'),
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: path.join(REPORT_DIR, 'html'), open: 'never' }],
+    ['json', { outputFile: path.join(REPORT_DIR, 'results.json') }],
+  ],
+  snapshotPathTemplate: path.join(STATE_DIR, 'shots', '{projectName}', '{arg}{ext}'),
+  // pre 는 기준 스크린샷을 새로 쓰고, post 는 그것과 비교만 한다(없으면 실패).
+  updateSnapshots: STAGE === 'pre' ? 'all' : 'none',
+  use: {
+    locale: 'ko-KR',
+    timezoneId: 'Asia/Seoul',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    {
+      name: 'webclient',
+      testDir: `${dir}/webclient`,
+      testMatch: match,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, baseURL: ORIGINS.webclient },
+    },
+    webview('ev-android', 'ev-web', 'android'),
+    webview('ev-ios', 'ev-web', 'ios'),
+    webview('tm-android', 'theme-market', 'android'),
+    webview('tm-ios', 'theme-market', 'ios'),
+    // 맨 마지막: 랩 트래픽 분석으로 이번 단계 전체를 판정한다.
+    ...(STAGE === 'mock' ? [] : [{ name: 'traffic', testDir: 'tests/traffic', testMatch: '**/*.spec.ts' }]),
+  ],
+  webServer: [
+    server('webclient', PORTS.webclient),
+    server('ev-web', PORTS.evWeb),
+    server('theme-market', PORTS.themeMarket),
+    ...(STAGE === 'mock'
+      ? [{ command: 'node mock/theme-market-stub.mjs', url: 'http://localhost:18090/health', reuseExistingServer: true, stdout: 'pipe' as const }]
+      : []),
+  ],
+});

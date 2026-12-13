@@ -1,0 +1,183 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { test as base, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
+import { LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
+import type { Native } from './native';
+
+type ApiError = { method: string; url: string; status: number; errcode?: number; body?: string };
+
+/** 테스트 한 건 동안 브라우저에서 관찰한 것. 리포트에 diagnostics.json 으로 붙는다. */
+export class Diagnostics {
+  consoleErrors: string[] = [];
+  pageErrors: string[] = [];
+  failedRequests: { method: string; url: string; failure: string }[] = [];
+  apiErrors: ApiError[] = [];
+  /** 클라이언트가 Truffle(에러 수집)로 보내려던 이벤트. 실제 전송은 막는다. */
+  truffleEvents: string[] = [];
+  private allowed: ((e: ApiError) => boolean)[] = [];
+
+  /** 의도한 실패 응답을 위반 목록에서 뺀다 (예: 탈퇴한 계정의 토큰으로 온 8194). */
+  allow(predicate: (e: ApiError) => boolean) {
+    this.allowed.push(predicate);
+  }
+
+  /** v2 에서 하나도 없어야 하는 응답: 5xx, 404/405, 인증 errcode 8192~8194 */
+  violations(): ApiError[] {
+    return this.apiErrors
+      .filter((e) => e.status >= 500 || e.status === 404 || e.status === 405 || (e.errcode !== undefined && e.errcode >= 8192 && e.errcode <= 8194))
+      .filter((e) => !this.allowed.some((ok) => ok(e)));
+  }
+
+  async track(context: BrowserContext) {
+    await context.route(
+      (url) => url.hostname === TRUFFLE_HOST,
+      async (route) => {
+        this.truffleEvents.push(route.request().postData() ?? '');
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      },
+    );
+    context.on('console', (msg) => {
+      if (msg.type() === 'error') this.consoleErrors.push(msg.text());
+    });
+    context.on('weberror', (err) => this.pageErrors.push(String(err.error())));
+    context.on('requestfailed', (req) => {
+      this.failedRequests.push({ method: req.method(), url: req.url(), failure: req.failure()?.errorText ?? '' });
+    });
+    context.on('response', async (res) => {
+      if (res.status() < 400) return;
+      const url = res.url();
+      const isApi = url.startsWith(LAB_API_URL) || url.startsWith(STUB_API_URL) || /\/(v1|ev-service|api)\//.test(new URL(url).pathname);
+      if (!isApi) return;
+      const body = await res.text().catch(() => '');
+      let errcode: number | undefined;
+      try {
+        const json = JSON.parse(body);
+        errcode = json?.errcode ?? json?.errCode;
+      } catch {
+        /* JSON 이 아닌 본문 */
+      }
+      this.apiErrors.push({ method: res.request().method(), url, status: res.status(), errcode, body: body.slice(0, 500) });
+    });
+  }
+}
+
+type Fixtures = {
+  diag: Diagnostics;
+  /** 진단이 붙은 새 컨텍스트를 만든다. 테스트가 끝나면 닫힌다. */
+  newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>;
+  /** pre 에서 기준을 남기고 post 에서 그것과 비교한다. */
+  ref: Ref;
+};
+
+type Options = {
+  /** 웹뷰 프로젝트가 흉내 내는 네이티브 컨테이너 */
+  native: Native;
+};
+
+export const test = base.extend<Fixtures & Options>({
+  native: ['android', { option: true }],
+
+  diag: [
+    async ({}, use, testInfo) => {
+      const diag = new Diagnostics();
+      await use(diag);
+      await testInfo.attach('diagnostics.json', {
+        contentType: 'application/json',
+        body: JSON.stringify(
+          {
+            consoleErrors: diag.consoleErrors,
+            pageErrors: diag.pageErrors,
+            failedRequests: diag.failedRequests,
+            apiErrors: diag.apiErrors,
+            truffleEvents: diag.truffleEvents,
+          },
+          null,
+          2,
+        ),
+      });
+      // v2 에서는 브라우저가 직접 받은 응답만으로도 판정한다. (SSR 구간은 랩 트래픽 분석이 본다)
+      if (STAGE === 'post') {
+        expect.soft(diag.violations(), '브라우저가 받은 5xx · 404/405 · errcode 8192~8194').toEqual([]);
+        expect.soft(diag.truffleEvents.length, '클라이언트가 에러 수집 서버로 보내려던 이벤트 수').toBe(0);
+      }
+    },
+    { auto: true },
+  ],
+
+  context: async ({ context, diag }, use) => {
+    await diag.track(context);
+    await use(context);
+  },
+
+  newContext: async ({ browser, diag, contextOptions }, use) => {
+    const opened: BrowserContext[] = [];
+    await use(async (options = {}) => {
+      const context = await (browser as Browser).newContext({ ...contextOptions, ...options });
+      await diag.track(context);
+      opened.push(context);
+      return context;
+    });
+    for (const c of opened) await c.close().catch(() => {});
+  },
+
+  ref: async ({}, use, testInfo) => {
+    await use(new Ref(testInfo.project.name));
+  },
+});
+
+export { expect };
+
+/**
+ * 읽기 전용 화면의 기준값.
+ * pre: 저장만 한다. post: 저장된 값과 같아야 한다. mock: 붙이기만 한다.
+ */
+export class Ref {
+  constructor(private project: string) {}
+
+  private textFile(name: string) {
+    return path.join(STATE_DIR, 'text', this.project, `${name}.txt`);
+  }
+
+  /** 화면 글자를 그대로 비교한다. 픽셀 비교가 놓치는 한두 글자 차이를 잡는다. */
+  async text(name: string, target: Locator) {
+    await expect(target).toBeVisible();
+    const actual = normalize(await target.innerText());
+    await test.info().attach(`${name}.txt`, { contentType: 'text/plain', body: actual });
+    const file = this.textFile(name);
+    if (STAGE === 'pre') {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, actual);
+    } else if (STAGE === 'post') {
+      expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);
+      expect(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));
+    }
+  }
+
+  /** 스크린샷 비교. 기준 파일은 playwright.config.ts 의 snapshotPathTemplate(.state/shots)에 쌓인다. */
+  async shot(name: string, target: Page | Locator, options: { mask?: Locator[]; fullPage?: boolean } = {}) {
+    const page = 'page' in target ? target.page() : target;
+    await page.evaluate(() => document.fonts.ready);
+    if (STAGE === 'pre' || STAGE === 'post') {
+      await expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options });
+    } else {
+      const body = await target.screenshot({ animations: 'disabled', caret: 'hide', ...options });
+      await test.info().attach(`${name}.png`, { contentType: 'image/png', body });
+    }
+  }
+}
+
+const normalize = (s: string) =>
+  s
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+
+/** 실패 여부와 무관하게 "사용자가 지금 보는 화면"을 리포트에 남긴다. */
+export async function attachScreen(page: Page, name: string) {
+  await test.info().attach(`${name}.png`, { contentType: 'image/png', body: await page.screenshot({ fullPage: true }) });
+  await test.info().attach(`${name}.txt`, {
+    contentType: 'text/plain',
+    body: normalize(await page.locator('body').innerText().catch(() => '(본문 없음)')),
+  });
+}

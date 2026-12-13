@@ -1,0 +1,8 @@
+.build/
+node_modules/
+playwright-report/
+test-results/
+.state/
+reports/
+# 루트 .gitignore 의 build/ (gradle) 규칙에서 빌드 스크립트 디렉터리를 뺀다
+!/build/
