@@ -1,0 +1,18 @@
+# 푸시 알림 설정. 토글 세 개를 한 번씩 껐다 켠다(원래 상태로 돌아온다).
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '푸시알림 설정'                          # service.pushNotification (Settings Base:85)
+- extendedWaitUntil:
+    visible: '강의 업데이트'                        # service.pushNotification.lectureUpdate (Base:86), PushNotificationSettingsView.swift:23
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- assertVisible: '빈자리 알림'                      # :87, PushNotificationSettingsView.swift:28
+- assertVisible: '강의 일기장 알림'                 # :88, PushNotificationSettingsView.swift:33
+- tapOn: '강의 업데이트'
+- runFlow: ../common/assert_no_error_alert.yaml
+- tapOn: '강의 업데이트'
+- runFlow: ../common/assert_no_error_alert.yaml

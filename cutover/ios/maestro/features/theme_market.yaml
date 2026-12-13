@@ -1,0 +1,21 @@
+# 테마 마켓 웹뷰. THEME_WEB_URL 로 열고 x-access-token 등을 쿠키로 넣는다
+# (Themes/Sources/Presentation/ThemeMarketViewModel.swift:24-44, 쿠키 도메인 = THEME_WEB_URL 의 호스트).
+# 웹 내용은 앱 소스에 없어 env WEB_TEXT_RE(랩이 띄운 웹 프런트의 문구)로만 확인한다. FRAGILE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '테마 마켓'                              # service.themeMarket (Settings Base:92)
+- extendedWaitUntil:
+    visible: '테마 마켓'                            # market.title (Themes Base:23), ThemeMarketScene.swift:25
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${typeof WEB_TEXT_RE !== 'undefined' && WEB_TEXT_RE !== ''}
+    commands:
+      - extendedWaitUntil:
+          visible: ${WEB_TEXT_RE}
+          timeout: 20000
+- takeScreenshot: theme_market

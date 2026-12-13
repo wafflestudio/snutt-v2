@@ -1,0 +1,7 @@
+# SheetTopBar 의 확인(체크) 버튼. Image(systemName: "checkmark") 하나뿐이라
+# 텍스트가 없다(SharedUIComponents/Sources/Sheet/SheetTopBar.swift:62). 선택자는 selectors.js sheetConfirm. FRAGILE
+appId: ${APP_ID}
+---
+- tapOn: ${output.sel.sheetConfirm}
+- waitForAnimationToEnd:
+    timeout: 3000

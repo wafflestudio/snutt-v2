@@ -1,0 +1,13 @@
+# pre(v1): primary(rich)가 iOS 앱으로 컷오버를 넘길 상태를 더 만든다. 랩 시드(북마크, 빈자리, 테마, 일기, 리마인더,
+# 딥링크 알림)와 겹치지 않는 것만:
+#   - 커스텀 테마 PRE_THEME_NAME
+#   - 닉네임으로 친구 요청(FRIEND_NICK, 기본 unverified) → post 에서 상대가 수락
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../features/theme_create.yaml
+    env:
+      THEME_NAME: ${PRE_THEME_NAME}
+- runFlow: ../features/friends_request.yaml
+- runFlow: ../common/launch.yaml
+- runFlow: ../features/timetable_view.yaml

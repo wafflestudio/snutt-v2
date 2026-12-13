@@ -1,0 +1,16 @@
+# 로그아웃. 끝나면 첫 화면이어야 한다.
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- runFlow:
+    file: open_settings_row.yaml
+    env:
+      ROW: '로그아웃'                  # LogoutButton.swift:18 logout (Settings Base.lproj:115)
+- extendedWaitUntil:
+    visible: '로그아웃 하시겠습니까\?' # LogoutButton.swift:23 logout.alert (Settings Base.lproj:116)
+    timeout: 5000
+# 경고창 버튼도 '로그아웃'(LogoutButton.swift:26)이라 목록 행과 겹친다. 경고창 문구 아래쪽으로 고른다. FRAGILE
+- tapOn:
+    text: '로그아웃'
+    below: '로그아웃 하시겠습니까\?'
+- runFlow: assert_onboarding.yaml

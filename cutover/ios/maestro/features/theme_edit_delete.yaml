@@ -1,0 +1,25 @@
+# 커스텀 테마 상세 수정 후 삭제. env: THEME_NAME
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '시간표 테마'
+- extendedWaitUntil:
+    visible: '.*${THEME_NAME}.*'
+    timeout: 10000
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 수정'                                # sheet.detail.edit (Themes Base:50), ThemeDetailSheet.swift
+- extendedWaitUntil:
+    visible: '색 조합'
+    timeout: 5000
+- tapOn: '색상 추가'                                # addColor (Themes Base:42), ThemeEditDetailScene.swift:102
+- tapOn: '저장'
+- runFlow: ../common/assert_no_error_alert.yaml
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '테마 삭제'                                # sheet.detail.delete (Themes Base:54). 확인창 없이 삭제(ThemeDetailSheet.swift:51-59)
+- runFlow: ../common/assert_no_error_alert.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: '.*${THEME_NAME}.*'

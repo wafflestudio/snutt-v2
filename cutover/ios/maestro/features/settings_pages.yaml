@@ -1,0 +1,45 @@
+# 설정의 정적/웹 페이지. 약관·개인정보·개발자 정보는 API 호스트의 HTML 이다
+# (Settings/Sources/UI/WebViews: apiURL + /terms_of_service, /privacy_policy, /member). v2 가 이 경로를 내줘야 한다.
+# 웹 내용은 확인하지 않는다. 404 등은 트래픽 분석기가 잡는다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '서비스 약관'                            # terms.service (Settings Base:112)
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: terms_of_service
+- runFlow: ../common/swipe_back.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '개인정보처리방침'                       # privacy.policy (Base:113)
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: privacy_policy
+- runFlow: ../common/swipe_back.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '개발자 정보'                            # info.developers (Base:98)
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: developers
+- runFlow: ../common/swipe_back.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '시간표 설정'                            # display.table (Base:64)
+- extendedWaitUntil:
+    visible: '시간표 미리보기'                      # display.table.preview (Base:74)
+    timeout: 5000
+- runFlow: ../common/swipe_back.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '색상 모드'                              # display.colorMode (Base:57)
+- extendedWaitUntil:
+    visible: '시스템 설정'                          # display.colorMode.system (Base:58)
+    timeout: 5000

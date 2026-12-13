@@ -1,0 +1,19 @@
+# 친구 목록과 친구 시간표. env: FRIEND_NICK_RE (이미 친구인 사용자)
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '친구'                                     # tab.friends (SNUTT Base.lproj:28)
+- extendedWaitUntil:
+    visible: '친구 시간표'                          # friend_timetable_title (Friends Base:52), FriendsScene.swift:187
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- tapOn: ${output.sel.friendsMenu}                  # FriendsScene.swift:176-181
+- extendedWaitUntil:
+    visible: '친구 목록'                            # friend_menu_tab_active (Friends Base:55), FriendMenuContentView.swift:69
+    timeout: 5000
+- tapOn: '친구 목록'
+- extendedWaitUntil:
+    visible: '.*${FRIEND_NICK_RE}.*'                # FriendNameLabel (FriendMenuContentView.swift:177)
+    timeout: 10000
+- tapOn: '.*${FRIEND_NICK_RE}.*'
+- runFlow: ../common/assert_no_error_alert.yaml

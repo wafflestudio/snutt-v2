@@ -1,0 +1,21 @@
+# 알림함. env: NOTIF_TEXT_RE (컷오버 전에 만들어진 알림 문구, 선택)
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '알림함'                                 # notification.inbox (Settings Base:84), SettingsScene.swift:37
+- extendedWaitUntil:
+    visible: '알림'                                 # notifications.title (Notifications Base:1), NotificationsListScene.swift:42
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    when:
+      true: ${typeof NOTIF_TEXT_RE !== 'undefined' && NOTIF_TEXT_RE !== ''}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${NOTIF_TEXT_RE}
+          direction: DOWN
+          timeout: 15000

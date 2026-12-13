@@ -1,0 +1,27 @@
+# 커스텀 테마 만들기. env: THEME_NAME (영문/숫자만, 정규식 특수문자 없이)
+# 설정 → '시간표 테마'(display.theme Settings Base:79) → '새 테마' 타일(ThemeHorizontalScrollView.swift:28, newTheme Themes Base:36)
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '시간표 테마'
+- extendedWaitUntil:
+    visible: '커스텀 테마'                          # settings.custom (Themes Base:27), ThemeSettingsScene.swift:36
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- tapOn: '새 테마'
+- extendedWaitUntil:
+    visible: '색 조합'                              # colorCombination (Themes Base:41), ThemeEditDetailScene.swift:106
+    timeout: 5000
+# 테마명: 섹션 헤더 Text('테마명')와 TextField('테마명') 두 곳(ThemeEditDetailScene.swift:76,81). 입력칸을 고른다. FRAGILE
+- tapOn:
+    text: '테마명'
+    index: 1
+- inputText: ${THEME_NAME}
+- tapOn: '저장'                                     # save (Themes Base:47), ThemeEditDetailScene.swift:34
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '.*${THEME_NAME}.*'
+    timeout: 10000

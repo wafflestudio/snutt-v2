@@ -1,0 +1,10 @@
+# 내비게이션 뒤로 가기. iOS 26 의 뒤로 버튼은 레이블이 이전 화면 제목이라 화면마다 달라서
+# 왼쪽 가장자리 스와이프(인터랙티브 pop)를 쓴다.
+appId: ${APP_ID}
+---
+- swipe:
+    start: 1%,50%
+    end: 85%,50%
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000

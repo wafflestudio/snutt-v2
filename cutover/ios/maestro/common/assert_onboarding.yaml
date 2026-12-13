@@ -1,0 +1,7 @@
+# 로그인 전 첫 화면(OnboardScene). 'SNS 계정으로 계속하기'는 이 화면에만 있다
+# (onboard.sns.continue, Auth/Resources/Base.lproj:50, OnboardScene.swift:54).
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: 'SNS 계정으로 계속하기'
+    timeout: 20000

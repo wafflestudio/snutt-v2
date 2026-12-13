@@ -1,0 +1,8 @@
+# 알림함의 알림을 눌러 딥링크로 이동. 행을 누르면 notification.deeplink 를 application.open 한다
+# (NotificationsListScene.swift:25-29). env: NOTIF_TEXT_RE, DEST_RE(도착 화면 문구), REJECT_RE(실패 토스트)
+appId: ${APP_ID}
+---
+- runFlow: notifications.yaml
+- tapOn: ${NOTIF_TEXT_RE}
+- runFlow:
+    file: ../links/expect.yaml

@@ -1,0 +1,11 @@
+# post(v2): 실제 이관 뒤 첫 콜드 스타트. 로그인 화면 없이 같은 시간표가 보여야 하고 오류 경고창이 없어야 한다.
+# env: TIMETABLE_TITLE_RE, TT_LECTURE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- assertNotVisible: 'SNS 계정으로 계속하기'
+- runFlow: ../common/assert_logged_in.yaml
+- runFlow: ../features/timetable_view.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: ../common/assert_no_error_alert.yaml

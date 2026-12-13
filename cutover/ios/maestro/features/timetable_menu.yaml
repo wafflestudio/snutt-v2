@@ -1,0 +1,94 @@
+# 시간표 목록 열기, 만들기, 이름 변경, 복사, 대표 지정/해제, 선택, 삭제. env: RUN_TAG, TIMETABLE_TITLE_RE
+# 끝나면 원래 시간표(TIMETABLE_TITLE_RE)를 다시 선택해 둔다.
+# 부작용: 대표 시간표 지정/해제를 새 시간표에서 하므로 같은 학기의 기존 대표 지정이 풀릴 수 있다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: ${output.sel.timetableMenu}                # TimetableScene+Toolbar.swift:41-44 (iOS 26)
+- extendedWaitUntil:
+    visible: '나의 시간표'                           # timetable.menu.myTimetable (Timetable Base.lproj:25), TimetableMenuContentView.swift:94
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+
+# 만들기: 헤더의 + (TimetableMenuContentView.swift:98-101). 시트는 제목 칸에 자동 포커스(CreateTimetableSheet.swift:61).
+- tapOn:
+    text: ${output.sel.menuCreate}
+    rightOf: '나의 시간표'
+- extendedWaitUntil:
+    visible: '시간표 제목'                           # timetable.menu.title.label (Timetable Base.lproj:124)
+    timeout: 5000
+- inputText: 'E2E${RUN_TAG}C'
+- runFlow: ../common/sheet_confirm.yaml
+- runFlow: ../common/assert_no_error_alert.yaml
+# 행 레이블은 '제목'과 '(n학점)'이 합쳐질 수 있다(TimetableMenuSectionRow.swift:57,64).
+- extendedWaitUntil:
+    visible: 'E2E${RUN_TAG}C.*'
+    timeout: 10000
+
+# 이름 변경: 행의 … 버튼(TimetableMenuSectionRow.swift:110-113) → '이름 변경'(sheet.ellipsis.editTitle, Base:31)
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: 'E2E${RUN_TAG}C.*'                      # FRAGILE: 가장 가까운 행의 … 을 고른다고 가정
+- tapOn: '이름 변경'
+- extendedWaitUntil:
+    visible: '시간표 제목'
+    timeout: 5000
+- eraseText: 40
+- inputText: 'E2E${RUN_TAG}R'
+- runFlow: ../common/sheet_confirm.yaml
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: 'E2E${RUN_TAG}R.*'
+    timeout: 10000
+
+# 복사: menu.duplicate 버튼(TimetableMenuSectionRow.swift:84-100). 사본 이름 규칙은 서버가 정하므로 두 번째 일치만 본다.
+- tapOn:
+    text: ${output.sel.menuDuplicate}
+    rightOf: 'E2E${RUN_TAG}R.*'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible:
+      text: 'E2E${RUN_TAG}R.*'
+      index: 1
+    timeout: 10000
+
+# 대표 지정 → 해제 (MenuEllipsisSheet.swift:38-49, sheet.ellipsis.primary.enable/disable Base:32-33)
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: 'E2E${RUN_TAG}R.*'
+- tapOn: '학기 대표 시간표로 지정'
+- runFlow: ../common/assert_no_error_alert.yaml
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: 'E2E${RUN_TAG}R.*'
+- tapOn: '학기 대표 시간표 해제'
+- runFlow: ../common/assert_no_error_alert.yaml
+
+# 선택: 행 탭 → 현재 시간표가 바뀐다(TimetableMenuSectionRow.swift:44-52).
+- tapOn: 'E2E${RUN_TAG}R.*'
+- runFlow: ../common/assert_no_error_alert.yaml
+# 원래 시간표로 되돌린다.
+- tapOn: '${TIMETABLE_TITLE_RE}.*'
+- runFlow: ../common/assert_no_error_alert.yaml
+
+# 삭제: 확인창 없이 바로 지운다(MenuEllipsisSheet.swift:61-66, sheet.ellipsis.delete Base:36). 사본과 원본 둘 다.
+- repeat:
+    times: 3
+    while:
+      visible: 'E2E${RUN_TAG}R.*'
+    commands:
+      - tapOn:
+          text: ${output.sel.menuEllipsis}
+          rightOf: 'E2E${RUN_TAG}R.*'
+      - tapOn: '시간표 삭제'
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - runFlow: ../common/assert_no_error_alert.yaml
+- assertNotVisible: 'E2E${RUN_TAG}R.*'
+
+# 메뉴 닫기: 닫기 버튼은 Image(uiImage:)라 레이블이 없다(TimetableMenuContentView.swift:78-81).
+# 왼쪽에서 나오는 시트 바깥(오른쪽 끝)을 누른다. FRAGILE
+- tapOn:
+    point: 95%,50%
+- runFlow:
+    file: timetable_view.yaml

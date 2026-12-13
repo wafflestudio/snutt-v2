@@ -1,0 +1,16 @@
+# 강의평 탭 웹뷰(4.3.3). SNUEV_WEB_URL 로 열고 x-access-token 과 앱 메타데이터를 쿠키로 넣는다
+# (Reviews/Sources/Presentation/ReviewsWebViewModel.swift:24-54). 인증된 화면인지는 env WEB_TEXT_RE 로 본다. FRAGILE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '강의평'                                   # tab.review (SNUTT Base.lproj:27)
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      true: ${typeof WEB_TEXT_RE !== 'undefined' && WEB_TEXT_RE !== ''}
+    commands:
+      - extendedWaitUntil:
+          visible: ${WEB_TEXT_RE}
+          timeout: 20000
+- takeScreenshot: reviews_web

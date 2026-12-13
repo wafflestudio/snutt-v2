@@ -1,0 +1,12 @@
+# 강의 일기장 목록.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '강의 일기장'                            # service.lectureDiary (Settings Base:91)
+- extendedWaitUntil:
+    visible: '강의 일기장'                          # lecture_diary.title (LectureDiary Base:9), LectureDiaryListView.swift:36
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml

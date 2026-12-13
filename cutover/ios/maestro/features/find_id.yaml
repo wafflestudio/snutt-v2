@@ -1,0 +1,17 @@
+# 아이디 찾기(로그아웃 상태). 메일 도착은 드라이버가 랩에서 확인한다. env: USER_EMAIL
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/assert_onboarding.yaml
+- tapOn: '로그인'
+- tapOn: '아이디 찾기'                              # onboard.login.findLocalID.button (Auth Base:30), LoginScene.swift:53
+- tapOn: '이메일을 입력하세요'                      # findid.email.placeholder (Auth Base:73), FindLocalIDScene.swift:34
+- inputText: ${USER_EMAIL}
+- hideKeyboard
+- tapOn: '확인'                                     # findid.button (Auth Base:74), FindLocalIDScene.swift:46
+- extendedWaitUntil:
+    visible: '전송 완료'                            # findid.success.title (Auth Base:75), :57
+    timeout: 10000
+- tapOn:
+    text: '확인'
+    below: '전송 완료'
