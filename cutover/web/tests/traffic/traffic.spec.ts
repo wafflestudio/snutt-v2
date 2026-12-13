@@ -1,7 +1,7 @@
 /**
  * 단계 마지막: 랩 트래픽 요약(/traffic/summary)으로 이번 phase 에 이 스위트의 클라이언트가 받은 응답을 판정한다.
  * v2(post): 5xx, 404/405, errcode 8192~8194 가 하나도 없어야 한다. v1(pre)·down 은 기록만 한다.
- * 랩 요약에는 시간 범위 필터가 없어서, 같은 phase 에서 단계를 다시 돌리면 앞 실행의 기록도 섞인다(랩을 /reset 하고 돌린다).
+ * 이 단계 시작 표시 뒤의 요청만 본다(lib/lab.ts, 랩 since=).
  */
 import fs from 'node:fs';
 import { CLIENTS, STAGE } from '../../lib/env';
@@ -13,10 +13,19 @@ const APPS = (process.env.APPS ?? CLIENTS.join(',')).split(',');
 
 /** 화면 스펙이 일부러 낸 실패(lib/fixtures.ts expectFailure)를 같은 건수만큼 뺀다 */
 const expected: ExpectedFailure[] = fs.existsSync(expectedFile()) ? JSON.parse(fs.readFileSync(expectedFile(), 'utf8')) : [];
+// 예상 실패는 실제 경로(/v1/tables/<ObjectId>)로, 랩 요약은 경로 템플릿(/v1/tables/{oid})으로 온다. 랩 TrafficLog.template 과 같은 규칙으로 맞춘다.
+const template = (path: string) =>
+  path
+    .split('/')
+    .map((s) => (/^[0-9a-fA-F]{24}$/.test(s) ? '{oid}' : /^-?[0-9]+$/.test(s) ? '{n}' : s))
+    .join('/');
 function withoutExpected(entries: TrafficEntry[]): TrafficEntry[] {
   const budget = new Map<string, number>();
   const key = (method: string, path: string, status: number) => `${method} ${path} ${status}`;
-  for (const e of expected) budget.set(key(e.method, e.path, e.status), (budget.get(key(e.method, e.path, e.status)) ?? 0) + 1);
+  for (const e of expected) {
+    const k = key(e.method, template(e.path), e.status);
+    budget.set(k, (budget.get(k) ?? 0) + 1);
+  }
   return entries.flatMap((entry) => {
     const w = parseWhat(entry.what);
     if (!w) return [entry];

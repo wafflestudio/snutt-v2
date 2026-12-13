@@ -7,3 +7,9 @@ android	notif-timetable-lecture$	notification-deeplink-v2-ids
 android	notif-bookmarks$	notification-deeplink-v2-ids
 android	/newbie/friends_view$|/kakao/friends_view$	v1-friend-link
 android	reset-mail-unverified-email	unverified-email-reset-silent
+# 웹(Playwright 테스트 이름과 첫 오류 줄). 근거: cutover/out/run-all/20261214-050251/web/post/*/ui/results.json
+web	'main-tags' 화면 글자가 컷오버 전과 같아야 한다	ev-main-tag-liberal-education
+web	'my-themes' 화면 글자가 컷오버 전과 같아야 한다	themes-order
+web	pre 에서 고른 색이 그대로여야 한다	custom-theme-color-out-of-range
+web	기존 로그인 유지 세션.*toHaveScreenshot	custom-theme-color-out-of-range
+web	새 흐름: 비밀번호 재설정\(메일 코드\)	masked-email-reset-silent

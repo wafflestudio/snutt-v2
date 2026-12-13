@@ -138,8 +138,10 @@ web_views() {
   run "$stage" rich features/reviews_web.yaml
   run "$stage" rich features/review_from_lecture.yaml -e "LECTURE_RE=운영체제"
   if [[ "$mode" == download ]]; then
-    # 웹 E2E 의 webrich 가 v1 에서 올린 "랩 공개 테마"(rich 는 아직 담지 않았다)
-    run "$stage" rich features/theme_market_download.yaml -e "PUBLISHER_RE=$(re_escape "$(p webrich nickname | sed 's/#.*//')")" -e "THEME_NAME=랩 공개 테마"
+    # 웹 E2E 의 webrich 가 올린 테마(시드의 "랩 공개 테마", 웹 pre 가 올린 "컷오버 android <run>"). rich 는 아직 담지 않았다.
+    # 담기 전 rich 의 담은 테마는 "밥의 공개 테마" 하나뿐이라 둘 중 하나가 보이면 담은 것이 반영된 것이다.
+    run "$stage" rich features/theme_market_download.yaml -e "PUBLISHER_RE=$(re_escape "$(p webrich nickname | sed 's/#.*//')")" \
+      -e "THEME_NAME=랩 공개 테마|컷오버 android .*"
   else
     run "$stage" rich features/theme_market.yaml
   fi

@@ -166,7 +166,9 @@ class TrafficLog(
 
         private val OBJECT_ID = Regex("^[0-9a-fA-F]{24}$")
         private val NUMBER = Regex("^-?[0-9]+$")
-        private val OPAQUE = Regex("^[A-Za-z0-9_\\-.=%:]{20,}$")
+
+        // 숫자가 하나는 있어야 한다: `vacancy-notifications` 같은 긴 경로 이름을 토큰으로 접지 않는다.
+        private val OPAQUE = Regex("^(?=.*[0-9])[A-Za-z0-9_\\-.=%:]{20,}$")
 
         /** 바로 뒤 세그먼트가 길이와 상관없이 비밀값인 경로: FCM 등록 토큰(`/user/device/{id}`), v1 친구 초대 토큰(11자). */
         private val SECRET_AFTER = setOf("device", "accept-link")
