@@ -1,0 +1,17 @@
+# 온보딩 → 로그인 화면 → 아이디/비밀번호 로그인 → 홈(시간표 탭).
+# 문구: values/strings.xml tutorial_sign_in_button "로그인", 입력칸 placeholder "아이디를 입력하세요"/"비밀번호를 입력하세요"
+appId: ${APP_ID}
+---
+- runFlow: permission.yaml
+- extendedWaitUntil:
+    visible: "회원가입"
+    timeout: 20000
+- tapOn: "로그인"
+- tapOn: "아이디를 입력하세요"
+- inputText: ${USER_ID}
+- tapOn: "비밀번호를 입력하세요"
+- inputText: ${USER_PW}
+- tapOn:
+    text: "로그인"
+    index: 1
+- runFlow: assert_home.yaml

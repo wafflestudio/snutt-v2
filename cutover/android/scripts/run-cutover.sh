@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# 컷오버 E2E 전체 순서. 에뮬레이터 하나, 앱 설치 한 번(pre 시작). 단계 사이에 APK 를 다시 설치하지 않는다.
+#
+#   pre   (랩 v1)   설치 → 페르소나마다 로그인 → 현재 시간표 고정 → (rich) 상태 만들기 → 기준 스크린샷 → 앱 데이터 보관
+#   down  (랩 down) 모드(503, refused, reset)마다: v1 에서 rich 로 홈을 띄워 둔 채 down → 재개(resume) 관찰 → 콜드 스타트 관찰
+#                   끝에 생존 확인용 인스턴스를 v1 에서 띄워 백그라운드에 둔 채 down(503) 으로 둔다
+#   post  (랩 v2, 실제 이관) 그 인스턴스 재개 → 콜드 스타트 생존·스크린샷 비교(rich) → 다른 페르소나 보관본 복원 후 콜드 스타트 생존
+#                   → 기능 워크, 친구, 알림, 링크/푸시, 새 흐름
+#   매 단계 뒤 랩 트래픽 요약(android/<버전>)을 확인한다. v2 에서 5xx, 404/405, errcode 8192~8194 면 실패.
+#
+# 설계: 에뮬레이터 하나에 세션은 하나다. pre 에서 페르소나마다 로그인한 뒤 앱 데이터 디렉터리를 root(adb)로 통째로 보관하고
+# (appstate.sh save), 이후 단계에서 되돌린다. 3.12.4 부터 서버가 내려가 있을 때 콜드 스타트하면 앱이 로그아웃하므로
+# (RootActivity.onCreate → InitializeHomeUseCase 실패 → performLogout) down 실험은 보관본을 되돌린 복사본에서 하고,
+# 생존 확인은 down 실험 뒤 다시 되돌린 인스턴스로 한다. 그 인스턴스는 down 동안 콜드 스타트되지 않는다.
+#
+# 사용법: run-cutover.sh [all|pre|down|post|post-survival|post-features|post-links|post-fresh]   (기본 all)
+#   APP_VERSION 으로 APK 를 고른다(.build/apk/snutt-<버전>.apk, 기본 3.13.2). REPORTS_DIR 기본 reports/<버전>-<시각>.
+#   상태(RUN_TAG, APP_VERSION)는 $REPORTS_DIR/state.env 에 남는다. 이어서 돌리려면 같은 REPORTS_DIR 을 준다.
+#   빌드는 따로: scripts/build-app.sh <ref>. 랩·에뮬레이터는 없으면 띄운다(KEEP_RUNNING=1 이면 끝나도 둔다).
+S="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_VERSION="${APP_VERSION:-3.13.2}"
+if [[ -z "${REPORTS_DIR:-}" ]]; then
+  REPORTS_DIR="$(cd "$S/.." && pwd)/reports/$APP_VERSION-$(date +%Y%m%d-%H%M%S)"
+fi
+export REPORTS_DIR APP_VERSION
+source "$S/common.sh"
+load_config
+require adb maestro jq curl magick
+
+LAB="$S/lab.sh"; APPST="$S/appstate.sh"
+# post 기능 워크·링크·새 흐름 함수(정의만 한다)
+source "$S/run-post-features.sh"
+APK="$BUILD_DIR/apk/snutt-$APP_VERSION.apk"
+read -r -a PERSONAS <<<"${PERSONAS:-rich friend multi newbie unverified}"
+# 소셜 전용 사용자. 로컬 로그인이 없어 UI 로 로그인할 수 없으므로 pre 에서 v1 토큰을 앱 저장소에 넣어 "로그인해 둔 휴대폰"을 만든다
+# (appstate.sh inject-token). 생존 확인만 한다.
+read -r -a SOCIAL <<<"${SOCIAL_PERSONAS-kakao google apple facebook}"
+has() { [[ " ${PERSONAS[*]} " == *" $1 "* ]]; }
+
+[[ -n "$(state_get RUN_TAG)" ]] || state_set RUN_TAG "$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 4)"
+state_set APP_VERSION "$APP_VERSION"
+RUN_TAG="$(state_get RUN_TAG)"
+export LAB_CLIENT="android/$APP_VERSION"
+log "RUN_TAG=$RUN_TAG APP_VERSION=$APP_VERSION REPORTS_DIR=$REPORTS_DIR personas=${PERSONAS[*]}"
+
+p() { "$LAB" persona "$1" "$2"; }
+nick_re() { re_escape "$(p "$1" nickname)"; }
+
+# 페르소나별 maestro -e 인자. 빈 값은 Maestro 가 제대로 넘기지 않아(-e K= 가 다음 인자 값을 받는다) "__none__" 으로 넘긴다.
+nz() { [[ -n "$1" ]] && printf '%s' "$1" || printf '__none__'; }
+persona_env() {
+  local name="$1" title lecture sem
+  local tt; tt="$("$LAB" expected-timetable "$name")"
+  # 탭은 IFS 공백 문자라 read 가 빈 칸을 건너뛴다. cut 으로 나눈다.
+  title="$(cut -f1 <<<"$tt")"; lecture="$(cut -f2 <<<"$tt")"; sem="$(cut -f3 <<<"$tt")"
+  ENV_ARGS=(
+    -e "USER_ID=$(nz "$(p "$name" localId)")"
+    -e "USER_PW=$(nz "$(p "$name" password)")"
+    -e "USER_EMAIL=$(nz "$(p "$name" email)")"
+    -e "NICK_RE=$(nz "$(nick_re "$name")")"
+    -e "TITLE_RE=$(nz "$(re_escape "${title:-}")")"
+    -e "TT_LECTURE_RE=$(nz "$(re_escape "${lecture:-}")")"
+    -e "SEMESTER_LABEL=$(nz "${sem:-}")"
+  )
+}
+
+FAILURES=()
+# run <stage-subdir> <persona> <flow> [extra -e ...]  실패하면 기록하고 계속한다(SOFT=1) 또는 중단한다.
+run() {
+  local stage="$1" name="$2" flow="$3"; shift 3
+  persona_env "$name"
+  if maestro_run "$REPORTS_DIR/$stage/$name" "$MAESTRO_DIR/$flow" "${ENV_ARGS[@]}" "$@"; then return 0; fi
+  FAILURES+=("$stage/$name/$(basename "$flow" .yaml)")
+  log "FAILED: $stage/$name/$flow"
+  [[ "${SOFT:-0}" == 1 ]] && return 0
+  finish 1
+}
+
+logcat_mark() { adbs logcat -c 2>/dev/null || true; }
+logcat_save() { "$APPST" logcat "$REPORTS_DIR/$1/logcat.txt"; }
+
+finish() {
+  local code="${1:-0}"
+  if (( ${#FAILURES[@]} )); then
+    log "실패 ${#FAILURES[@]} 건:"; printf '  %s\n' "${FAILURES[@]}" >&2
+    printf '%s\n' "${FAILURES[@]}" > "$REPORTS_DIR/failures.txt"
+    code=1
+  fi
+  exit "$code"
+}
+
+ensure_env() {
+  "$LAB" start
+  "$S/emu.sh" boot
+  adbs logcat -G 16M >/dev/null 2>&1 || true
+}
+
+token_check() {  # token_check <stage> <persona>  저장된 토큰이 랩의 v1 토큰과 같아야 한다
+  if ! "$APPST" assert-token "$2"; then FAILURES+=("$1/$2/token"); fi
+}
+
+# ---------------------------------------------------------------- pre
+stage_pre() {
+  ensure_env
+  [[ "$("$LAB" phase)" == v1 ]] || die "pre 는 랩이 v1 일 때 돌린다 (지금 $("$LAB" phase)). 다시 시드: lab.sh reset"
+  [[ -f "$APK" ]] || die "APK 가 없다: $APK (build-app.sh)"
+  "$LAB" mark "android pre start $RUN_TAG $APP_VERSION"
+  # 트래픽 판정은 이 시각 뒤의 요청만 본다(lab.sh summary).
+  state_set RUN_START_TS "$(date -u +%Y-%m-%dT%H:%M:%S)"
+  logcat_mark
+  # 새로 설치(유일한 설치). 이후 단계는 이 설치를 그대로 쓴다.
+  adbs uninstall "$APP_ID" >/dev/null 2>&1 || true
+  "$S/emu.sh" install "$APK"
+  state_set APK_SHA256 "$(sha256sum "$APK" | cut -d' ' -f1)"
+  cp "$BUILD_DIR/apk/snutt-$APP_VERSION.build-info.txt" "$REPORTS_DIR/" 2>/dev/null || true
+
+  # rich 를 마지막에 둬서 pre 가 끝났을 때 rich 가 로그인돼 있다.
+  local order=() name
+  for name in "${PERSONAS[@]}"; do [[ "$name" == rich ]] || order+=("$name"); done
+  local first=1
+  for name in "${SOCIAL[@]}"; do
+    "$APPST" inject-token "$name"
+    run pre "$name" common/launch.yaml
+    run pre "$name" common/assert_home.yaml
+    run pre/shots "$name" stages/snapshots.yaml -e "KIND=basic"
+    token_check pre "$name"
+    "$APPST" save "pre-$name"
+    first=0
+  done
+  has rich && order+=(rich)
+  for name in "${order[@]}"; do
+    if (( ! first )); then adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; fi
+    first=0
+    run pre "$name" stages/pre_login.yaml
+    if [[ "$name" == rich ]]; then
+      run pre rich stages/pre_state_rich.yaml -e "FRIEND_NICK=$(p unverified nickname)" -e "FRIEND_NICK_RE=$(nick_re unverified)"
+    fi
+    local kind=basic; [[ "$name" == rich ]] && kind=rich
+    run pre/shots "$name" stages/snapshots.yaml -e "KIND=$kind"
+    # 알림함 탭의 v1 기준선(post 와 같은 확인). 앱 자체 동작과 컷오버 차이를 가르려고 결과만 남긴다.
+    if [[ "$name" == rich ]]; then notif_taps pre/baseline baseline; fi
+    token_check pre "$name"
+    "$APPST" save "pre-$name"
+    # friend 의 이메일은 등록만 하고 인증하지 않았다(랩 시드). v1 이 그 주소로 비밀번호 재설정 메일을 보내는지 기준선을 남긴다.
+    if [[ "$name" == friend ]]; then reset_mail_probe pre; fi
+  done
+  logcat_save pre
+  "$S/check-traffic.sh" v1 pre
+}
+
+# 비밀번호 재설정 메일: 미인증 이메일(friend). 결과 "<stage>\t<코드 있음|없음>" 을 reset-unverified-email.tsv 에.
+reset_mail_probe() {
+  local stage="$1" SOFT=1 email; email="$(p friend email)"
+  local before; before="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
+  run "$stage/reset-probe" friend common/launch.yaml
+  run "$stage/reset-probe" friend common/logout.yaml
+  # 측정만 한다(코드 입력 화면까지 가는지는 서버 응답에 달렸다): 플로 실패를 FAILURES 에 넣지 않는다.
+  local screen=code-screen
+  maestro_run "$REPORTS_DIR/$stage/reset-probe/friend" "$MAESTRO_DIR/features/reset_password_request.yaml" "${ENV_ARGS[@]}" || screen=no-code-screen
+  sleep 4
+  local after; after="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
+  local got=no; (( after > before )) && got=yes
+  printf '%s\t%s\t%s\n' "$stage" "$got" "$screen" >> "$REPORTS_DIR/reset-unverified-email.tsv"
+  log "reset mail to unverified email ($stage): mail=$got app=$screen"
+}
+
+# ---------------------------------------------------------------- down
+# v1 에서 rich 보관본을 되돌려 홈까지 띄우고 백그라운드로 보낸다.
+rich_background_on_v1() {
+  [[ "$("$LAB" phase)" == v1 ]] || "$LAB" set-phase v1
+  "$APPST" restore pre-rich
+  run "$1" rich common/launch.yaml
+  run "$1" rich common/assert_home.yaml
+  adbs shell input keyevent KEYCODE_HOME
+  sleep 2
+}
+
+stage_down() {
+  ensure_env
+  local mode out
+  for mode in ${DOWN_MODES:-503 refused reset}; do
+    out="$REPORTS_DIR/down/$mode"
+    logcat_mark
+    rich_background_on_v1 "down/$mode"
+    "$S/observe.sh" "$out" "0-background-v1"
+    "$LAB" mark "android down $mode $RUN_TAG"
+    "$LAB" set-phase down "$mode"
+    # 1) 재개: 프로세스가 살아 있는 앱을 다시 앞으로
+    adbs shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    sleep 3;  "$S/observe.sh" "$out" "1-resume+3s"
+    sleep 15; "$S/observe.sh" "$out" "2-resume+18s"
+    # 화면 이동(검색 탭, 더보기 탭, 시간표 탭)으로 요청을 일으킨다
+    SOFT=1 run "down/$mode" rich stages/down_navigate.yaml
+    "$S/observe.sh" "$out" "3-resume-after-navigation"
+    # 2) 콜드 스타트
+    "$APPST" stop
+    adbs shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    sleep 5;  "$S/observe.sh" "$out" "4-cold+5s"
+    sleep 20; "$S/observe.sh" "$out" "5-cold+25s"
+    # 3) 한 번 더 콜드 스타트(로그아웃 뒤 상태가 유지되는지)
+    "$APPST" stop
+    adbs shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    sleep 15; "$S/observe.sh" "$out" "6-second-cold+15s"
+    logcat_save "down/$mode"
+  done
+  "$S/check-traffic.sh" down down
+
+  # 생존 확인용 인스턴스: v1 에서 홈을 띄워 둔 채 down(503) 으로 둔다. post 가 이 프로세스를 재개한다.
+  logcat_mark
+  rich_background_on_v1 "down/handoff"
+  state_set HANDOFF_PID "$("$APPST" pid)"
+  "$LAB" set-phase down 503
+  "$S/observe.sh" "$REPORTS_DIR/down/handoff" "background-before-cutover"
+  log "handoff: rich 앱 pid $(state_get HANDOFF_PID) 백그라운드, 랩 down(503)"
+}
+
+# ---------------------------------------------------------------- post
+stage_post_survival() {
+  ensure_env
+  if [[ "$("$LAB" phase)" != v2 ]]; then "$LAB" set-phase v2 503; fi
+  "$LAB" mark "android post start $RUN_TAG"
+  logcat_mark
+  local out="$REPORTS_DIR/post/survival"
+  mkdir -p "$out"
+  # 1) 컷오버를 백그라운드로 넘긴 rich 프로세스를 재개
+  if has rich; then
+    local pid; pid="$("$APPST" pid)"
+    if [[ -n "$pid" && "$pid" == "$(state_get HANDOFF_PID)" ]]; then
+      log "rich 프로세스가 컷오버를 넘겨 살아 있다 (pid $pid)"
+      run post/survival rich stages/post_resume.yaml
+      "$S/observe.sh" "$out" "rich-resumed"
+    else
+      log "handoff 프로세스가 없다(pid now=${pid:-none}, handoff=$(state_get HANDOFF_PID)). 재개 확인은 건너뛰고 콜드 스타트만 본다"
+      FAILURES+=("post/survival/rich/resume-skipped(no handoff process)")
+    fi
+    # 2) 같은 데이터로 콜드 스타트(데이터를 지우거나 되돌리지 않는다)
+    run post/survival rich stages/post_survival.yaml
+    token_check post rich
+    run post/shots rich stages/snapshots.yaml -e KIND=rich
+    SOFT_SHOTS="${SOFT_SHOTS:-}" "$S/compare-screenshots.sh" "$REPORTS_DIR/pre/shots/rich" "$REPORTS_DIR/post/shots/rich" \
+      || FAILURES+=("post/shots/rich/compare")
+    "$APPST" save "post-rich"
+  fi
+  # 3) 다른 페르소나: pre 보관본(그 사용자의 휴대폰 상태)을 되돌려 콜드 스타트
+  local name
+  for name in "${PERSONAS[@]}" "${SOCIAL[@]}"; do
+    [[ "$name" == rich ]] && continue
+    "$APPST" restore "pre-$name"
+    run post/survival "$name" stages/post_survival.yaml
+    token_check post "$name"
+    run post/shots "$name" stages/snapshots.yaml -e KIND=basic
+    "$S/compare-screenshots.sh" "$REPORTS_DIR/pre/shots/$name" "$REPORTS_DIR/post/shots/$name" \
+      || FAILURES+=("post/shots/$name/compare")
+    "$APPST" save "post-$name"
+  done
+  logcat_save post/survival
+  "$S/check-traffic.sh" v2 post-survival || FAILURES+=("traffic/post-survival")
+}
+
+stage_post() {
+  stage_post_survival
+  stage_post_features
+  stage_post_links
+  stage_post_fresh
+}
+
+trap 'log "중단됨"' INT
+case "${1:-all}" in
+  pre) stage_pre ;;
+  down) stage_down ;;
+  post) stage_post ;;
+  post-survival) stage_post_survival ;;
+  post-features|post-links|post-fresh) "stage_${1//-/_}" ;;
+  all) stage_pre; stage_down; stage_post ;;
+  *) sed -n '2,25p' "$0"; exit 2 ;;
+esac
+log "done: ${1:-all} ($REPORTS_DIR)"
+finish 0

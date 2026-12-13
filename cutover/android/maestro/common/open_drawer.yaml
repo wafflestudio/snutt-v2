@@ -1,0 +1,24 @@
+# 시간표 탭의 서랍(시간표 목록)을 연다. 열린 동안 바깥 스크림의 contentDescription 이 "탐색 메뉴 닫기"다(Material 기본). SEMESTER_LABEL(예 "2026년 2학기")이 접혀 있어 TITLE_RE 가 안 보이면 펼친다.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: tab.yaml
+    env:
+      TAB: timetable
+- tapOn: "서랍 메뉴"
+- extendedWaitUntil:
+    visible: "탐색 메뉴 닫기"
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${TITLE_RE != '__none__' && SEMESTER_LABEL != '__none__'}
+      notVisible: ${TITLE_RE}
+    commands:
+      - tapOn: ${SEMESTER_LABEL}
+- runFlow:
+    when:
+      true: ${TITLE_RE != '__none__'}
+    commands:
+      - extendedWaitUntil:
+          visible: ${TITLE_RE}
+          timeout: 10000

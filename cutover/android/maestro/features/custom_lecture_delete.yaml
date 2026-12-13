@@ -1,0 +1,38 @@
+# 현재 시간표 목록 → 직접 만든 강의 LECTURE_RE → 강의 상세 → 편집 → 교수 이름 바꾸기 → 완료 → (보기 모드) 삭제(lecture_detail_delete_button)
+# → lecture_detail_delete_dialog_message "강의를 삭제하시겠습니까?" → 확인.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+- tapOn:
+    point: "93%,6%"
+- tapOn: "현재 시간표 목록"
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "강의 상세 보기"
+    timeout: 10000
+- tapOn: "편집"
+- tapOn: "E2E"
+- eraseText: 10
+- inputText: "E2E2"
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "E2E2"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "삭제"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "삭제"
+- extendedWaitUntil:
+    visible: "강의를 삭제하시겠습니까\\?"
+    timeout: 5000
+- tapOn: "확인"
+- extendedWaitUntil:
+    notVisible: "강의 상세 보기"
+    timeout: 10000
+# 삭제 뒤 돌아온 목록 화면은 바로 갱신되지 않는다(앱 동작, 서버 응답의 lecture_list 에는 없다).
+# 목록에서 사라졌는지는 스크립트가 lecture_list_has SHOULD=absent 로 새로 열어 확인한다.

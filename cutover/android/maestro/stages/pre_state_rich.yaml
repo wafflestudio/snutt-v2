@@ -1,0 +1,32 @@
+# pre(랩 v1) rich: 컷오버 뒤 post 가 확인·수정·삭제할 상태를 앱 UI 로 만든다. 끝에 가을 메인을 다시 현재 시간표로 둔다.
+#   - 시간표 E2E표<RUN_TAG> (기본 학기)         → post: 이름 변경, 삭제
+#   - 가을 메인에 직접 만든 강의 E2E직접<RUN_TAG> → post: 목록 확인, 삭제
+#   - unverified 에게 친구 요청                 → post: unverified 가 수락
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../features/timetable_create.yaml
+    env:
+      NEW_TITLE: E2E표${RUN_TAG}
+- runFlow:
+    file: ../features/select_timetable.yaml
+    env:
+      TITLE_RE: ${TITLE_RE}
+      SEMESTER_LABEL: ${SEMESTER_LABEL}
+- runFlow:
+    file: ../features/custom_lecture_create.yaml
+    env:
+      LECTURE_NAME: E2E직접${RUN_TAG}
+- runFlow:
+    file: ../features/lecture_list_has.yaml
+    env:
+      LECTURE_RE: E2E직접${RUN_TAG}
+- runFlow:
+    file: ../features/friend_request.yaml
+    env:
+      FRIEND_NICK: ${FRIEND_NICK}
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+- assertVisible: ${TITLE_RE}

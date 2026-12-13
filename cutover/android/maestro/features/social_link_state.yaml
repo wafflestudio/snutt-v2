@@ -1,0 +1,15 @@
+# 더보기 → 내 계정 → SNS 계정 연동 및 해제: 연동 상태 문구(EXPECT1, EXPECT2). 연동된 제공자는 "… 연동 해제"(social_unlink_*).
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "내 계정"
+- tapOn: "SNS 계정 연동 및 해제"
+- extendedWaitUntil:
+    visible: ${EXPECT1}
+    timeout: 10000
+- assertVisible: ${EXPECT2}
+- back
+- back

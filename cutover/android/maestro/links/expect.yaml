@@ -1,0 +1,13 @@
+# 링크/푸시 뒤 도착 화면. EXPECT_RE 가 보이고 REJECT_RE 는 안 보인다. 로그인 화면이면 실패.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: ${EXPECT_RE}
+    timeout: 20000
+- assertNotVisible: "SNS 계정으로 계속하기"
+- runFlow:
+    when:
+      true: ${REJECT_RE != '__none__'}
+    commands:
+      - assertNotVisible: ${REJECT_RE}
+- takeScreenshot: arrived

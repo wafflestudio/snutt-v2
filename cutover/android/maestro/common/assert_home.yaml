@@ -1,0 +1,8 @@
+# 홈(시간표 탭)이 떴고 온보딩이 아니다. 시간표 탭 상단의 서랍 버튼 contentDescription "서랍 메뉴"(home_timetable_drawer).
+# 콜드 스타트는 InitializeHomeUseCase 가 최대 10초 기다린 뒤 홈 또는 온보딩으로 간다(RootActivity.onCreate).
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "서랍 메뉴"
+    timeout: 30000
+- assertNotVisible: "SNS 계정으로 계속하기"

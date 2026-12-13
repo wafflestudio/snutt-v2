@@ -1,0 +1,22 @@
+# 더보기 → 내 계정 → 닉네임 변경 → NEW_NICK → 저장 → 내 계정에 "NEW_NICK#nnnn".
+# 문구: settings_user_config_change_nickname "닉네임 변경", settings_change_nickname_app_bar_save "저장"
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "내 계정"
+- tapOn: "닉네임 변경"
+- extendedWaitUntil:
+    visible: "닉네임 안내"
+    timeout: 10000
+- tapOn:
+    point: "40%,17%"
+- eraseText: 30
+- inputText: ${NEW_NICK}
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: ${NEW_NICK}#[0-9]+
+    timeout: 10000
+- back

@@ -1,0 +1,18 @@
+# 온보딩 → 회원가입 → 아이디/비밀번호/확인/이메일(앞부분, @snu.ac.kr 고정) → 계정 만들기 → 이메일 인증 안내 → 확인 → 코드 입력 화면.
+appId: ${APP_ID}
+---
+- runFlow: ../common/assert_onboarding.yaml
+- tapOn: "회원가입"
+- tapOn: "영문, 숫자로 구성된 4~32자 이내"
+- inputText: ${NEW_ID}
+- tapOn: "영문, 숫자 모두 포함 6~20자 이내"
+- inputText: ${NEW_PW}
+- tapOn: "비밀번호를 한 번 더 입력하세요"
+- inputText: ${NEW_PW}
+- tapOn: "이메일 주소를 입력하세요"
+- inputText: ${NEW_EMAIL_LOCAL}
+- tapOn: "계정 만들기"
+- extendedWaitUntil:
+    visible: "이메일 인증"
+    timeout: 15000
+- takeScreenshot: signup_verify_question

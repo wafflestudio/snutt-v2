@@ -1,0 +1,12 @@
+# 서랍 → 행 메뉴 → 시간표 삭제 → table_delete_alert_message "시간표를 정말 삭제하시겠습니까?" → 확인
+appId: ${APP_ID}
+---
+- runFlow: drawer_row_menu.yaml
+- tapOn: "시간표 삭제"
+- extendedWaitUntil:
+    visible: "시간표를 정말 삭제하시겠습니까\\?"
+    timeout: 5000
+- tapOn: "확인"
+- extendedWaitUntil:
+    notVisible: ${TITLE_RE}
+    timeout: 10000

@@ -1,0 +1,5 @@
+# 같은 출발점: 앱을 콜드 스타트해 홈(시간표 탭)에 둔다. 기능 플로가 앞 플로의 화면 상태에 기대지 않게 한다.
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- runFlow: assert_home.yaml

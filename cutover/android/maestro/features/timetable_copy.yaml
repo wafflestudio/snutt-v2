@@ -1,0 +1,8 @@
+# 서랍 → 행의 복사 아이콘(contentDescription 없음, COPY_POINT="735,<y>") → "<제목> (1)" 이 생긴다.
+appId: ${APP_ID}
+---
+- tapOn:
+    point: ${COPY_POINT}
+- extendedWaitUntil:
+    visible: ${TITLE_RE} \(1\)
+    timeout: 10000

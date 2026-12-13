@@ -1,0 +1,58 @@
+# 더보기 → 시간표 테마 → 새로운 테마 → 테마명 THEME_NAME → 저장 → 목록에 보인다 → 눌러서 상세 수정 → 이름 THEME_NAME2 → 저장
+# → 눌러서 테마 삭제 → 확인. 처음 저장할 때 현재 시간표에 적용(색 바꾸기)한다. v1 에서 만든 "랩 테마"와 받은 "밥의 공개 테마"도 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "시간표 테마"
+- extendedWaitUntil:
+    visible: "커스텀 테마"
+    timeout: 10000
+- assertVisible: "랩 테마"
+- assertVisible: "밥의 공개 테마"
+- tapOn: "새로운 테마"
+- extendedWaitUntil:
+    visible: "테마명"
+    timeout: 10000
+- tapOn: "새 테마"
+- eraseText: 20
+- inputText: ${THEME_NAME}
+- tapOn: "저장"
+# theme_detail_dialog_apply_to_current_table_body "테마를 현재 시간표에 적용하시겠습니까?" → 예(현재 시간표 색 바꾸기)
+- extendedWaitUntil:
+    visible: "테마를 현재 시간표에 적용하시겠습니까\\?"
+    timeout: 10000
+- tapOn: "예"
+- extendedWaitUntil:
+    visible: ${THEME_NAME}
+    timeout: 10000
+- tapOn: ${THEME_NAME}
+- tapOn: "상세 수정"
+- extendedWaitUntil:
+    visible: "테마명"
+    timeout: 10000
+- tapOn: ${THEME_NAME}
+- eraseText: 20
+- inputText: ${THEME_NAME2}
+- tapOn: "저장"
+- runFlow:
+    when:
+      visible: "테마를 현재 시간표에 적용하시겠습니까\\?"
+    commands:
+      - tapOn: "아니요"
+- extendedWaitUntil:
+    visible: ${THEME_NAME2}
+    timeout: 10000
+- tapOn: ${THEME_NAME2}
+- tapOn: "테마 삭제"
+- extendedWaitUntil:
+    visible: "테마를 삭제하시겠습니까\\?.*"
+    timeout: 5000
+- tapOn:
+    text: "확인|예"
+- extendedWaitUntil:
+    notVisible: ${THEME_NAME2}
+    timeout: 10000
+- back

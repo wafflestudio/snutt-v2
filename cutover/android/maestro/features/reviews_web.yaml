@@ -1,0 +1,17 @@
+# 강의평 탭(웹뷰, review_base_url). 오류 화면(reviews_error_message "네트워크 연결을 확인해주세요")이 아니어야 한다.
+# 웹 서버(cutover/web)가 있을 때만 돈다. 화면 내용은 스크린샷으로 남긴다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: reviews
+- extendedWaitUntil:
+    visible: "강의평"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 8000
+- assertNotVisible: "네트워크 연결을 확인해주세요"
+- assertNotVisible: "다시 불러오기"
+- takeScreenshot: reviews_web
