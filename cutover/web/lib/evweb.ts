@@ -152,22 +152,24 @@ export class EvWeb {
     });
   }
 
-  /** 검색: 글자 + 태그 하나. 결과 요청을 돌려준다. */
+  /** 검색: 글자 + (선택) 태그 하나. 태그는 시트의 "필터 적용"이 검색을 다시 부른다. 결과 응답을 돌려준다. */
   async search(text: string, { withTag = true } = {}) {
     await this.page.goto('/search');
     await this.expectNotVerifyRedirect();
     const input = this.page.getByPlaceholder('검색어를 입력하세요');
-    let tag: { id: number; name: string } | undefined;
-    if (withTag) {
-      tag = await this.firstSearchTag();
-      expect(tag, '검색 태그 목록(SSR)이 있어야 한다').toBeTruthy();
-      await this.id('app-bar').locator('button').last().click();
-      await this.page.getByText(tag!.name, { exact: true }).click();
-      await this.page.getByText('필터 적용', { exact: true }).click();
-    }
     await input.fill(text);
-    const res = this.page.waitForResponse((r) => r.request().method() === 'GET' && /\/v1\/lectures(\?|$)/.test(r.url()));
-    await input.press('Enter');
+    const isSearch = (r: Response) => r.request().method() === 'GET' && /\/v1\/lectures(\?|$)/.test(r.url());
+    if (!withTag) {
+      const res = this.page.waitForResponse((r) => isSearch(r) && new URL(r.url()).searchParams.get('query') === (text || null));
+      await input.press('Enter');
+      return { tag: undefined, response: await res };
+    }
+    const tag = await this.firstSearchTag();
+    expect(tag, '검색 태그 목록(SSR)이 있어야 한다').toBeTruthy();
+    await this.id('app-bar').locator('button').last().click();
+    await this.page.getByText(tag.name, { exact: true }).click();
+    const res = this.page.waitForResponse((r) => isSearch(r) && new URL(r.url()).searchParams.get('tags') === String(tag.id));
+    await this.page.getByText('필터 적용', { exact: true }).click();
     return { tag, response: await res };
   }
 
