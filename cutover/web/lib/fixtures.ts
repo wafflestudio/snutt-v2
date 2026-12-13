@@ -31,6 +31,19 @@ export class Diagnostics {
     );
   }
 
+  /** 관찰 여부와 상관없이 트래픽 판정에서 정확히 한 건을 빼 줄 예상 실패 (브라우저가 응답 본문을 못 읽고 지나간 경우 대비) */
+  declared: ExpectedFailure[] = [];
+
+  /**
+   * 동작 하나가 확정적으로 부르는 실패 응답 한 건. 화면 판정에서는 빼고, 트래픽 판정에서는 딱 한 건을 뺀다.
+   * (같은 응답을 관찰해도 두 번 세지 않는다)
+   */
+  declareFailure(method: string, pathname: string, status: number, errcode?: number) {
+    this.declared.push({ method, path: pathname, status, errcode });
+    this.allowedSilently.push((e) => e.method === method && new URL(e.url).pathname === pathname && e.status === status && (errcode === undefined || e.errcode === errcode));
+  }
+  private allowedSilently: ((e: ApiError) => boolean)[] = [];
+
   expectedFailures(): ApiError[] {
     return this.apiErrors.filter((e) => this.allowed.some((ok) => ok(e)));
   }
@@ -39,7 +52,7 @@ export class Diagnostics {
   violations(): ApiError[] {
     return this.apiErrors
       .filter((e) => e.status >= 500 || e.status === 404 || e.status === 405 || (e.errcode !== undefined && e.errcode >= 8192 && e.errcode <= 8194))
-      .filter((e) => !this.allowed.some((ok) => ok(e)));
+      .filter((e) => !this.allowed.some((ok) => ok(e)) && !this.allowedSilently.some((ok) => ok(e)));
   }
 
   async track(context: BrowserContext) {
@@ -110,7 +123,7 @@ export const test = base.extend<Fixtures & Options>({
         ),
       });
       const expected = diag.expectedFailures().map((e) => ({ method: e.method, path: new URL(e.url).pathname, status: e.status, errcode: e.errcode }));
-      if (expected.length) appendExpected(expected);
+      if (expected.length || diag.declared.length) appendExpected([...expected, ...diag.declared]);
       // v2 에서는 브라우저가 직접 받은 응답만으로도 판정한다. (SSR 구간은 랩 트래픽 분석이 본다)
       if (STAGE === 'post') {
         expect.soft(diag.violations(), '브라우저가 받은 5xx · 404/405 · errcode 8192~8194').toEqual([]);

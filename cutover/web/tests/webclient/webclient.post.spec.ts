@@ -13,8 +13,7 @@ import { captureMainReference, captureMyPageReference, type WebCreated } from '.
 const NEW_PASSWORD = 'cutoverPw2!';
 
 /** 시간표를 지운 직후 클라이언트가 그 시간표를 한 번 더 부른다(404 errcode 40400). 랩 v1 도 같은 응답이다. */
-const expectDeletedTableFetch = (diag: Diagnostics, deletedPath: string) =>
-  diag.expectFailure('GET', new RegExp(`^${deletedPath}$`), [404], { errcode: 40400 });
+const expectDeletedTableFetch = (diag: Diagnostics, deletedPath: string) => diag.declareFailure('GET', deletedPath, 404, 40400);
 
 async function restoredMain(newContext: (o?: object) => Promise<import('@playwright/test').BrowserContext>) {
   const page = await (await newContext({ storageState: requireStorage('webclient-main') })).newPage();
@@ -290,8 +289,8 @@ test('새 흐름: 마이페이지 비밀번호 변경 후 새 비밀번호로 �
   await wc.expectMainReady(p.localId);
   await wc.gotoMyPage();
   expect(await wc.changePassword(p.password!, NEW_PASSWORD)).toBe('비밀번호가 변경되었습니다.');
-  // 변경 응답으로 받은 새 토큰으로 계속 쓸 수 있어야 한다
-  await wc.page.reload();
+  // 변경 응답으로 받은 새 토큰(sessionStorage)으로 계속 쓸 수 있어야 한다
+  await wc.goto('/');
   await wc.expectMainReady(p.localId);
   await wc.gotoMyPage();
   await wc.logout();
