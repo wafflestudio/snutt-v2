@@ -2,6 +2,7 @@
 # home_drawer_create_table_bottom_sheet_title "새로운 시간표 만들기", _hint "시간표 제목을 입력하세요"
 appId: ${APP_ID}
 ---
+- runFlow: ../common/home.yaml
 - runFlow: ../common/open_drawer.yaml
 - tapOn: "\\+"
 - extendedWaitUntil:

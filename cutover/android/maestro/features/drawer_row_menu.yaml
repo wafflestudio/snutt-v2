@@ -1,0 +1,9 @@
+# 서랍이 열린 상태에서 시간표 행의 ⋮(contentDescription 없음)을 눌러 메뉴 시트를 연다. ROW_POINT 는 스크립트가
+# ui.sh 로 행 제목 위치를 읽어 "840,<y>" 로 넘긴다(⋮ 의 x 는 1080 폭에서 840 고정).
+appId: ${APP_ID}
+---
+- tapOn:
+    point: ${ROW_POINT}
+- extendedWaitUntil:
+    visible: "시간표 삭제"
+    timeout: 10000

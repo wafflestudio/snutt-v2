@@ -1,0 +1,13 @@
+# 서랍이 열려 있으면 닫는다.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: "탐색 메뉴 닫기"
+    commands:
+      - tapOn: "탐색 메뉴 닫기"
+- runFlow:
+    when:
+      visible: "시트 닫기"
+    commands:
+      - tapOn: "시트 닫기"

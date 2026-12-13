@@ -1,0 +1,18 @@
+# 더보기 → 빈자리 알림 목록에 v1 에서 신청한 강의가 있다. 처음 열면 안내 대화상자(닫기 X 좌표)가 뜬다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "빈자리 알림"
+- runFlow:
+    when:
+      visible: "add arrow"
+    commands:
+      - tapOn:
+          point: "81%,34%"
+- extendedWaitUntil:
+    visible: "인공지능 개론"
+    timeout: 10000
+- back

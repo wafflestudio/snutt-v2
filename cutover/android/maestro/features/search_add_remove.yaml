@@ -1,0 +1,51 @@
+# 검색 탭: QUERY 검색 → 필터(FILTER_CAT/FILTER_OPT) 적용 → LECTURE_RE 펼치기 → 추가하기 → 삭제하기 → 추가하기.
+# 문구: search_hint "검색어를 입력하세요.", search_option_apply_button "필터 적용",
+#       search_result_item_add_button "추가하기", search_result_item_remove_button "삭제하기"
+# 필터 아이콘은 contentDescription 이 없어 좌표(FRAGILE, 검색창 오른쪽 91%,6%).
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: search
+- tapOn: "검색어를 입력하세요\\."
+- inputText: ${QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 15000
+- tapOn:
+    point: "91%,6%"
+- extendedWaitUntil:
+    visible: "필터 적용"
+    timeout: 5000
+- tapOn: ${FILTER_CAT}
+- tapOn: ${FILTER_OPT}
+- tapOn: "필터 적용"
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 15000
+- tapOn: ${LECTURE_RE}
+- tapOn: "추가하기"
+# 추가하면 항목이 접힌다. 다시 펼쳐 버튼이 "삭제하기"로 바뀌었는지 본다.
+- waitForAnimationToEnd
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "삭제하기"
+    timeout: 10000
+- tapOn: "삭제하기"
+- runFlow:
+    when:
+      visible: "확인"
+    commands:
+      - tapOn: "확인"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "추가하기"
+    commands:
+      - tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "추가하기"
+    timeout: 10000

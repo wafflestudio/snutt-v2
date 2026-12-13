@@ -1,0 +1,19 @@
+# 친구 탭 → 서랍 → 친구 목록의 FRIEND_NICK_RE → 그 친구의 대표 시간표(friend_timetable_title "친구 시간표")와 이름.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: friends
+- tapOn: "서랍 메뉴"
+- tapOn: "친구 목록"
+- extendedWaitUntil:
+    visible: ${FRIEND_NICK_RE}
+    timeout: 10000
+- tapOn: ${FRIEND_NICK_RE}
+- extendedWaitUntil:
+    notVisible: "탐색 메뉴 닫기"
+    timeout: 10000
+- assertVisible: "친구 시간표"
+- assertVisible: ${FRIEND_NICK_RE}

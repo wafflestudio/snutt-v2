@@ -3,6 +3,7 @@
 # lecture_detail_instructor_hint "예) 홍길동", lecture_detail_top_bar_complete "완료"
 appId: ${APP_ID}
 ---
+- runFlow: ../common/home.yaml
 - runFlow:
     file: ../common/tab.yaml
     env:

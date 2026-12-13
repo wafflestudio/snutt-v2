@@ -28,6 +28,8 @@ load_config
 require adb maestro jq curl magick
 
 LAB="$S/lab.sh"; APPST="$S/appstate.sh"
+# post 기능 워크·링크·새 흐름 함수(정의만 한다)
+source "$S/run-post-features.sh"
 APK="$BUILD_DIR/apk/snutt-$APP_VERSION.apk"
 read -r -a PERSONAS <<<"${PERSONAS:-rich friend multi newbie unverified}"
 has() { [[ " ${PERSONAS[*]} " == *" $1 "* ]]; }
@@ -121,11 +123,29 @@ stage_pre() {
     fi
     local kind=basic; [[ "$name" == rich ]] && kind=rich
     run pre/shots "$name" stages/snapshots.yaml -e "KIND=$kind"
+    # 알림함 탭의 v1 기준선(post 와 같은 확인). 앱 자체 동작과 컷오버 차이를 가르려고 실패해도 계속한다.
+    if [[ "$name" == rich ]]; then notif_taps pre/baseline; fi
     token_check pre "$name"
     "$APPST" save "pre-$name"
+    # friend 의 이메일은 등록만 하고 인증하지 않았다(랩 시드). v1 이 그 주소로 비밀번호 재설정 메일을 보내는지 기준선을 남긴다.
+    if [[ "$name" == friend ]]; then reset_mail_probe pre; fi
   done
   logcat_save pre
   "$S/check-traffic.sh" v1 pre
+}
+
+# 비밀번호 재설정 메일: 미인증 이메일(friend). 결과 "<stage>\t<코드 있음|없음>" 을 reset-unverified-email.tsv 에.
+reset_mail_probe() {
+  local stage="$1" SOFT=1 email; email="$(p friend email)"
+  local before; before="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
+  run "$stage/reset-probe" friend common/launch.yaml
+  run "$stage/reset-probe" friend common/logout.yaml
+  run "$stage/reset-probe" friend features/reset_password_request.yaml
+  sleep 4
+  local after; after="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
+  local got=no; (( after > before )) && got=yes
+  printf '%s\t%s\n' "$stage" "$got" >> "$REPORTS_DIR/reset-unverified-email.tsv"
+  log "reset mail to unverified email ($stage): $got"
 }
 
 # ---------------------------------------------------------------- down
@@ -223,8 +243,9 @@ stage_post_survival() {
 
 stage_post() {
   stage_post_survival
-  [[ -f "$S/run-post-features.sh" ]] && source "$S/run-post-features.sh"
-  if declare -F stage_post_features >/dev/null; then stage_post_features; stage_post_links; stage_post_fresh; fi
+  stage_post_features
+  stage_post_links
+  stage_post_fresh
 }
 
 trap 'log "중단됨"' INT
@@ -233,8 +254,7 @@ case "${1:-all}" in
   down) stage_down ;;
   post) stage_post ;;
   post-survival) stage_post_survival ;;
-  post-features|post-links|post-fresh)
-    source "$S/run-post-features.sh"; "stage_${1//-/_}" ;;
+  post-features|post-links|post-fresh) "stage_${1//-/_}" ;;
   all) stage_pre; stage_down; stage_post ;;
   *) sed -n '2,25p' "$0"; exit 2 ;;
 esac

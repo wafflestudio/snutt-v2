@@ -1,0 +1,11 @@
+# 가입 직후 이메일 인증 안내(verify_email_app_bar_title "이메일 인증") → 확인 → 인증 코드 입력 화면.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "나중에 하기"
+    timeout: 10000
+- tapOn:
+    text: "확인"
+- extendedWaitUntil:
+    visible: "인증코드 8자리를 입력하세요"
+    timeout: 15000

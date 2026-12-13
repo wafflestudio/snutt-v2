@@ -1,6 +1,7 @@
 # 시간표 탭 + → 현재 시간표 목록에 LECTURE_RE 가 있다(SHOULD=visible) 또는 없다(SHOULD=absent).
 appId: ${APP_ID}
 ---
+- runFlow: ../common/home.yaml
 - runFlow:
     file: ../common/tab.yaml
     env:

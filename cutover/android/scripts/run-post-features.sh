@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# run-cutover.sh 가 source 한다(단독 실행하지 않는다). post 의 기능 워크, 링크, 새 흐름.
+# 모든 플로를 끝까지 돌리고 실패를 모아 보고한다(SOFT=1): 실패 하나가 뒤 확인을 가리지 않게.
+# 페르소나 상태는 post-survival 이 보관한 post-<persona> 를 되돌려 쓰고, 끝나면 다시 보관한다.
+
+FEATURE_OUT=post/features
+
+# 서랍을 열고 그 행의 y 를 읽는다. 결과: ROW_Y
+drawer_row_y() {  # drawer_row_y <persona> <title-regex>
+  run "$FEATURE_OUT" "$1" common/open_drawer_fresh.yaml -e "TITLE_RE=$2" || return 1
+  ROW_Y="$("$S/ui.sh" row-y "$2")" || { FAILURES+=("$FEATURE_OUT/$1/row-not-found:$2"); return 1; }
+}
+
+# 서랍 행 동작. 각 호출 전에 서랍을 새로 열고 위치를 다시 읽는다(목록이 바뀌므로).
+# (set -e 아래라 실패해도 0 을 돌려준다. 실패는 run/drawer_row_y 가 FAILURES 에 남긴다.)
+tt_rename()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_rename.yaml -e "ROW_POINT=840,$ROW_Y" -e "OLD_TITLE_RE=$1" -e "NEW_TITLE=$2"; return 0; }
+tt_primary() { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_primary.yaml -e "ROW_POINT=840,$ROW_Y" -e "ACTION=$2" -e "EXPECT=$3"; return 0; }
+tt_copy()    { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_copy.yaml -e "COPY_POINT=735,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+tt_delete()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+
+stage_post_features() {
+  ensure_env
+  [[ "$("$LAB" phase)" == v2 ]] || die "post 기능 워크는 랩이 v2 일 때"
+  "$LAB" mark "android post features $RUN_TAG"
+  logcat_mark
+  local SOFT=1 tag="$RUN_TAG"
+
+  # 컷오버를 넘긴 친구 요청: rich 가 pre 에 이 앱으로 v1 에 보낸 요청을 unverified 가 수락
+  if has unverified && has rich; then
+    "$APPST" restore post-unverified
+    run "$FEATURE_OUT" unverified common/launch.yaml
+    run "$FEATURE_OUT" unverified features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re rich)"
+    "$APPST" save post-unverified
+  fi
+  # v1 에서 맺은 친구의 시간표
+  if has friend && has rich; then
+    "$APPST" restore post-friend
+    run "$FEATURE_OUT" friend common/launch.yaml
+    run "$FEATURE_OUT" friend features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"
+    "$APPST" save post-friend
+  fi
+  if has multi; then
+    "$APPST" restore post-multi
+    run "$FEATURE_OUT" multi common/launch.yaml
+    run "$FEATURE_OUT" multi features/social_link_state.yaml -e "EXPECT1=카카오 계정 연동 해제" -e "EXPECT2=구글 계정 연동 해제"
+    "$APPST" save post-multi
+  fi
+
+  has rich || return 0
+  "$APPST" restore post-rich
+  run "$FEATURE_OUT" rich common/launch.yaml
+  # 친구: v1 에서 받은 multi 의 요청 수락, v1 에서 맺은 친구 보기
+  has multi && run "$FEATURE_OUT" rich features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re multi)"
+  has friend && run "$FEATURE_OUT" rich features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re friend)"
+  # v1 에서 만든 데이터 확인
+  run "$FEATURE_OUT" rich features/bookmarks_verify.yaml
+  run "$FEATURE_OUT" rich features/vacancy_verify.yaml
+  run "$FEATURE_OUT" rich features/diary_list.yaml
+  run "$FEATURE_OUT" rich features/notifications.yaml
+  run "$FEATURE_OUT" rich features/lecture_detail.yaml -e "LECTURE_RE=운영체제"
+  # pre 가 이 앱으로 만든 것: 직접 만든 강의 확인·수정·삭제
+  run "$FEATURE_OUT" rich features/lecture_list_has.yaml -e "LECTURE_RE=E2E직접$tag" -e "SHOULD=visible"
+  run "$FEATURE_OUT" rich features/custom_lecture_delete.yaml -e "LECTURE_RE=E2E직접$tag"
+  run "$FEATURE_OUT" rich features/lecture_list_has.yaml -e "LECTURE_RE=E2E직접$tag" -e "SHOULD=absent"
+  run "$FEATURE_OUT" rich features/custom_lecture_create.yaml -e "LECTURE_NAME=E2E새강의$tag"
+  run "$FEATURE_OUT" rich features/lecture_list_has.yaml -e "LECTURE_RE=E2E새강의$tag" -e "SHOULD=visible"
+  # 검색(필터), 추가, 제거
+  run "$FEATURE_OUT" rich features/search_add_remove.yaml \
+    -e "QUERY=대학 글쓰기" -e "LECTURE_RE=대학 글쓰기 1" -e "FILTER_CAT=학점" -e "FILTER_OPT=2학점"
+  # 시간표: pre 의 E2E표 이름 변경 → 대표 지정/해제 → 복사 → 복사본 삭제 → 삭제, 새로 만들기·삭제, 가을 메인 대표 복구
+  local t1="E2E표$tag" t2="E2E표${tag}R" t3="E2E새표$tag"
+  tt_rename "$t1" "$t2"
+  tt_primary "$t2" "학기 대표 시간표로 지정" "학기 대표 시간표 해제"
+  tt_primary "$t2" "학기 대표 시간표 해제" "학기 대표 시간표로 지정"
+  tt_copy "$t2"
+  tt_delete "$t2 \\(1\\)"
+  tt_delete "$t2"
+  run "$FEATURE_OUT" rich features/timetable_create.yaml -e "NEW_TITLE=$t3" -e "TITLE_RE=가을 메인"
+  tt_delete "$t3"
+  tt_primary "가을 메인" "학기 대표 시간표로 지정" "학기 대표 시간표 해제"
+  run "$FEATURE_OUT" rich features/select_timetable.yaml
+  # 테마, 설정 화면들
+  run "$FEATURE_OUT" rich features/theme_custom.yaml -e "THEME_NAME=E2ET$tag" -e "THEME_NAME2=E2EU$tag"
+  run "$FEATURE_OUT" rich features/push_prefs.yaml
+  run "$FEATURE_OUT" rich features/reminders.yaml
+  run "$FEATURE_OUT" rich features/settings_pages.yaml
+  run "$FEATURE_OUT" rich features/social_link_state.yaml -e "EXPECT1=카카오 계정 연동" -e "EXPECT2=구글 계정 연동"
+  run "$FEATURE_OUT" rich features/account_nickname.yaml -e "NEW_NICK=E2E$tag"
+  # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동(NotificationsViewModel → DeeplinkParser)
+  notif_taps "$FEATURE_OUT"
+  "$APPST" save post-rich-walk
+  logcat_save "$FEATURE_OUT"
+  "$S/check-traffic.sh" v2 post-features || FAILURES+=("traffic/post-features")
+}
+
+# 알림함 탭. pre(v1)에서도 같은 것을 돌려 기준으로 삼는다(앱 자체 동작과 서버 차이를 가르기 위해).
+notif_taps() {
+  local stage="$1" SOFT=1
+  # timetable-lecture → DeeplinkTimetableLectureDetail: "해당 시간표로 이동" 버튼과 강의명. 실패 문구가 없어야 한다.
+  run "$stage/notif-timetable-lecture" rich features/notification_tap.yaml \
+    -e "NOTIF_TEXT_RE=운영체제 강의실이 바뀌었습니다" -e "EXPECT_RE=해당 시간표로 이동" \
+    -e "REJECT_RE=시간표에서 삭제된 강좌입니다"
+  # bookmarks → DeeplinkBookmarkLectureDetail: 강의명. "관심강좌 목록에서 삭제된 강좌입니다" 가 아니어야 한다.
+  run "$stage/notif-bookmarks" rich features/notification_tap.yaml \
+    -e "NOTIF_TEXT_RE=관심 강좌가 바뀌었습니다" -e "EXPECT_RE=대학 글쓰기 1" \
+    -e "REJECT_RE=관심강좌 목록에서 삭제된 강좌입니다"
+  # friends → 홈의 친구 탭
+  run "$stage/notif-friends" rich features/notification_tap.yaml \
+    -e "NOTIF_TEXT_RE=친구 요청이 왔습니다" -e "EXPECT_RE=친구 시간표" -e "REJECT_RE=__none__"
+}
+
+stage_post_links() {
+  ensure_env
+  [[ "$("$LAB" phase)" == v2 ]] || die "post 링크는 랩이 v2 일 때"
+  has rich || return 0
+  "$LAB" mark "android post links $RUN_TAG"
+  logcat_mark
+  local SOFT=1 L="$S/links.sh" i=0 link host expect reject
+  "$APPST" restore post-rich-walk 2>/dev/null || "$APPST" restore post-rich
+  run post/links rich common/launch.yaml
+  # 1) 푸시 탭: 컷오버 전 알림의 deeplink(v1 값, 랩이 컷오버 직전에 다시 읽음)와 고정 링크
+  while IFS= read -r link; do
+    [[ -n "$link" ]] || continue
+    i=$((i + 1)); host="$(sed -E 's#^[a-z-]+://([^/?]+).*#\1#' <<<"$link")"
+    reject=__none__
+    case "$host" in
+      notifications) expect="운영체제 강의실이 바뀌었습니다" ;;
+      vacancy) expect="수강신청 사이트" ;;
+      bookmarks) expect="대학 글쓰기 1" ;;
+      diary) expect="오늘 수강한 '운영체제' 에 대한 의견을 남겨보세요\\." ;;
+      # 앱의 푸시 경로는 TimetableLecture(tableId) 라 timetableId 쿼리를 쓰지 않고 홈으로 간다(앱 동작, 서버 무관).
+      timetable-lecture) expect="서랍 메뉴" ;;
+      # parseHomePageDeeplink 는 "friends" 와 정확히 같을 때만 친구 탭. "?openDrawer=true" 가 붙으면 홈(앱 동작).
+      friends) expect="서랍 메뉴" ;;
+      *) expect="서랍 메뉴" ;;
+    esac
+    "$L" push "push-v1-$i-$host" "$link" "$expect" "$reject" || FAILURES+=("post/links/push-v1-$i-$host")
+  done < <("$LAB" notification-links rich | sort -u)
+  "$L" push "push-fixed-notifications" "snutt://notifications" "운영체제 강의실이 바뀌었습니다" || FAILURES+=("post/links/push-fixed-notifications")
+  "$L" push "push-fixed-friends" "snutt://friends" "친구 시간표" || FAILURES+=("post/links/push-fixed-friends")
+  # 2) v2 가 보내는 푸시(빈자리, 일기장, 친구 요청). 랩이 v2 빈으로 만들고 캡처한다. 캡처된 url_scheme 을 그대로 탭.
+  local before; before="$("$LAB" pushes rich v2 | wc -l)"
+  "$LAB" trigger vacancy "persona=rich" >/dev/null || FAILURES+=("post/links/trigger-vacancy")
+  "$LAB" trigger diary >/dev/null || FAILURES+=("post/links/trigger-diary")
+  sleep 3
+  local j=0
+  while IFS= read -r push; do
+    [[ -n "$push" ]] || continue
+    link="$(jq -r '.urlScheme // .data.url_scheme // empty' <<<"$push")"
+    [[ -n "$link" ]] || continue
+    j=$((j + 1)); host="$(sed -E 's#^[a-z-]+://([^/?]+).*#\1#' <<<"$link")"
+    case "$host" in
+      vacancy) expect="수강신청 사이트" ;;
+      diary) expect="오늘 수강한 .* 에 대한 의견을 남겨보세요\\." ;;
+      *) expect="서랍 메뉴" ;;
+    esac
+    printf '%s\n' "$push" > "$REPORTS_DIR/post/links/push-v2-$j.json"
+    "$L" push "push-v2-$j-$host" "$link" "$expect" || FAILURES+=("post/links/push-v2-$j-$host")
+  done < <("$LAB" pushes rich v2 | tail -n +"$((before + 1))")
+  (( j > 0 )) || { log "v2 푸시가 캡처되지 않았다"; FAILURES+=("post/links/no-v2-push"); }
+  logcat_save post/links
+  "$S/check-traffic.sh" v2 post-links || FAILURES+=("traffic/post-links")
+}
+
+stage_post_fresh() {
+  ensure_env
+  [[ "$("$LAB" phase)" == v2 ]] || die "post 새 흐름은 랩이 v2 일 때"
+  "$LAB" mark "android post fresh $RUN_TAG"
+  logcat_mark
+  local SOFT=1 tag="$RUN_TAG" st=post/fresh
+  # newbie: rich 가 v1 에서 발급한 카카오 초대 링크 → 친구가 된다 → 비밀번호 변경 → 콜드 스타트 유지 → 로그아웃 → 새 비밀번호 로그인 → 탈퇴
+  if has newbie; then
+    local pw1 pw2 token
+    pw1="$(p newbie password)"; pw2="E2e${tag}pw2"
+    "$APPST" restore post-newbie
+    run "$st" newbie common/launch.yaml
+    token="$("$LAB" friend-token rich || true)"
+    if [[ -n "$token" ]] && has rich; then
+      LINKS_STAGE=post/fresh "$S/links.sh" kakao "kakao-v1-token" "$token" "친구 시간표|.*친구가 되었습니다.*" || FAILURES+=("$st/kakao-link")
+      # rich 는 기능 워크 끝에서 닉네임을 E2E<tag> 로 바꿨다(account_nickname). 랩 /status 는 v1 시절 닉네임이다.
+      run "$st" newbie features/friends_view.yaml -e "FRIEND_NICK_RE=E2E$tag#[0-9]+"
+    else
+      FAILURES+=("$st/kakao-link(no v1 token)")
+    fi
+    run "$st" newbie features/change_password.yaml -e "USER_PW=$pw1" -e "NEW_PW=$pw2"
+    run "$st" newbie common/launch.yaml
+    run "$st" newbie common/assert_home.yaml
+    run "$st" newbie common/logout.yaml
+    run "$st" newbie common/login_local.yaml -e "USER_PW=$pw2"
+    run "$st" newbie features/delete_account.yaml
+    run "$st" newbie common/login_local_expect_fail.yaml -e "USER_PW=$pw2"
+  fi
+  # 미인증 이메일로 비밀번호 재설정 메일: v1 기준선(pre)과 같아야 한다
+  if has friend; then
+    "$APPST" restore post-friend
+    reset_mail_probe "$st"
+    local pre_got post_got
+    pre_got="$(awk -F'\t' '$1=="pre"{print $2}' "$REPORTS_DIR/reset-unverified-email.tsv" 2>/dev/null | tail -1)"
+    post_got="$(awk -F'\t' -v s="$st" '$1==s{print $2}' "$REPORTS_DIR/reset-unverified-email.tsv" | tail -1)"
+    [[ -z "$pre_got" || "$pre_got" == "$post_got" ]] || FAILURES+=("$st/friend/reset-mail-unverified-email(v1=$pre_got v2=$post_got)")
+  fi
+  # 새 가입 → 이메일 인증(랩 메일 코드) → 홈
+  local nid="e2e${tag}new" npw="E2e${tag}pw4"
+  run "$st" newbie features/signup.yaml -e "NEW_ID=$nid" -e "NEW_PW=$npw" -e "NEW_EMAIL_LOCAL=$nid"
+  run "$st" newbie features/signup_verify_start.yaml
+  sleep 3
+  local code; code="$("$LAB" mail-code "$nid@snu.ac.kr" 8 || true)"; [[ -n "$code" ]] || code="$("$LAB" mail-code "$nid@snu.ac.kr" || true)"
+  if [[ -n "$code" ]]; then run "$st" newbie features/signup_verify_code.yaml -e "CODE=$code"
+  else FAILURES+=("$st/signup-mail-code-missing"); fi
+  # rich: 로그아웃 → 아이디 찾기(메일에 아이디) → 비밀번호 재설정(메일 코드) → 새 비밀번호로 로그인
+  if has rich; then
+    local email id pw3
+    email="$(p rich email)"; id="$(p rich localId)"; pw3="E2e${tag}pw3"
+    "$APPST" restore post-rich-walk 2>/dev/null || "$APPST" restore post-rich
+    run "$st" rich common/launch.yaml
+    run "$st" rich common/logout.yaml
+    run "$st" rich common/login_local.yaml
+    run "$st" rich common/logout.yaml
+    run "$st" rich features/find_id.yaml
+    sleep 3
+    "$LAB" mail-contains "$email" "$id" || FAILURES+=("$st/find-id-mail-missing")
+    run "$st" rich features/reset_password_request.yaml
+    sleep 3
+    code="$("$LAB" mail-code "$email" 8 || true)"
+    if [[ -n "$code" ]]; then
+      run "$st" rich features/reset_password_complete.yaml -e "CODE=$code" -e "NEW_PW=$pw3"
+      run "$st" rich common/launch.yaml
+      run "$st" rich common/login_local.yaml -e "USER_PW=$pw3"
+    else FAILURES+=("$st/reset-mail-code-missing"); fi
+  fi
+  logcat_save "$st"
+  "$S/check-traffic.sh" v2 post-fresh || FAILURES+=("traffic/post-fresh")
+}

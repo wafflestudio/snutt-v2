@@ -2,6 +2,7 @@
 # 문구: friend_add_nickname "닉네임으로 친구 초대", friend_request_nickname_hint "예) 홍길동#1234", friend_request_send "요청 보내기"
 appId: ${APP_ID}
 ---
+- runFlow: ../common/home.yaml
 - runFlow:
     file: ../common/tab.yaml
     env:

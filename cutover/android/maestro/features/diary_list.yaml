@@ -1,0 +1,12 @@
+# 더보기 → 강의 일기장: v1 에서 쓴 일기(운영체제)가 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "강의 일기장"
+- extendedWaitUntil:
+    visible: "운영체제"
+    timeout: 10000
+- back

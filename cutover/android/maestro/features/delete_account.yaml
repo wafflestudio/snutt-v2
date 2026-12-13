@@ -1,0 +1,22 @@
+# 더보기 → 내 계정 → 회원탈퇴 → settings_leave_message "SNUTT 회원 탈퇴를 하겠습니까?" → 회원탈퇴 → 온보딩.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "내 계정"
+- scrollUntilVisible:
+    element: "회원탈퇴"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "회원탈퇴"
+- extendedWaitUntil:
+    visible: "SNUTT 회원 탈퇴를 하겠습니까\\?"
+    timeout: 5000
+# 대화상자 제목과 버튼이 모두 "회원탈퇴"라 안내 문구 아래의 것을 누른다.
+- tapOn:
+    text: "회원탈퇴"
+    below:
+      text: "SNUTT 회원 탈퇴를 하겠습니까\\?"
+- runFlow: ../common/assert_onboarding.yaml

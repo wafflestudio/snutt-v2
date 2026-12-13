@@ -59,20 +59,24 @@ maestro_run() {
   local outdir="$1" flow="$2"; shift 2
   mkdir -p "$outdir"
   local name; name="$(basename "$flow" .yaml)"
-  log "maestro: $name -> ${outdir#$REPORTS_DIR/}"
+  # 같은 디렉터리에서 같은 플로를 여러 번 돌려도 결과가 덮이지 않게 실행 순번을 붙인다(스크린샷 파일 이름은 그대로).
+  local n; n="$(( $(cat "$REPORTS_DIR/.seq" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$REPORTS_DIR/.seq"
+  local tag; tag="$(printf '%03d' "$n")-$name"
+  log "maestro: $name -> ${outdir#$REPORTS_DIR/} ($tag)"
   local rc=0
   (
     cd "$outdir"
     JAVA_HOME="${JAVA_HOME_ANDROID:-$HOME/.jdks/graalvm-jdk-21.0.7}" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
     maestro --device "$SERIAL" test \
-      --format junit --output "$outdir/$name-junit.xml" \
-      --test-output-dir "$outdir/out-$name" --debug-output "$outdir/debug-$name" --flatten-debug-output \
+      --format junit --output "$outdir/$tag-junit.xml" \
+      --test-output-dir "$outdir/out-$tag" --debug-output "$outdir/debug-$tag" --flatten-debug-output \
       -e APP_ID="$APP_ID" \
       -e RUN_TAG="$(state_get RUN_TAG)" \
       "$@" "$flow" < /dev/null
   ) || rc=$?
   # takeScreenshot 은 debug 출력 아래(<debug>/<flow>/takeScreenshot/)에 떨어진다. 비교하기 쉽게 out-subdir 로 복사한다.
-  find "$outdir/debug-$name" -path '*takeScreenshot/*.png' -exec cp {} "$outdir/" \; 2>/dev/null || true
+  find "$outdir/debug-$tag" -path '*takeScreenshot/*.png' -exec cp {} "$outdir/" \; 2>/dev/null || true
+  (( rc == 0 )) || log "  FAILED $tag: $(grep -o 'message="[^"]*"' "$outdir/$tag-junit.xml" 2>/dev/null | head -1)"
   return $rc
 }
 

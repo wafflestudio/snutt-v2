@@ -1,0 +1,14 @@
+# 더보기 → 알림: v1 시절 알림이 보인다(랩 시드 LabPersonas.kt rich "딥링크 알림").
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "알림"
+- extendedWaitUntil:
+    visible: "운영체제 강의실이 바뀌었습니다"
+    timeout: 10000
+- assertVisible: "관심 강좌가 바뀌었습니다"
+- assertVisible: "딥링크 없는 알림"
+- back

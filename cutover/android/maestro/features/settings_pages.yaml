@@ -1,0 +1,44 @@
+# 더보기의 웹 페이지(API 호스트가 내려 주는 정적 페이지: /terms_of_service, /privacy_policy, /member)와 시간표 설정, 화면 모드.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "서비스 약관"
+- extendedWaitUntil:
+    visible: "SNUTT 이용약관"
+    timeout: 15000
+- back
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "개인정보처리방침"
+- extendedWaitUntil:
+    visible: "SNUTT 개인정보처리방침"
+    timeout: 15000
+- back
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "개발자 정보"
+- extendedWaitUntil:
+    visible: "SNUTT 개발팀"
+    timeout: 15000
+- back
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "시간표 설정"
+- extendedWaitUntil:
+    visible: "시간표 미리보기"
+    timeout: 10000
+- back
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "화면 모드"
+- extendedWaitUntil:
+    visible: "라이트 모드|라이트"
+    timeout: 10000
+- back
