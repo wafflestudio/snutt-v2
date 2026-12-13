@@ -7,6 +7,10 @@ const variant = STAGE === 'mock' ? 'mock' : 'lab';
 const dir = STAGE === 'mock' ? 'mock' : 'tests';
 const match = `**/*.${STAGE}.spec.ts`;
 
+/** 일부 앱만 돌릴 때: APPS=webclient,ev-web (기본은 셋 다). 메모리가 빠듯해서 필요한 서버만 띄운다. */
+const APPS = (process.env.APPS ?? 'webclient,ev-web,theme-market').split(',');
+const on = (app: string) => APPS.includes(app);
+
 const server = (app: string, port: number) => ({
   command: `node build/serve.mjs ${app} ${variant}`,
   url: `http://localhost:${port}/${app === 'webclient' ? '' : 'api/health-check'}`,
@@ -46,24 +50,22 @@ export default defineConfig<{ native: Native }>({
     screenshot: 'only-on-failure',
   },
   projects: [
-    {
+    ...(on('webclient') ? [{
       name: 'webclient',
       testDir: `${dir}/webclient`,
       testMatch: match,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, baseURL: ORIGINS.webclient },
-    },
-    webview('ev-android', 'ev-web', 'android'),
-    webview('ev-ios', 'ev-web', 'ios'),
-    webview('tm-android', 'theme-market', 'android'),
-    webview('tm-ios', 'theme-market', 'ios'),
+    }] : []),
+    ...(on('ev-web') ? [webview('ev-android', 'ev-web', 'android'), webview('ev-ios', 'ev-web', 'ios')] : []),
+    ...(on('theme-market') ? [webview('tm-android', 'theme-market', 'android'), webview('tm-ios', 'theme-market', 'ios')] : []),
     // 맨 마지막: 랩 트래픽 분석으로 이번 단계 전체를 판정한다.
     ...(STAGE === 'mock' ? [] : [{ name: 'traffic', testDir: 'tests/traffic', testMatch: '**/*.spec.ts' }]),
   ],
   webServer: [
-    server('webclient', PORTS.webclient),
-    server('ev-web', PORTS.evWeb),
-    server('theme-market', PORTS.themeMarket),
-    ...(STAGE === 'mock'
+    ...(on('webclient') ? [server('webclient', PORTS.webclient)] : []),
+    ...(on('ev-web') ? [server('ev-web', PORTS.evWeb)] : []),
+    ...(on('theme-market') ? [server('theme-market', PORTS.themeMarket)] : []),
+    ...(STAGE === 'mock' && on('theme-market')
       ? [{ command: 'node mock/theme-market-stub.mjs', url: 'http://localhost:18090/health', reuseExistingServer: true, stdout: 'pipe' as const }]
       : []),
   ],

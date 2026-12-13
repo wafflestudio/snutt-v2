@@ -1,0 +1,254 @@
+/**
+ * post (랩 phase v2): pre 의 브라우저 상태를 그대로 되살려(다시 로그인하지 않고) 컷오버 뒤를 확인한다.
+ * 순서: 기존 세션 유지 → 기준 화면 비교 → 만든 데이터 확인·수정·삭제 → 기능 한 바퀴 → 새 흐름(로그아웃·로그인·가입·찾기·변경).
+ */
+import { expect, test } from '../../lib/fixtures';
+import { mailCode, mailMentions, persona, waitForMail } from '../../lib/lab';
+import { loadJson, requireStorage, restoreSessionStorage } from '../../lib/state';
+import { WebClient } from '../../lib/webclient';
+import { captureMainReference, captureMyPageReference, type WebCreated } from './shared';
+
+test.describe.configure({ mode: 'serial' });
+
+const NEW_PASSWORD = 'cutoverPw2!';
+
+async function restoredMain(newContext: (o?: object) => Promise<import('@playwright/test').BrowserContext>) {
+  const page = await (await newContext({ storageState: requireStorage('webclient-main') })).newPage();
+  return new WebClient(page);
+}
+
+test('기존 로그인 유지 세션: 다시 로그인하지 않아도 로그인 상태이고, 컷오버 전과 같은 화면이다', async ({ newContext }) => {
+  const p = await persona('web-main');
+  const created = loadJson<WebCreated>('webclient/created.json');
+  const wc = await restoredMain(newContext);
+  await wc.goto('/');
+  await wc.expectMainReady(p.localId);
+  expect((await wc.storedToken()).local, '클라이언트가 가진 v1 토큰이 그대로여야 한다').toBe(created.token);
+  expect(await wc.currentCourseBook(), '기본 학기').toBe(created.courseBook);
+  expect(await wc.page.evaluate(() => localStorage.getItem('timetable_display_mode')), '시간표 모드 설정').toBe(
+    loadJson<string | null>('webclient/display-mode.json'),
+  );
+
+  await captureMainReference(wc, 'seeded');
+  await wc.selectTimetable(created.timetable);
+  await captureMainReference(wc, 'created');
+  await captureMyPageReference(wc, 'web-main');
+});
+
+test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', async ({ newContext }) => {
+  const created = loadJson<WebCreated>('webclient/created.json');
+  const wc = await restoredMain(newContext);
+  const page = wc.page;
+  await wc.goto('/');
+  await wc.expectMainReady();
+
+  await expect(wc.tab(created.spareTimetable)).toHaveCount(1);
+  await wc.selectTimetable(created.timetable);
+  await wc.openTab('current');
+  await expect(wc.listItem(created.lecture)).toHaveCount(1);
+  await expect(wc.listItem(created.custom.title)).toHaveCount(1);
+  await expect(wc.timetableLecture(created.custom.title).first()).toContainText(created.custom.place);
+  await wc.openTab('bookmark');
+  await expect(wc.listItem(created.bookmark)).toHaveCount(1);
+
+  // 직접 만든 강의: 기존 값이 그대로 열리고 고칠 수 있다
+  await wc.openLecture(created.custom.title);
+  await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue(created.custom.instructor);
+  await expect(wc.color(created.custom.colorIndex)).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('main-lecture-edit-form-instructor').fill('컷오버 뒤 교수');
+  await wc.color(7).click();
+  await wc.submitLectureEdit();
+  await page.reload();
+  await wc.expectMainReady();
+  await wc.selectTimetable(created.timetable);
+  await wc.openLecture(created.custom.title);
+  await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue('컷오버 뒤 교수');
+  await expect(wc.color(7)).toHaveAttribute('aria-selected', 'true');
+  await wc.deleteOpenLecture();
+  await expect(wc.listItem(created.custom.title)).toHaveCount(0);
+
+  // 검색으로 넣은 강의: pre 에서 바꾼 색이 남아 있고, 뺄 수 있다
+  await wc.openLecture(created.lecture);
+  await expect(wc.color(5)).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('main-lecture-edit-dialog-cancel').click();
+  await wc.removeLectureFromCurrent(created.lecture);
+  await expect(wc.listItem(created.lecture)).toHaveCount(0);
+
+  // 관심강좌 제거
+  await wc.openTab('bookmark');
+  await wc.removeBookmark(wc.listItem(created.bookmark));
+  await expect(wc.listItem(created.bookmark)).toHaveCount(0);
+
+  // 시간표 이름 바꾸기, 삭제
+  const renamed = `${created.timetable} 바뀜`;
+  await wc.renameTimetable(created.timetable, renamed);
+  await expect(wc.tab(renamed)).toHaveCount(1);
+  await wc.deleteTimetable(renamed);
+  await wc.deleteTimetable(created.spareTimetable);
+
+  await page.reload();
+  await wc.expectMainReady();
+  await expect(wc.tab(renamed)).toHaveCount(0);
+  await expect(wc.tab(created.spareTimetable)).toHaveCount(0);
+});
+
+test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관심강좌·알림·피드백·시간표 모드·없는 주소', async ({ newContext }) => {
+  const created = loadJson<WebCreated>('webclient/created.json');
+  const wc = await restoredMain(newContext);
+  const page = wc.page;
+  await wc.goto('/');
+  await wc.expectMainReady();
+
+  const title = `컷오버 v2 ${created.run}`;
+  await wc.createTimetable(title);
+  await expect(wc.tab(title)).toHaveCount(1);
+  await wc.selectTimetable(title);
+  await expect(page.getByTestId('main-timetable-credit')).toHaveText('0학점');
+
+  const plain = await wc.search('');
+  expect(plain.postDataJSON()).toMatchObject({ title: '' });
+  await expect(wc.listItems.first()).toBeVisible();
+  const filtered = await wc.searchWithFirstFilter();
+  expect(JSON.stringify(filtered.request.postDataJSON()), '필터 값이 검색 요청에 실려야 한다').toContain(filtered.label);
+  await expect(wc.listItems.first().or(page.getByText('검색 결과가 없습니다.')).first()).toBeVisible();
+
+  await wc.search('');
+  const added = await wc.addFirstAddableResult();
+  await wc.openTab('current');
+  await expect(wc.listItem(added)).toHaveCount(1);
+  await expect(wc.timetableLecture(added).first()).toBeVisible();
+
+  const custom = `컷오버 v2 직접 ${created.run}`;
+  await wc.createCustomLecture({ title: custom, instructor: 'v2', day: 6, place: '83-101', colorIndex: 2 });
+  await expect(wc.listItem(custom)).toHaveCount(1);
+  await wc.openLecture(custom);
+  await page.getByTestId('main-lecture-edit-form-remark').fill('컷오버 비고');
+  await wc.submitLectureEdit();
+  await expect(wc.listItem(custom).getByTestId('main-lecture-listitem-remark')).toHaveText('컷오버 비고');
+  await wc.openLecture(custom);
+  await wc.deleteOpenLecture();
+
+  await wc.search('');
+  const target = wc.listItems.filter({ hasNot: page.getByText(added, { exact: true }) }).first();
+  const bookmarked = (await target.getByTestId('main-lecture-listitem-title').innerText()).trim();
+  await wc.addBookmark(target);
+  await expect(wc.listItem(bookmarked)).toHaveCount(1);
+  await wc.removeBookmark(wc.listItem(bookmarked));
+  await expect(wc.listItem(bookmarked)).toHaveCount(0);
+
+  await wc.removeLectureFromCurrent(added);
+  await wc.deleteTimetable(title);
+  await expect(wc.tab(title)).toHaveCount(0);
+
+  const items = await wc.openNotifications();
+  await test.info().attach('notifications.txt', { contentType: 'text/plain', body: (await items.allInnerTexts()).join('\n---\n') });
+  await page.mouse.click(5, 5);
+
+  await wc.sendFeedback('cutover@example.com', `컷오버 E2E 피드백 ${created.run}`);
+
+  await wc.gotoMyPage();
+  const toggle = page.getByTestId('display-mode-toggle');
+  const before = await toggle.innerText();
+  await toggle.click();
+  await expect(toggle).not.toHaveText(before);
+  await toggle.click();
+  await expect(toggle).toHaveText(before);
+
+  await wc.goto('/this-path-does-not-exist');
+  await page.getByTestId('404-return-home').click();
+  await wc.expectMainReady();
+});
+
+test('로그인 유지 없이 열어 둔 탭(sessionStorage)도 그대로 로그인되어 있고, 그 계정으로 탈퇴할 수 있다', async ({ newContext }) => {
+  const p = await persona('web-delete');
+  const context = await newContext();
+  await restoreSessionStorage(context, 'webclient-session');
+  const wc = new WebClient(await context.newPage());
+  await wc.goto('/');
+  await wc.expectMainReady(p.localId);
+
+  await wc.gotoMyPage();
+  expect((await wc.closeAccount()).ok(), '탈퇴 응답').toBe(true);
+  await expect(wc.landing).toBeVisible();
+  expect(await wc.storedToken()).toEqual({ local: null, session: null });
+
+  await wc.login(p.localId!, p.password!, { keep: false });
+  await expect(wc.id('error-message'), '탈퇴한 계정으로는 로그인되면 안 된다').not.toHaveText('');
+  await expect(wc.landing).toBeVisible();
+});
+
+test('소셜 전용 계정: 연동 표시가 컷오버 전과 같고, 아이디/비밀번호를 추가해 그것으로 로그인할 수 있다', async ({ newContext }) => {
+  const created = loadJson<WebCreated>('webclient/created.json');
+  const page = await (await newContext({ storageState: requireStorage('webclient-social') })).newPage();
+  const wc = new WebClient(page);
+  await wc.goto('/');
+  await wc.expectMainReady();
+  await captureMyPageReference(wc, 'web-social');
+
+  const newId = `cut${created.run}`.slice(0, 20);
+  const res = await wc.addIdPassword(newId, NEW_PASSWORD);
+  expect(res.ok(), `아이디 추가 응답 ${res.status()}`).toBe(true);
+  await expect(page.getByTestId('mypage-change-password-old'), '로컬 아이디가 생기면 비밀번호 관리 행으로 바뀐다').toBeVisible();
+  await expect(wc.myInfo).toHaveText(`${newId}님`);
+
+  await wc.logout();
+  await wc.login(newId, NEW_PASSWORD, { keep: false });
+  await wc.expectMainReady(newId);
+});
+
+test('새 흐름: 로그아웃 → 다시 로그인(로그인 유지)', async ({ newContext }) => {
+  const p = await persona('web-main');
+  const wc = await restoredMain(newContext);
+  await wc.goto('/');
+  await wc.expectMainReady(p.localId);
+  await wc.gotoMyPage();
+  await wc.logout();
+  expect(await wc.storedToken()).toEqual({ local: null, session: null });
+  await wc.login(p.localId!, p.password!, { keep: true });
+  await wc.expectMainReady(p.localId);
+  expect((await wc.storedToken()).local).toBeTruthy();
+  await wc.page.reload();
+  await wc.expectMainReady(p.localId);
+});
+
+test('새 흐름: 회원가입하면 바로 로그인된다', async ({ newContext }) => {
+  const created = loadJson<WebCreated>('webclient/created.json');
+  const wc = new WebClient(await (await newContext()).newPage());
+  await wc.goto('/');
+  const id = `cutnew${created.run}`.slice(0, 20);
+  await wc.signup({ id, password: NEW_PASSWORD, email: `${id}@snu.ac.kr` });
+  await wc.expectMainReady(id);
+  expect((await wc.storedToken()).session, '가입 직후 토큰은 sessionStorage 에 남는다').toBeTruthy();
+});
+
+test('새 흐름: 아이디 찾기 메일, 비밀번호 재설정(메일 코드), 마이페이지 비밀번호 변경', async ({ newContext }) => {
+  const p = await persona('web-password');
+  expect(p.email, 'web-password 페르소나는 랩이 메일을 잡는 이메일이 있어야 한다').toBeTruthy();
+  const wc = new WebClient(await (await newContext()).newPage());
+  await wc.goto('/');
+
+  const findSince = new Date();
+  await expect(await wc.findId(p.email!)).toHaveText('이메일이 전송되었어요');
+  const idMail = await waitForMail(p.email!, { since: findSince });
+  expect(mailMentions(idMail, p.localId!), '아이디 찾기 메일에 아이디가 있어야 한다').toBe(true);
+  await wc.id('login-find-id-cancel').click();
+
+  const resetSince = new Date();
+  const resetPassword = 'cutoverReset3!';
+  await wc.resetPassword(p.localId!, async () => mailCode(await waitForMail(p.email!, { since: resetSince })), resetPassword);
+
+  await wc.login(p.localId!, p.password!, { keep: false });
+  await expect(wc.id('error-message'), '옛 비밀번호로는 로그인되면 안 된다').not.toHaveText('');
+  await wc.login(p.localId!, resetPassword, { keep: false });
+  await wc.expectMainReady(p.localId);
+
+  await wc.gotoMyPage();
+  expect(await wc.changePassword(resetPassword, NEW_PASSWORD)).toBe('비밀번호가 변경되었습니다.');
+  // 변경 응답으로 받은 새 토큰으로 계속 쓸 수 있어야 한다
+  await wc.page.reload();
+  await wc.expectMainReady(p.localId);
+  await wc.gotoMyPage();
+  await wc.logout();
+  await wc.login(p.localId!, NEW_PASSWORD, { keep: false });
+  await wc.expectMainReady(p.localId);
+});
