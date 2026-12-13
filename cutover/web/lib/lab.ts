@@ -45,7 +45,7 @@ export type Mail = { to: string; subject?: string; body: string; code?: string; 
 
 export type TrafficEntry = { method?: string; path?: string; status?: number; errcode?: number; count?: number; [k: string]: unknown };
 export type TrafficReport = {
-  client: Client;
+  client: string;
   phase: Phase;
   total?: number;
   serverErrors: TrafficEntry[];
@@ -58,7 +58,7 @@ export type TrafficReport = {
 const PATHS = {
   status: '/status',
   mail: (to: string) => `/mail?to=${encodeURIComponent(to)}`,
-  traffic: (client: Client, phase: Phase, since?: string) =>
+  traffic: (client: string, phase: Phase, since?: string) =>
     `/traffic/analyze?client=${client}&phase=${phase}${since ? `&since=${encodeURIComponent(since)}` : ''}`,
 };
 
@@ -67,7 +67,7 @@ const PATHS = {
  * 브라우저 요청은 Origin(포트)로, Next SSR 요청은 build/ssr-tag.cjs 가 붙이는 x-cutover-client 헤더로 구분된다.
  * 랩이 client 이름을 다르게 부르면 여기서 바꾼다.
  */
-export const TRAFFIC_CLIENTS: Record<Client, Client[] | string[]> = {
+export const TRAFFIC_CLIENTS: Record<Client, string[]> = {
   webclient: ['webclient'],
   'ev-web': ['ev-web', 'ev-web-ssr'],
   'theme-market': ['theme-market', 'theme-market-ssr'],
@@ -148,7 +148,7 @@ export function mailCode(mail: Mail): string {
 export const mailMentions = (mail: Mail, text: string) => `${mail.subject ?? ''}\n${mail.body}`.includes(text);
 
 // ---- 트래픽 분석 -----------------------------------------------------------
-export async function traffic(client: Client, phase: Phase, since?: string): Promise<TrafficReport> {
+export async function traffic(client: string, phase: Phase, since?: string): Promise<TrafficReport> {
   const raw = await control<Record<string, any>>(PATHS.traffic(client, phase, since));
   return {
     client,

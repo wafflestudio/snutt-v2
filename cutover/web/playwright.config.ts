@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { ORIGINS, PORTS, REPORT_DIR, STAGE, STATE_DIR } from './lib/env';
+import { ORIGINS, PORTS, REPORT_DIR, STAGE, STATE_DIR, TRAFFIC_ONLY } from './lib/env';
 import { nativeContextOptions, type Native } from './lib/native';
 
 const variant = STAGE === 'mock' ? 'mock' : 'lab';
@@ -9,7 +9,7 @@ const match = `**/*.${STAGE}.spec.ts`;
 
 /** 일부 앱만 돌릴 때: APPS=webclient,ev-web (기본은 셋 다). 메모리가 빠듯해서 필요한 서버만 띄운다. */
 const APPS = (process.env.APPS ?? 'webclient,ev-web,theme-market').split(',');
-const on = (app: string) => APPS.includes(app);
+const on = (app: string) => !TRAFFIC_ONLY && APPS.includes(app);
 
 const server = (app: string, port: number) => ({
   command: `node build/serve.mjs ${app} ${variant}`,
@@ -58,8 +58,8 @@ export default defineConfig<{ native: Native }>({
     }] : []),
     ...(on('ev-web') ? [webview('ev-android', 'ev-web', 'android'), webview('ev-ios', 'ev-web', 'ios')] : []),
     ...(on('theme-market') ? [webview('tm-android', 'theme-market', 'android'), webview('tm-ios', 'theme-market', 'ios')] : []),
-    // 맨 마지막: 랩 트래픽 분석으로 이번 단계 전체를 판정한다.
-    ...(STAGE === 'mock' ? [] : [{ name: 'traffic', testDir: 'tests/traffic', testMatch: '**/*.spec.ts' }]),
+    // 랩 트래픽 분석은 화면 스펙이 다 끝난 뒤 따로 부른다(의존 프로젝트로 묶으면 화면 스펙이 실패할 때 건너뛰어진다).
+    ...(TRAFFIC_ONLY ? [{ name: 'traffic', testDir: 'tests/traffic', testMatch: '**/*.spec.ts' }] : []),
   ],
   webServer: [
     ...(on('webclient') ? [server('webclient', PORTS.webclient)] : []),

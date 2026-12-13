@@ -16,9 +16,16 @@ export class Diagnostics {
   truffleEvents: string[] = [];
   private allowed: ((e: ApiError) => boolean)[] = [];
 
-  /** 의도한 실패 응답을 위반 목록에서 뺀다 (예: 탈퇴한 계정의 토큰으로 온 8194). */
-  allow(predicate: (e: ApiError) => boolean) {
-    this.allowed.push(predicate);
+  /**
+   * 테스트가 일부러 낸 실패 응답(예: 탈퇴한 계정으로 로그인)을 위반에서 뺀다.
+   * 뺀 응답은 .state/expected/<stage>.json 에 남겨 트래픽 판정에서도 같은 건수만큼 뺀다.
+   */
+  expectFailure(method: string, path: RegExp, statuses: number[]) {
+    this.allowed.push((e) => e.method === method && path.test(new URL(e.url).pathname) && statuses.includes(e.status));
+  }
+
+  expectedFailures(): ApiError[] {
+    return this.apiErrors.filter((e) => this.allowed.some((ok) => ok(e)));
   }
 
   /** v2 에서 하나도 없어야 하는 응답: 5xx, 404/405, 인증 errcode 8192~8194 */
@@ -95,6 +102,8 @@ export const test = base.extend<Fixtures & Options>({
           2,
         ),
       });
+      const expected = diag.expectedFailures().map((e) => ({ method: e.method, path: new URL(e.url).pathname, status: e.status, errcode: e.errcode }));
+      if (expected.length) appendExpected(expected);
       // v2 에서는 브라우저가 직접 받은 응답만으로도 판정한다. (SSR 구간은 랩 트래픽 분석이 본다)
       if (STAGE === 'post') {
         expect.soft(diag.violations(), '브라우저가 받은 5xx · 404/405 · errcode 8192~8194').toEqual([]);
@@ -126,6 +135,15 @@ export const test = base.extend<Fixtures & Options>({
 });
 
 export { expect };
+
+export type ExpectedFailure = { method: string; path: string; status: number; errcode?: number };
+export const expectedFile = () => path.join(STATE_DIR, 'expected', `${STAGE}.json`);
+function appendExpected(list: ExpectedFailure[]) {
+  const file = expectedFile();
+  const prev: ExpectedFailure[] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify([...prev, ...list], null, 2));
+}
 
 /**
  * 읽기 전용 화면의 기준값.

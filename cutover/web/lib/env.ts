@@ -26,6 +26,8 @@ export type Client = (typeof CLIENTS)[number];
 
 /** 단계 사이에 넘기는 상태(storage state, 만든 데이터 이름, 기준 스크린샷) */
 export const STATE_DIR = path.join(ROOT, '.state');
-export const REPORT_DIR = path.join(ROOT, 'reports', STAGE);
+/** 화면 스펙 다음에 따로 도는 트래픽 판정(scripts/stage.mjs 가 TRAFFIC_ONLY=1 로 한 번 더 부른다) */
+export const TRAFFIC_ONLY = process.env.TRAFFIC_ONLY === '1';
+export const REPORT_DIR = path.join(ROOT, 'reports', STAGE, TRAFFIC_ONLY ? 'traffic' : 'ui');
 
 export const TRUFFLE_HOST = 'truffle-api.wafflestudio.com';

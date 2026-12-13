@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 단계 하나를 돌린다:  node scripts/stage.mjs <pre|down|post|mock> [playwright 인자...]
-// 랩 단계(pre/down/post)는 랩이 기대하는 phase 인지 먼저 확인하고, 무엇을 테스트했는지 run.json 에 남긴다.
+// 랩 단계(pre/down/post)는 랩이 기대하는 phase 인지 먼저 확인하고, 화면 스펙 → 트래픽 판정 순으로 돌린 뒤
+// 무엇을 테스트했는지(빌드한 ref·커밋, 랩 주소·phase, 결과)를 reports/<stage>/run.json 에 남긴다.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,10 +17,11 @@ if (!['pre', 'down', 'post', 'mock'].includes(stage)) {
 const variant = stage === 'mock' ? 'mock' : 'lab';
 const LAB_API_URL = process.env.LAB_API_URL ?? 'http://localhost:18080';
 const LAB_CONTROL_URL = process.env.LAB_CONTROL_URL ?? 'http://127.0.0.1:18081';
+const APPS = (process.env.APPS ?? 'webclient,ev-web,theme-market').split(',');
 const reportDir = path.join(ROOT, 'reports', stage);
 
 const builds = {};
-for (const app of ['webclient', 'ev-web', 'theme-market']) {
+for (const app of APPS) {
   const file = path.join(ROOT, '.build', 'out', `${app}-${variant}.json`);
   if (!fs.existsSync(file)) {
     console.error(`${app} (${variant}) 빌드가 없다: bash build/build.sh ${app} ${variant}`);
@@ -44,21 +46,26 @@ if (stage !== 'mock') {
     process.exit(1);
   }
   lab = { apiUrl: LAB_API_URL, controlUrl: LAB_CONTROL_URL, phase: status.phase };
+  // pre 를 처음부터 다시 돌리면 이전 실행의 상태(.state)를 지운다. 일부만 다시 돌릴 때(인자 있음)는 남긴다.
   if (stage === 'pre' && !rest.length) fs.rmSync(path.join(ROOT, '.state'), { recursive: true, force: true });
 }
 
 fs.rmSync(reportDir, { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, '.state', 'expected', `${stage}.json`), { force: true });
 fs.mkdirSync(reportDir, { recursive: true });
 const startedAt = new Date().toISOString();
 const runFile = path.join(reportDir, 'run.json');
-fs.writeFileSync(runFile, JSON.stringify({ stage, startedAt, lab, builds }, null, 2));
+const env = { ...process.env, STAGE: stage, STAGE_STARTED_AT: startedAt, LAB_API_URL, LAB_CONTROL_URL, APPS: APPS.join(',') };
+const record = (extra) => fs.writeFileSync(runFile, JSON.stringify({ stage, apps: APPS, startedAt, lab, builds, ...extra }, null, 2));
+record({});
 
-const result = spawnSync('npx', ['playwright', 'test', ...rest], {
-  cwd: ROOT,
-  stdio: 'inherit',
-  env: { ...process.env, STAGE: stage, STAGE_STARTED_AT: startedAt, LAB_API_URL, LAB_CONTROL_URL },
-});
+const playwright = (extraEnv, args) => spawnSync('npx', ['playwright', 'test', ...args], { cwd: ROOT, stdio: 'inherit', env: { ...env, ...extraEnv } }).status ?? 1;
 
-fs.writeFileSync(runFile, JSON.stringify({ stage, startedAt, finishedAt: new Date().toISOString(), exitCode: result.status, lab, builds }, null, 2));
-console.log(`\n리포트: ${path.join(reportDir, 'html', 'index.html')}\n요약:   ${runFile}`);
-process.exit(result.status ?? 1);
+const ui = playwright({}, rest);
+const trafficExit = stage === 'mock' ? null : playwright({ TRAFFIC_ONLY: '1' }, []);
+
+record({ finishedAt: new Date().toISOString(), exitCode: { ui, traffic: trafficExit } });
+console.log(`\n화면 리포트:   ${path.join(reportDir, 'ui', 'html', 'index.html')}`);
+if (trafficExit !== null) console.log(`트래픽 리포트: ${path.join(reportDir, 'traffic', 'html', 'index.html')}`);
+console.log(`요약:          ${runFile}`);
+process.exit(ui || trafficExit || 0);

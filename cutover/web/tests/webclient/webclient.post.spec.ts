@@ -159,7 +159,9 @@ test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관�
   await wc.expectMainReady();
 });
 
-test('로그인 유지 없이 열어 둔 탭(sessionStorage)도 그대로 로그인되어 있고, 그 계정으로 탈퇴할 수 있다', async ({ newContext }) => {
+test('로그인 유지 없이 열어 둔 탭(sessionStorage)도 그대로 로그인되어 있고, 그 계정으로 탈퇴할 수 있다', async ({ newContext, diag }) => {
+  // 탈퇴한 계정으로 다시 로그인해 보는 것은 일부러 낸 실패다
+  diag.expectFailure('POST', /^\/v1\/auth\/login_local$/, [401, 403, 404]);
   const p = await persona('web-delete');
   const context = await newContext();
   await restoreSessionStorage(context, 'webclient-session');
@@ -221,7 +223,9 @@ test('새 흐름: 회원가입하면 바로 로그인된다', async ({ newContex
   expect((await wc.storedToken()).session, '가입 직후 토큰은 sessionStorage 에 남는다').toBeTruthy();
 });
 
-test('새 흐름: 아이디 찾기 메일, 비밀번호 재설정(메일 코드), 마이페이지 비밀번호 변경', async ({ newContext }) => {
+test('새 흐름: 아이디 찾기 메일, 비밀번호 재설정(메일 코드), 마이페이지 비밀번호 변경', async ({ newContext, diag }) => {
+  // 옛 비밀번호로 로그인해 보는 것은 일부러 낸 실패다
+  diag.expectFailure('POST', /^\/v1\/auth\/login_local$/, [401, 403, 404]);
   const p = await persona('web-password');
   expect(p.email, 'web-password 페르소나는 랩이 메일을 잡는 이메일이 있어야 한다').toBeTruthy();
   const wc = new WebClient(await (await newContext()).newPage());
