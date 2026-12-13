@@ -138,11 +138,12 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
             semesterRegistrationPeriodService.getByYearAndSemester(2026, Semester.WINTER)!!.registrationPeriodList,
         )
 
-        // SNU 지도에서 38동 이름과 좌표를 받아 온다. 이름이 가장 짧은 시설을 고른다.
+        // SNU 지도에서 38동 이름과 좌표를 받아 온다. 이름이 가장 짧은 시설을 고르고, 좌표는 십진 위경도인 lat_val·lon_val이다.
         val building = lectureBuildingRepository.findByBuildingNumberIn(listOf("38")).single()
         assertEquals("해동학술정보실", building.buildingNameKor)
         assertEquals("Haedong Library", building.buildingNameEng)
         assertEquals(37.4553647, building.locationInDecimal!!.latitude)
+        assertEquals(126.9508217, building.locationInDecimal!!.longitude)
     }
 
     // --- 실패하면 배치는 예외로 끝나고, DB에는 아무것도 반영하지 않는다 ---
