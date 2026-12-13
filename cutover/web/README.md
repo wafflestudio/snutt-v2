@@ -35,15 +35,27 @@ Next 의 SSR 요청에는 `build/ssr-tag.cjs` 가 `x-cutover-client: ev-web-ssr|
 
 ## 단계와 랩 phase
 
+랩 주소는 환경변수로 준다(기본 `LAB_API_URL=http://localhost:18080`, `LAB_CONTROL_URL=http://127.0.0.1:18081`). 빌드할 때와 같은 `LAB_API_URL` 이어야 한다.
+
 | 순서 | 랩 | 명령 | 하는 일 |
 |---|---|---|---|
+| 0 | `POST /reset` | | 새 v1 + 시드 |
 | 1 | phase `v1` | `npm run stage:pre` | UI 로 로그인(웹뷰는 네이티브처럼 `login_local` 후 쿠키), 데이터 생성, 기준 글자·스크린샷, storage state 저장 |
 | 2 | `POST /phase/down` | `npm run stage:down` | 저장된 상태로 다시 열고 보이는 화면을 기록. 토큰을 잃지 않는지만 판정 |
 | 3 | `POST /phase/v2` | `npm run stage:post` | 다시 로그인하지 않고 상태 복원 → 로그인 유지·기준 화면 일치·만든 데이터 확인·수정·삭제 → 기능 한 바퀴 → 새 흐름 |
 
-- 단계 명령은 랩 phase 가 맞는지 먼저 확인한다(`FORCE=1` 로 무시). 화면 스펙이 끝나면 트래픽 판정을 따로 한 번 더 돈다.
-- `stage:pre` 는 `.state/` 를 지우고 시작한다. 페르소나 데이터를 바꾸므로(비밀번호 변경, 탈퇴 등) 한 번의 pre→post 마다 랩을 새로 시드해야 한다.
-- 일부만: `APPS=webclient npm run stage:pre`, 또는 Playwright 인자 `npm run stage:post -- --project=ev-ios`.
+- 단계 명령은 랩 phase 와 빌드에 넣은 API 키가 맞는지 먼저 확인한다(`FORCE=1` 로 phase 확인만 건너뜀). 화면 스펙이 끝나면 트래픽 판정을 따로 한 번 더 돈다.
+- 메모리가 빠듯하면 앱 하나씩 돈다. `stage:pre` 는 `.state/` 를 지우므로 두 번째 앱부터 `KEEP_STATE=1`:
+
+```sh
+APPS=webclient npm run stage:pre
+KEEP_STATE=1 APPS=ev-web npm run stage:pre
+KEEP_STATE=1 APPS=theme-market npm run stage:pre
+# down, post 도 APPS 를 바꿔 가며 (상태를 지우지 않는다)
+```
+
+- 페르소나 데이터를 바꾸므로(비밀번호 변경, 탈퇴, 강의평 등) pre→post 한 번마다 랩을 `/reset` 한다.
+- 랩의 `/traffic/summary` 에는 시간 범위 필터가 없고 `/reset` 이 기록을 비우지 않는다. 같은 랩 프로세스에서 cycle 을 여러 번 돌면 앞 cycle 의 같은 phase 기록이 트래픽 판정에 섞인다. 깨끗한 판정이 필요하면 랩을 새로 띄운다.
 - `npm run mock`: mock 빌드에 대해 셀렉터·흐름만 확인한다(`mock/`). 랩 없이 돈다.
 
 ## 판정
@@ -52,37 +64,34 @@ Next 의 SSR 요청에는 `build/ssr-tag.cjs` 가 `x-cutover-client: ev-web-ssr|
 2. 기준 비교: pre 에서 `.state/text`, `.state/shots` 에 남긴 글자·스크린샷과 post 가 같아야 한다(픽셀 차이 0). 시간에 따라 바뀌는 화면은 기준으로 삼지 않는다.
 3. 브라우저가 받은 응답: post 에서 5xx, 404/405, errcode 8192~8194 가 하나라도 있으면 실패. Truffle 로 보내려던 이벤트도 0 이어야 한다.
 4. 랩 트래픽 분석(`tests/traffic`): post 는 클라이언트별(브라우저 + SSR) 5xx, 404/405, 인증 errcode 0건. pre·down 은 기록만.
-   스펙이 일부러 낸 실패(탈퇴 계정·옛 비밀번호 로그인)는 `diag.expectFailure` 로 등록되어 `.state/expected/<stage>.json` 을 거쳐 같은 건수만 빠진다.
+   스펙이 일부러 낸 실패(탈퇴 계정·옛 비밀번호 로그인)는 `diag.expectFailure` 로 등록되어 `.state/expected/<stage>-<앱 묶음>.json` 을 거쳐 같은 건수만 빠진다.
 
 ## 리포트 읽기
 
-- `reports/<stage>/run.json`: 빌드 ref·커밋, 랩 주소·phase, 시작/끝, 종료 코드.
-- `reports/<stage>/ui/html/index.html`: 화면 스펙. 테스트마다 `diagnostics.json`(콘솔 오류, 실패한 요청, 4xx/5xx 응답 본문, Truffle 이벤트), 기준 글자·스크린샷, 실패 시 trace.
-- `reports/<stage>/traffic/html/index.html`: 트래픽 판정. 랩이 준 원본 JSON 이 붙고, 요약은 annotation 에 있다.
+- `reports/<stage>/<앱 묶음>/run.json`: 빌드 ref·커밋, 랩 주소·phase, 시작/끝, 종료 코드.
+- `reports/<stage>/<앱 묶음>/ui/html/index.html`: 화면 스펙. 테스트마다 `diagnostics.json`(콘솔 오류, 실패한 요청, 4xx/5xx 응답 본문, Truffle 이벤트), 기준 글자·스크린샷, 실패 시 trace.
+- `reports/<stage>/<앱 묶음>/traffic/html/index.html`: 트래픽 판정. 랩이 준 원본 JSON 이 붙고, 요약은 annotation 에 있다.
 - down 단계는 `down-*.png`, `down-*-observed.json`(응답 코드, 랜딩/스피너/닫기 버튼 여부, 브릿지 메시지)을 본다.
 
-## 랩에 필요한 것
+## 랩과의 연결
 
-랩 접근은 전부 `lib/lab.ts` 에 있다. 경로·JSON 모양이 다르면 그 파일의 `PATHS` 와 정규화 부분만 고친다.
+랩 접근은 전부 `lib/lab.ts` 에 있다(랩 커밋 990eee22 기준). 경로·JSON 모양이 바뀌면 그 파일만 고친다.
 
-- `GET /status`: `phase`(`v1|down|v2`), `apiKeys.{web,android,ios}`, `personas`(이름 → 속성). 테마 마켓도 `web` 키로 빌드한다(배포 workflow 가 PC 웹과 같은 `BACKEND_API_KEY` 를 쓴다).
-- `GET /mail?to=<주소>`: 받은 메일 목록 `[{to, subject, body, code?, at}]`.
-- `GET /traffic/analyze?client=<이름>&phase=<phase>&since=<ISO>`: `{total, serverErrors[], notFoundOrMethod[], authErrors[]}`, 항목은 `{method, path, status, errcode, count}`.
-  클라이언트 이름: 브라우저 요청은 Origin 포트로 `webclient`(15173)·`ev-web`(15174)·`theme-market`(15175), SSR 은 `x-cutover-client` 헤더 값.
-- 페르소나 (이름이 다르면 `LAB_PERSONAS='{"web-main":"..."}'`):
+- `GET /status`: `phase`, `apiKeys.{web,android,ios}`, `personas[]`. API 키는 랩을 다시 띄워도 같다. PC 웹·테마 마켓은 `web` 키로 빌드하고, 웹뷰 쿠키에는 `android`/`ios` 키를 넣는다.
+- `GET /mail?to=`: `[{seq, at, server, to, subject, html, code}]`. 메일을 부르기 직전의 마지막 `seq` 를 잡아 두고 그 뒤 메일을 기다린다.
+- `GET /traffic/summary?phase=&client=`: 클라이언트 라벨은 브라우저 요청 `web:http://localhost:<포트>`, Next SSR 요청 `ev-web-ssr`·`theme-market-ssr`, 네이티브 흉내 로그인 `native-emu-<android|ios>`.
+- `POST /traffic/mark`: 단계 시작·화면 스펙 끝에 표지를 남긴다.
+- 역할 → 페르소나(바꾸려면 `LAB_PERSONAS='{"web-main":"..."}'`):
 
-| 역할 | 필요한 속성 | 쓰임 |
+| 역할 | 페르소나 | 쓰임 |
 |---|---|---|
-| `web-main` | localId, password, 이번 학기 수강편람 | PC 웹 주 사용자 |
-| `web-delete` | localId, password | 로그인 유지 없이 연 탭, post 에서 탈퇴 |
-| `web-social` | token(v1), 로컬 아이디 없음, 소셜 연동 1개 이상 | 마이페이지 연동 표시, 아이디/비밀번호 추가 |
-| `web-password` | localId, password, email(랩이 메일을 잡는 주소) | 아이디 찾기, 비밀번호 재설정·변경 |
-| `ev-android`, `ev-ios` | localId, password, 이메일 인증됨 | 강의평 웹뷰 |
-| `ev-unverified-android`, `ev-unverified-ios` | localId, password, `@snu.ac.kr` email(랩이 메일을 잡는 주소), 미인증 | 이메일 인증 흐름 |
-| `tm-android`, `tm-ios` | localId, password, 게시하지 않은 커스텀 테마 1개 이상 | 테마 마켓 |
-
-- 시드 데이터: 강의평 메인 피드에 남의 강의평이 있는 강의 2개 이상, 검색 태그, 테마 마켓 Best 에 남의 게시 테마 1개 이상.
-- 회원가입은 `cutnew<run>@snu.ac.kr` 로 한다(메일 확인은 하지 않음).
+| `web-main` | rich | PC 웹 주 사용자(로그인 유지) |
+| `web-delete` | newbie | 로그인 유지 없이 연 탭, post 에서 탈퇴 |
+| `web-social` | kakao | 소셜 전용, 연동 표시·아이디/비밀번호 추가 |
+| `web-password` | multi | 아이디 찾기, 비밀번호 재설정·변경 |
+| `ev-android` / `ev-ios` | rich / friend | 강의평 웹뷰. friend 는 미인증이라 pre(v1)에서 웹뷰 인증 화면으로 먼저 인증한다 |
+| `ev-unverified-android` / `-ios` | unverified / admin | post 에서 이메일 인증 흐름 |
+| `tm-android` / `tm-ios` | rich / friend | 테마 마켓. pre 에서 네이티브처럼 `POST /v1/themes` 로 커스텀 테마를 만들어 게시한다 |
 
 ## 알려진 제약
 

@@ -18,7 +18,7 @@ export class Diagnostics {
 
   /**
    * 테스트가 일부러 낸 실패 응답(예: 탈퇴한 계정으로 로그인)을 위반에서 뺀다.
-   * 뺀 응답은 .state/expected/<stage>.json 에 남겨 트래픽 판정에서도 같은 건수만큼 뺀다.
+   * 뺀 응답은 .state/expected/<stage>-<앱 묶음>.json 에 남겨 트래픽 판정에서도 같은 건수만큼 뺀다.
    */
   expectFailure(method: string, path: RegExp, statuses: number[], { errcode, after }: { errcode?: number; after?: number } = {}) {
     this.allowed.push(
