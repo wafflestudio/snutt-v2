@@ -1,0 +1,12 @@
+# 설정 루트에서 행 하나를 연다. env: ROW (정규식)
+appId: ${APP_ID}
+---
+- runFlow: go_settings.yaml
+- scrollUntilVisible:
+    element:
+      text: ${ROW}
+    direction: DOWN
+    timeout: 15000
+- tapOn: ${ROW}
+- waitForAnimationToEnd:
+    timeout: 3000

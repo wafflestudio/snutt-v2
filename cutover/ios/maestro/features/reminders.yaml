@@ -1,0 +1,12 @@
+# 강의 리마인더. 목록이든 빈 화면이든 괜찮고 오류 화면이면 실패.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '강의 리마인더'                          # service.lectureReminder (Settings Base:90)
+- extendedWaitUntil:
+    visible: '나의 리마인더|리마인더를 설정할 강의가 아직 없어요\.'  # reminder.settings.header :177 / reminder.empty.title :174 (Timetable Base)
+    timeout: 10000
+- assertNotVisible: '리마인더를 불러올 수 없어요'   # reminder.error.title (Timetable Base:180), LectureReminderSettingsScene.swift:32

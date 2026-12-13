@@ -1,0 +1,54 @@
+# 읽기 전용 화면 스크린샷. pre 와 post(그리고 down 의 시간표)에서 같은 이름으로 찍어 compare-screenshots.sh 로 비교한다.
+# 화면에 시각이 나오는 곳(알림함의 생성 시각)은 시뮬레이터 시간대가 같아야 같게 나온다.
+# env: TIMETABLE_TITLE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../features/timetable_view.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: timetable
+- tapOn: ${output.sel.timetableAddMenu}
+- tapOn: '강의 목록'                                # timetable.addMenu.currentList (Timetable Base:40)
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: lecture_list
+- runFlow: ../common/launch.yaml
+- runFlow: ../features/my_account.yaml
+- takeScreenshot: my_account
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '시간표 테마'
+- extendedWaitUntil:
+    visible: '커스텀 테마'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: themes
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '빈자리 알림'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: vacancy
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '알림함'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: notifications
+- runFlow: ../common/launch.yaml
+- tapOn: '친구'
+- extendedWaitUntil:
+    visible: '친구 시간표'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: friends
