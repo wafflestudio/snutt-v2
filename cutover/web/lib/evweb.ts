@@ -1,0 +1,179 @@
+/**
+ * 강의평 웹뷰(snutt-ev-web) 화면 조작. 셀렉터는 배포 ref 의 e2e/ 스펙과 소스의 data-testid 를 따른다.
+ * data-testid 가 없는 곳(내 강의평 메뉴, 검색 태그 시트)은 화면 글자로 찾는다.
+ */
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
+
+export class EvWeb {
+  constructor(readonly page: Page) {}
+
+  id = (testId: string) => this.page.getByTestId(testId);
+
+  get cards() {
+    return this.id('detail-evaluation-card');
+  }
+  card(marker: string) {
+    return this.cards.filter({ hasText: marker });
+  }
+
+  async gotoMain() {
+    const res = await this.page.goto('/main');
+    await this.expectNotVerifyRedirect();
+    await expect(this.id('main-category-picker'), '강의평 둘러보기 영역').toBeVisible();
+    await expect(this.id('app-bar')).toContainText('강의평');
+    return res;
+  }
+
+  async expectNotVerifyRedirect() {
+    await expect(this.page, '이메일 인증된 사용자가 /verify 로 튕기면 안 된다').not.toHaveURL(/\/verify/);
+  }
+
+  /** 네이티브가 여는 딥링크 그대로 */
+  async gotoDetail(lectureId: number, { onBackClose = true } = {}): Promise<Response | null> {
+    const res = await this.page.goto(`/detail?id=${lectureId}${onBackClose ? '&on_back=close' : ''}`);
+    await this.expectNotVerifyRedirect();
+    await expect(this.id('app-bar')).toContainText('강의평');
+    return res;
+  }
+
+  /** 메인 피드에서 아직 안 쓴 강의를 골라 상세로 들어간다. 고른 강의 id 를 돌려준다. */
+  async pickLectureFromFeed(exclude: number[]): Promise<number> {
+    await this.gotoMain();
+    const cards = this.id('main-evaluation-card');
+    await expect(cards.first(), '메인 피드에 강의평이 있어야 한다(랩 시드)').toBeVisible();
+    const n = await cards.count();
+    for (let i = 0; i < n; i++) {
+      await cards.nth(i).click();
+      await expect(this.page).toHaveURL(/\/detail\?/);
+      const id = Number(new URL(this.page.url()).searchParams.get('id'));
+      if (!exclude.includes(id)) return id;
+      await this.gotoMain();
+    }
+    throw new Error('메인 피드에서 고를 수 있는 강의가 없다');
+  }
+
+  /** 메인의 태그 칩을 하나씩 눌러 본다. 각 칩마다 목록 요청이 성공하고 설명이 바뀌어야 한다. */
+  async switchMainTags() {
+    const chips = this.id('main-category-toggle-chip');
+    const n = await chips.count();
+    expect(n, '메인 태그 칩').toBeGreaterThan(0);
+    const seen: string[] = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const chip = chips.nth(i);
+      if ((await chip.getAttribute('aria-selected')) === 'true') continue;
+      const res = this.page.waitForResponse((r) => /\/v1\/tags\/main\/\d+\/evaluations/.test(r.url()) && r.request().method() === 'GET');
+      await chip.click();
+      expect((await res).ok(), '태그별 강의평 응답').toBe(true);
+      await expect(chip).toHaveAttribute('aria-selected', 'true');
+      await expect(this.id('main-evaluation-card').first().or(this.id('main-empty-review')).first()).toBeVisible();
+      seen.push(await this.id('main-category-detail').innerText());
+    }
+    return seen;
+  }
+
+  /** 강의평 작성 전체 흐름. 끝나면 상세로 돌아와 있다. */
+  async writeEvaluation(lectureId: number, content: string, { rating = 4, navigate = true } = {}) {
+    if (navigate) await this.page.goto(`/create?id=${lectureId}`);
+    await expect(this.page).toHaveURL(new RegExp(`/create\\?id=${lectureId}$`));
+    await this.expectNotVerifyRedirect();
+    await this.id('create-header-semester-button').click();
+    await this.id('create-header-semester-listitem').first().click();
+    await this.id('create-score-slider-top').fill('4', { force: true });
+    await this.id('create-score-slider-left').fill('2', { force: true });
+    await this.id('create-cta-button').click();
+    await this.id('create-rating-star').nth(rating - 1).click();
+    await this.id('create-content-input').fill(content);
+    const res = this.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/semester-lectures\/\d+\/evaluations/.test(r.url()));
+    await this.id('create-cta-button').click();
+    const response = await res;
+    expect(response.ok(), `강의평 작성 응답 ${response.status()} ${await response.text().catch(() => '')}`).toBe(true);
+    await expect(this.page).toHaveURL(new RegExp(`/detail\\?id=${lectureId}$`));
+    return (await response.json().catch(() => ({}))) as { id?: number };
+  }
+
+  async openMoreMenu(card: Locator) {
+    await card.getByTestId('detail-evaluation-more-button').first().click();
+  }
+
+  /** 내 강의평 수정: 메뉴 → 수정 → 학기 다시 고름 → 다음 → 내용 바꿈 → 완료 */
+  async editMyEvaluation(card: Locator, newContent: string) {
+    await this.openMoreMenu(card);
+    await this.page.getByText('강의평 수정', { exact: true }).click();
+    await expect(this.page).toHaveURL(/\/lectures\/\d+\/evaluations\/edit\/\d+/);
+    await this.id('create-header-semester-button').click();
+    await this.id('create-header-semester-listitem').first().click();
+    await this.id('create-cta-button').click();
+    await this.id('create-content-input').fill(newContent);
+    const res = this.page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/evaluations\/\d+$/.test(r.url()));
+    await this.id('create-cta-button').click();
+    expect((await res).ok(), '강의평 수정 응답').toBe(true);
+    await expect(this.page).toHaveURL(/\/detail\?id=\d+$/);
+  }
+
+  async deleteMyEvaluation(card: Locator) {
+    await this.openMoreMenu(card);
+    await this.page.getByText('강의평 삭제', { exact: true }).click();
+    await expect(this.page.getByText('이 강의평을 삭제하시겠습니까?')).toBeVisible();
+    const res = this.page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/v1\/evaluations\/\d+$/.test(r.url()));
+    await this.page.getByRole('button', { name: '삭제', exact: true }).click();
+    expect((await res).ok(), '강의평 삭제 응답').toBe(true);
+  }
+
+  /** 좋아요 토글. 요청이 간 강의평 id 와 바뀐 상태를 돌려준다. */
+  async toggleLike(card: Locator): Promise<{ evaluationId: number; liked: boolean }> {
+    const button = card.getByTestId('like-button');
+    const before = (await button.getAttribute('aria-checked')) === 'true';
+    const res = this.page.waitForResponse((r) => /\/v1\/evaluations\/\d+\/likes$/.test(r.url()) && ['POST', 'DELETE'].includes(r.request().method()));
+    await button.click();
+    const response = await res;
+    expect(response.ok(), '좋아요 응답').toBe(true);
+    expect(response.request().method()).toBe(before ? 'DELETE' : 'POST');
+    await expect(button).toHaveAttribute('aria-checked', String(!before));
+    return { evaluationId: Number(response.url().match(/evaluations\/(\d+)\/likes/)![1]), liked: !before };
+  }
+
+  async report(card: Locator, reason: string) {
+    await this.openMoreMenu(card);
+    await this.id('detail-evaluation-sheet-report').click();
+    await this.id('detail-evaluation-report-reason').fill(reason);
+    const res = this.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/evaluations\/\d+\/report$/.test(r.url()));
+    await this.id('detail-evaluation-report-confirm').click();
+    return res;
+  }
+
+  /** SSR 로 받아 둔 검색 태그 중 첫 그룹의 첫 태그 */
+  async firstSearchTag(): Promise<{ id: number; name: string }> {
+    return this.page.evaluate(() => {
+      const queries = (window as any).__NEXT_DATA__?.props?.pageProps?.dehydratedState?.queries ?? [];
+      const data = queries.find((q: any) => q.queryKey?.[0] === 'tagInfos')?.state?.data;
+      const groups: any[] = data?.tag_groups ?? [];
+      const tag = groups.flatMap((g: any) => g.tags ?? [])[0];
+      return tag && { id: tag.id, name: tag.name };
+    });
+  }
+
+  /** 검색: 글자 + 태그 하나. 결과 요청을 돌려준다. */
+  async search(text: string, { withTag = true } = {}) {
+    await this.page.goto('/search');
+    await this.expectNotVerifyRedirect();
+    const input = this.page.getByPlaceholder('검색어를 입력하세요');
+    let tag: { id: number; name: string } | undefined;
+    if (withTag) {
+      tag = await this.firstSearchTag();
+      expect(tag, '검색 태그 목록(SSR)이 있어야 한다').toBeTruthy();
+      await this.id('app-bar').locator('button').last().click();
+      await this.page.getByText(tag!.name, { exact: true }).click();
+      await this.page.getByText('필터 적용', { exact: true }).click();
+    }
+    await input.fill(text);
+    const res = this.page.waitForResponse((r) => r.request().method() === 'GET' && /\/v1\/lectures(\?|$)/.test(r.url()));
+    await input.press('Enter');
+    return { tag, response: await res };
+  }
+
+  async gotoMyEvaluations() {
+    await this.page.goto('/me/evaluations');
+    await this.expectNotVerifyRedirect();
+    await expect(this.id('my-evaluations-total-count')).toBeVisible();
+  }
+}
