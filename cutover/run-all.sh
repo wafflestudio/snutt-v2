@@ -8,6 +8,7 @@
 #   ANDROID_VERSION=3.13.2(기본) | 3.13.3-rc.2     Android 빌드
 #   CLIENTS="web android"(기본)                    일부만
 #   KEEP_RUNNING=1                                 끝나도 랩·에뮬레이터·웹 서버를 둔다
+#   LIVE_SHOT=0                                    대시보드용 웹 실시간 화면 캡처를 끈다(node cutover/dashboard/server.mjs)
 # 종료 코드: 0 = 새 실패 없음, 1 = known-failures.yml 에 없는 실패(NEW), 2 = 인프라 오류(랩·빌드·에뮬레이터·서버)
 #
 # 순서와 페르소나: 웹은 webrich·newbie·kakao·multi·friend·unverified·admin, Android 는 rich 와 그 밖의 페르소나를 쓴다.
@@ -28,6 +29,9 @@ LOG="$OUT/run.log"
 export LAB_CONTROL_URL="${LAB_CONTROL_URL:-http://127.0.0.1:18081}"
 export LAB_API_URL="${LAB_API_URL:-http://localhost:18080}"
 export REPORTS_DIR="$OUT/android" APP_VERSION="$ANDROID_VERSION"
+# 대시보드(cutover/dashboard)의 실시간 화면: 웹 테스트가 지금 보는 페이지를 여기에 1초마다 남긴다. LIVE_SHOT=0 이면 끈다.
+export LIVE_SHOT_DIR="${LIVE_SHOT_DIR:-$CUT/out/live}"
+rm -f "$LIVE_SHOT_DIR"/web-* 2>/dev/null || true
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG" >&2; }
 STEPS="$OUT/steps.tsv"; : > "$STEPS"

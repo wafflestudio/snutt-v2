@@ -12,6 +12,7 @@
 | Android E2E: 출시 APK(설정만 바꾼 liveRelease)를 에뮬레이터에서 Maestro로 | [`cutover/android`](../cutover/android/README.md) | Maestro 단언, 저장된 토큰, 스크린샷, 트래픽 |
 | iOS E2E: 같은 구조로 맥에서 돌 스크립트(리눅스에서 작성, 한 번도 실행하지 않았다) | [`cutover/ios`](../cutover/ios/README.md) | 같음 |
 | 한 번에 돌리기: lab 하나에 웹과 Android를 붙여 pre → down → 컷오버 → post | `cutover/run-all.sh` | 알려지지 않은 실패(NEW)가 있으면 실패 |
+| 대시보드: 1~3단계 시나리오와 결과, 돌고 있는 실행의 실제 화면 | [`cutover/dashboard`](../cutover/dashboard/README.md) | 없음(보기만) |
 
 lab과 replay는 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드, 실제 migration 단계를 그대로 쓴다. 필요한 것도 parity와 같다(Docker, JDK 25, v1 jar 빌드용 GitHub Packages 토큰).
 
@@ -257,6 +258,8 @@ cutover/run-all.sh                      # ANDROID_VERSION=3.13.3-rc.2, CLIENTS="
 - 실패 표: 실패 한 줄마다 [`cutover/known-failure-map.tsv`](../cutover/known-failure-map.tsv)로 `known-failures.yml`의 id를 붙인다. 맞는 것이 없으면 **NEW**. Android 트래픽 판정 실패는 그 단계의 이상 응답 줄(경로 템플릿·상태·errcode)이 모두 알려진 것이면 알려진 것으로 본다.
 - v1 기준선에서도 같은 앱 동작: Android가 pre(v1)에서 같은 확인을 돌려 v1에서도 실패한 것(서버와 무관).
 - 자세한 증거: 웹 `web/<stage>/<앱>/ui/html/index.html`, Android `android/`(`cutover/android/scripts/summarize.sh`), 트래픽 증거 `android/traffic/<stage>.evidence.jsonl`.
+
+결과는 대시보드(`node cutover/dashboard/server.mjs`, http://localhost:18095)에서도 볼 수 있다. 실행 중에는 에뮬레이터 화면과 웹 테스트가 보는 페이지가 실시간으로 뜬다.
 
 새 실패가 나오면 v1에서도 같은지(fresh lab, pre 단계) 먼저 본다. v2 결함이면 `known-failures.yml`에 항목을, `BrowserCases`·`CutoverKnownFailureTest`에 재현을, `known-failure-map.tsv`에 줄을 더한다. 앱 자체 동작이면 그 클라이언트 README에 적는다.
 

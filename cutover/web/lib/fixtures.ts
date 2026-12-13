@@ -3,6 +3,7 @@ import path from 'node:path';
 import { test as base, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { APPS_TAG, LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
 import type { Native } from './native';
+import { startLive, stopLive, watchPage, withoutLive } from './live';
 
 type ApiError = { method: string; url: string; status: number; errcode?: number; body?: string; at: number };
 
@@ -67,6 +68,7 @@ export class Diagnostics {
       if (msg.type() === 'error') this.consoleErrors.push(msg.text());
     });
     context.on('weberror', (err) => this.pageErrors.push(String(err.error())));
+    context.on('page', watchPage);
     context.on('requestfailed', (req) => {
       this.failedRequests.push({ method: req.method(), url: req.url(), failure: req.failure()?.errorText ?? '' });
     });
@@ -107,7 +109,9 @@ export const test = base.extend<Fixtures & Options>({
   diag: [
     async ({}, use, testInfo) => {
       const diag = new Diagnostics();
+      startLive(testInfo);
       await use(diag);
+      stopLive(testInfo.status);
       await testInfo.attach('diagnostics.json', {
         contentType: 'application/json',
         body: JSON.stringify(
@@ -197,9 +201,9 @@ export class Ref {
     const page = 'page' in target ? target.page() : target;
     await page.evaluate(() => document.fonts.ready);
     if (STAGE === 'pre') {
-      await expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options });
+      await withoutLive(() => expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));
     } else if (STAGE === 'post') {
-      await expect.soft(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options });
+      await withoutLive(() => expect.soft(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));
     } else {
       const body = await target.screenshot({ animations: 'disabled', caret: 'hide', ...options });
       await test.info().attach(`${name}.png`, { contentType: 'image/png', body });
