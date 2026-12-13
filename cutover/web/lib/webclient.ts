@@ -46,7 +46,9 @@ export class WebClient {
     await this.id('password-input').fill(password);
     const keepBox = this.page.locator('#keepSignIn');
     if ((await keepBox.isChecked()) !== keep) await keepBox.click();
+    const res = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/v1/auth/login_local'));
     await this.id('local-signin-button').click();
+    return res;
   }
 
   async signup({ id, password, email }: { id: string; password: string; email: string }) {
@@ -128,7 +130,9 @@ export class WebClient {
     await this.id('mt-tt-delete-input').fill(title);
     const res = this.page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/v1\/tables\/[^/]+$/.test(r.url()));
     await this.id('mt-tt-delete-submit').click();
-    expect((await res).ok(), '시간표 삭제 응답').toBe(true);
+    const response = await res;
+    expect(response.ok(), '시간표 삭제 응답').toBe(true);
+    return new URL(response.url()).pathname;
   }
 
   // ---- 강의 목록 ------------------------------------------------------------

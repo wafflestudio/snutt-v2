@@ -2,7 +2,7 @@
  * post (랩 phase v2): pre 의 브라우저 상태를 그대로 되살려(다시 로그인하지 않고) 컷오버 뒤를 확인한다.
  * 순서: 기존 세션 유지 → 기준 화면 비교 → 만든 데이터 확인·수정·삭제 → 기능 한 바퀴 → 새 흐름(로그아웃·로그인·가입·찾기·변경).
  */
-import { expect, test } from '../../lib/fixtures';
+import { expect, test, type Diagnostics } from '../../lib/fixtures';
 import { lastMailSeq, mailCode, mailMentions, persona, waitForMail } from '../../lib/lab';
 import { loadJson, requireStorage, restoreSessionStorage } from '../../lib/state';
 import { WebClient } from '../../lib/webclient';
@@ -11,6 +11,10 @@ import { captureMainReference, captureMyPageReference, type WebCreated } from '.
 // 테스트끼리 기대는 데이터가 없도록 짰다. 하나가 실패해도 나머지 기능은 계속 본다(serial 이면 뒤가 건너뛰어진다).
 
 const NEW_PASSWORD = 'cutoverPw2!';
+
+/** 시간표를 지운 직후 클라이언트가 그 시간표를 한 번 더 부른다(404 errcode 40400). 랩 v1 도 같은 응답이다. */
+const expectDeletedTableFetch = (diag: Diagnostics, deletedPath: string) =>
+  diag.expectFailure('GET', new RegExp(`^${deletedPath}$`), [404], { errcode: 40400 });
 
 async function restoredMain(newContext: (o?: object) => Promise<import('@playwright/test').BrowserContext>) {
   const page = await (await newContext({ storageState: requireStorage('webclient-main') })).newPage();
@@ -35,7 +39,7 @@ test('기존 로그인 유지 세션: 다시 로그인하지 않아도 로그인
   await captureMyPageReference(wc, 'web-main');
 });
 
-test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', async ({ newContext }) => {
+test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', async ({ newContext, diag }) => {
   const created = loadJson<WebCreated>('webclient/created.json');
   const wc = await restoredMain(newContext);
   const page = wc.page;
@@ -95,8 +99,8 @@ test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', as
   const renamed = `${created.timetable} 바뀜`;
   await wc.renameTimetable(created.timetable, renamed);
   await expect(wc.tab(renamed)).toHaveCount(1);
-  await wc.deleteTimetable(renamed);
-  await wc.deleteTimetable(created.spareTimetable);
+  expectDeletedTableFetch(diag, await wc.deleteTimetable(renamed));
+  expectDeletedTableFetch(diag, await wc.deleteTimetable(created.spareTimetable));
 
   await page.reload();
   await wc.expectMainReady();
@@ -104,7 +108,7 @@ test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', as
   await expect(wc.tab(created.spareTimetable)).toHaveCount(0);
 });
 
-test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관심강좌·알림·피드백·시간표 모드·없는 주소', async ({ newContext }) => {
+test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관심강좌·알림·피드백·시간표 모드·없는 주소', async ({ newContext, diag }) => {
   const created = loadJson<WebCreated>('webclient/created.json');
   const wc = await restoredMain(newContext);
   const page = wc.page;
@@ -151,7 +155,7 @@ test('기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관�
   await expect(wc.listItems.first().or(page.getByText('검색 결과가 없습니다.')).first()).toBeVisible();
 
   await wc.removeLectureFromCurrent(added);
-  await wc.deleteTimetable(title);
+  expectDeletedTableFetch(diag, await wc.deleteTimetable(title));
   await expect(wc.tab(title)).toHaveCount(0);
 
   const items = await wc.openNotifications();

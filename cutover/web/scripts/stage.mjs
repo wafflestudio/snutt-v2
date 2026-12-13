@@ -63,7 +63,7 @@ if (stage !== 'mock') {
 }
 
 fs.rmSync(reportDir, { recursive: true, force: true });
-fs.rmSync(path.join(ROOT, '.state', 'expected', `${stage}.json`), { force: true });
+fs.rmSync(path.join(ROOT, '.state', 'expected', `${stage}-${APPS.join('+')}.json`), { force: true });
 fs.mkdirSync(reportDir, { recursive: true });
 const startedAt = new Date().toISOString();
 const runFile = path.join(reportDir, 'run.json');

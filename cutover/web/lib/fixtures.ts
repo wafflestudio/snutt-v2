@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
-import { LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
+import { APPS_TAG, LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
 import type { Native } from './native';
 
 type ApiError = { method: string; url: string; status: number; errcode?: number; body?: string; at: number };
@@ -144,7 +144,7 @@ export const test = base.extend<Fixtures & Options>({
 export { expect };
 
 export type ExpectedFailure = { method: string; path: string; status: number; errcode?: number };
-export const expectedFile = () => path.join(STATE_DIR, 'expected', `${STAGE}.json`);
+export const expectedFile = () => path.join(STATE_DIR, 'expected', `${STAGE}-${APPS_TAG}.json`);
 function appendExpected(list: ExpectedFailure[]) {
   const file = expectedFile();
   const prev: ExpectedFailure[] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
