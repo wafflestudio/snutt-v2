@@ -3,6 +3,7 @@
 // 랩 단계(pre/down/post)는 랩이 기대하는 phase 인지 먼저 확인하고, 화면 스펙 → 트래픽 판정 순으로 돌린 뒤
 // 무엇을 테스트했는지(빌드한 ref·커밋, 랩 주소·phase, 결과)를 reports/<stage>/run.json 에 남긴다.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +47,15 @@ if (stage !== 'mock') {
     process.exit(1);
   }
   lab = { apiUrl: LAB_API_URL, controlUrl: LAB_CONTROL_URL, phase: status.phase };
+  // PC 웹·테마 마켓은 API 키를 빌드에 굽는다. 랩의 web 키와 다르면(예: 임시 키로 빌드) 다시 빌드해야 한다.
+  const webKey = (status.apiKeys ?? status.api_keys ?? {}).web;
+  const sha = webKey ? createHash('sha256').update(webKey).digest('hex').slice(0, 12) : null;
+  for (const app of ['webclient', 'theme-market'].filter((a) => APPS.includes(a))) {
+    if (builds[app].apiKeySha !== sha) {
+      console.error(`${app} 빌드의 API 키가 랩 /status 의 web 키와 다르다. 랩을 띄운 채 다시 빌드한다: bash build/build.sh ${app} lab`);
+      process.exit(1);
+    }
+  }
   // pre 를 처음부터 다시 돌리면 이전 실행의 상태(.state)를 지운다. 일부만 다시 돌릴 때(인자 있음)는 남긴다.
   if (stage === 'pre' && !rest.length) fs.rmSync(path.join(ROOT, '.state'), { recursive: true, force: true });
 }

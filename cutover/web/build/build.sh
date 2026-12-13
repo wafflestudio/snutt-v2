@@ -39,8 +39,11 @@ checkout() { # <dir> <repo> <ref>
   git -C "$dir" reset -q --hard "$ref"
 }
 
-write_info() { # <app> <srcdir> <ref> <node major> <api url>
-  local app="$1" src="$2" ref="$3" nodev="$4" api="$5"
+write_info() { # <app> <srcdir> <ref> <node major> <api url> [빌드에 넣은 api key]
+  local app="$1" src="$2" ref="$3" nodev="$4" api="$5" key="${6:-}"
+  # 키 자체는 남기지 않고 앞 12자리 해시만 남긴다. stage.mjs 가 랩의 키와 같은지 확인한다.
+  local keysha=""
+  [[ -n "$key" ]] && keysha="$(printf %s "$key" | sha256sum | cut -c1-12)"
   cat > "$BUILD/out/$app-$VARIANT.json" <<JSON
 {
   "app": "$app",
@@ -49,6 +52,7 @@ write_info() { # <app> <srcdir> <ref> <node major> <api url>
   "commit": "$(git -C "$src" rev-parse HEAD)",
   "node": "$(with_node "$nodev" node -v)",
   "apiUrl": "$api",
+  "apiKeySha": "$keysha",
   "builtAt": "$(date -Iseconds)"
 }
 JSON
@@ -58,7 +62,7 @@ build_webclient() {
   local src="$BUILD/webclient-src" app="$BUILD/webclient-src/apps/snutt-webclient" out="$BUILD/out/webclient-$VARIANT"
   checkout "$src" "$SNUTT_FRONTEND_REPO" "$WEBCLIENT_REF"
   (cd "$app" && with_node "$WEBCLIENT_NODE" npx -y "$YARN1" install --frozen-lockfile --non-interactive)
-  local api
+  local api key=""
   if [[ "$VARIANT" == mock ]]; then
     api="(msw)"
     (cd "$app" && with_node "$WEBCLIENT_NODE" npx -y "$YARN1" build:mock)
@@ -66,12 +70,13 @@ build_webclient() {
     api="$LAB_API_URL"
     # 배포 workflow(deploy-snutt-webclient-prod.yml)와 같은 명령. .env.prod 의 VITE_BASE_URL 만 환경변수로 덮는다.
     # VITE_TRUFFLE_API_KEY 는 주지 않는다. 그래도 클라이언트는 전송을 시도하므로 테스트가 truffle 호스트를 막고 횟수를 센다.
-    (cd "$app" && VITE_BASE_URL="$LAB_API_URL" VITE_API_KEY="$(lab_api_key)" \
+    key="$(lab_api_key)"
+    (cd "$app" && VITE_BASE_URL="$LAB_API_URL" VITE_API_KEY="$key" \
       VITE_GIT_SHA="$(git -C "$src" rev-parse HEAD)" VITE_GIT_TAG="$WEBCLIENT_REF" \
       with_node "$WEBCLIENT_NODE" npx -y "$YARN1" build:prod)
   fi
   rm -rf "$out" && cp -r "$app/dist" "$out"
-  write_info webclient "$src" "$WEBCLIENT_REF" "$WEBCLIENT_NODE" "$api"
+  write_info webclient "$src" "$WEBCLIENT_REF" "$WEBCLIENT_NODE" "$api" "$key"
 }
 
 build_ev_web() {
@@ -120,7 +125,7 @@ build_theme_market() {
   NEXT_TELEMETRY_DISABLED=1 with_node "$THEME_MARKET_NODE" npx -y "$YARN1" build
   rm -rf ".next-$VARIANT" && mv .next ".next-$VARIANT"
   cp .env ".env.$VARIANT.built"
-  write_info theme-market "$src" "$THEME_MARKET_REF" "$THEME_MARKET_NODE" "$api"
+  write_info theme-market "$src" "$THEME_MARKET_REF" "$THEME_MARKET_NODE" "$api" "$( [[ "$VARIANT" == lab ]] && echo "$key" )"
 }
 
 case "$APP" in
