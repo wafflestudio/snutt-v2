@@ -3,7 +3,7 @@
  * Android/iOS 프로젝트가 같은 스펙을 각자 다른 페르소나·강의로 돈다.
  */
 import { expect, test } from '../../lib/fixtures';
-import { nativeLogin, persona } from '../../lib/lab';
+import { mailCode, nativeLogin, persona, waitForMail } from '../../lib/lab';
 import { loadJson, saveJson, saveStorage } from '../../lib/state';
 import {
   captureDetailReference,
@@ -23,6 +23,12 @@ test('인증된 사용자: 강의평 작성·좋아요 후 기준 화면을 남�
   const { token } = await nativeLogin(native, p);
   const { context, ev, messages } = await openWebView(newContext, native, { token });
 
+  // 랩에 인증된 로컬 계정이 하나뿐이라, 미인증 페르소나는 v1 에서 웹뷰의 인증 화면으로 먼저 인증한다.
+  await ev.page.goto('/main');
+  if (/\/verify$/.test(ev.page.url())) {
+    expect(p.email?.endsWith('@snu.ac.kr'), `${p.name} 의 email 이 @snu.ac.kr 이어야 웹뷰에서 인증할 수 있다`).toBe(true);
+    await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async (since) => mailCode(await waitForMail(p.email!, { since })));
+  }
   await ev.gotoMain();
   const lectureId = await ev.pickLectureFromFeed(lecturesUsedByOthers(native));
 

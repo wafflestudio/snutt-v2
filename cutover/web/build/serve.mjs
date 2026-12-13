@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 빌드해 둔 앱 하나를 고정 포트에 띄운다 (포그라운드). Playwright 의 webServer 가 호출한다.
 //   node build/serve.mjs <webclient|ev-web|theme-market> <lab|mock>
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -64,7 +64,10 @@ function serveNext(app, variant, port) {
     app === 'ev-web'
       ? ['node', '.yarn/releases/yarn-4.2.2.cjs', 'next', 'start', '-p', String(port)]
       : ['node', 'node_modules/next/dist/bin/next', 'start', '-p', String(port)];
-  const child = spawn('fnm', ['exec', `--using=${NODE[app]}`, '--', ...cmd], { cwd, env, stdio: 'inherit' });
+  // fnm exec 를 거치면 next-server 가 다른 프로세스 그룹에 남아, Playwright 가 서버를 내려도 고아로 남고
+  // 표준출력 파이프를 붙잡아 Playwright 가 끝나지 않는다. node 경로만 fnm 에서 얻어 직접 띄운다.
+  const node = execFileSync('fnm', ['exec', `--using=${NODE[app]}`, '--', 'node', '-p', 'process.execPath'], { encoding: 'utf8' }).trim();
+  const child = spawn(node, cmd.slice(1), { cwd, env: { ...env, PATH: `${path.dirname(node)}:${env.PATH}` }, stdio: 'inherit' });
   const stop = () => child.kill('SIGTERM');
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);

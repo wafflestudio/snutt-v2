@@ -13,6 +13,10 @@ export type TmCreated = {
   /** pre 에서 게시한 내 테마의 이름과 게시 이름 */
   publishedTheme: string;
   publishName: string;
+  /** 시드에서 이미 게시되어 있던 내 테마 이름 */
+  seededPublished: string[];
+  /** pre 에서 게시한 내 테마 시트의 첫 줄들 (제목·테마명) */
+  sheetText: string;
 };
 
 export const tmState = (native: Native) => `tm/${native}.json`;

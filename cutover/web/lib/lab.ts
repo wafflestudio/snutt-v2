@@ -41,16 +41,20 @@ export type LabStatus = {
   raw: unknown;
 };
 
-export type Mail = { to: string; subject?: string; body: string; code?: string; at?: string };
+/** 랩이 잡은 메일. 랩은 본문을 html 로 준다. */
+export type Mail = { seq: number; to: string; subject?: string; html: string; code?: string | null; at: string; server?: string };
 
-export type TrafficEntry = { method?: string; path?: string; status?: number; errcode?: number; count?: number; [k: string]: unknown };
+/** 랩 /traffic/summary 의 한 줄: what = "METHOD /template -> status[ errcode=n][ (note)]" */
+export type TrafficEntry = { what: string; count: number };
 export type TrafficReport = {
   client: string;
   phase: Phase;
-  total?: number;
+  total: number;
   serverErrors: TrafficEntry[];
   notFoundOrMethod: TrafficEntry[];
   authErrors: TrafficEntry[];
+  otherClientErrors: TrafficEntry[];
+  endpoints: string[];
   raw: unknown;
 };
 
@@ -58,19 +62,19 @@ export type TrafficReport = {
 const PATHS = {
   status: '/status',
   mail: (to: string) => `/mail?to=${encodeURIComponent(to)}`,
-  traffic: (client: string, phase: Phase, since?: string) =>
-    `/traffic/analyze?client=${client}&phase=${phase}${since ? `&since=${encodeURIComponent(since)}` : ''}`,
+  traffic: (client: string, phase: Phase) => `/traffic/summary?phase=${phase}&client=${encodeURIComponent(client)}`,
+  mark: (label: string) => `/traffic/mark?label=${encodeURIComponent(label)}`,
 };
 
 /**
- * 랩 트래픽 로그에서 요청을 이 스위트의 클라이언트로 묶는 방법.
- * 브라우저 요청은 Origin(포트)로, Next SSR 요청은 build/ssr-tag.cjs 가 붙이는 x-cutover-client 헤더로 구분된다.
- * 랩이 client 이름을 다르게 부르면 여기서 바꾼다.
+ * 랩 트래픽 로그에서 이 스위트의 클라이언트 이름(라벨).
+ * 랩은 x-cutover-client 헤더 → x-os-type/x-app-version → "web:<Origin>" 순으로 라벨을 붙인다.
+ * 배포된 웹 앱은 헤더를 안 보내므로 브라우저 요청은 Origin 으로, Next SSR 요청은 build/ssr-tag.cjs 가 붙인 헤더로 잡힌다.
  */
 export const TRAFFIC_CLIENTS: Record<Client, string[]> = {
-  webclient: ['webclient'],
-  'ev-web': ['ev-web', 'ev-web-ssr'],
-  'theme-market': ['theme-market', 'theme-market-ssr'],
+  webclient: ['web:http://localhost:15173'],
+  'ev-web': ['web:http://localhost:15174', 'ev-web-ssr'],
+  'theme-market': ['web:http://localhost:15175', 'theme-market-ssr'],
 };
 
 async function control<T>(path: string, init?: RequestInit): Promise<T> {
@@ -100,7 +104,24 @@ export async function labStatus({ fresh = false } = {}): Promise<LabStatus> {
   return cachedStatus;
 }
 
-const personaMap: Partial<Record<Role, string>> = JSON.parse(process.env.LAB_PERSONAS ?? '{}');
+/**
+ * 역할 → 랩 페르소나 기본 연결 (랩 커밋 990eee22 의 시드 기준).
+ * 랩에 이메일 인증된 로컬 계정이 rich 하나뿐이라 ev-ios 는 friend 를 pre(v1)에서 UI 로 인증해 쓴다.
+ * 커스텀 테마도 rich 에만 있어서(이미 게시됨) 테마 마켓 pre 는 네이티브처럼 API 로 커스텀 테마를 만든다.
+ */
+const DEFAULT_PERSONAS: Record<Role, string> = {
+  'web-main': 'rich',
+  'web-delete': 'newbie',
+  'web-social': 'kakao',
+  'web-password': 'multi',
+  'ev-android': 'rich',
+  'ev-ios': 'friend',
+  'ev-unverified-android': 'unverified',
+  'ev-unverified-ios': 'admin',
+  'tm-android': 'rich',
+  'tm-ios': 'friend',
+};
+const personaMap: Record<Role, string> = { ...DEFAULT_PERSONAS, ...JSON.parse(process.env.LAB_PERSONAS ?? '{}') };
 
 export async function persona(role: Role): Promise<Persona> {
   const { personas } = await labStatus();
@@ -119,15 +140,14 @@ export async function apiKey(platform: Platform): Promise<string> {
 
 // ---- 캡처된 메일 -----------------------------------------------------------
 export async function mails(to: string): Promise<Mail[]> {
-  const raw = await control<unknown>(PATHS.mail(to));
-  return asArray<Mail>((raw as any)?.mails ?? raw);
+  return asArray<Mail>(await control<unknown>(PATHS.mail(to)));
 }
 
 /** 받는 주소로 since 이후에 온 가장 최근 메일. 올 때까지 기다린다. */
 export async function waitForMail(to: string, { since, timeoutMs = 20_000 }: { since: Date; timeoutMs?: number }): Promise<Mail> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const list = (await mails(to)).filter((m) => !m.at || new Date(m.at).getTime() >= since.getTime() - 1000);
+    const list = (await mails(to)).filter((m) => new Date(m.at).getTime() >= since.getTime() - 1000);
     const last = list.at(-1);
     if (last) return last;
     if (Date.now() > deadline) throw new Error(`${to} 로 온 메일이 랩에 잡히지 않았다 (since ${since.toISOString()})`);
@@ -135,30 +155,42 @@ export async function waitForMail(to: string, { since, timeoutMs = 20_000 }: { s
   }
 }
 
-/** 메일에서 인증코드를 꺼낸다. 랩이 code 를 주면 그대로, 아니면 본문에서 찾는다. */
+/** 메일의 인증코드. 랩이 본문에서 뽑아 준 code 를 쓴다. */
 export function mailCode(mail: Mail): string {
   if (mail.code) return String(mail.code);
-  const text = mail.body.replace(/<[^>]+>/g, ' ');
-  const m = text.match(/\b(\d{6})\b/) ?? text.match(/\b([A-Za-z0-9]{6,8})\b/);
-  if (!m) throw new Error(`메일 본문에서 인증코드를 찾지 못했다: ${text.slice(0, 200)}`);
-  return m[1];
+  throw new Error(`랩이 메일에서 코드를 찾지 못했다: ${mail.subject} ${mail.html.replace(/<[^>]+>/g, ' ').slice(0, 200)}`);
 }
 
-/** 아이디 찾기 메일 본문에 아이디가 들어 있는지 */
-export const mailMentions = (mail: Mail, text: string) => `${mail.subject ?? ''}\n${mail.body}`.includes(text);
+/** 메일 제목·본문에 글자가 있는지 (아이디 찾기 메일의 아이디 등) */
+export const mailMentions = (mail: Mail, text: string) => `${mail.subject ?? ''}\n${mail.html}`.includes(text);
 
 // ---- 트래픽 분석 -----------------------------------------------------------
-export async function traffic(client: string, phase: Phase, since?: string): Promise<TrafficReport> {
-  const raw = await control<Record<string, any>>(PATHS.traffic(client, phase, since));
+export async function traffic(client: string, phase: Phase): Promise<TrafficReport> {
+  const raw = await control<{ total: number; groups: any[] }>(PATHS.traffic(client, phase));
+  const groups = raw.groups ?? [];
+  const all = (key: string) => groups.flatMap((g) => asArray<TrafficEntry>(g[key]));
   return {
     client,
     phase,
-    total: raw.total ?? raw.count,
-    serverErrors: asArray(raw.serverErrors ?? raw['5xx'] ?? raw.server_errors),
-    notFoundOrMethod: asArray(raw.notFoundOrMethod ?? raw['404_405'] ?? raw.not_found),
-    authErrors: asArray(raw.authErrors ?? raw.auth_errors ?? raw.authErrcodes),
+    total: groups.reduce((n, g) => n + (g.requests ?? 0), 0),
+    serverErrors: all('serverErrors'),
+    notFoundOrMethod: all('notServed'),
+    authErrors: all('authErrors'),
+    otherClientErrors: all('otherClientErrors'),
+    endpoints: groups.flatMap((g) => asArray<string>(g.endpoints)),
     raw,
   };
+}
+
+/** 트래픽 기록에 표지를 남긴다 (단계 시작·끝을 기록에서 찾기 쉽게) */
+export async function trafficMark(label: string) {
+  await control(PATHS.mark(label), { method: 'POST' });
+}
+
+/** "POST /v1/auth/login_local -> 404 errcode=..." 를 나눈다 */
+export function parseWhat(what: string) {
+  const m = what.match(/^(\S+) (\S+) -> (\d+)/);
+  return m ? { method: m[1], template: m[2], status: Number(m[3]) } : undefined;
 }
 
 // ---- 네이티브 앱 흉내: 웹뷰 페르소나의 토큰 발급 ---------------------------
@@ -180,4 +212,19 @@ export async function nativeLogin(platform: Exclude<Platform, 'web'>, p: Persona
   const body = (await res.json().catch(() => null)) as any;
   if (!res.ok || !body?.token) throw new Error(`login_local(${p.name}) -> ${res.status} ${JSON.stringify(body)}`);
   return { token: body.token, userId: body.user_id };
+}
+
+/**
+ * 네이티브 앱의 "더보기 > 커스텀 테마" 만들기. 테마 마켓 웹에는 만드는 화면이 없고 앱이 만든다.
+ * pre(v1)에서 게시할 커스텀 테마가 없는 페르소나에 쓴다.
+ */
+export async function nativeCreateCustomTheme(platform: Exclude<Platform, 'web'>, token: string, name: string) {
+  const res = await fetch(`${LAB_API_URL}/v1/themes`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-access-apikey': await apiKey(platform), 'x-access-token': token, 'x-cutover-client': `native-emu-${platform}` },
+    body: JSON.stringify({ name, colors: [{ bg: '#1E90FF', fg: '#ffffff' }, { bg: '#FF6347', fg: '#ffffff' }, { bg: '#3CB371', fg: '#ffffff' }] }),
+  });
+  const body = (await res.json().catch(() => null)) as any;
+  if (!res.ok || !body?.id) throw new Error(`POST /v1/themes -> ${res.status} ${JSON.stringify(body)}`);
+  return body as { id: string; name: string };
 }

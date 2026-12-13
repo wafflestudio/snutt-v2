@@ -28,6 +28,8 @@ export type Client = (typeof CLIENTS)[number];
 export const STATE_DIR = path.join(ROOT, '.state');
 /** 화면 스펙 다음에 따로 도는 트래픽 판정(scripts/stage.mjs 가 TRAFFIC_ONLY=1 로 한 번 더 부른다) */
 export const TRAFFIC_ONLY = process.env.TRAFFIC_ONLY === '1';
-export const REPORT_DIR = path.join(ROOT, 'reports', STAGE, TRAFFIC_ONLY ? 'traffic' : 'ui');
+/** 앱 묶음 이름. 앱별로 나눠 돌리면 리포트가 서로 덮어쓰지 않게 reports/<stage>/<묶음>/ 에 남는다. */
+export const APPS_TAG = (process.env.APPS ?? 'webclient,ev-web,theme-market').split(',').join('+');
+export const REPORT_DIR = path.join(ROOT, 'reports', STAGE, APPS_TAG, TRAFFIC_ONLY ? 'traffic' : 'ui');
 
 export const TRUFFLE_HOST = 'truffle-api.wafflestudio.com';

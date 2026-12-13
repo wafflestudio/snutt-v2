@@ -46,10 +46,41 @@ export class EvWeb {
       await cards.nth(i).click();
       await expect(this.page).toHaveURL(/\/detail\?/);
       const id = Number(new URL(this.page.url()).searchParams.get('id'));
-      if (!exclude.includes(id)) return id;
+      if (!exclude.includes(id) && !(await this.hasMyEvaluationHere())) return id;
       await this.gotoMain();
     }
     throw new Error('메인 피드에서 고를 수 있는 강의가 없다');
+  }
+
+  /** 지금 상세 화면의 강의에 내가 쓴 강의평이 있는지 (SSR 로 받은 myLectureEvaluation) */
+  async hasMyEvaluationHere(): Promise<boolean> {
+    // 앱 안 이동이면 __NEXT_DATA__ 가 이전 페이지 것이라 상세를 새로 연다
+    await this.page.goto(this.page.url());
+    await expect(this.id('app-bar')).toBeVisible();
+    return this.page.evaluate(() => {
+      const queries = (window as any).__NEXT_DATA__?.props?.pageProps?.dehydratedState?.queries ?? [];
+      const mine = queries.find((q: any) => q.queryKey?.[0] === 'myLectureEvaluation')?.state?.data?.evaluations ?? [];
+      return mine.length > 0;
+    });
+  }
+
+  /** /verify 화면에서 메일 인증. emailLocalPart 는 @snu.ac.kr 앞부분, getCode 는 메일 요청 뒤 불린다. */
+  async verifyEmail(emailLocalPart: string, getCode: (since: Date) => Promise<string>) {
+    await expect(this.page).toHaveURL(/\/verify$/);
+    const since = new Date();
+    await this.id('verify-email-input').fill(emailLocalPart);
+    const requested = this.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/user\/email\/verification$/.test(r.url()));
+    await this.id('verify-request-code-button').click();
+    const req = await requested;
+    expect(req.ok(), `인증 메일 요청 응답 ${req.status()} ${await req.text().catch(() => '')}`).toBe(true);
+    const code = await getCode(since);
+    await this.id('verify-code-input').fill(code);
+    const verified = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));
+    await this.id('verify-submit-button').click();
+    const res = await verified;
+    expect(res.ok(), `코드 확인 응답 ${res.status()} (웹은 코드를 Number(code) 로 보낸다: ${res.request().postData()}, 메일 코드 ${code})`).toBe(true);
+    await expect(this.page).toHaveURL(/\/main$/);
+    await expect(this.id('main-category-picker')).toBeVisible();
   }
 
   /** 메인의 태그 칩을 하나씩 눌러 본다. 각 칩마다 목록 요청이 성공하고 설명이 바뀌어야 한다. */

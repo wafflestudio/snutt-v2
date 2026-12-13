@@ -133,17 +133,5 @@ test('이메일 미인증 사용자: 메일 코드로 인증하고 메인으로 
   await ev.page.goto('/main');
   await expect(ev.page).toHaveURL(/\/verify$/);
 
-  const since = new Date();
-  await ev.id('verify-email-input').fill(p.email!.replace(/@snu\.ac\.kr$/, ''));
-  const requested = ev.page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/user\/email\/verification$/.test(r.url()));
-  await ev.id('verify-request-code-button').click();
-  expect((await requested).ok(), '인증 메일 요청 응답').toBe(true);
-  const code = mailCode(await waitForMail(p.email!, { since }));
-  await ev.id('verify-code-input').fill(code);
-  const verified = ev.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));
-  await ev.id('verify-submit-button').click();
-  const res = await verified;
-  expect(res.ok(), `코드 확인 응답 ${res.status()} (웹은 코드를 Number(code) 로 보낸다: ${res.request().postData()})`).toBe(true);
-  await expect(ev.page).toHaveURL(/\/main$/);
-  await expect(ev.id('main-category-picker')).toBeVisible();
+  await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async (since) => mailCode(await waitForMail(p.email!, { since })));
 });

@@ -19,7 +19,8 @@ const variant = stage === 'mock' ? 'mock' : 'lab';
 const LAB_API_URL = process.env.LAB_API_URL ?? 'http://localhost:18080';
 const LAB_CONTROL_URL = process.env.LAB_CONTROL_URL ?? 'http://127.0.0.1:18081';
 const APPS = (process.env.APPS ?? 'webclient,ev-web,theme-market').split(',');
-const reportDir = path.join(ROOT, 'reports', stage);
+// 앱별로 나눠 돌리면 리포트도 앱 묶음별로 남긴다 (reports/<stage>/<a+b>/...). lib/env.ts 의 APPS_TAG 와 같다.
+const reportDir = path.join(ROOT, 'reports', stage, APPS.join('+'));
 
 const builds = {};
 for (const app of APPS) {
@@ -57,7 +58,8 @@ if (stage !== 'mock') {
     }
   }
   // pre 를 처음부터 다시 돌리면 이전 실행의 상태(.state)를 지운다. 일부만 다시 돌릴 때(인자 있음)는 남긴다.
-  if (stage === 'pre' && !rest.length) fs.rmSync(path.join(ROOT, '.state'), { recursive: true, force: true });
+  // 앱별로 나눠 돌릴 때(메모리) 두 번째부터는 KEEP_STATE=1 로 앞 앱의 상태를 남긴다.
+  if (stage === 'pre' && !rest.length && process.env.KEEP_STATE !== '1') fs.rmSync(path.join(ROOT, '.state'), { recursive: true, force: true });
 }
 
 fs.rmSync(reportDir, { recursive: true, force: true });
@@ -71,7 +73,10 @@ record({});
 
 const playwright = (extraEnv, args) => spawnSync('npx', ['playwright', 'test', ...args], { cwd: ROOT, stdio: 'inherit', env: { ...env, ...extraEnv } }).status ?? 1;
 
+const mark = (label) => (lab ? fetch(`${LAB_CONTROL_URL}/traffic/mark?label=${encodeURIComponent(label)}`, { method: 'POST' }).catch(() => {}) : null);
+await mark(`web-e2e ${stage} start ${startedAt}`);
 const ui = playwright({}, rest);
+await mark(`web-e2e ${stage} ui-done`);
 const trafficExit = stage === 'mock' ? null : playwright({ TRAFFIC_ONLY: '1' }, []);
 
 record({ finishedAt: new Date().toISOString(), exitCode: { ui, traffic: trafficExit } });

@@ -17,8 +17,14 @@ test('기존 세션: 내 테마가 컷오버 전과 같고(내 테마로 인식�
   const { created, tm } = await restored(newContext, native);
   await captureMyReference(tm);
   await tm.openSheet(tm.myCard(created.publishedTheme), '내가 올린 테마');
-  await expect(tm.sheet.getByText(created.publishName, { exact: true })).toBeVisible();
+  const sheetText = (await tm.sheet.innerText()).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join(' | ');
+  expect(sheetText, '게시한 내 테마 시트가 컷오버 전과 같아야 한다').toBe(created.sheetText);
   await tm.closeSheet();
+
+  for (const name of created.seededPublished) {
+    await tm.openSheet(tm.myCard(name), '내가 올린 테마');
+    await tm.closeSheet();
+  }
 
   await tm.search(created.publishName);
   await expect(tm.marketCard(created.publishName)).toHaveCount(1);

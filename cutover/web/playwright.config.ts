@@ -14,7 +14,8 @@ const on = (app: string) => !TRAFFIC_ONLY && APPS.includes(app);
 const server = (app: string, port: number) => ({
   command: `node build/serve.mjs ${app} ${variant}`,
   url: `http://localhost:${port}/${app === 'webclient' ? '' : 'api/health-check'}`,
-  reuseExistingServer: true,
+  // 남아 있던 옛 서버(다른 빌드·API 주소)를 모르고 쓰지 않도록 재사용하지 않는다. 포트가 차 있으면 실패한다.
+  reuseExistingServer: false,
   timeout: 60_000,
   stdout: 'pipe' as const,
 });
@@ -66,7 +67,7 @@ export default defineConfig<{ native: Native }>({
     ...(on('ev-web') ? [server('ev-web', PORTS.evWeb)] : []),
     ...(on('theme-market') ? [server('theme-market', PORTS.themeMarket)] : []),
     ...(STAGE === 'mock' && on('theme-market')
-      ? [{ command: 'node mock/theme-market-stub.mjs', url: 'http://localhost:18090/health', reuseExistingServer: true, stdout: 'pipe' as const }]
+      ? [{ command: 'node mock/theme-market-stub.mjs', url: 'http://localhost:18090/health', reuseExistingServer: false, stdout: 'pipe' as const }]
       : []),
   ],
 });
