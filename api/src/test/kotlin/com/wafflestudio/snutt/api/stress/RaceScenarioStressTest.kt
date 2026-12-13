@@ -24,7 +24,10 @@ class RaceScenarioStressTest : AbstractStressTest() {
         }
 
     companion object {
-        /** stress에서 통과해야 하는 race. 재현된 버그는 `@StressKnownFailure` 클래스로 옮긴다. */
+        /**
+         * stress에서 통과해야 하는 race. 재현된 버그는 `@StressKnownFailure` 클래스로 옮긴다.
+         * `signUpWithSameLocalId`는 [SignUpRaceStressKnownFailureTest]로 옮겼다(같은 아이디 가입끼리 데드락이 나 500).
+         */
         val RACES: Map<String, (ConcurrencyScenarios, Int) -> ConcurrencyScenario> =
             linkedMapOf(
                 "overlappingLecturesIntoOneTimetable" to { s, n -> s.overlappingLecturesIntoOneTimetable(n) },
@@ -39,7 +42,6 @@ class RaceScenarioStressTest : AbstractStressTest() {
                 "evaluationsWrittenAndDeletedTogether" to { s, n -> s.evaluationsWrittenAndDeletedTogether(n) },
                 "sameUserLikesTwice" to { s, n -> s.sameUserLikesTwice(n) },
                 "likesAndCancelsTogether" to { s, n -> s.likesAndCancelsTogether(n) },
-                "signUpWithSameLocalId" to { s, n -> s.signUpWithSameLocalId(n) },
                 "bookmarkSameLecture" to { s, n -> s.bookmarkSameLecture(n) },
                 "submitSameDiary" to { s, n -> s.submitSameDiary(n) },
                 "setDefaultThemeTwice" to { s, n -> s.setDefaultThemeTwice(n) },
