@@ -32,7 +32,22 @@ class SeedAlias(
     val name: String,
     val v1: String,
     val v2: (MigrationResult) -> String?,
+    /**
+     * v2 내부 숫자 PK. v1compat 요청·응답은 이관이 보존한 ObjectId(`idv1`)를 쓰지만, 딥링크(`timetableId=`·`lectureId=`)와
+     * EV 응답은 v2 숫자 PK를 쓴다. 응답의 그 값을 같은 별칭으로 바꿀 때만 쓴다(요청의 `@{별칭}`은 [v2]).
+     */
+    val v2Pk: ((MigrationResult) -> String?)? = null,
 )
+
+/**
+ * Mongo에서 이관하는 엔티티의 별칭. 이관이 원본 ObjectId를 `idv1`에 보존하고 v1compat가 그 값을 id로 쓰므로 v2 쪽 값도 [hex]다.
+ * 이관되지 않은 엔티티([pk]가 null)는 v2 값이 없다.
+ */
+fun objectIdSeedAlias(
+    name: String,
+    hex: String,
+    pk: (MigrationResult) -> Long?,
+): SeedAlias = SeedAlias(name, hex, v2 = { result -> pk(result)?.let { hex } }, v2Pk = { result -> pk(result)?.toString() })
 
 /** 이관 결과. v1 id(ObjectId hex)에서 v2 id로 가는 표는 migration 단계가 만든 [MigrationContext]에 있다. */
 class MigrationResult(

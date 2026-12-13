@@ -92,7 +92,7 @@ v1 설정은 jar를 고치지 않고 바깥에서 바꾼다. 바꾼 것과 이�
 
 담은 것: 학기 4개, 사용자 9명(로컬, Facebook 연동, Kakao+Google, Apple, 탈퇴), 시간표 여러 개(대표·비대표, 학기 여러 개, 사용자 테마, 직접 만든 강의, 리마인더), 테마(개인·게시·다운로드), 친구(수락·요청·탈퇴 상대), 북마크, 빈자리 알림, 푸시 설정, 기기, 알림(전체·개인, deeplink), 설정, 건물, EV 과목·학기 강의·강의평·공감과 `lectures.evInfo`.
 
-레거시의 이상한 모양 데이터(시드 코드에 ★로 표시, migration의 `ResolutionReasons`와 audit에서 고름): `isEmailVerified` 없는 계정, 이메일 없는 Apple 계정, 같은 아이디의 활성 계정 둘, 같은 `credentialHash`의 계정 둘, 같은 개설 강의 문서 둘, 빈 문자열 강사, 범위 밖 팔레트 번호, 배경색만 있는 직접 만든 강의, 같은 학기 같은 제목의 대표 시간표 둘, 주인 없는 시간표, `is_primary` 없는 시간표, 수강편람에서 사라진 강의를 담은 북마크, 사용자가 없는 강의평과 공감, ObjectId가 든 deeplink, 같은 이름의 설정 둘, 영문 학년이 숫자인 강의, 오래된 문서의 남는 필드.
+레거시의 이상한 모양 데이터(시드 코드에 ★로 표시, migration의 `ResolutionReasons`와 audit에서 고름): `isEmailVerified` 없는 계정, 이메일 없는 Apple 계정, 같은 아이디의 활성 계정 둘, 같은 `credentialHash`의 계정 둘, 빈 문자열 강사, 범위 밖 팔레트 번호, 배경색만 있는 직접 만든 강의, 같은 학기 같은 제목의 대표 시간표 둘, 주인 없는 시간표, `is_primary` 없는 시간표, 수강편람에서 사라진 강의를 담은 북마크, 사용자가 없는 강의평과 공감, ObjectId가 든 deeplink, 같은 이름의 설정 둘, 영문 학년이 숫자인 강의, 오래된 문서의 남는 필드. 이관이 중단하는 중복 원본(같은 개설 강의 문서 둘, 같은 시간표 안의 같은 강의 ObjectId, 같은 사용자 쌍의 친구 관계 둘)은 넣지 않는다. 중단 동작은 마이그레이션 리허설 테스트(`MigrationRehearsalTest`)가 본다.
 
 시각: 두 서버 모두 실제 시각으로 돈다(v1 컨테이너의 시계를 고정할 수 없다). "현재 학기" 같은 시간 의존 응답도 양쪽이 같은 시각을 보므로 비교 결과는 같다. 시각 필드는 형식만 비교한다.
 
@@ -137,9 +137,9 @@ class BookmarkParityTest : AbstractParityTest() {
 
 정규화 규칙은 [`NormalizationRules`](../parity/src/test/kotlin/com/wafflestudio/snutt/parity/compare/Normalization.kt) 한곳에 있고 각각 이유를 주석으로 달았다.
 
-1. id(`_id`, `id`, `user_id` 등 정해진 키): v1 ObjectId와 v2 Long은 값이 다를 수밖에 없다. 시드·캡처 별칭(`@user:alice`)이나 같은 자리(엔드포인트 + 경로)에 처음 나온 순서(`#1`)로 바꾼다. 숫자로 나간 id에는 `~num`이 붙어 문자열 id와 구별된다. v2 id는 테이블마다 1부터 시작하므로 같은 경로의 v1 별칭 종류를 힌트로 고른다.
+1. id(`_id`, `id`, `user_id` 등 정해진 키): 이관은 Mongo ObjectId를 `idv1`에 보존하고 v1compat은 그 값을 id로 쓰므로, 시드 엔티티의 id는 양쪽이 같은 ObjectId다. 시나리오 중에 새로 생긴 id는 양쪽이 각자 ObjectId를 발급해 값이 다르다. EV id와 딥링크 id는 v2 숫자 PK다. 시드·캡처 별칭(`@user:alice`)이나 같은 자리(엔드포인트 + 경로)에 처음 나온 순서(`#1`)로 바꾼다. 숫자로 나간 id에는 `~num`이 붙어 문자열 id와 구별된다. v2 숫자 PK는 테이블마다 1부터 시작하므로 같은 경로의 v1 별칭 종류를 힌트로 고른다.
    v1은 새 id인데 v2 값이 그 자리에 오던 종류의 기존 엔티티면 순번 대신 후보 별칭을 적어 차이로 남긴다(복사 응답에 원본이 나오는 버그 등).
-2. 알림 `deeplink` 안의 `timetableId=`·`lectureId=` 값은 1과 같은 방식으로 별칭으로 바꾼다. 나머지 문자열은 그대로 비교한다.
+2. 알림 `deeplink` 안의 `timetableId=`·`lectureId=` 값은 1과 같은 방식으로 별칭으로 바꾼다(v1은 ObjectId, v2는 이관이 바꾼 숫자 PK). 나머지 문자열은 그대로 비교한다.
 3. 서버가 발급하는 토큰(`token`, 빈 값 제외): `<token>`.
 4. 시각 문자열: 데이터를 준비한 뒤에 생긴 시각(요청 시각, 이관이 `Instant.now()`로 채운 시각)은 형식(`<date>`, `<datetime:local>`, `<datetime:Z>`, `<datetime:+09:00>`)만 비교한다. 그 전의 시각(시드 값을 이관이 옮긴 것)은 형식과 순간을 함께 비교해 시간대·날짜 밀림을 잡는다. 소수부 자릿수는 보지 않는다(v1 Mongo 밀리초, v2 MySQL 마이크로초, 앱은 자릿수와 무관하게 파싱).
 
@@ -212,7 +212,7 @@ aliases:                    # 선택. 종류: user, lecture, tt, theme, course, 
 ```
 
 - 사용자를 일일이 적지 않고 덤프에서 뽑을 수 있다: `-Dparity.source.sample-users=N`(선택 `-Dparity.source.sample-seed=S`)이면 구 토큰이 이관되는 활성 사용자 N명을 seed로 뽑아 `rand-001`…로 더한다(`roles`는 생략 가능). 마이그레이션 리허설(`./gradlew :migration:rehearse`)도 같은 형식의 `roles-sample.yml`을 만든다. 전체 절차는 [migration-rehearsal.md](migration-rehearsal.md).
-- 시간표가 있는 사용자는 "구 앱이 캐시한 v1 시간표 id" 요청도 비교한다. v2에는 실제 v1 ObjectId를, v1에는 없는 ObjectId를 보내(`ParityScenario.define`) v2가 v1의 "없는 시간표"와 같은 에러를 주는지 본다.
+- 시간표가 있는 사용자는 "구 앱이 캐시한 v1 시간표 id" 요청도 비교한다. 양쪽에 v1 덤프의 시간표 ObjectId를 보내(`ParityScenario.define`) 같은 시간표가 나오는지(이관이 ObjectId를 `idv1`에 보존한다), 덤프에 없는 ObjectId에 같은 "없는 시간표" 에러를 주는지 본다.
 - 확장 지점은 `ParityDataSource` 인터페이스다. 시드는 `SeedDataSource`, 덤프는 [`SnapshotDataSource`](../parity/src/test/kotlin/com/wafflestudio/snutt/parity/env/SnapshotDataSource.kt)가 구현한다. Mongo는 `mongorestore --drop`으로 넣으므로 덤프의 인덱스가 그대로 들어간다.
 - 시나리오는 [`SnapshotParityTest`](../parity/src/test/kotlin/com/wafflestudio/snutt/parity/scenarios/SnapshotParityTest.kt)다. 시드 별칭 없이 역할 사용자와 응답에서 잡은 id로 읽기 흐름만 비교한다. 역할 사용자마다 시나리오 하나가 생기고, 차이가 있는 사용자를 모두 모아 한 번에 실패한다.
 - 시드에서 시나리오 한정으로 허용한 이관 정리(같은 아이디 계정, 중복 대표 시간표, 잘못된 색 등)는 스냅샷에서 "허용 목록에 없는 차이"로 나온다. 리허설에서는 이 차이가 이관 규칙대로인지 보는 것이 목적이다.

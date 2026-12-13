@@ -158,8 +158,6 @@ object ParitySeed {
         tagList(2026, 1, listOf(osSpring))
 
         val discrete = lecture("discrete", 2025, 3, "4190.101", "001", "이산수학", "정이산", listOf(Time(2, "302-105", 840, 915)))
-        // ★ 같은 (연도, 학기, 교과목번호, 분반)이 두 번(LECTURE_DUPLICATE)
-        lecture("discrete-dup", 2025, 3, "4190.101", "001", "이산수학", "정이산", listOf(Time(2, "302-105", 840, 915)))
         tagList(2025, 3, listOf(discrete))
         return Lectures(os, ds, arch, writing, online, osSpring, discrete)
     }

@@ -37,8 +37,17 @@ class SeedBuilder(
         name: String,
         v1: String,
         v2: (MigrationResult) -> String?,
-    ) {
-        check(aliases.put(name, SeedAlias(name, v1, v2)) == null) { "별칭 중복: $name" }
+    ) = add(SeedAlias(name, v1, v2))
+
+    /** Mongo에서 이관하는 엔티티. v2 값은 보존된 ObjectId다([objectIdSeedAlias]). */
+    fun objectIdAlias(
+        name: String,
+        hex: String,
+        pk: (MigrationResult) -> Long?,
+    ) = add(objectIdSeedAlias(name, hex, pk))
+
+    private fun add(alias: SeedAlias) {
+        check(aliases.put(alias.name, alias) == null) { "별칭 중복: ${alias.name}" }
     }
 
     fun evRow(
@@ -130,7 +139,7 @@ class SeedBuilder(
         english.forEach { (key, value) -> document[key] = value }
         extra.forEach { (key, value) -> document[key] = value }
         insert("lectures", document)
-        if (alias != null) alias("lecture:$alias", id.toHexString()) { it.context.lectureIds[id.toHexString()]?.toString() }
+        if (alias != null) objectIdAlias("lecture:$alias", id.toHexString()) { it.context.lectureIds[id.toHexString()] }
         return SeedLecture(alias ?: id.toHexString(), id, document)
     }
 
@@ -235,7 +244,7 @@ class SeedBuilder(
                 "notificationCheckedAt" to notificationCheckedAt.toDate(),
             ),
         )
-        alias("user:$alias", id.toHexString()) { it.context.userIds[id.toHexString()]?.toString() }
+        objectIdAlias("user:$alias", id.toHexString()) { it.context.userIds[id.toHexString()] }
         return SeedUser(alias, id, token, localId, password).also { users[alias] = it }
     }
 
@@ -275,7 +284,7 @@ class SeedBuilder(
                 "updatedAt" to updatedAt.toDate(),
             ),
         )
-        alias("theme:$alias", id.toHexString()) { it.context.themeIds[id.toHexString()]?.toString() }
+        objectIdAlias("theme:$alias", id.toHexString()) { it.context.themeIds[id.toHexString()] }
         return SeedTheme(alias, id)
     }
 
@@ -339,7 +348,7 @@ class SeedBuilder(
                 entry.overrides.forEach { (key, value) -> if (value == null) item.remove(key) else item[key] = value }
                 val ttHex = id.toHexString()
                 val itemHex = itemId.toHexString()
-                alias("tl:$alias/${entry.alias}", itemHex) { it.context.timetableLectureIds[ttHex to itemHex]?.toString() }
+                objectIdAlias("tl:$alias/${entry.alias}", itemHex) { it.context.timetableLectureIds[ttHex to itemHex] }
                 item
             }
         insert(
@@ -357,7 +366,7 @@ class SeedBuilder(
                 "updated_at" to updatedAt.toDate(),
             ),
         )
-        alias("tt:$alias", id.toHexString()) { it.context.timetableIds[id.toHexString()]?.toString() }
+        objectIdAlias("tt:$alias", id.toHexString()) { it.context.timetableIds[id.toHexString()] }
         return SeedTimetable(alias, id, lectureIds)
     }
 
@@ -384,17 +393,8 @@ class SeedBuilder(
                 "updatedAt" to createdAt.toDate(),
             ),
         )
-        alias("friend:$alias", id.toHexString()) { result ->
-            val fromId = result.context.userIds[from.id.toHexString()]
-            val toId = result.context.userIds[to.id.toHexString()]
-            result.jdbc
-                .queryForList(
-                    "SELECT id FROM friend WHERE from_user_id = ? AND to_user_id = ?",
-                    Long::class.java,
-                    fromId,
-                    toId,
-                ).singleOrNull()
-                ?.toString()
+        objectIdAlias("friend:$alias", id.toHexString()) { result ->
+            result.jdbc.queryForList("SELECT id FROM friend WHERE idv1 = ?", Long::class.java, id.toHexString()).singleOrNull()
         }
     }
 
@@ -407,7 +407,7 @@ class SeedBuilder(
         title: String,
     ): SeedLecture {
         val id = objectId()
-        alias("lecture:$alias", id.toHexString()) { null }
+        objectIdAlias("lecture:$alias", id.toHexString()) { null }
         val document =
             doc(
                 "_id" to id,
@@ -484,11 +484,8 @@ class SeedBuilder(
                 "created_at" to createdAt.toDate(),
             ),
         )
-        alias("notification:$alias", id.toHexString()) { result ->
-            result.jdbc
-                .queryForList("SELECT id FROM notification WHERE title = ? AND message = ?", Long::class.java, title, message)
-                .singleOrNull()
-                ?.toString()
+        objectIdAlias("notification:$alias", id.toHexString()) { result ->
+            result.jdbc.queryForList("SELECT id FROM notification WHERE idv1 = ?", Long::class.java, id.toHexString()).singleOrNull()
         }
     }
 

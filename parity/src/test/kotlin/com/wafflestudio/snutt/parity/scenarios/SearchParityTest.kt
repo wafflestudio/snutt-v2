@@ -15,7 +15,7 @@ class SearchParityTest : AbstractParityTest() {
             post("/v1/search_query", """{"year":2026,"semester":3,"classification":["교양"]}""", `as` = "alice", label = "분류")
             post("/v1/search_query", """{"year":2026,"semester":3,"credit":[2]}""", `as` = "alice", label = "학점")
             post("/v1/search_query", """{"year":2026,"semester":3,"title":"","limit":2,"offset":2}""", `as` = "alice", label = "페이지")
-            post("/v1/search_query", """{"year":2025,"semester":3,"title":"이산"}""", `as` = "alice", label = "중복 개설 학기")
+            post("/v1/search_query", """{"year":2025,"semester":3,"title":"이산"}""", `as` = "alice", label = "지난 학기")
         }
 
     @Test

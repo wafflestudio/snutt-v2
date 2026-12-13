@@ -1,9 +1,9 @@
 package com.wafflestudio.snutt.parity.env
 
 import com.mongodb.client.model.Filters
-import com.wafflestudio.snutt.parity.seed.MigrationResult
 import com.wafflestudio.snutt.parity.seed.SeedAlias
 import com.wafflestudio.snutt.parity.seed.SeedUser
+import com.wafflestudio.snutt.parity.seed.objectIdSeedAlias
 import org.bson.Document
 import org.bson.types.ObjectId
 import tools.jackson.dataformat.yaml.YAMLMapper
@@ -92,17 +92,14 @@ class SnapshotDataSource(
         name: String,
         v1: String,
     ): SeedAlias =
-        SeedAlias(name, v1) { result: MigrationResult ->
-            val context = result.context
-            when (name.substringBefore(':')) {
-                "user" -> context.userIds[v1]
-                "lecture" -> context.lectureIds[v1]
-                "tt" -> context.timetableIds[v1]
-                "theme" -> context.themeIds[v1]
-                "course" -> v1.toLong().let { context.courseIdRemap[it] ?: it }
-                "evaluation" -> v1.toLong()
-                else -> error("지원하지 않는 별칭 종류: $name (user, lecture, tt, theme, course, evaluation)")
-            }?.toString()
+        when (name.substringBefore(':')) {
+            "user" -> objectIdSeedAlias(name, v1) { it.context.userIds[v1] }
+            "lecture" -> objectIdSeedAlias(name, v1) { it.context.lectureIds[v1] }
+            "tt" -> objectIdSeedAlias(name, v1) { it.context.timetableIds[v1] }
+            "theme" -> objectIdSeedAlias(name, v1) { it.context.themeIds[v1] }
+            "course" -> SeedAlias(name, v1, { result -> v1.toLong().let { result.context.courseIdRemap[it] ?: it }.toString() })
+            "evaluation" -> SeedAlias(name, v1, { v1 })
+            else -> error("지원하지 않는 별칭 종류: $name (user, lecture, tt, theme, course, evaluation)")
         }
 
     companion object {

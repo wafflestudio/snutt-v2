@@ -79,6 +79,14 @@
   v2: 1
   scenario: "시간표 조회: 이관 데이터"
   reason: 위 항목과 같은 강의(INVALID_CUSTOM_COLOR). 이관은 색을 버리고 팔레트 첫 색을 쓴다.
+- endpoint: GET /v1/buildings
+  path: $.content[*].locationInDecimal.{latitude,longitude}
+  kind: changed
+  reason: >-
+    v1 lectureBuilding의 locationInDecimal은 위경도 범위 밖 값(488525, 1099948 등)이었고 지도용 십진 위경도는 locationInDMS에 있었다.
+    이관은 locationInDMS 값만 lecture_building.location_in_decimal에 옮기고 v1compat은 두 필드에 같은 값을 준다(#94). 구 앱은 핀을
+    locationInDMS로 찍고 locationInDecimal은 필수값으로 파싱만 한다. locationInDMS는 그대로 비교한다.
+  ref: wafflestudio/snutt-v2#94
 - endpoint: GET /v1/configs
   path: $.vacancy_notification.visible
   kind: changed
@@ -239,12 +247,6 @@
   kind: only-v2
   reason: v1 북마크 응답 DTO에 없던 필드를 v2가 더 준다. 모르는 필드는 두 앱 모두 무시한다.
   ref: docs/v1-compat-audit.md #91
-- endpoint: POST /v1/search_query
-  path: $[1]
-  kind: only-v1
-  scenario: 강의 검색
-  label: 중복 개설 학기
-  reason: v1 lectures에 같은 (연도, 학기, 교과목번호, 분반) 문서가 둘이었다. 이관이 하나로 합친다(LECTURE_DUPLICATE).
 - endpoint: GET /v1/bookmarks
   path: $.lectures[*]
   kind: only-v1
@@ -393,11 +395,6 @@
   kind: only-v2
   reason: 게시한 사용자 테마에 v1compat은 publishInfo(게시 이름, 작성자, 다운로드 수)를 채워 준다. v1 목록은 비워 보냈다.
   ref: docs/v1-compat-audit.md #60
-- endpoint: GET /v1/themes
-  path: $[*].origin.originId
-  kind: changed
-  reason: 다운로드한 테마의 originId가 v1은 원본 테마 id, v1compat은 게시본(published_theme) id다. 다운로드·마켓 API도 게시본 id를 받으므로 v1compat 안에서 일관된다.
-  ref: docs/v1-compat-audit.md "테마 - DOWNLOADED origin.originId"
 - endpoint: GET /v1/themes/{id}
   path: $.isDefault
   kind: changed

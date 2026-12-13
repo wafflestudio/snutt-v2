@@ -105,9 +105,12 @@ object ParityEnvironment {
 
         val v1Values = LinkedHashMap<String, String>()
         val v2Values = LinkedHashMap<String, String>()
+        // 딥링크·EV 응답에 나오는 v2 숫자 PK. 요청에는 쓰지 않고 응답 정규화에만 쓴다.
+        val v2Pks = LinkedHashMap<String, String>()
         loaded.aliases.forEach { alias ->
             v1Values[alias.name] = alias.v1
             alias.v2(result)?.let { v2Values[alias.name] = it }
+            alias.v2Pk?.invoke(result)?.let { v2Pks[alias.name] = it }
         }
         loaded.users.values.forEach { user ->
             v1Values["token:${user.alias}"] = user.token
@@ -117,8 +120,8 @@ object ParityEnvironment {
             migration = context,
             knownIds =
                 mapOf(
-                    Side.V1 to reverse(v1Values),
-                    Side.V2 to reverse(v2Values),
+                    Side.V1 to reverse(v1Values.entries),
+                    Side.V2 to reverse(v2Values.entries + v2Pks.entries),
                 ),
             vars = mapOf(Side.V1 to v1Values, Side.V2 to v2Values),
             users = loaded.users,
@@ -158,9 +161,9 @@ object ParityEnvironment {
     }
 
     /** 등록 순서를 지킨다(이관이 합친 강의처럼 같은 값을 여러 별칭이 가지면 먼저 등록된 별칭이 앞). 토큰은 id가 아니므로 뺀다. */
-    private fun reverse(values: Map<String, String>): Map<String, List<String>> {
+    private fun reverse(values: Collection<Map.Entry<String, String>>): Map<String, List<String>> {
         val out = LinkedHashMap<String, MutableList<String>>()
-        values.entries.filterNot { it.key.startsWith("token:") }.forEach { (alias, value) ->
+        values.filterNot { it.key.startsWith("token:") }.forEach { (alias, value) ->
             out.getOrPut(value) { mutableListOf() } +=
                 alias
         }

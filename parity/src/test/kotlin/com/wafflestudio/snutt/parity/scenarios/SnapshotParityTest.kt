@@ -35,10 +35,13 @@ class SnapshotParityTest : AbstractParityTest() {
         if ((tables.bodies.values.first() as? List<*>)?.isNotEmpty() == true) {
             tables.capture("tt:first", "/0/_id")
             get("/v1/tables/@{tt:first}", `as` = user)
-            // 전환 뒤 구 앱이 캐시해 둔 v1 시간표 id(ObjectId)로 부르는 경우. v1↔v2 id 표가 남지 않으므로 v2는 찾을 수 없다.
-            // v1이 없는 시간표에 주는 응답과 같은 결정적인 에러여야 한다(docs/migration-rehearsal.md "전환 영향").
-            define("tt:stale", mapOf(Side.V1 to MISSING_OBJECT_ID, Side.V2 to value(Side.V1, "tt:first")!!))
-            get("/v1/tables/@{tt:stale}", `as` = user, label = "구 앱이 캐시한 v1 시간표 id")
+            // 전환 뒤 구 앱이 캐시해 둔 v1 시간표 id(ObjectId)로 부르는 경우. 이관이 ObjectId를 idv1에 보존하므로 v2 응답에서 잡은 값이
+            // 아니라 v1 덤프의 값을 양쪽에 그대로 보내도 같은 시간표가 나와야 한다(docs/migration-rehearsal.md "전환 영향").
+            define("tt:cached", mapOf(Side.V1 to value(Side.V1, "tt:first")!!, Side.V2 to value(Side.V1, "tt:first")!!))
+            get("/v1/tables/@{tt:cached}", `as` = user, label = "구 앱이 캐시한 v1 시간표 id")
+            // 덤프에 없는 ObjectId는 양쪽이 같은 "없는 시간표" 에러를 줘야 한다.
+            define("tt:missing", mapOf(Side.V1 to MISSING_OBJECT_ID, Side.V2 to MISSING_OBJECT_ID))
+            get("/v1/tables/@{tt:missing}", `as` = user, label = "없는 시간표 id")
         }
         get("/v1/notification?offset=0&limit=20", `as` = user)
         get("/v1/notification/count", `as` = user)

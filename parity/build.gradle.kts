@@ -1,3 +1,4 @@
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
 import java.util.Properties
 
 // v1 서버(snutt, snutt-ev)와 v2 v1compat 엔드포인트의 응답을 비교하는 parity 하네스. 구조와 실행법은 docs/parity.md.
@@ -28,7 +29,9 @@ dependencies {
     testRuntimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
     testRuntimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
 
-    // v1 컨테이너 classpath에 얹는 shim. v1과 같은 Spring Framework 7 API만 쓴다.
+    // v1 컨테이너 classpath에 얹는 shim. v1과 같은 Spring Framework 7 API만 쓴다. 버전은 Boot BOM을 따른다
+    // (루트의 BOM은 implementation에만 걸려 이 소스셋에는 닿지 않는다).
+    "v1shimCompileOnly"(enforcedPlatform(SpringBootPlugin.BOM_COORDINATES))
     "v1shimCompileOnly"("org.springframework:spring-context")
 }
 

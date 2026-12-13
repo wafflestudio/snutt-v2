@@ -9,7 +9,8 @@ import com.wafflestudio.snutt.parity.scenario.Side
  */
 object NormalizationRules {
     /**
-     * id를 담는 키. v1 id는 Mongo ObjectId(24자 hex), v2 id는 Long이라 값이 다를 수밖에 없다.
+     * id를 담는 키. v1 id는 Mongo ObjectId(24자 hex)다. v1compat은 이관이 보존한 ObjectId(`idv1`)를 쓰므로 시드 엔티티는 값이 같지만,
+     * 시나리오 중에 새로 생긴 엔티티는 양쪽이 따로 발급해 다르고 EV id는 v2 숫자 PK다.
      * 값은 [IdNormalizer]가 별칭(`@user:alice`)이나 등장 순서 번호(`#1`)로 바꾼다. JSON 타입(문자열/숫자)은 보존해
      * "id가 숫자로 나간다" 같은 차이는 그대로 잡힌다.
      */
@@ -106,7 +107,7 @@ object NormalizationRules {
  *    힌트가 없으면 후보가 하나일 때만 별칭으로 바꾼다.
  * 2. 모르는 값은 그 시나리오 안에서 같은 자리(엔드포인트 + 경로)에 처음 나온 순서대로 `#1`, `#2`
  *    (`_id`·`id` 외에는 `#lectureid:1`처럼 키를 붙임). 시나리오 중에 새로 생긴 id나, 시드 별칭이 없는 외부 덤프의 id용이다.
- *    v1은 ObjectId 모양일 때만, v2는 숫자이고 SNUTT 엔드포인트일 때만 번호를 매긴다. EV 엔드포인트는 양쪽 다 숫자 id라
+ *    v1은 ObjectId 모양일 때만, v2는 ObjectId 모양(v1compat가 새로 발급한 idv1)이나 숫자이고 SNUTT 엔드포인트일 때만 번호를 매긴다. EV 엔드포인트는 양쪽 다 숫자 id라
  *    번호를 매기면 서로 다른 값(예: 태그 그룹 PK와 ordering)이 같아 보이므로 원래 값을 그대로 비교한다.
  * 숫자로 나간 id에는 `~num`을 붙여 문자열 id와 구별한다.
  */
@@ -209,7 +210,7 @@ class IdNormalizer(
         val assignable =
             when (side) {
                 Side.V1 -> NormalizationRules.OBJECT_ID.matches(raw)
-                Side.V2 -> !evEndpoint && NormalizationRules.NUMERIC.matches(raw)
+                Side.V2 -> !evEndpoint && (NormalizationRules.OBJECT_ID.matches(raw) || NormalizationRules.NUMERIC.matches(raw))
             }
         if (!assignable) return value
         val table = ordinals.getOrPut(side to slot) { LinkedHashMap() }
