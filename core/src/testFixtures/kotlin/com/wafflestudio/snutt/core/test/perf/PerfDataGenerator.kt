@@ -598,9 +598,19 @@ class PerfDataGenerator(
                     c.avg_life_balance = a.lb, c.avg_rating = a.r
                 """.trimIndent(),
             )
+            // 최신 강의의 검색·필터 필드를 course에 옮긴다(이관 FinalSteps, 동기화 refreshLatestLectures와 같은 규칙). 과목 검색이 이 열을 읽는다.
             it.executeUpdate(
-                "UPDATE course c JOIN (SELECT course_id, MAX(id) latest FROM lecture GROUP BY course_id) l ON l.course_id = c.id " +
-                    "SET c.latest_lecture_id = l.latest",
+                """
+                UPDATE course c
+                JOIN (SELECT course_id, MAX(id) latest FROM lecture GROUP BY course_id) m ON m.course_id = c.id
+                JOIN lecture l ON l.id = m.latest
+                SET c.latest_lecture_id = l.id,
+                    c.title_en = l.course_title_en, c.instructor_en = l.instructor_en,
+                    c.department = l.department, c.department_en = l.department_en,
+                    c.academic_year = l.academic_year, c.academic_year_en = l.academic_year_en,
+                    c.category = l.category, c.category_en = l.category_en, c.category_pre2025 = l.category_pre2025,
+                    c.classification = l.classification, c.classification_en = l.classification_en, c.credit = l.credit
+                """.trimIndent(),
             )
         }
     }
@@ -1032,17 +1042,23 @@ class PerfDataGenerator(
 
     // ---- JDBC batch ----
 
-    /** rewriteBatchedStatements로 다중 행 INSERT가 된다. [rows]가 add를 부를 때마다 행이 쌓이고 5,000행마다 실행한다. */
+    /**
+     * rewriteBatchedStatements로 다중 행 INSERT가 된다. [rows]가 add를 부를 때마다 행이 쌓이고 5,000행마다 실행한다.
+     * v1 ObjectId를 보존하는 테이블([IDV1_TABLES])은 `idv1`을 id에서 만들어 함께 넣는다([idv1]).
+     */
     private fun batch(
         table: String,
         vararg columns: String,
         rows: ((List<Any?>) -> Unit) -> Unit,
     ) {
-        val sql = "INSERT INTO $table (${columns.joinToString()}) VALUES (${columns.joinToString { "?" }})"
+        val withIdv1 = table.trim('`') in IDV1_TABLES
+        check(!withIdv1 || columns.first() == "id") { "$table: idv1은 첫 열 id에서 만든다" }
+        val allColumns = if (withIdv1) listOf(*columns, "idv1") else columns.toList()
+        val sql = "INSERT INTO $table (${allColumns.joinToString()}) VALUES (${allColumns.joinToString { "?" }})"
         var count = 0
         connection.prepareStatement(sql).use { statement ->
             rows { values ->
-                bind(statement, values)
+                bind(statement, if (withIdv1) values + idv1(table, (values.first() as Number).toLong()) else values)
                 statement.addBatch()
                 if (++count % 5_000 == 0) statement.executeBatch()
             }
@@ -1050,6 +1066,15 @@ class PerfDataGenerator(
         }
         counts[table.trim('`')] = count
     }
+
+    /**
+     * 테이블·id마다 다른 ObjectId 모양(24자 hex) 값. 앞 8자는 테이블 이름 해시, 뒤 16자는 id라 결정적이고 유일하다.
+     * 운영 ObjectId는 앞 4바이트가 생성 시각이라 무작위에 가깝지만, idv1은 유일 인덱스 조회(= const)로만 쓰여 분포가 계획에 영향이 없다.
+     */
+    private fun idv1(
+        table: String,
+        id: Long,
+    ): String = "%08x%016x".format(table.trim('`').hashCode(), id)
 
     private fun bind(
         statement: PreparedStatement,
@@ -1100,6 +1125,27 @@ data class PerfSemester(
     val year: Int,
     val semester: Int,
 )
+
+/** V1__init.sql에서 `idv1 CHAR(24) NOT NULL`(v1 ObjectId 보존)을 가진 테이블 중 생성기가 채우는 것. */
+private val IDV1_TABLES =
+    setOf(
+        "user",
+        "notification",
+        "lecture",
+        "coursebook",
+        "timetable_theme",
+        "published_theme",
+        "timetable",
+        "timetable_lecture",
+        "friend",
+        "popup",
+        "lecture_building",
+        "semester_registration_period",
+        "diary_daily_class_type",
+        "diary_question",
+        "diary_submission",
+        "mail_log",
+    )
 
 private val DEPARTMENTS =
     (1..80).map {

@@ -64,9 +64,10 @@ class TimetableQueryPlanTest : AbstractPerfTest() {
     }
 
     @Test
-    fun `시간표 강의는 idx_timetable_lecture_timetable로 시간표 단위로 읽는다`() {
+    fun `시간표 강의는 timetable_id로 시작하는 인덱스로 시간표 단위로 읽는다`() {
+        // uk_timetable_lecture_timetable_idv1(timetable_id, idv1)도 timetable_id로 시작해 옵티마이저가 둘 중 하나를 고른다.
         explainOne { timetableLectureRepository.findByTimetableIdIn(listOf(perf.typicalTimetableId, perf.heavyTimetableId)) }
-            .assertKey("timetable_lecture", "idx_timetable_lecture_timetable")
+            .assertKey("timetable_lecture", "idx_timetable_lecture_timetable", "uk_timetable_lecture_timetable_idv1")
             .assertAccess("timetable_lecture", "range", "ref")
             .assertRowsAtMost("timetable_lecture", 100)
     }
@@ -90,7 +91,7 @@ class TimetableQueryPlanTest : AbstractPerfTest() {
     fun `리마인더 행 조회는 시간표 강의에서 강의와 리마인더를 PK·유니크 키로 붙인다`() {
         explainOne { timetableLectureRepository.findReminderRowsByTimetableId(perf.typicalTimetableId) }
             .assertNoFullScan()
-            .assertKey("timetable_lecture", "idx_timetable_lecture_timetable")
+            .assertKey("timetable_lecture", "idx_timetable_lecture_timetable", "uk_timetable_lecture_timetable_idv1")
             .assertAccess("lecture", "eq_ref")
             .assertKey("timetable_lecture_reminder", "uk_timetable_lecture_reminder")
             .assertNoFilesort()

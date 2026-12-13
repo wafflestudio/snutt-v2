@@ -7,6 +7,7 @@ import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationTag
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationLikeRepository
 import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationRepository
+import com.wafflestudio.snutt.core.test.perf.QueryPlan
 import com.wafflestudio.snutt.v1compat.ev.LegacyCourseRepository
 import com.wafflestudio.snutt.v1compat.ev.LegacyCourseSearchCriteria
 import org.junit.jupiter.api.Test
@@ -148,7 +149,7 @@ class EvaluationQueryPlanTest : AbstractPerfTest() {
         explainOne { courseRepository.findTakenLectures(perf.typicalUserId, semesters) }
             .assertNoFullScan()
             .assertKey("timetable", "idx_timetable_user_semester", "uk_timetable_title")
-            .assertKey("timetable_lecture", "idx_timetable_lecture_timetable")
+            .assertKey("timetable_lecture", "idx_timetable_lecture_timetable", "uk_timetable_lecture_timetable_idv1")
             .assertAccess("lecture", "eq_ref")
             .assertAccess("course", "eq_ref")
             .assertRowsAtMost("timetable", 20)
@@ -157,13 +158,15 @@ class EvaluationQueryPlanTest : AbstractPerfTest() {
     @Test
     fun `검색어 과목 검색은 idx_course_eval_count 순서로 읽다가 LIMIT에서 멈춘다`() {
         // LIKE '%검색어%'는 인덱스로 거를 수 없다. 정렬 순서와 같은 인덱스를 따라가며 20개를 찾으면 멈춘다(드문 검색어는 끝까지 읽는다).
+        // 검색 필드는 course에 비정규화돼 있어(최신 강의 값) 최신 강의를 조인하지 않는다.
         explainOne { courseRepository.search(CourseSearchCriteria(query = "운영체제"), null, 20) }
             .assertKey("course", "idx_course_eval_count")
             .assertNoFilesort()
-            .assertAccess("lecture", "eq_ref")
+            .assertNoLectureJoin()
         explainOne { legacyCourseRepository.search(LegacyCourseSearchCriteria(query = "운영체제"), 0, 20) }
             .assertKey("course", "idx_course_eval_count")
             .assertNoFilesort()
+            .assertNoLectureJoin()
     }
 
     @Test
@@ -176,8 +179,11 @@ class EvaluationQueryPlanTest : AbstractPerfTest() {
                 20,
             )
         }.assertNoFullScan()
-            .assertAccess("course", "eq_ref")
+            .assertKey("lecture", "idx_lecture_year_semester")
             .assertRowsAtMost("lecture", 15_000)
+            // 과목은 학기 강의에서 PK로 붙이거나, 학기 강의를 중복 제거해 materialize한 뒤 강의평 수 인덱스 순서로 읽으며 붙인다.
+            // 옵티마이저가 통계에 따라 둘 중 하나를 고른다. 어느 쪽이든 lecture는 한 학기 범위만 읽는다.
+            .assertKey("course", "PRIMARY", "idx_course_eval_count")
     }
 
     @Test
@@ -185,6 +191,11 @@ class EvaluationQueryPlanTest : AbstractPerfTest() {
         explainOne { courseRepository.search(CourseSearchCriteria(), null, 20) }
             .assertKey("course", "idx_course_eval_count")
             .assertNoFilesort()
-            .assertAccess("lecture", "eq_ref")
+            .assertNoLectureJoin()
+    }
+
+    private fun QueryPlan.assertNoLectureJoin(): QueryPlan {
+        if (rowsOf("lecture").isNotEmpty()) failWith("과목 검색이 lecture를 읽는다: ${rowsOf("lecture")}")
+        return this
     }
 }
