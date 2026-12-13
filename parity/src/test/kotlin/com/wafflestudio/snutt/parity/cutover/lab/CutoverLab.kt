@@ -11,6 +11,7 @@ import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceTyp
 import com.wafflestudio.snutt.core.test.IntegrationContainers
 import com.wafflestudio.snutt.parity.env.ParityContainers
 import com.wafflestudio.snutt.parity.env.ParityEnvironment
+import com.wafflestudio.snutt.parity.env.SnapshotDataSource
 import com.wafflestudio.snutt.parity.scenario.legacyApiKey
 import org.springframework.jdbc.core.JdbcTemplate
 import java.nio.file.Path
@@ -43,6 +44,19 @@ data class LabConfig(
             .getProperty("cutover.public-base-urls", "http://10.0.2.2:18080,http://localhost:18080")
             .split(',')
             .map { it.trim() },
+    /**
+     * 외부 덤프(운영 스냅샷)로 띄울 때: `-Dcutover.source.mongo-archive`, `-Dcutover.source.ev-dump`(형식은 docs/parity.md
+     * "외부 데이터로 돌리기"). 주면 시드와 lab 페르소나 대신 덤프를 넣는다.
+     */
+    val snapshot: SnapshotDataSource? =
+        System.getProperty("cutover.source.mongo-archive")?.let { archive ->
+            SnapshotDataSource(
+                mongoArchive = Paths.get(archive),
+                evDump = Paths.get(checkNotNull(System.getProperty("cutover.source.ev-dump")) { "cutover.source.ev-dump도 준다" }),
+                roles = null,
+                mongoDatabase = System.getProperty("cutover.source.mongo-database", ParityContainers.MONGO_DATABASE),
+            )
+        },
 )
 
 /** 이관 한 번의 결과. */
@@ -112,7 +126,8 @@ class CutoverLab(
             migration = null
             ParityContainers.startV1Servers()
             seed = LabSeed(LabSeed.v1Client(ParityContainers.v1SnuttUrl))
-            seed.seed()
+            val snapshot = config.snapshot
+            if (snapshot == null) seed.seed() else seed.seedFromDump(snapshot)
             proxy.switch(Route.Backend("v1", ParityContainers.v1SnuttUrl))
             enter("v1")
         } finally {

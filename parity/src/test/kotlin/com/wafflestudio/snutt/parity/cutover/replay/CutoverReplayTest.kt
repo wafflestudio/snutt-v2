@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.MethodOrderer
@@ -55,6 +56,7 @@ class CutoverReplayTest {
 
     @BeforeAll
     fun startLab() {
+        assumeTrue(System.getProperty("cutover.source.mongo-archive") == null, "외부 덤프로는 CutoverSnapshotTest가 돈다")
         lab = CutoverLab()
         lab.start()
         front = LabHttp(lab.frontUrl, emptyMap())
@@ -66,6 +68,7 @@ class CutoverReplayTest {
 
     @AfterAll
     fun stopLab() {
+        if (!this::lab.isInitialized) return
         runCatching {
             report.note(
                 "트래픽 요약(v2)",

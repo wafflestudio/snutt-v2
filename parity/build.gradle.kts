@@ -129,6 +129,10 @@ val cutoverPropertyKeys =
         "cutover.down-mode",
         "cutover.public-base-urls",
         "cutover.out",
+        "cutover.source.mongo-archive",
+        "cutover.source.ev-dump",
+        "cutover.source.mongo-database",
+        "cutover.snapshot.max-users",
     )
 
 listOf("parityTest", "parityKnownFailureTest", "paritySnapshotTest", "cutoverTest", "cutoverKnownFailureTest").forEach { name ->

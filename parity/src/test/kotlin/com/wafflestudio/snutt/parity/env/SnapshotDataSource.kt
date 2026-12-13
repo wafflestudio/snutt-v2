@@ -40,9 +40,14 @@ class SnapshotDataSource(
         val aliases: Map<String, String> = emptyMap(),
     )
 
-    override fun load(stores: LegacyStores): LoadedLegacyData {
+    /** 덤프를 v1 저장소에 넣기만 한다(cutover lab은 역할 사용자 없이 덤프의 모든 사용자를 본다). */
+    fun restore() {
         ParityContainers.restoreMongo(mongoArchive, mongoDatabase)
         ParityContainers.restoreEv(evDump)
+    }
+
+    override fun load(stores: LegacyStores): LoadedLegacyData {
+        restore()
         val listed: Roles = roles?.let { yaml.readValue(Files.readString(it)) } ?: Roles()
         val parsed = Roles(listed.users + sample(stores, listed.users.values.toSet()), listed.aliases)
         check(parsed.users.isNotEmpty()) { "비교할 사용자가 없다. parity.source.roles나 parity.source.sample-users를 준다" }

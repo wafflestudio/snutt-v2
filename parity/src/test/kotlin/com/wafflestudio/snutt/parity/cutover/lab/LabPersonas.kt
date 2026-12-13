@@ -104,6 +104,34 @@ class LabSeed(
         refreshNotificationDeeplinks()
     }
 
+    /**
+     * 외부 덤프를 그대로 넣는다(lab 페르소나 없음). 덤프의 활성 사용자는 [dumpUsers]로 읽는다.
+     * [com.wafflestudio.snutt.parity.env.SnapshotDataSource]는 역할 사용자가 없으면 멈추므로 Mongo·EV 복원만 쓴다.
+     */
+    fun seedFromDump(snapshot: com.wafflestudio.snutt.parity.env.SnapshotDataSource) {
+        ParityEnvironment.resetV1()
+        snapshot.restore()
+        aliases = emptyMap()
+    }
+
+    /** 덤프의 활성 사용자 중 구 토큰이 하나뿐인 사용자(이관이 토큰을 옮기는 사용자): `(users._id, credentialHash)`. */
+    fun dumpUsers(limit: Int): List<Pair<String, String>> {
+        val users = mongo.getCollection("users")
+        val tokens =
+            users
+                .find(Document("active", true))
+                .projection(Document(mapOf("credentialHash" to 1)))
+                .mapNotNull { doc -> doc.getString("credentialHash")?.let { doc.getObjectId("_id").toHexString() to it } }
+                .toList()
+        val shared =
+            tokens
+                .groupingBy { it.second }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
+        return tokens.filter { it.second !in shared }.take(limit)
+    }
+
     private fun step(
         what: String,
         block: () -> Unit,
