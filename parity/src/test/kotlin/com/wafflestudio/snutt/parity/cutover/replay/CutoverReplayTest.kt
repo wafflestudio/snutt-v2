@@ -48,6 +48,7 @@ class CutoverReplayTest {
     private val manifests = ClientManifest.all()
     private val known = KnownFailure.load()
     private val v1Responses = HashMap<String, LabResponse>()
+    private lateinit var browser: BrowserCases
 
     /** 컷오버 전후 비교에 쓰는 페르소나. lab 페르소나 전부(관리자 제외)와 레거시 모양 시드 사용자. */
     private val personas: List<Persona> get() =
@@ -136,6 +137,8 @@ class CutoverReplayTest {
     @Order(1)
     fun `v1 단계 - 매니페스트의 요청을 페르소나마다 보내 기준 응답을 남긴다`() {
         lab.traffic.marker("v1", "replay: v1 기준 응답")
+        browser = BrowserCases(lab)
+        browser.prepareOnV1()
         manifests.forEach { client -> requests(client).forEach { request -> v1Responses[request.key] = request.send(front) } }
         val broken = v1Responses.filter { (_, response) -> response.status >= 500 }
         report.note("v1 기준", "- 요청 ${v1Responses.size}개, v1 5xx ${broken.size}개")
@@ -520,6 +523,77 @@ class CutoverReplayTest {
             v1.isArray -> v1.values().mapIndexedNotNull { i, child -> v2.get(i)?.let { evIds(child, it, "$at[$i]") } }.flatten()
             else -> emptyList()
         }
+
+    @Test
+    @Order(5)
+    fun `브라우저가 찾은 차이 - 이관된 강의 색, 팔레트 밖 색 번호, 검색 결과 빈 필드, 강의평 메인 태그, 내 테마 게시 정보, 마스킹 이메일 재설정`() {
+        val found = browser.onV2().toMutableList()
+        // d. 강의평 웹 메인 태그
+        v1Responses.filterKeys { it.startsWith("web-ev|rich|") && it.endsWith("GET /ev-service/v1/tags/main") }.forEach { (key, v1) ->
+            val names = { node: JsonNode? ->
+                node
+                    ?.path("tags")
+                    ?.values()
+                    ?.map { it.path("name").asString() }
+                    .orEmpty()
+            }
+            val (clientName, _, endpointName) = key.split("|")
+            val client = manifests.first { it.client == clientName }
+            val v2 =
+                ReplayRequest
+                    .build(
+                        client,
+                        client.endpoints.first { it.name == endpointName },
+                        lab.persona("rich"),
+                        values,
+                    )!!
+                    .send(front)
+                    .json
+            (names(v2) - names(v1.json).toSet()).forEach {
+                found +=
+                    Finding("ev-tag", "web-ev", "rich", "GET /ev-service/v1/tags/main", "v2에만 있는 태그: $it")
+            }
+        }
+        // e. 내 테마 목록의 게시 정보
+        val v1Themes =
+            v1Responses.entries
+                .first {
+                    it.key.startsWith(
+                        "web-theme-market|rich|",
+                    ) &&
+                        it.key.endsWith("GET /v1/themes")
+                }.value.json!!
+        val v2Themes =
+            front
+                .call(
+                    "GET",
+                    "/v1/themes",
+                    headers =
+                        headers(
+                            manifests.first {
+                                it.client == "web-theme-market"
+                            },
+                            lab.persona("rich").token,
+                        ),
+                ).json!!
+        v2Themes.values().filter { it.has("publishInfo") }.forEach { theme ->
+            val before = v1Themes.values().firstOrNull { it.path("id") == theme.path("id") }
+            if (before != null && !before.has("publishInfo")) {
+                found +=
+                    Finding(
+                        "theme-publish",
+                        "web-theme-market",
+                        "rich",
+                        "GET /v1/themes",
+                        "${theme.path("name").asString()}: v2에만 publishInfo ${theme.path("publishInfo")}",
+                    )
+            }
+        }
+        found.forEach(::finding)
+        report.note("브라우저가 찾은 차이", found.joinToString("\n") { "- ${it.line()}" })
+        val checks = setOf("color-migrated", "color-put", "search-fields", "ev-tag", "theme-publish", "reset-masked")
+        assertEquals(emptyList<String>(), report.findings.filter { it.first.check in checks && it.second == null }.map { it.first.line() })
+    }
 
     // ---- 6. 이어 쓰기: 컷오버 전 데이터를 옛 경로로 고치고 지운다 ----
 

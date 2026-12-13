@@ -21,6 +21,8 @@ class CutoverKnownFailureTest {
     private lateinit var lab: CutoverLab
     private lateinit var front: LabHttp
     private lateinit var v1Deeplinks: List<String>
+    private lateinit var browser: BrowserCases
+    private val browserFindings: List<Finding> by lazy { browser.onV2() }
 
     @BeforeAll
     fun cutover() {
@@ -84,5 +86,30 @@ class CutoverKnownFailureTest {
                 .getValue("rich")
         val response = front.call("POST", "/v1/friends/accept-link/$token", null, headers = android(lab.persona("newbie").token))
         assertEquals(200, response.status, response.body)
+    }
+
+    private fun browser(
+        check: String,
+        detail: Regex = Regex(""),
+    ) = browserFindings.filter { it.check == check && detail.containsMatchIn(it.detail) }.map { it.line() }
+
+    @Test
+    fun `custom-theme-color-out-of-range - 색이 적은 사용자 테마 시간표의 강의 색이 이관 뒤에도 v1과 같다`() {
+        assertEquals(emptyList<String>(), browser("color-migrated"))
+    }
+
+    @Test
+    fun `color-index-over-palette - 색이 적은 사용자 테마 시간표에서 colorIndex 9로 색을 바꿀 수 있다`() {
+        assertEquals(emptyList<String>(), browser("color-put"))
+    }
+
+    @Test
+    fun `web-pc-undefined-instructor - 검색 결과의 빈 강사가 v1처럼 빈 문자열로 온다`() {
+        assertEquals(emptyList<String>(), browser("search-fields", Regex("^instructor:")))
+    }
+
+    @Test
+    fun `masked-email-reset-silent - 마스킹된 이메일로 재설정 메일을 요청하면 v1처럼 40021로 막는다`() {
+        assertEquals(emptyList<String>(), browser("reset-masked"))
     }
 }

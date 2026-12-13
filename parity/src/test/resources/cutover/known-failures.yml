@@ -45,6 +45,39 @@
     v1 Redis의 키를 v2 Redis로 옮기거나 같은 Redis를 쓰게 해야 통과한다(운영에서 두 서버가 같은 Redis를 쓰는지는 레포로 확인하지 못했다).
   ref: "PR #91"
 
+- id: custom-theme-color-out-of-range
+  check: color-migrated
+  reason: >-
+    사용자 테마(색이 적은 테마) 시간표에서 테마 색 수보다 큰 팔레트 번호를 가진 강의의 색이 이관 뒤 바뀐다. v1은 그런 번호를 받아
+    저장했고(PC 웹은 테마와 무관하게 기본 팔레트 1~9를 보여 준다) 응답에 colorIndex N과 v1이 고른 color를 함께 줬다. 클라이언트는
+    colorIndex로 그렸다(PC 웹 lectureService.ts getLectureColor: 기본 팔레트 colorList[N-1], Android TimetableView.kt:252
+    palette[N-1].coerceIn: 마지막 색). 이관은 (N-1) % 팔레트 크기로 번호를 바꾸고(migration TimetableStep.kt 236-247,
+    PALETTE_INDEX_OUT_OF_RANGE), v1compat은 사용자 테마 강의를 colorIndex 0 + 그 팔레트 색으로 내려(LegacyTimetableDtos.kt:16-24)
+    두 강의가 모두 첫 색(#222222)으로 보인다. v1 문서의 color를 쓰거나 클라이언트가 그리던 색을 따라야 한다.
+
+- id: color-index-over-palette
+  check: color-put
+  reason: >-
+    사용자 테마 시간표에서 테마 색 수보다 큰 colorIndex로 강의 색을 바꾸면 v2는 400 errcode 40002(TimetableLectureService.kt:303
+    `index !in theme.colors.indices`, v1compat colorSelection V1CompatTimetableController.kt:309가 colorIndex-1을 그대로 넘긴다).
+    v1은 200이었다. PC 웹은 기본 팔레트 1~9를 보여 주므로(main-lecture-edit-form) 색이 적은 테마를 쓰는 사용자는 색을 바꿀 수 없다.
+
+- id: web-pc-undefined-instructor
+  check: search-fields
+  detail: "^instructor:"
+  reason: >-
+    v1은 빈 강사를 ""로 줬고 v2는 키를 뺀다(ios-3.11-empty-instructor와 같은 원인: 이관·v1compat의 빈 문자열 → NULL → 생략).
+    PC 웹 검색 목록은 `${lecture.instructor} / ${lecture.credit}학점`(main-lecture-listitem/index.presenter.ts:113)이라
+    "undefined / 2학점"을 보여 준다. 시간표·북마크·빈자리 알림 응답도 같은 필드를 뺀다.
+
+- id: masked-email-reset-silent
+  check: reset-masked
+  reason: >-
+    PC 웹은 비밀번호 재설정에서 /email/check가 준 마스킹된 이메일을 /email/send에 다시 보낸다. v1은 마스킹된 이메일이면
+    400 errcode 40021(앱 버전을 업데이트해주세요, v1 UserService.sendResetPasswordCode의 emailMaskRegex 검사)로 막아 사용자에게
+    이유를 보여 줬다. v2는 그 이메일의 계정이 없다고 보고 200을 주고 메일을 보내지 않는다(V1CompatAuthController.kt:128-134 →
+    PasswordResetService.requestReset). 재설정이 안 되는 것은 같지만 v2에서는 오지 않는 메일을 기다리게 된다.
+
 # ---------------------------------------------------------------------------
 # 의도한 차이(parity allowed-diffs.yml과 같은 근거)
 # ---------------------------------------------------------------------------
@@ -78,3 +111,35 @@
   detail: "GET /v1/configs"
   reason: >-
     같은 이름의 설정이 여럿이면 v1은 먼저 만든 것, v2는 최신 것을 쓴다(시드에 vacancy_notification 둘). parity allowed-diffs, audit #36.
+
+- id: search-empty-text-fields
+  accepted: true
+  check: search-fields
+  detail: "^(remark|category|categoryPre2025|academic_year|classification|department):"
+  reason: >-
+    빈 문자열 비고·교양 영역 등을 v2가 생략한다(parity allowed-diffs `$.**.{category,remark,…}` only-v1 v1: ""). PC 웹은 비고를
+    `lecture.remark ? … : 숨김`으로 다루고(index.presenter.ts:161) 강의의 category를 그리지 않는다. Android는 기본값 "", iOS 4.x는
+    선택 필드다. 강사(instructor)는 위 web-pc-undefined-instructor와 ios-3.11-empty-instructor로 따로 본다.
+
+- id: search-snutt-ev-lecture-always
+  accepted: true
+  check: search-fields
+  detail: "^snuttEvLecture:"
+  reason: >-
+    v1은 EV가 아는 강의에만 snuttEvLecture를 붙였고 v2는 과목이 있으면 강의평 0개라도 붙인다(parity allowed-diffs `$.**.snuttEvLecture`,
+    CourseStep.mintMissingCourses). 앱은 그 값으로 강의평 화면(0개)을 연다. 판단 필요: Android TimetableLectureDto.toDomain은
+    snuttEvLecture가 있으면 SearchedLecture로 바꾸는데(LectureMappers.kt:233) 그 차이가 화면에 드러나는지는 확인하지 않았다.
+
+- id: ev-main-tag-liberal-education
+  accepted: true
+  check: ev-tag
+  reason: >-
+    v1compat이 강의평 메인 태그에 교양(id 317, key LIBERAL_EDUCATION)을 두 번째로 더했다(parity allowed-diffs, a2e5724).
+    강의평 웹은 서버에서 받는 웹뷰라 배포된 웹이 받은 순서대로 그린다.
+
+- id: themes-publish-info
+  accepted: true
+  check: theme-publish
+  reason: >-
+    내가 게시한 테마에 v1compat이 publishInfo(게시 이름, 작성자, 다운로드 수)를 채운다. v1 목록은 비워 보냈다(parity allowed-diffs,
+    docs/v1-compat-audit.md #60). 순서 차이(v1 updatedAt desc, v2 id asc)는 themes-order와 같은 것이다.

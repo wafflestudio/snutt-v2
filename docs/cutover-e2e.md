@@ -42,7 +42,7 @@
 
 down 기본값을 503으로 둔 이유: 운영은 Istio ingress gateway 뒤에 있고(CORS도 Istio가 답한다), 파드가 없는 서비스로 가는 요청에 Envoy는 연결을 끊지 않고 `503 no healthy upstream`을 돌려준다. 앱 프로세스를 직접 노출하던 구성이라면 `REFUSED`가 가깝다. 이 판단은 레포 밖 인프라 설정에 기댄 추론이다.
 
-v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥링크 scheme이 운영과 같은 `snutt://`가 되고(`DeeplinkResolver`), `test`가 JWT·apikey 테스트 키를 준다. FCM, OCI 메일·스토리지 빈은 빼고 메일·푸시는 lab이 잡는다.
+v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥링크 scheme이 운영과 같은 `snutt://`가 되고(`DeeplinkResolver`), `test`가 JWT·apikey 테스트 키를 준다. FCM, OCI 메일·스토리지 빈은 빼고 메일·푸시는 lab이 잡는다. 외부 HTTP(소셜 제공자, GitHub 피드백 이슈)는 WireMock stub으로 답한다.
 
 ### 제어 API
 
@@ -54,7 +54,7 @@ v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥�
 | `POST /phase/down?mode=503\|refused\|reset` | down으로 바꾼다 |
 | `POST /phase/v1` | down에서 v1으로 돌아간다(컷오버 전만) |
 | `POST /phase/v2?mode=…` | 컷오버. 앞단을 down으로 바꾸고, v1 컨테이너를 내리고, 그 순간의 Mongo·EV 데이터(v1 단계에서 앱이 쓴 것 포함)를 실제 migration 단계로 옮긴 뒤 v2를 띄운다. 끝날 때까지 기다렸다가 `{startedAt, stopV1Ms, migrationMs, v2StartMs, totalMs, failure, resolutions}`를 준다. 이관이 실패하면 down에 머문다 |
-| `POST /reset` | v2를 내리고 DB를 지운 뒤 v1과 시드를 처음부터 다시 띄운다 |
+| `POST /reset` | v2를 내리고 DB를 지운 뒤 v1과 시드를 처음부터 다시 띄운다. 트래픽 기록은 새 파일(`traffic-<runId>-reset<n>.jsonl`)로 바뀐다(`/status`의 `trafficLog`) |
 | `GET /mail?to=&after=<seq>` | 서버가 보낸 메일(v1·v2). `code`는 본문의 숫자 6자리 |
 | `GET /mail/latest-code?to=<email>` | 가장 최근 인증 코드 |
 | `GET /push?persona=&server=v1\|v2&after=<seq>` | 서버가 보낸 푸시. `urlScheme`(FCM data의 `url_scheme`), `data`, `raw`(원래 호출 인자) |
@@ -62,8 +62,9 @@ v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥�
 | `POST /trigger/vacancy?persona=` | 빈자리 알림. v1은 배치가 보내므로 알림 문서만, v2는 배치와 같은 메시지 모양으로 `PushService` |
 | `POST /trigger/friend-request?from=&to=` | 지금 단계의 서버 API로 친구 요청(받는 사람에게 푸시) |
 | `POST /trigger/diary` | 강의 일기장 알림 배치를 지금 돌린다 |
-| `POST /traffic/mark?label=` | 트래픽 기록에 표시 줄을 넣는다 |
-| `GET /traffic/summary?phase=&client=` | 트래픽 요약(아래) |
+| `POST /traffic/mark?label=` | 트래픽 기록에 표시 줄을 넣는다. 응답은 `{ok, file, seq}` |
+| `GET /traffic/summary?phase=&client=&since=<label>&after=<seq>&afterTs=<ISO-8601>` | 트래픽 요약(아래). `since`는 그 이름의 마지막 표시 뒤에 받은 요청만, `after`는 그 번호 뒤의 줄만, `afterTs`는 그 시각 뒤에 받은 요청만 본다. 없는 표시 이름이면 400 |
+| `GET /feedback` | v2가 GitHub에 만든 피드백 이슈(요청 바디). GitHub 이슈 생성은 WireMock stub이 201로 답한다 |
 | `GET /links` | `/status`의 `links` |
 
 `/status`의 모양:
@@ -105,11 +106,11 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 | 이름 | 로그인 | 내용 |
 |---|---|---|
 | `rich` | `labrich` / `labpass12` | 이메일 인증(v1이 보낸 메일의 코드로), 시간표 5개(2026-2학기 대표 포함, 1학기, 작년, 가입 때 생기는 기본 시간표), 직접 만든 강의, 북마크, 내 테마(시간표에 지정, 공개)와 받은 테마, 빈자리 알림, 강의 일기장, 리마인더, 딥링크가 든 알림 6개, 강의평 2개, 친구 초대 링크 |
-| `friend` | `labfriend` / `labpass12` | rich와 친구(수락), 대표 시간표 |
+| `friend` | `labfriend` / `labpass12` | 이메일 인증, rich와 친구(수락), 대표 시간표, 내 테마(색 3개, `ids.customThemeId`) |
 | `newbie` | `labnewbie` / `labpass12` | 가입만 함 |
 | `unverified` | `labunverified` / `labpass12` | 이메일을 등록했지만 인증하지 않음 |
 | `kakao`, `google`, `apple`, `facebook` | 소셜만 | Mongo에 v1 소셜 가입 문서 모양으로 넣었다. 토큰은 v1과 같은 방식(credential JSON의 HMAC-SHA256)으로 만든 값이다 |
-| `multi` | `labmulti` / `labpass12` + 카카오 + 구글 | 로컬 가입 뒤 소셜 필드를 더했다. rich에게 친구 요청(대기) |
+| `multi` | `labmulti` / `labpass12` + 카카오 + 구글 | 로컬 가입 뒤 소셜 필드를 더했다. rich에게 친구 요청(대기), 내 테마(색 3개). 이메일은 인증하지 않았다 |
 | `admin` | `labadmin` / `labadmin1` | 관리자. 트리거가 v1 관리자 API를 부를 때 쓴다 |
 | `seed-alice` 등 | parity 시드 | `isEmailVerified` 없는 계정(carol), 이메일 없는 Apple 계정(dave), 같은 학기 대표 시간표 둘(dave) 등 레거시 모양(docs/parity.md "시드") |
 
@@ -119,7 +120,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 
 앞단을 지난 요청마다 `cutover/out/traffic-<runId>.jsonl`에 한 줄을 바로 쓴다. 이 기록이 UI 테스트의 판정 기준이다.
 
-- 필드: `ts`, `phase`(`v1`/`down`/`v2`), `client`, `method`, `path`, `template`(ObjectId → `{oid}`, 숫자 → `{n}`, 긴 토큰 → `{token}`), `query`, `requestHeaders`(`x-access-token`·`authorization`·`cookie`는 `sha256:` 앞 12자), `requestBody`, `status`, `responseHeaders`(content-type 등), `responseBody`, `responseBodyEncoding`(`text`: UTF-8이고 gzip이면 푼 것, `base64`: 바이너리), `responseBytes`, `errcode`(JSON 바디의 errcode), `durationMs`, `note`(down 응답 방식, 백엔드 연결 실패, CORS preflight).
+- 필드: `seq`(lab 프로세스 안에서 쓴 순서), `ts`(요청을 받은 시각. 줄은 응답을 끝낸 순서로 쓰이므로 줄 순서와 다를 수 있다), `phase`(`v1`/`down`/`v2`), `client`, `method`, `path`, `template`(ObjectId → `{oid}`, 숫자 → `{n}`, 긴 토큰 → `{token}`), `query`, `requestHeaders`(`x-access-token`·`authorization`·`cookie`는 `sha256:` 앞 12자), `requestBody`, `status`, `responseHeaders`(content-type 등), `responseBody`, `responseBodyEncoding`(`text`: UTF-8이고 gzip이면 푼 것, `base64`: 바이너리), `responseBytes`, `errcode`(JSON 바디의 errcode), `durationMs`, `note`(down 응답 방식, 백엔드 연결 실패, CORS preflight).
 - `client`는 `x-cutover-client` 헤더가 있으면 그 값, 없으면 `<x-os-type>/<x-app-version>`, 그것도 없으면 `web:<Origin>`, 그 밖에는 User-Agent로 추정한다. UI 테스트가 자기 요청을 구별하려면 `x-cutover-client`를 붙인다.
 - down `REFUSED`는 연결이 없으므로 기록이 남지 않는다. `RESET`은 연결마다 `note`가 있는 줄을 남긴다.
 - 단계를 바꾸면 `method: MARK` 줄이 들어간다.
@@ -155,7 +156,8 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 2. down: 세 방식마다 각 클라이언트의 기동 호출이 받는 것을 `down-phase.md`에 표로 남긴다. Android 콜드 스타트 로그아웃 위험을 사람이 판단할 입력이다.
 3. 컷오버: `POST /phase/v2`와 같은 동작.
 4. v2 세션 유지: 1과 같은 요청을 컷오버 전 토큰으로 보낸다. 결함으로 보는 것: 인증 에러(8192~8194, v1과 다를 때), 5xx, v1이 받던 요청의 404·405, 2xx 여부가 v1과 다름, 클라이언트가 성공으로 받지 않는 상태, 매니페스트 `response.fields` 위반, iOS 4.x OpenAPI 문서 위반(required, 타입, enum, 앱의 날짜 파싱 규칙), 앱이 캐시하는 id(시간표, 친구, 테마, 내 정보, 북마크, 알림, 빈자리 알림)의 값·순서가 v1과 다름. 디코더 위반은 v1 응답도 같은 자리에서 같은 규칙을 어기면 v2 문제로 보지 않고 리포트에만 적는다. 정적 페이지가 같은 호스트로 301을 주면 따라간 결과로 본다.
-5. 클라이언트별 함정: Android 콜드 스타트(모든 페르소나의 마지막 시간표와 최근 시간표가 10초 안에 디코딩 가능한 200), PC 웹 수강편람 목록, 테마 마켓의 `users/me` id와 테마 `userId`, 강의평 웹의 EV 강의·강의평·태그 id와 시간표 강의 `evLectureId`.
+5. 브라우저 E2E가 찾은 차이: 1의 v1 단계에서 rich의 "색 실험" 시간표(받은 테마, 색 2개)에 팔레트 번호 5·3을 주고, 검색 결과, 마스킹된 이메일의 재설정 요청을 v1에서 남긴 뒤 v2와 비교한다(이관된 강의 색, 팔레트보다 큰 색 번호로 바꾸기, 검색 결과의 빈 필드와 `snuttEvLecture`, 강의평 메인 태그, 내 테마의 `publishInfo`, 재설정 메일). 요청은 `BrowserCases`에 있다.
+   클라이언트별 함정: Android 콜드 스타트(모든 페르소나의 마지막 시간표와 최근 시간표가 10초 안에 디코딩 가능한 200), PC 웹 수강편람 목록, 테마 마켓의 `users/me` id와 테마 `userId`, 강의평 웹의 EV 강의·강의평·태그 id와 시간표 강의 `evLectureId`.
 6. 이어 쓰기: 컷오버 전 시간표·강의·테마·북마크·빈자리 알림·친구·강의평을 옛 경로로 고치고 지운다.
 7. 링크: v1이 발급한 친구 초대 링크, 컷오버 전 알림의 딥링크(v1과 같은지, 안의 id가 v1 경로로 열리는지), v2가 만드는 푸시 `url_scheme`과 딥링크, 서버가 주는 URL(약관·개인정보·회원 페이지, 설정, 강의계획서 URL).
 8. 새 세션: 로컬 로그인, 가입, 로그아웃, 탈퇴, 비밀번호 변경(이전 토큰의 운명이 v1과 같은지), 아이디 찾기, 비밀번호 재설정, 이메일 인증(잡은 메일의 코드로), 이관된 소셜 사용자의 소셜 로그인.
@@ -169,7 +171,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 [`cutover/known-failures.yml`](../parity/src/test/resources/cutover/known-failures.yml)에 둔다. 필드는 `id`, `check`·`client`·`request`·`detail`(정규식), `reason`, `ref`, `accepted`다.
 
 - v2 결함(`accepted` 없음): `cutoverTest`는 실패하지 않고 리포트의 "알려진 결함"에 남긴다. 같은 결함을 `CutoverKnownFailureTest`가 목록 없이 재현해 실패한다. 고치면 항목과 재현 테스트를 지운다.
-- 의도한 차이(`accepted: true`): parity `allowed-diffs.yml`에 같은 근거로 등록된 것만 둔다.
+- 의도한 차이(`accepted: true`): parity `allowed-diffs.yml`에 같은 근거로 등록된 것만 둔다. 지금은 친구·북마크·테마 순서, 같은 이름 설정, 검색 결과의 빈 비고·교양 영역 생략, 강의평 없는 강의의 `snuttEvLecture`, 강의평 메인 태그 교양(317), 내 테마의 `publishInfo`다.
 - 실제 버그를 `accepted`로 두거나 검사를 느슨하게 해서 통과시키지 않는다.
 
 지금 열려 있는 것:
@@ -180,6 +182,10 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 | `ios-3.11-empty-instructor` | 강사가 빈 문자열인 강의를 v2가 `instructor` 없이 내려 iOS 3.11.0이 시간표를 디코딩하지 못한다 | `TimetableDto.swift:34` `let instructor: String` |
 | `notification-deeplink-v2-ids` | 이관된 알림 deeplink와 v2가 새로 만드는 딥링크의 id가 v2 숫자 PK | PR #90 |
 | `v1-friend-link` | v1이 발급한 친구 초대 링크를 v2가 받지 않는다 | PR #91 |
+| `custom-theme-color-out-of-range` | 색이 적은 사용자 테마 시간표에서 팔레트 크기보다 큰 번호의 강의가 이관 뒤 첫 색으로 바뀐다(v1 colorIndex 5·3 → v2 colorIndex 0 + `#222222`) | migration `TimetableStep.kt` 236-247, v1compat `LegacyTimetableDtos.kt` 16-24 |
+| `color-index-over-palette` | 그런 시간표에서 colorIndex 9로 색을 바꾸면 v2는 400 40002, v1은 200. PC 웹은 기본 팔레트 1~9를 보여 준다 | `TimetableLectureService.kt` 303 |
+| `web-pc-undefined-instructor` | 빈 강사를 v2가 생략해 PC 웹 검색 목록에 "undefined / 2학점"이 보인다 | `main-lecture-listitem/index.presenter.ts` 113 |
+| `masked-email-reset-silent` | PC 웹이 마스킹된 이메일로 재설정 메일을 요청하면 v1은 400 40021(앱 업데이트 안내), v2는 200을 주고 메일을 보내지 않는다 | `V1CompatAuthController.kt` 128-134 |
 
 ### 외부 덤프로 전수 검사
 
