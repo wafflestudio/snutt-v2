@@ -18,6 +18,7 @@ v1 → down → v2(실제 이관)로 바꾸는 동안 세 단계를 돈다. 기�
 | `scripts/check-traffic.sh` | 단계마다 랩 트래픽 요약(`android/<버전>`). v2 에서 5xx, 404/405, errcode 8192~8194 면 실패 |
 | `scripts/compare-screenshots.sh` | pre/post 스크린샷 픽셀 비교(상태 바 80px 가림) |
 | `scripts/ui.sh` | 설명 없는 서랍 행 버튼(⋮, 복사)을 누르려고 행 제목 위치를 읽는다 |
+| `scripts/summarize.sh` | 실행 하나의 결과(실패, 앱 동작, down 관찰, 링크, 트래픽)를 한 화면으로 모은다 |
 | `overlay/` | 빌드 때 `app/src/liveRelease/` 로 복사하는 매니페스트·리소스 |
 | `maestro/common`, `features`, `stages`, `links` | Maestro 플로 |
 | `traffic-allowlist.tsv` | 트래픽 판정 허용 목록(비어 있음) |
@@ -59,7 +60,7 @@ scripts/emu.sh stop; scripts/lab.sh stop
 
 | 단계 | 랩 | 하는 일 |
 |---|---|---|
-| pre | v1 | 새로 설치 → friend, multi, newbie, unverified, rich 순서로 로그인 → 대표 시간표(없으면 기본 이름이 아닌 것)를 현재 시간표로 → rich: 시간표 `E2E표<tag>`, 직접 만든 강의 `E2E직접<tag>`, unverified 에게 친구 요청 → 기준 스크린샷 → 알림함 탭 기준선 → 토큰 확인 → 보관. friend 는 미인증 이메일로 비밀번호 재설정 메일 기준선 |
+| pre | v1 | 새로 설치 → 소셜 전용 kakao, google, apple, facebook 은 v1 토큰을 앱 저장소에 넣고(`appstate.sh inject-token`) 콜드 스타트 → friend, multi, newbie, unverified, rich 순서로 UI 로그인 → 대표 시간표(없으면 기본 이름이 아닌 것)를 현재 시간표로 → rich: 시간표 `E2E표<tag>`, 직접 만든 강의 `E2E직접<tag>`, unverified 에게 친구 요청 → 기준 스크린샷 → 알림함 탭 기준선 → 토큰 확인 → 보관. friend 는 미인증 이메일로 비밀번호 재설정 메일 기준선 |
 | down | down | 모드(503, refused, reset)마다: v1 에서 rich 를 띄워 백그라운드 → down → 재개(3초, 18초, 탭 이동 뒤) 관찰 → 콜드 스타트(5초, 25초) 관찰 → 두 번째 콜드 스타트 관찰. 판정하지 않고 기록한다. 끝에 생존 확인용 rich 를 v1 에서 띄워 백그라운드에 두고 down(503) |
 | post | v2 | 컷오버를 넘긴 rich 프로세스 재개 → 같은 데이터로 콜드 스타트 생존 → 스크린샷 비교 → 다른 페르소나 보관본 복원 후 콜드 스타트 생존·비교 → 기능 워크 → 링크/푸시 → 새 흐름 |
 
@@ -75,6 +76,10 @@ rich 가 v1 에서 발급한 카카오 초대 토큰을 newbie 가 연다(그 �
 이메일 인증(랩 메일 코드), rich 로그아웃 → 로그인 → 아이디 찾기(메일) → 비밀번호 재설정(8자 코드) → 새 비밀번호 로그인.
 
 판정은 결정적인 것만: Maestro 단언, 스크린샷 픽셀 비교, 저장된 토큰 해시(`appstate.sh assert-token`), 랩 트래픽 요약.
+알림함 탭은 pre(v1)에서 같은 확인을 돌려 기준선(`notif-taps.tsv`)을 남긴다. post 에서 실패했는데 v1 에서도 실패했으면 컷오버와
+무관한 앱 동작으로 `app-findings.txt` 에, v1 에서 되던 것이 실패하면 `failures.txt` 에 남긴다.
+트래픽 판정은 랩 요약 API 대신 트래픽 로그 원본에서 같은 분류를 직접 계산하고, 이 실행의 pre 시작(`RUN_START_TS`) 뒤 요청만 센다.
+랩 요약은 `/reset` 뒤에도 같은 로그를 이어 써서 앞 실행의 요청이 섞이기 때문이다.
 
 ## 빌드가 출시본과 다른 점
 
@@ -90,7 +95,7 @@ rich 가 v1 에서 발급한 카카오 초대 토큰을 newbie 가 연다(그 �
 
 ## 확인하지 못한 것
 
-- 소셜 전용 사용자(카카오·구글·애플·페이스북만)의 세션: 로컬 로그인으로 세울 수 없다(multi 는 로컬로 세우고 연동 상태만 본다).
+- 소셜 로그인 자체(카카오·구글·페이스북 SDK). 소셜 전용 사용자의 세션은 v1 토큰을 넣어 세우고 생존만 본다.
 - 실제 FCM 수신: 랩이 FCM 대신 캡처한다. 푸시 탭은 서비스가 만드는 인텐트를 흉내 낸다.
 - 강의평 탭·테마 마켓 웹뷰: 로컬 웹 빌드가 다른 랩 포트(28080)로 구워져 있어 이 랩(38080)과 쿠키·SSR 이 맞지 않는다.
 - 홈 화면 위젯: 런처에 위젯을 놓는 단계가 런처 UI 끌어 놓기라 자동화하지 않았다.
