@@ -2,6 +2,8 @@
 
 v1 서버 두 개(SNUTT 시간표, SNUTT-EV 강의평)의 HTTP 엔드포인트를 v2 `v1compat` 모듈과 대조한 기준 문서다. 이후 parity 비교 테스트와 구클라 호환 시나리오 테스트가 이 문서를 출발점으로 삼는다. 코드 읽기만으로 판단했고, 실제 요청은 보내지 않았다.
 
+v2 기준 커밋(54435ff) 뒤에 id 표현이 바뀌었다(#83). v1compat은 Mongo ObjectId를 각 행의 `idv1`에 보존하고 요청·응답에 ObjectId를 쓴다. 레거시 토큰 교환은 `POST /v2/auth/token/exchange`로 옮겨졌다(#93). 아래에서 이 둘에 걸린 서술은 고쳐 두었고, 줄 번호 등 나머지는 기준 커밋 그대로다.
+
 ## 기준과 범위
 
 | 대상 | 기준 커밋 | 근거 |
@@ -35,7 +37,7 @@ v1 서버 두 개(SNUTT 시간표, SNUTT-EV 강의평)의 HTTP 엔드포인트�
 1. **어드민 웹이 아직 `/v1/admin` 쓰기 API를 호출한다.** v2는 이를 의도적으로 지우고 `/v2/admin`으로 옮겼다(커밋 ffee457). 어드민 웹을 먼저 바꾸지 않으면 전환 직후 공지·설정·팝업·일기장 질문 관리가 404다.
 2. **EV 에러코드 24001/24002가 뒤바뀌어 있다.** `V:error/V1CompatExceptionHandler.kt:188-190`가 v2 `LECTURE_NOT_FOUND`(분반)를 24001, `COURSE_NOT_FOUND`(과목)를 24002로 보내는데, EV에서 24001은 과목(LECTURE), 24002는 분반(SEMESTER_LECTURE)이다(`snutt-ev/core/.../ErrorType.kt:23-24`).
 3. **푸시 설정을 저장한 적 없는 사용자의 `GET /v1/push/preferences`가 빈 목록이다.** v1은 기본값 3개(`LECTURE_UPDATE`, `VACANCY_NOTIFICATION`, `DIARY`, 모두 켜짐)를 돌려줬다. Android·iOS 모두 설정 화면에서 호출한다.
-4. **`isEmailVerified`가 없던(null) 계정이 강의평 전체에서 0x3011로 막힌다.** v1 프록시는 `== false`만 막았고(`snutt/core/.../EvService.kt:46`), 이관은 null을 false로 넣고(`migration/.../UserStep.kt:67`), v1compat은 `!isEmailVerified`면 막는다(`V:auth/V1CompatAuth.kt:51`).
+4. **`isEmailVerified`가 없던(null) 계정이 강의평 전체에서 0x3011로 막힌다.** v1 프록시는 `== false`만 막았고(`snutt/core/.../EvService.kt:46`), 이관은 null을 false로 넣고(`migration/.../UserStep.kt:67`), v1compat은 `!isEmailVerified`면 막는다(`V:auth/V1CompatAuth.kt:51`). 고쳤다: 이관이 null을 보존하고 v1compat은 `== false`만 막는다.
 5. **EV 응답의 `user_id → user` 치환이 재현되지 않는다.** v1 프록시는 응답 어디에 있든 `user_id` 키를 `user:{id,email,local_id}`로 바꿨다(`snutt/core/.../EvService.kt:154-169`). v1compat은 `user_id`를 그대로 내보낸다. 강의평 웹이 `user`를 읽는지 확인해야 한다.
 6. **v1 경로에서 `SnuttException`이 아닌 예외가 나면 v2 ProblemDetail 형식이 나간다.** `V1CompatExceptionHandler`에 `Exception` 핸들러가 없어 api의 `SnuttExceptionHandler.handleUnexpectedException`이 받는다. 구 Android는 `errcode`가 없는 바디를 파싱하지 못해 Unknown 에러가 되고, iOS는 5xx면 바디를 보지 않으므로 영향이 적다.
 7. **EV 커서와 친구 초대 링크 토큰은 전환 시점에 전부 무효가 된다.** 형식이 다르다(EV: AES 암호화 커서 → v2: 평문 JSON Base64, 친구 링크: Redis 11자 토큰 → ES256 JWT).
@@ -77,8 +79,9 @@ v1 서버 두 개(SNUTT 시간표, SNUTT-EV 강의평)의 HTTP 엔드포인트�
 
 - 날짜: v1은 Mongo `LocalDateTime`을 `ZonedDateTime.of(this, UTC)`로 감싸 내보냈다(`snutt/core/.../common/extension/LocalDateTimeExtensions.kt`). Spring Data Mongo는 `Date`를 JVM 기본 시간대로 `LocalDateTime`으로 읽으므로, v1 컨테이너 JVM이 UTC가 아니면 v1 응답 값 자체가 어긋나 있었다. v2는 `Instant`로 `...Z`를 낸다. 소수부 자릿수도 다를 수 있다(v1은 Mongo 밀리초, v2는 MySQL `DATETIME(6)`). **parity 테스트로 확인 필요.** Android는 `Instant.parse`로 엄격하게 파싱하고(알림 `created_at`, 일기장 `date`), iOS는 ISO8601 ± 소수부를 받는다.
 - id:
-  - v1 SNUTT id는 Mongo ObjectId 24자 hex 문자열이다. v1compat은 Long PK를 문자열(`"123"`)로 낸다.
-  - 대부분의 path id를 `Long`으로 받는다. 그래서 hex id가 오면 not-found 대신 400 40001이 난다. `GET /v1/tables/{id}`만 예외로 `toLongOrNull` 실패 시 40400을 준다(커밋 b1f6f57).
+  - v1 SNUTT id는 Mongo ObjectId 24자 hex 문자열이다. v1compat도 같은 ObjectId(`idv1` 컬럼)를 요청·응답에 쓴다(#83). 이관 행은 원본 ObjectId를, v2에서 만든 행은 새로 발급한 ObjectId를 갖는다. FK와 v2 API는 숫자 PK를 쓴다.
+  - path·body의 ObjectId는 `V1IdRepository`가 PK로 바꾼다. 형식이 틀리거나 없는 ObjectId(v2 숫자 id 포함)는 리소스별 not found(시간표 40400, 강의 0x4003, 시간표 강의 0x4005 등)로 답한다.
+  - builtin 테마는 v1compat 응답에서 `id = null`이다. EV id(EV lecture id = v2 course id, 강의평 id)는 원래부터 숫자이고 그대로 보존된다.
 
 ### 에러 응답
 
@@ -187,7 +190,7 @@ v2에서 새로 생긴 코드: 40029, 40030, 40031, 40034~40037, 40102, 40103, 4
 | 50 | POST | /v1/tables/{timetableId}/primary | TimetableController.kt:128 | V1CompatTimetableController.kt:178 | A,I | 차이 | 소유자 확인 추가(v1은 남의 시간표도 됨) |
 | 51 | DELETE | /v1/tables/{timetableId}/primary | TimetableController.kt:134 | V1CompatTimetableController.kt:186 | A,I | 차이 | 위와 같음 |
 | 52 | POST | /v1/tables/{timetableId}/lecture | TimetableLectureController.kt:34 | V1CompatTimetableController.kt:194 | A,I | 차이 | 시간 검증 규칙, 공백 제목 거부, 색 선택 규칙, `color:{}` 생략 |
-| 53 | POST | /v1/tables/{timetableId}/lecture/{lectureId} | TimetableLectureController.kt:49 | V1CompatTimetableController.kt:222 | A,I | 일치 | 검사 순서와 0x300C 문구도 같음. hex id는 40001 |
+| 53 | POST | /v1/tables/{timetableId}/lecture/{lectureId} | TimetableLectureController.kt:49 | V1CompatTimetableController.kt:222 | A,I | 일치 | 검사 순서와 0x300C 문구도 같음. 없는 ObjectId는 0x4003 |
 | 54 | PUT | /v1/tables/{timetableId}/lecture/{timetableLectureId}/reset | TimetableLectureController.kt:65 | V1CompatTimetableController.kt:244 | A,I | 차이 | 0x4003 → 0x4005 |
 | 55 | PUT | /v1/tables/{timetableId}/lecture/{timetableLectureId} | TimetableLectureController.kt:81 | V1CompatTimetableController.kt:263 | A,I | 차이 | 0x4003 → 0x4005, 시간을 바꿀 때만 겹침 검사, 색 규칙 |
 | 56 | DELETE | /v1/tables/{timetableId}/lecture/{timetableLectureId} | TimetableLectureController.kt:98 | V1CompatTimetableController.kt:318 | A,I | 차이 | 없는 강의: v1 200 → 404 0x4005 |
@@ -311,7 +314,7 @@ v1 위치의 파일은 모두 `snutt/api/src/main/kotlin/controller/`에 있다.
 
 | 메서드 | 경로 | 위치 | 비고 |
 |---|---|---|---|
-| POST | /v1/auth/token/exchange | V:snutt/V1CompatAuthController.kt:129 | 레거시 토큰을 v2 access/refresh 토큰으로 바꿔 준다. 신버전 앱 전환용. 교환 후에도 레거시 토큰은 살아 있다 |
+| POST | /v1/deeplinks/resolve | V:deeplink/V1CompatDeeplinkController.kt | 숫자 딥링크(`timetableId`, `lectureId`)를 ObjectId로 바꿔 준다(#83). 업데이트된 구앱이 새 딥링크를 열 때 쓴다 |
 | GET | /v1/admin/mailLogs | V:snutt/V1AdminController.kt:101 | 메일 발송 로그 조회(커밋 9af9229) |
 | * | /v1/ev/v1/**, /ev/v1/** | V:ev/EvPaths.kt | EV 경로 alias. v1에는 `/v1/ev`, `/ev` 아래에 요약 1개만 있었다 |
 
@@ -398,11 +401,11 @@ v1 위치의 파일은 모두 `snutt/api/src/main/kotlin/controller/`에 있다.
 
 parity 결과에 영향을 주는 이관 규칙이다.
 
-- **사용자·시간표·강의 id**: Mongo ObjectId가 v2 Long PK로 바뀐다. 앱이 로컬에 캐시한 id(마지막으로 본 시간표 id, 위젯, 딥링크의 강의·시간표 id)는 전환 뒤 맞지 않는다. 숫자가 아닌 id는 `GET /v1/tables/{id}`에서만 404이고 나머지는 400 40001이다. 앱이 이 400을 처리하는지 **확인 필요**.
+- **사용자·시간표·강의 id**: 이관은 Mongo ObjectId를 `idv1`에 보존하고 형식을 검증한다(#83). 앱이 로컬에 캐시한 id(마지막으로 본 시간표 id, 위젯)는 전환 뒤에도 같은 리소스를 가리킨다. 저장된 알림 딥링크의 ObjectId는 v2 숫자 PK로 바꿔 쓰고, 대상을 못 찾은 링크는 비운다. 구앱은 숫자 딥링크를 `POST /v1/deeplinks/resolve`로 번역해야 하므로 앱 업데이트가 필요하다. 기기에 이미 도착한 ObjectId 딥링크는 그대로 열린다.
 - **EV id**: EV lecture id는 v2 course id로 보존된다(`migration/.../step/CourseStep.kt:91`). 단 trim 후 키가 겹치는 두 lecture는 첫 id로 합쳐지고 두 번째 id는 사라진다(`CourseStep.kt:85-89`). evaluation id와 검색 태그 id도 보존된다. EV semester_lecture id는 보존되지 않고 v2 lecture id로 바뀐다(`EvLectureStep.kt:175`).
 - **레거시 토큰**: 이관은 활성 사용자이면서 자격증명이 하나 이상 있는 사용자의 `credentialHash`를 SHA-256 해시로 `legacy_access_token`에 넣는다(`migration/.../step/UserStep.kt:198-203`, `FinalSteps.kt:76-96`). 여러 사용자가 같은 `credentialHash`를 가지면 넣지 않고 건너뛰며 `LEGACY_TOKEN_AMBIGUOUS`로 센다. 이 사용자들은 전환 직후 강제 로그아웃된다. 건수 **확인 필요**.
 - **API key**: v1 앱 API key는 비밀키로 서명된 JWT다. v2 `snutt.auth.legacy-secret-key`가 v1 `snutt.secret-key`와 같아야 한다(값은 운영 설정이라 레포에서 확인 불가).
-- **isEmailVerified**: v1 문서에 필드가 없으면 이관이 false로 넣는다(`UserStep.kt:67`). v1에서 null이던 사용자는 강의평에 접근할 수 있었지만 v2에서는 막힌다(요약 4). 건수 **확인 필요**.
+- **isEmailVerified**: v1 문서에 필드가 없으면 이관이 null을 보존한다(V2 마이그레이션). 구앱(v1compat)은 v1처럼 null 사용자의 강의평 접근을 허용하고, 신앱(v2)은 인증된 사용자만 허용한다(`EmailVerificationCompatTest`).
 - **푸시 설정**: v1에서 저장 이력이 없는 사용자는 v2에서도 행이 없고, v1compat은 빈 목록을 준다(요약 3). 이관 단계에서 기본 행을 채울지, 조회에서 기본값을 채울지 결정해야 한다.
 - **친구 초대 링크**: v1 Redis 토큰은 이관하지 않는다. 전환 전에 공유된 링크는 모두 40409다.
 - **EV 커서**: 형식이 바뀐다. 전환 순간 강의평 웹에서 무한 스크롤 중이던 사용자는 20001을 받는다.

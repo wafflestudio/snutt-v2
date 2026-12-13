@@ -13,4 +13,4 @@
 - 엑셀은 확장자와 달리 OLE2 `.xls`(HSSF)로 내려온다. 프로그램으로 만드는 `SugangXlsxFixture`는 `.xlsx`(XSSF)다.
 - 학생 개인정보는 없다. 교수명·강의실은 공개 정보다. 세션 쿠키는 저장하지 않았다.
 - 엑셀은 `./gradlew :batch:liveTest -PrefreshFixtures`로 갱신한다. 나머지는 손으로 받아야 한다. 사이트가 잦은 요청에 IP를 막을 수 있으니 필요할 때만 받는다.
-- `fixtures/snumap/`은 실제로 받지 않았고 `LectureBuildingSync`가 읽는 필드 이름대로 만든 것이다.
+- `fixtures/snumap/`은 실제로 받지 않았고 `SnuMapSearchResult`의 필드 이름대로 만든 것이다. 좌표는 `lat_val`·`lon_val`(십진 위경도)만 읽고, `lat_val1`·`lon_val1`에는 쓰이면 드러나도록 위경도 범위 밖 값을 넣었다.
