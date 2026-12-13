@@ -14,7 +14,7 @@
 | `scripts/lab.sh` | 랩 제어 API 어댑터. 랩 JSON 모양은 이 파일에만 있다 |
 | `scripts/run-cutover.sh` | 전체 순서(pre → down → post) 드라이버 |
 | `scripts/links.sh` | 딥링크(`simctl openurl`)와 푸시(`simctl push`) 확인 |
-| `scripts/check-traffic.sh` | 단계마다 랩 트래픽 요약 확인. v2 에서 5xx, 404/405, errcode 8192~8194 면 실패 |
+| `scripts/check-traffic.sh` | 단계마다 랩 트래픽 요약 확인(이 실행의 pre 시작 표시 뒤 요청만, 랩 `since=`). v2 에서 5xx, 404/405, errcode 8192~8194 면 실패 |
 | `scripts/compare-screenshots.sh` | pre/down/post 스크린샷 비교(상태 바 가림) |
 | `traffic-allowlist.tsv` | 앱 소스로 설명되는 이상 응답만 허용 |
 | `maestro/common` | 실행, 시스템 경고창, 로그인, 로그아웃, 아이콘 선택자(`selectors.js`) |
@@ -31,7 +31,7 @@
 - macOS, Xcode 26.2(4.3.3 배포 워크플로의 `XCODE_VERSION`), iOS 26.2 시뮬레이터 런타임
 - Homebrew: `brew install bash jq caddy imagemagick mint mise` (스크립트는 bash 4 이상이 필요하다. macOS 기본 bash 는 3.2)
 - Maestro 2.13.0: `curl -fsSL https://get.maestro.mobile.dev | bash`
-- 랩: 리눅스 호스트에서 `./gradlew :parity:cutoverLab`. 맥에서 앞단(18080)과 제어 API(18081)에 닿아야 한다. 제어 API 는 기본으로 127.0.0.1 에 바인드되고 인증이 없으니 사설망이나 SSH 터널로만 연다(예: `ssh -N -L 18080:127.0.0.1:18080 -L 18081:127.0.0.1:18081 <lab-host>`).
+- 랩: 리눅스 호스트에서 `./gradlew :parity:cutoverLab`. Android E2E 와 같은 페르소나(rich 등)를 바꾸므로 같은 랩에서 동시에 돌리지 않는다(웹 E2E 는 webrich 를 쓴다). 맥에서 앞단(18080)과 제어 API(18081)에 닿아야 한다. 제어 API 는 기본으로 127.0.0.1 에 바인드되고 인증이 없으니 사설망이나 SSH 터널로만 연다(예: `ssh -N -L 18080:127.0.0.1:18080 -L 18081:127.0.0.1:18081 <lab-host>`).
 - 비밀값은 필요 없다. API 키는 랩 `/status` 의 테스트 키를 쓰고 소셜 키와 Firebase 는 더미다.
 
 ## 입력

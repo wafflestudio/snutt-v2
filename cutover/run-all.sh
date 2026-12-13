@@ -60,7 +60,7 @@ web_build_ok() {  # <app>
   [[ "$(jq -r .apiUrl "$f")" == "$LAB_API_URL" ]] || return 1
   [[ "$1" == ev-web ]] || [[ "$(jq -r .apiKeySha "$f")" == "$(web_key_sha)" ]]
 }
-wait_http() { local i; for i in $(seq 1 60); do curl -fsS -o /dev/null -m 2 "$1" && return 0; sleep 2; done; return 1; }
+wait_http() { local i; for i in $(seq 1 60); do curl -fs -o /dev/null -m 2 "$1" && return 0; sleep 2; done; return 1; }
 
 # ---- 1. 랩 ----------------------------------------------------------------
 "$AND/scripts/lab.sh" start >> "$LOG" 2>&1 || { infra "랩 기동 실패($AND/reports/lab.log)"; exit 2; }
@@ -93,7 +93,7 @@ for app in ev-web theme-market; do
   (cd "$WEB" && exec node build/serve.mjs "$app" lab) >> "$OUT/serve-$app.log" 2>&1 &
   PIDS+=($!)
   path=/api/health-check
-  wait_http "http://localhost:$port$path" || { infra "웹 서버 $app 가 뜨지 않는다"; exit 2; }
+  wait_http "http://localhost:$port$path" 2>/dev/null || { infra "웹 서버 $app 가 뜨지 않는다"; exit 2; }
 done
 export REUSE_SERVERS=1 WEB_BAKED_API_PORT=18080
 

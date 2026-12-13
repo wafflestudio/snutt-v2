@@ -1,13 +1,19 @@
-# 컷오버 E2E(cutover lab, replay 스위트)
+# 컷오버 E2E(cutover lab, replay 스위트, 클라이언트 E2E)
 
 운영 전환은 Mongo 스냅샷을 뜨고 v1을 내린 뒤 `migration`을 돌려(약 30분) 같은 호스트에 v2를 띄우는 순서다. 배포된 앱(Android 3.13.2·3.13.3-rc, iOS 4.3.3·4.4.0 beta·3.11.0, PC 웹, 강의평 웹뷰, 테마 마켓 웹뷰)은 업데이트되지 않고, 저장해 둔 v1 토큰과 캐시한 id로 같은 호스트를 계속 부른다. 여기서 막아야 할 것은 기존 사용자가 로그아웃되거나, 앱이 켜지다 죽거나, 쓰지 못하게 되는 것이다.
 
-이 문서는 그 전환을 재현하는 두 가지를 다룬다.
+이 문서는 그 전환을 재현하는 것들을 다룬다.
 
-- cutover lab: 고정 포트 하나 뒤에서 v1 → down → v2를 바꿔 끼우는 오래 떠 있는 환경. 실제 앱(에뮬레이터, 브라우저)을 붙여 UI 테스트를 돈다.
-- replay 스위트: 같은 lab을 JVM 안에서 띄워 클라이언트 소스에서 뽑은 요청을 그대로 보내고, 각 클라이언트가 받을 수 있는 응답인지 본다.
+| 무엇 | 어디 | 판정 |
+|---|---|---|
+| cutover lab: 고정 포트 하나 뒤에서 v1 → down → v2를 바꿔 끼우는 오래 떠 있는 환경 | `parity/src/test/kotlin/.../cutover/lab` | 없음(환경) |
+| replay 스위트: lab을 JVM 안에서 띄워 클라이언트 소스에서 뽑은 요청을 보낸다 | `parity/src/test/kotlin/.../cutover/replay`, `./gradlew cutoverTest` | 응답이 클라이언트 디코더·v1과 맞는지 |
+| 웹 E2E: 배포된 PC 웹·강의평 웹·테마 마켓을 Playwright로 | [`cutover/web`](../cutover/web/README.md) | 화면 단언, 기준 글자·스크린샷, 트래픽 |
+| Android E2E: 출시 APK(설정만 바꾼 liveRelease)를 에뮬레이터에서 Maestro로 | [`cutover/android`](../cutover/android/README.md) | Maestro 단언, 저장된 토큰, 스크린샷, 트래픽 |
+| iOS E2E: 같은 구조로 맥에서 돌 스크립트(리눅스에서 작성, 한 번도 실행하지 않았다) | [`cutover/ios`](../cutover/ios/README.md) | 같음 |
+| 한 번에 돌리기: lab 하나에 웹과 Android를 붙여 pre → down → 컷오버 → post | `cutover/run-all.sh` | 알려지지 않은 실패(NEW)가 있으면 실패 |
 
-둘 다 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드, 실제 migration 단계를 그대로 쓴다. 필요한 것도 parity와 같다(Docker, JDK 25, v1 jar 빌드용 GitHub Packages 토큰).
+lab과 replay는 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드, 실제 migration 단계를 그대로 쓴다. 필요한 것도 parity와 같다(Docker, JDK 25, v1 jar 빌드용 GitHub Packages 토큰).
 
 ## cutover lab
 
@@ -61,7 +67,8 @@ v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥�
 | `POST /trigger/notification?persona=&title=&message=&deeplink=&push=true&type=0` | 알림(+푸시). v1은 관리자 API `insert_noti`(deeplink를 주면 서버가 만드는 모양의 알림 문서를 넣고 푸시는 없음), v2는 관리자 API와 같은 `PushService` |
 | `POST /trigger/vacancy?persona=` | 빈자리 알림. v1은 배치가 보내므로 알림 문서만, v2는 배치와 같은 메시지 모양으로 `PushService` |
 | `POST /trigger/friend-request?from=&to=` | 지금 단계의 서버 API로 친구 요청(받는 사람에게 푸시) |
-| `POST /trigger/diary` | 강의 일기장 알림 배치를 지금 돌린다 |
+| `POST /trigger/diary` | 강의 일기장 알림 배치를 지금 돌린다. v2 배치는 오늘 요일에 수업이 있는 대표 시간표만 고르고 그중 `snutt.diary.push-sample-rate` 비율만 표본으로 보내므로 특정 사용자에게 오지 않을 수 있다(rich의 대표 시간표는 월~목) |
+| `POST /trigger/deeplink?persona=&kind=timetable-lecture\|bookmarks\|diary&push=true` | v2 단계만. v2가 실제로 만드는 딥링크(`DeeplinkResolver`, v2 숫자 PK)로 알림+푸시. `timetable-lecture`·`bookmarks`는 수강편람 동기화(batch, lab의 v2에는 없다)의 강의 변경·관심강좌 알림, `diary`는 일기장 배치와 같은 딥링크다. 응답에 `urlScheme` |
 | `POST /traffic/mark?label=` | 트래픽 기록에 표시 줄을 넣는다. 응답은 `{ok, file, seq}` |
 | `GET /traffic/summary?phase=&client=&since=<label>&after=<seq>&afterTs=<ISO-8601>` | 트래픽 요약(아래). `since`는 그 이름의 마지막 표시 뒤에 받은 요청만, `after`는 그 번호 뒤의 줄만, `afterTs`는 그 시각 뒤에 받은 요청만 본다. 없는 표시 이름이면 400 |
 | `GET /feedback` | v2가 GitHub에 만든 피드백 이슈(요청 바디). GitHub 이슈 생성은 WireMock stub이 201로 답한다 |
@@ -106,6 +113,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 | 이름 | 로그인 | 내용 |
 |---|---|---|
 | `rich` | `labrich` / `labpass12` | 이메일 인증(v1이 보낸 메일의 코드로), 시간표 5개(2026-2학기 대표 포함, 1학기, 작년, 가입 때 생기는 기본 시간표), 직접 만든 강의, 북마크, 내 테마(시간표에 지정, 공개)와 받은 테마, 빈자리 알림, 강의 일기장, 리마인더, 딥링크가 든 알림 6개, 강의평 2개, 친구 초대 링크 |
+| `webrich` | `labwebrich` / `labpass12` | rich와 같은 데이터(친구 관계·친구 초대 링크 빼고). 웹 E2E가 쓴다. 한 lab에서 Android·iOS가 rich를, 웹이 webrich를 바꿔 서로의 기준 화면이 흔들리지 않게 |
 | `friend` | `labfriend` / `labpass12` | 이메일 인증, rich와 친구(수락), 대표 시간표, 내 테마(색 3개, `ids.customThemeId`) |
 | `newbie` | `labnewbie` / `labpass12` | 가입만 함 |
 | `unverified` | `labunverified` / `labpass12` | 이메일을 등록했지만 인증하지 않음 |
@@ -120,7 +128,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 
 앞단을 지난 요청마다 `cutover/out/traffic-<runId>.jsonl`에 한 줄을 바로 쓴다. 이 기록이 UI 테스트의 판정 기준이다.
 
-- 필드: `seq`(lab 프로세스 안에서 쓴 순서), `ts`(요청을 받은 시각. 줄은 응답을 끝낸 순서로 쓰이므로 줄 순서와 다를 수 있다), `phase`(`v1`/`down`/`v2`), `client`, `method`, `path`, `template`(ObjectId → `{oid}`, 숫자 → `{n}`, 긴 토큰 → `{token}`), `query`, `requestHeaders`(`x-access-token`·`authorization`·`cookie`는 `sha256:` 앞 12자), `requestBody`, `status`, `responseHeaders`(content-type 등), `responseBody`, `responseBodyEncoding`(`text`: UTF-8이고 gzip이면 푼 것, `base64`: 바이너리), `responseBytes`, `errcode`(JSON 바디의 errcode), `durationMs`, `note`(down 응답 방식, 백엔드 연결 실패, CORS preflight).
+- 필드: `seq`(lab 프로세스 안에서 쓴 순서), `ts`(요청을 받은 시각. 줄은 응답을 끝낸 순서로 쓰이므로 줄 순서와 다를 수 있다), `phase`(`v1`/`down`/`v2`), `client`, `method`, `path`, `template`(ObjectId → `{oid}`, 숫자 → `{n}`, 긴 토큰·FCM 등록 토큰 → `{token}`, `/user/device/`·`/accept-link/` 다음 세그먼트 → `{token}`. 요약은 템플릿만 쓰므로 원래 토큰이 리포트에 남지 않는다), `query`, `requestHeaders`(`x-access-token`·`authorization`·`cookie`는 `sha256:` 앞 12자), `requestBody`, `status`, `responseHeaders`(content-type 등), `responseBody`, `responseBodyEncoding`(`text`: UTF-8이고 gzip이면 푼 것, `base64`: 바이너리), `responseBytes`, `errcode`(JSON 바디의 errcode), `durationMs`, `note`(down 응답 방식, 백엔드 연결 실패, CORS preflight).
 - `client`는 `x-cutover-client` 헤더가 있으면 그 값, 없으면 `<x-os-type>/<x-app-version>`, 그것도 없으면 `web:<Origin>`, 그 밖에는 User-Agent로 추정한다. UI 테스트가 자기 요청을 구별하려면 `x-cutover-client`를 붙인다.
 - down `REFUSED`는 연결이 없으므로 기록이 남지 않는다. `RESET`은 연결마다 `note`가 있는 줄을 남긴다.
 - 단계를 바꾸면 `method: MARK` 줄이 들어간다.
@@ -156,7 +164,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 2. down: 세 방식마다 각 클라이언트의 기동 호출이 받는 것을 `down-phase.md`에 표로 남긴다. Android 콜드 스타트 로그아웃 위험을 사람이 판단할 입력이다.
 3. 컷오버: `POST /phase/v2`와 같은 동작.
 4. v2 세션 유지: 1과 같은 요청을 컷오버 전 토큰으로 보낸다. 결함으로 보는 것: 인증 에러(8192~8194, v1과 다를 때), 5xx, v1이 받던 요청의 404·405, 2xx 여부가 v1과 다름, 클라이언트가 성공으로 받지 않는 상태, 매니페스트 `response.fields` 위반, iOS 4.x OpenAPI 문서 위반(required, 타입, enum, 앱의 날짜 파싱 규칙), 앱이 캐시하는 id(시간표, 친구, 테마, 내 정보, 북마크, 알림, 빈자리 알림)의 값·순서가 v1과 다름. 디코더 위반은 v1 응답도 같은 자리에서 같은 규칙을 어기면 v2 문제로 보지 않고 리포트에만 적는다. 정적 페이지가 같은 호스트로 301을 주면 따라간 결과로 본다.
-5. 브라우저 E2E가 찾은 차이: 1의 v1 단계에서 rich의 "색 실험" 시간표(받은 테마, 색 2개)에 팔레트 번호 5·3을 주고, 검색 결과, 마스킹된 이메일의 재설정 요청을 v1에서 남긴 뒤 v2와 비교한다(이관된 강의 색, 팔레트보다 큰 색 번호로 바꾸기, 검색 결과의 빈 필드와 `snuttEvLecture`, 강의평 메인 태그, 내 테마의 `publishInfo`, 재설정 메일). 요청은 `BrowserCases`에 있다.
+5. 브라우저 E2E가 찾은 차이: 1의 v1 단계에서 rich의 "색 실험" 시간표(받은 테마, 색 2개)에 팔레트 번호 5·3을 주고, 검색 결과, 마스킹된 이메일·인증하지 않은 이메일(unverified)의 재설정 요청을 v1에서 남긴 뒤 v2와 비교한다(이관된 강의 색, 팔레트보다 큰 색 번호로 바꾸기, 검색 결과의 빈 필드와 `snuttEvLecture`, 강의평 메인 태그, 내 테마의 `publishInfo`, 재설정 메일). 요청은 `BrowserCases`에 있다.
    클라이언트별 함정: Android 콜드 스타트(모든 페르소나의 마지막 시간표와 최근 시간표가 10초 안에 디코딩 가능한 200), PC 웹 수강편람 목록, 테마 마켓의 `users/me` id와 테마 `userId`, 강의평 웹의 EV 강의·강의평·태그 id와 시간표 강의 `evLectureId`.
 6. 이어 쓰기: 컷오버 전 시간표·강의·테마·북마크·빈자리 알림·친구·강의평을 옛 경로로 고치고 지운다.
 7. 링크: v1이 발급한 친구 초대 링크, 컷오버 전 알림의 딥링크(v1과 같은지, 안의 id가 v1 경로로 열리는지), v2가 만드는 푸시 `url_scheme`과 딥링크, 서버가 주는 URL(약관·개인정보·회원 페이지, 설정, 강의계획서 URL).
@@ -186,6 +194,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 | `color-index-over-palette` | 그런 시간표에서 colorIndex 9로 색을 바꾸면 v2는 400 40002, v1은 200. PC 웹은 기본 팔레트 1~9를 보여 준다 | `TimetableLectureService.kt` 303 |
 | `web-pc-undefined-instructor` | 빈 강사를 v2가 생략해 PC 웹 검색 목록에 "undefined / 2학점"이 보인다 | `main-lecture-listitem/index.presenter.ts` 113 |
 | `masked-email-reset-silent` | PC 웹이 마스킹된 이메일로 재설정 메일을 요청하면 v1은 400 40021(앱 업데이트 안내), v2는 200을 주고 메일을 보내지 않는다 | `V1CompatAuthController.kt` 128-134 |
+| `unverified-email-reset-silent` | 인증하지 않은 이메일로 재설정 메일을 요청하면(Android·iOS 비밀번호 재설정) v1은 404 16388로 막아 앱이 오류를 보여 줬고, v2는 200을 주고 메일을 보내지 않는다. 앱은 코드 입력 화면에서 오지 않는 코드를 기다린다 | `PasswordResetService.requestReset`(인증된 이메일만 찾는다), Android E2E |
 
 ### 외부 덤프로 전수 검사
 
@@ -215,6 +224,67 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 3. iOS 4.x처럼 OpenAPI 생성 타입으로 디코딩하는 클라이언트는 그 문서를 `openapi/`에 두고 `spec`으로 가리킨다. 엔드포인트 `name`은 operationId와 같아야 한다.
 4. `ClientManifest.files`에 파일 이름을 더한다.
 5. 경로 변수 값은 `ReplayValues.resolve`가 페르소나에서 고른다. 새 변수 이름이 나오면 거기에 더한다. 값을 고를 수 없는 요청은 그 페르소나에서 건너뛴다.
+
+## 클라이언트 E2E
+
+실제 클라이언트를 lab에 붙여 같은 세 단계를 돈다. 자세한 것은 각 README에 있고, 여기서는 공통 규칙만 적는다.
+
+- 같은 lab(앞단 `:18080`, 제어 `:18081`)을 쓴다. 웹은 `http://localhost:18080`, Android 에뮬레이터는 `http://10.0.2.2:18080`.
+- 단계마다 `POST /traffic/mark`로 시작 표시를 남기고 판정은 `GET /traffic/summary?client=…&phase=…&since=<그 표시>`로 그 실행의 요청만 센다. v2에서 5xx, 404·405, errcode 8192~8194는 실패, v1·down은 기록만 한다.
+- 페르소나를 나눠 쓴다: 웹은 `webrich`·`newbie`·`kakao`·`multi`·`friend`·`unverified`·`admin`, Android·iOS는 `rich`와 나머지(Android는 newbie·multi·friend·unverified를 생존 확인과 읽기에만, 새 흐름은 그 자리에서 가입한 계정으로).
+- 웹뷰: 웹 빌드는 브라우저 쪽 API 주소(`LAB_API_URL`, `http://localhost:18080`)를 굽는다. Android 에뮬레이터는 `adb reverse`로 자기 localhost의 15174(강의평)·15175(테마 마켓)·18080을 호스트로 잇고, 앱의 `review_base_url`·`theme_market_base_url`을 `http://localhost:15174`·`http://localhost:15175/download`로 빌드한다. 그래서 빌드 하나를 데스크톱 Playwright와 에뮬레이터 WebView가 같이 쓴다. 앱은 연 웹뷰마다 `x-access-token`·`x-access-apikey` 쿠키를 심고 웹은 그 쿠키로 API를 부른다(Next SSR은 호스트에서 같은 주소로).
+- iOS는 맥이 필요해 이 저장소에서 돌린 적이 없다. 스크립트는 같은 포트와 `since=`를 쓴다.
+
+## 한 번에 돌리기
+
+```bash
+cutover/run-all.sh                      # ANDROID_VERSION=3.13.3-rc.2, CLIENTS="web", KEEP_RUNNING=1
+```
+
+1. lab을 띄운다(`:parity:cutoverLab`, 떠 있으면 그대로, v1이 아니면 `/reset`).
+2. 없거나 맞지 않는 빌드를 만든다: 웹 세 앱(`cutover/web/build/build.sh <app> lab`, API 주소·키가 lab과 다르면 다시), Android APK(`api_server`가 다르면 다시).
+3. 강의평(15174)·테마 마켓(15175) 서버를 띄우고 에뮬레이터를 켠다(`REUSE_SERVERS=1`로 Playwright가 같은 서버를 쓴다).
+4. pre(v1): 웹 → Android. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다). 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
+5. 모든 리포트를 `cutover/out/run-all/<시각>/`(gitignore)에 모으고 `summary.md`를 만든다.
+
+종료 코드: 0 = 실패가 모두 알려진 결함에 맞는다, 1 = 알려지지 않은 실패(NEW)가 있다, 2 = 인프라 오류(lab·빌드·서버·에뮬레이터·이관). 메모리: lab, 에뮬레이터(2GB), Next 서버 둘, Playwright Chromium으로 약 8GB. lab은 Gradle 데몬 아래에서 돌아 메모리가 모자라면 데몬째 죽는다(그때는 `infra-errors.txt`).
+
+### 요약 읽기
+
+`summary.md`:
+
+- 단계 표: 클라이언트·단계별 종료 코드와 시간. 웹은 통과·실패 테스트 수.
+- 실패 표: 실패 한 줄마다 [`cutover/known-failure-map.tsv`](../cutover/known-failure-map.tsv)로 `known-failures.yml`의 id를 붙인다. 맞는 것이 없으면 **NEW**. Android 트래픽 판정 실패는 그 단계의 이상 응답 줄(경로 템플릿·상태·errcode)이 모두 알려진 것이면 알려진 것으로 본다.
+- v1 기준선에서도 같은 앱 동작: Android가 pre(v1)에서 같은 확인을 돌려 v1에서도 실패한 것(서버와 무관).
+- 자세한 증거: 웹 `web/<stage>/<앱>/ui/html/index.html`, Android `android/`(`cutover/android/scripts/summarize.sh`), 트래픽 증거 `android/traffic/<stage>.evidence.jsonl`.
+
+새 실패가 나오면 v1에서도 같은지(fresh lab, pre 단계) 먼저 본다. v2 결함이면 `known-failures.yml`에 항목을, `BrowserCases`·`CutoverKnownFailureTest`에 재현을, `known-failure-map.tsv`에 줄을 더한다. 앱 자체 동작이면 그 클라이언트 README에 적는다.
+
+## 실행 기록
+
+2026-12-14, `cutover/run-all.sh`(Android 3.13.2, 웹 세 앱): `cutover/out/run-all/20261214-061949/summary.md`. 실패 18건이 모두 알려진 결함·의도한 차이에 맞았다(NEW 0, 종료 코드 0).
+Android: 9개 페르소나(로컬 5, 소셜 전용 4)가 컷오버를 넘어 콜드 스타트로 홈에 남고 저장된 토큰이 v1 토큰과 같았다. 컷오버 전부터 백그라운드에 있던 프로세스도 재개해 그대로 썼다.
+기능 워크·웹뷰(강의평 탭, 강의평 시트, 테마 마켓에서 담은 테마가 네이티브 목록에 보임)·링크·새 흐름은 알려진 결함 말고 통과했다.
+down에서는 세 방식 모두 재개는 로그인을 유지하고 콜드 스타트는 5초 안에 로그아웃(저장된 토큰 삭제)했다. 3.13.3-rc.2는 통합 전 별도 실행에서 3.13.2와 같았다(cutover/android/README.md).
+replay: `cutoverTest` 25 통과·1 건너뜀, `cutoverKnownFailureTest` 9개가 모두 의도한 이유로 실패한다.
+
+## Android 탐색(스크립트 밖, 컷오버 뒤 v2)
+
+2026-12-14, 3.13.2, rich, 약 25분. 판정은 lab 트래픽 요약(`since=android-explore-1`)과 logcat 크래시만 썼다.
+
+| 해 본 것 | 결과 |
+|---|---|
+| 강의 상세에서 리마인더 바꾸기, 강의계획서(외부 브라우저), 강의 색 바꾸기(SNUTT 7) | 200 |
+| 검색 결과에서 관심강좌 담기, 빈자리 알림 신청, 자세히, 강의평 | 200 |
+| 개발자 괴롭히기(피드백 보내기) | 200, lab `GET /feedback`에 GitHub 이슈가 잡혔다 |
+| 시간표 설정 토글, 화면 모드(다크 ↔ 라이트), 오픈소스 라이선스 | 요청 없음 또는 200 |
+| v1 일기장 딥링크 푸시로 일기 쓰기 → 질문 → 제출 | `POST /v1/diary` 400 40028 "오늘 이미 강의 일기장을 작성했습니다". fresh lab의 v1도 같은 응답이라 회귀가 아니다(시드가 같은 날 같은 강의 일기를 썼다). 앱은 오류를 보이지 않고 화면에 머문다 |
+| 빈자리 알림 편집 → 선택 삭제, 관심강좌 목록 | 200 |
+| 친구 이름 설정 | 200 |
+| 서랍에서 현재가 아닌 시간표의 "시간표 테마 설정" | 요청 없음(앱이 현재 시간표만 허용) |
+
+5xx·404/405·인증 오류·크래시 0건. 탐색 중 lab 경로 템플릿이 `/v1/vacancy-notifications/lectures`를 `/v1/{token}/lectures`로 접는 것을 찾아 고쳤다.
+같은 실행에서 웹 E2E의 트래픽 판정에 걸린 `GET /v1/tables/{oid}` 404(삭제한 시간표를 PC 웹이 다시 읽음)도 v1에서 같은 404였다. 웹 스위트는 이미 그 요청을 예상 실패로 등록하고 있었는데 실제 경로와 템플릿을 비교해 빼지 못했다(고쳤다).
 
 ## 한계
 
