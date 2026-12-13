@@ -1,6 +1,7 @@
 # 서랍에서 TITLE_RE 시간표를 골라 현재 시간표로 만든다. 상단 제목이 바뀌었는지 본다.
 appId: ${APP_ID}
 ---
+- runFlow: ../common/home.yaml
 - runFlow:
     file: ../common/open_drawer.yaml
     env:

@@ -9,6 +9,9 @@
 #   appstate.sh assert-token <persona>  저장된 토큰이 그 페르소나의 v1 토큰과 같으면 0
 #   appstate.sh save <name>           앱 정지 후 /data/data/<app> 를 .build/state/<name>.tar 로(토큰이 들어 있어 git 밖)
 #   appstate.sh restore <name>        앱 정지 후 데이터 디렉터리를 비우고 그 tar 로 되돌린다
+#   appstate.sh inject-token <persona>  앱 데이터를 지우고 그 페르소나의 v1 토큰과 사용자 id 만 SharedPreferences 에 넣는다.
+#                                     로컬 로그인이 없는 소셜 전용 사용자의 "로그인해 둔 휴대폰" 상태를 만든다(앱은 소셜 SDK 토큰 없이
+#                                     x-access-token 만으로 API 를 부른다). 형식은 PrefStorageImpl: 토큰은 문자열 그대로, 사용자 id 는 {"value":..} JSON.
 #   appstate.sh stop                  am force-stop
 #   appstate.sh pid                   앱 프로세스 pid (없으면 빈 값)
 #   appstate.sh logcat <file>         지금까지의 logcat 중 앱 관련 줄(앱 pid, AndroidRuntime, ActivityManager)을 파일로
@@ -59,6 +62,30 @@ case "${1:-}" in
     # 소유자와 SELinux 레이블을 앱 것으로 되돌린다(root 로 풀었으므로)
     adbs shell "chown -R $uid:$uid $DATA && restorecon -R $DATA" >/dev/null 2>&1
     log "app state restored: $name"
+    ;;
+  inject-token)
+    persona="${2:?persona}"
+    token="$("$AND_E2E_DIR/scripts/lab.sh" persona "$persona" token)"; uidv1="$("$AND_E2E_DIR/scripts/lab.sh" persona "$persona" userId)"
+    [[ -n "$token" && -n "$uidv1" ]] || die "$persona 의 토큰/사용자 id 가 없다"
+    adbs shell pm clear "$APP_ID" >/dev/null
+    "$AND_E2E_DIR/scripts/emu.sh" locale
+    adbs shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+    uid="$(adbs shell stat -c %u "$DATA" | tr -d '\r')"
+    tmp="$(mktemp)"
+    python3 -I - "$token" "$uidv1" > "$tmp" <<'PY'
+import sys, html, json
+token, uid = sys.argv[1], sys.argv[2]
+q = lambda v: html.escape(json.dumps(v), quote=True)
+print("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>")
+print("<map>")
+print('    <string name="pref_key_x_access_token">%s</string>' % html.escape(token, quote=True))
+print('    <string name="pref_key_user_id">%s</string>' % q({"value": uid}))
+print("</map>")
+PY
+    adbs shell "mkdir -p $DATA/shared_prefs"
+    adbs exec-in sh -c "cat > $PREFS" < "$tmp"; rm -f "$tmp"
+    adbs shell "chown -R $uid:$uid $DATA/shared_prefs && restorecon -R $DATA" >/dev/null 2>&1
+    log "token injected for $persona: $(stored_token)"
     ;;
   stop) adbs shell am force-stop "$APP_ID" ;;
   pid) adbs shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' || true ;;

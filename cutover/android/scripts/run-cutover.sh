@@ -32,6 +32,9 @@ LAB="$S/lab.sh"; APPST="$S/appstate.sh"
 source "$S/run-post-features.sh"
 APK="$BUILD_DIR/apk/snutt-$APP_VERSION.apk"
 read -r -a PERSONAS <<<"${PERSONAS:-rich friend multi newbie unverified}"
+# 소셜 전용 사용자. 로컬 로그인이 없어 UI 로 로그인할 수 없으므로 pre 에서 v1 토큰을 앱 저장소에 넣어 "로그인해 둔 휴대폰"을 만든다
+# (appstate.sh inject-token). 생존 확인만 한다.
+read -r -a SOCIAL <<<"${SOCIAL_PERSONAS-kakao google apple facebook}"
 has() { [[ " ${PERSONAS[*]} " == *" $1 "* ]]; }
 
 [[ -n "$(state_get RUN_TAG)" ]] || state_set RUN_TAG "$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 4)"
@@ -102,6 +105,8 @@ stage_pre() {
   [[ "$("$LAB" phase)" == v1 ]] || die "pre 는 랩이 v1 일 때 돌린다 (지금 $("$LAB" phase)). 다시 시드: lab.sh reset"
   [[ -f "$APK" ]] || die "APK 가 없다: $APK (build-app.sh)"
   "$LAB" mark "android pre start $RUN_TAG $APP_VERSION"
+  # 트래픽 판정은 이 시각 뒤의 요청만 본다(lab.sh summary).
+  state_set RUN_START_TS "$(date -u +%Y-%m-%dT%H:%M:%S)"
   logcat_mark
   # 새로 설치(유일한 설치). 이후 단계는 이 설치를 그대로 쓴다.
   adbs uninstall "$APP_ID" >/dev/null 2>&1 || true
@@ -112,8 +117,17 @@ stage_pre() {
   # rich 를 마지막에 둬서 pre 가 끝났을 때 rich 가 로그인돼 있다.
   local order=() name
   for name in "${PERSONAS[@]}"; do [[ "$name" == rich ]] || order+=("$name"); done
-  has rich && order+=(rich)
   local first=1
+  for name in "${SOCIAL[@]}"; do
+    "$APPST" inject-token "$name"
+    run pre "$name" common/launch.yaml
+    run pre "$name" common/assert_home.yaml
+    run pre/shots "$name" stages/snapshots.yaml -e "KIND=basic"
+    token_check pre "$name"
+    "$APPST" save "pre-$name"
+    first=0
+  done
+  has rich && order+=(rich)
   for name in "${order[@]}"; do
     if (( ! first )); then adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; fi
     first=0
@@ -123,8 +137,8 @@ stage_pre() {
     fi
     local kind=basic; [[ "$name" == rich ]] && kind=rich
     run pre/shots "$name" stages/snapshots.yaml -e "KIND=$kind"
-    # 알림함 탭의 v1 기준선(post 와 같은 확인). 앱 자체 동작과 컷오버 차이를 가르려고 실패해도 계속한다.
-    if [[ "$name" == rich ]]; then notif_taps pre/baseline; fi
+    # 알림함 탭의 v1 기준선(post 와 같은 확인). 앱 자체 동작과 컷오버 차이를 가르려고 결과만 남긴다.
+    if [[ "$name" == rich ]]; then notif_taps pre/baseline baseline; fi
     token_check pre "$name"
     "$APPST" save "pre-$name"
     # friend 의 이메일은 등록만 하고 인증하지 않았다(랩 시드). v1 이 그 주소로 비밀번호 재설정 메일을 보내는지 기준선을 남긴다.
@@ -140,12 +154,14 @@ reset_mail_probe() {
   local before; before="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
   run "$stage/reset-probe" friend common/launch.yaml
   run "$stage/reset-probe" friend common/logout.yaml
-  run "$stage/reset-probe" friend features/reset_password_request.yaml
+  # 측정만 한다(코드 입력 화면까지 가는지는 서버 응답에 달렸다): 플로 실패를 FAILURES 에 넣지 않는다.
+  local screen=code-screen
+  maestro_run "$REPORTS_DIR/$stage/reset-probe/friend" "$MAESTRO_DIR/features/reset_password_request.yaml" "${ENV_ARGS[@]}" || screen=no-code-screen
   sleep 4
   local after; after="$(curl -fsS "$LAB_CONTROL_URL/mail?to=$(jq -rn --arg v "$email" '$v|@uri')" | jq length)"
   local got=no; (( after > before )) && got=yes
-  printf '%s\t%s\n' "$stage" "$got" >> "$REPORTS_DIR/reset-unverified-email.tsv"
-  log "reset mail to unverified email ($stage): $got"
+  printf '%s\t%s\t%s\n' "$stage" "$got" "$screen" >> "$REPORTS_DIR/reset-unverified-email.tsv"
+  log "reset mail to unverified email ($stage): mail=$got app=$screen"
 }
 
 # ---------------------------------------------------------------- down
@@ -227,7 +243,7 @@ stage_post_survival() {
   fi
   # 3) 다른 페르소나: pre 보관본(그 사용자의 휴대폰 상태)을 되돌려 콜드 스타트
   local name
-  for name in "${PERSONAS[@]}"; do
+  for name in "${PERSONAS[@]}" "${SOCIAL[@]}"; do
     [[ "$name" == rich ]] && continue
     "$APPST" restore "pre-$name"
     run post/survival "$name" stages/post_survival.yaml

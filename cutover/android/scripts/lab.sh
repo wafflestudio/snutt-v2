@@ -19,7 +19,7 @@
 #   lab.sh trigger <path> [k=v ...]      POST /trigger/<path>
 #   lab.sh pushes <name> [server]        캡처된 푸시(JSON 줄마다 하나: title, body, urlScheme, data)
 #   lab.sh mark <label>                  트래픽 로그에 표시
-#   lab.sh summary <phase>               이 클라이언트(android/<버전>)의 트래픽 요약 JSON
+#   lab.sh summary <phase>               이 클라이언트(android/<버전>)의 트래픽 요약 JSON(이 실행 시작 뒤만, 아래 설명)
 #   lab.sh findings <phase>              이상 응답: 줄마다 "<kind>\t<what>\t<count>"
 #   lab.sh traffic-lines <phase> <what-regex>  트래픽 로그 원본에서 해당 요청·응답 줄(증거용)
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -27,6 +27,7 @@ load_config
 require curl jq
 
 LAB_CLIENT="${LAB_CLIENT:-android/$(state_get APP_VERSION)}"
+export LAB_SINCE="${LAB_SINCE:-$(state_get RUN_START_TS)}"
 PIDFILE="$BUILD_DIR/lab.pid"
 
 get()  { curl -fsS --max-time "${2:-20}" "$LAB_CONTROL_URL$1"; }
@@ -121,10 +122,27 @@ case "$cmd" in
     q="persona=$(urlenc "${1:?name}")"; [[ -n "${2:-}" ]] && q+="&server=$(urlenc "$2")"
     get "/push?$q" | jq -c '.[]' ;;
   mark) post "/traffic/mark?label=$(urlenc "${1:?label}")" >/dev/null ;;
-  summary) get "/traffic/summary?phase=$(urlenc "${1:?phase}")&client=$(urlenc "$LAB_CLIENT")" ;;
+  # 판정은 랩의 /traffic/summary 와 같은 분류(TrafficLog.kt TrafficSummary)를 트래픽 로그 원본에서 직접 계산한다.
+  # 랩 요약은 랩 프로세스가 뜬 뒤 전부를 세고 /reset 해도 로그가 이어져, 같은 랩에서 앞서 돌린 실행의 요청이 섞인다.
+  # 그래서 이 실행이 시작한 시각(state RUN_START_TS, pre 시작 표시) 뒤의 요청만 본다.
+  summary)
+    f="$(get /status | jq -r .trafficLog)"
+    jq -c --arg phase "${1:?phase}" --arg client "$LAB_CLIENT" --arg since "$LAB_SINCE" '
+      select(.method != "MARK" and .phase == $phase and .client == $client and .ts >= $since)' "$f" \
+    | jq -s --arg since "$LAB_SINCE" '
+      def line: "\(.method) \(.template) -> \(.status)" + (if (.errcode|type)=="number" then " errcode=\(.errcode)" else "" end)
+                + (if (.note|type)=="string" then " (\(.note))" else "" end);
+      def counted: group_by(line) | map({what: (.[0]|line), count: length}) | sort_by(-.count);
+      { since: $since, total: length, groups: [ {
+          requests: length,
+          serverErrors: (map(select(.status >= 500)) | counted),
+          notServed: (map(select(.status == 404 or .status == 405)) | counted),
+          authErrors: (map(select(.errcode == 8192 or .errcode == 8193 or .errcode == 8194)) | counted),
+          otherClientErrors: (map(select(.status >= 400 and .status < 500 and .status != 404 and .status != 405
+                               and (.errcode == 8192 or .errcode == 8193 or .errcode == 8194 | not))) | counted),
+          endpoints: (map("\(.method) \(.template)") | unique) } ] }' ;;
   findings)
-    get "/traffic/summary?phase=$(urlenc "${1:?phase}")&client=$(urlenc "$LAB_CLIENT")" \
-      | jq -r '.groups[]? | (
+    "$0" summary "${1:?phase}" | jq -r '.groups[]? | (
           (.serverErrors[]? | ["5xx", .what, (.count|tostring)]),
           (.notServed[]?    | ["404/405", .what, (.count|tostring)]),
           (.authErrors[]?   | ["auth", .what, (.count|tostring)])
@@ -133,7 +151,7 @@ case "$cmd" in
     phase="${1:?phase}"; re="${2:?regex}"
     f="$(get /status | jq -r .trafficLog)"
     jq -c --arg phase "$phase" --arg client "$LAB_CLIENT" --arg re "$re" '
-      select(.phase == $phase and .client == $client)
+      select(.phase == $phase and .client == $client and .ts >= ($ENV.LAB_SINCE // ""))
       | select(("\(.method) \(.template) -> \(.status)") | test($re))
       | {ts, method, path, query, status, errcode, note, requestBody, responseBody: ((.responseBody // "") | .[0:400])}' "$f" ;;
   *) sed -n '2,24p' "$0"; exit 2 ;;

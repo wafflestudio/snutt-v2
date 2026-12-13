@@ -88,25 +88,56 @@ stage_post_features() {
   run "$FEATURE_OUT" rich features/account_nickname.yaml -e "NEW_NICK=E2E$tag"
   # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동(NotificationsViewModel → DeeplinkParser)
   notif_taps "$FEATURE_OUT"
+  web_views "$FEATURE_OUT"
   "$APPST" save post-rich-walk
   logcat_save "$FEATURE_OUT"
   "$S/check-traffic.sh" v2 post-features || FAILURES+=("traffic/post-features")
 }
 
-# 알림함 탭. pre(v1)에서도 같은 것을 돌려 기준으로 삼는다(앱 자체 동작과 서버 차이를 가르기 위해).
-notif_taps() {
-  local stage="$1" SOFT=1
-  # timetable-lecture → DeeplinkTimetableLectureDetail: "해당 시간표로 이동" 버튼과 강의명. 실패 문구가 없어야 한다.
-  run "$stage/notif-timetable-lecture" rich features/notification_tap.yaml \
-    -e "NOTIF_TEXT_RE=운영체제 강의실이 바뀌었습니다" -e "EXPECT_RE=해당 시간표로 이동" \
-    -e "REJECT_RE=시간표에서 삭제된 강좌입니다"
+# 알림함 탭. pre(v1)에서도 같은 것을 돌려 기준선으로 삼는다(mode=baseline: 결과만 notif-taps.tsv 에 남긴다).
+# post 에서 실패했는데 v1 기준선도 실패였다면 컷오버와 무관한 앱 동작이라 app-findings.txt 에 따로 남기고,
+# v1 에서 되던 것이 실패하면 컷오버 실패(FAILURES)다.
+notif_tap() {  # notif_tap <stage> <mode> <name> <notif-re> <expect-re> <reject-re>
+  local stage="$1" mode="$2" name="$3" res=pass
+  persona_env rich
+  maestro_run "$REPORTS_DIR/$stage/notif-$name/rich" "$MAESTRO_DIR/features/notification_tap.yaml" "${ENV_ARGS[@]}" \
+    -e "NOTIF_TEXT_RE=$4" -e "EXPECT_RE=$5" -e "REJECT_RE=$6" || res=fail
+  printf '%s\t%s\t%s\n' "$mode" "$name" "$res" >> "$REPORTS_DIR/notif-taps.tsv"
+  [[ "$mode" == baseline || "$res" == pass ]] && return 0
+  if [[ "$(awk -F'\t' -v n="$name" '$1=="baseline" && $2==n {print $3}' "$REPORTS_DIR/notif-taps.tsv" | tail -1)" == fail ]]; then
+    log "notif-$name: v1 기준선에서도 실패 → 앱 동작으로 기록"
+    echo "notif-$name: fails on v1 baseline too (app behavior)" >> "$REPORTS_DIR/app-findings.txt"
+  else
+    FAILURES+=("$stage/notif-$name")
+  fi
+}
+
+notif_taps() {  # notif_taps <stage> [baseline|check]
+  local stage="$1" mode="${2:-check}"
+  # timetable-lecture → DeeplinkTimetableLectureDetail: "해당 시간표로 이동" 버튼. 실패 문구가 없어야 한다.
+  notif_tap "$stage" "$mode" timetable-lecture "운영체제 강의실이 바뀌었습니다" "해당 시간표로 이동" "시간표에서 삭제된 강좌입니다"
   # bookmarks → DeeplinkBookmarkLectureDetail: 강의명. "관심강좌 목록에서 삭제된 강좌입니다" 가 아니어야 한다.
-  run "$stage/notif-bookmarks" rich features/notification_tap.yaml \
-    -e "NOTIF_TEXT_RE=관심 강좌가 바뀌었습니다" -e "EXPECT_RE=대학 글쓰기 1" \
-    -e "REJECT_RE=관심강좌 목록에서 삭제된 강좌입니다"
+  notif_tap "$stage" "$mode" bookmarks "관심 강좌가 바뀌었습니다" "대학 글쓰기 1" "관심강좌 목록에서 삭제된 강좌입니다"
   # friends → 홈의 친구 탭
-  run "$stage/notif-friends" rich features/notification_tap.yaml \
-    -e "NOTIF_TEXT_RE=친구 요청이 왔습니다" -e "EXPECT_RE=친구 시간표" -e "REJECT_RE=__none__"
+  notif_tap "$stage" "$mode" friends "친구 요청이 왔습니다" "친구 시간표" "__none__"
+}
+
+# 강의평 탭·테마 마켓 웹뷰. cutover/web 의 로컬 빌드(강의평 15174, 테마 마켓 15175)가 떠 있고 그 빌드가 구운 API 포트
+# (WEB_BAKED_API_PORT)를 알 때만 돈다. 에뮬레이터의 localhost:<포트> 를 호스트로 돌린다(adb reverse): 웹 서버 두 개와,
+# 웹 빌드의 API 포트 → 이 랩 앞단. Next SSR 요청은 호스트에서 구운 포트로 바로 가므로 그 포트의 랩이 이 랩이 아니면 어긋난다.
+web_views() {
+  local stage="$1" SOFT=1 ok=1 port
+  for port in 15174 15175; do curl -fsS -o /dev/null -m 3 "http://127.0.0.1:$port/" || ok=0; done
+  if [[ -z "${WEB_BAKED_API_PORT:-}" || "$ok" == 0 ]]; then
+    log "웹 서버(15174/15175) 또는 WEB_BAKED_API_PORT 가 없어 강의평 탭·테마 마켓 웹뷰 플로를 건너뛴다"
+    echo "web_views skipped: servers up=$ok WEB_BAKED_API_PORT=${WEB_BAKED_API_PORT:-}" >> "$REPORTS_DIR/skipped.txt"
+    return 0
+  fi
+  adbs reverse tcp:15174 tcp:15174 >/dev/null; adbs reverse tcp:15175 tcp:15175 >/dev/null
+  adbs reverse "tcp:$WEB_BAKED_API_PORT" "tcp:$LAB_FRONT_PORT" >/dev/null
+  run "$stage" rich features/reviews_web.yaml
+  run "$stage" rich features/theme_market.yaml
+  adbs reverse --remove-all >/dev/null 2>&1 || true
 }
 
 stage_post_links() {
@@ -199,8 +230,10 @@ stage_post_fresh() {
     post_got="$(awk -F'\t' -v s="$st" '$1==s{print $2}' "$REPORTS_DIR/reset-unverified-email.tsv" | tail -1)"
     [[ -z "$pre_got" || "$pre_got" == "$post_got" ]] || FAILURES+=("$st/friend/reset-mail-unverified-email(v1=$pre_got v2=$post_got)")
   fi
-  # 새 가입 → 이메일 인증(랩 메일 코드) → 홈
+  # 새 가입 → 이메일 인증(랩 메일 코드) → 홈. 새 사용자의 새 휴대폰이라 앱 데이터를 지우고 시작한다.
   local nid="e2e${tag}new" npw="E2e${tag}pw4"
+  adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale
+  run "$st" newbie common/launch.yaml
   run "$st" newbie features/signup.yaml -e "NEW_ID=$nid" -e "NEW_PW=$npw" -e "NEW_EMAIL_LOCAL=$nid"
   run "$st" newbie features/signup_verify_start.yaml
   sleep 3
