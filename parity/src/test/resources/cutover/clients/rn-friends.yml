@@ -1,0 +1,161 @@
+client: rn-friends
+platform: android
+label: 친구 탭 React Native 번들 (snutt-frontend apps/friends-react-native)
+source:
+  repo: wafflestudio/snutt-frontend
+  ref: 6fd61c8 # 태그 friends-react-native-prod-25.08.31.1 (최신 prod 배포 태그). 앱 코드는 e6dafcf(2025-03-08) 이후 그대로
+  files:
+    - apps/friends-react-native/src/main.tsx
+    - apps/friends-react-native/src/infrastructures/createFetchClient.ts
+    - apps/friends-react-native/src/infrastructures/createFriendRepository.ts
+    - apps/friends-react-native/src/infrastructures/createFriendService.ts
+    - apps/friends-react-native/src/infrastructures/createCourseBookService.ts
+    - apps/friends-react-native/src/infrastructures/createTimetableViewService.ts
+    - apps/friends-react-native/src/app/screens/MainScreen/index.tsx
+    - apps/friends-react-native/src/app/screens/MainScreen/FriendTimetable/index.tsx
+    - apps/friends-react-native/src/app/components/Timetable.tsx
+    - apps/friends-react-native/src/app/queries/useFriends.ts
+    - apps/friends-react-native/.env.prod
+    - .github/workflows/deploy-friends-react-native-prod.yml
+apiKeyPlatform: android
+headers:
+  x-access-apikey: "@{apikey}"
+  x-access-token: "@{token}"
+  Content-Type: application/json
+tokenWhenLoggedOut: empty
+notes: |
+  같은 소스에서 android.jsbundle 과 ios.jsbundle 을 만들어 두 앱이 내려받아 실행한다. platform/apiKeyPlatform 은 android 로 적었지만 iOS 앱에서는 iOS apikey 로 같은 호출을 한다.
+  배포: 태그 friends-react-native-prod-* → S3/CloudFront https://snutt-rn-assets.wafflestudio.com/{tag}/android.jsbundle, ios.jsbundle, assets/*.png.
+  번들 URL 은 백엔드가 내려준다: 배포 워크플로가 POST /v1/admin/configs/reactNativeBundleFriends 로 {data: {src: {android, ios}}, minVersion: {android: "3.8.0", ios: "3.8.0"}} 를 등록하고, 앱은 configs 응답의 reactNativeBundleFriends.src 에서 URL 을 읽는다(iOS ConfigsModel.swift). 새 서버가 이 config 를 같은 모양으로 내려주지 않으면 친구 탭 번들을 못 받는다.
+  base URL: API_URL=https://snutt-api.wafflestudio.com (.env.prod, 빌드 때 박힌다). /v1 은 경로에 들어 있다.
+  헤더: 모든 요청(GET/DELETE 포함)에 x-access-apikey, x-access-token, Content-Type: application/json 세 개만 붙인다(createFetchClient.ts:7,18,30,42). x-os-type 등 앱이 넘겨주는 다른 props 는 헤더로 보내지 않는다.
+  토큰·apikey: 네이티브 앱이 RN 루트 컴포넌트의 props('x-access-token', 'x-access-apikey')로 넘긴다(main.tsx:22-45). 쿠키·저장소는 쓰지 않는다.
+  친구 탭은 로그인 뒤에만 뜨므로 로그아웃 상태 호출은 없다. tokenWhenLoggedOut 값은 형식상 적은 것이다(props 값을 그대로 보낸다).
+  네이티브 fetch 라 CORS 와 무관하다. SSR 없음.
+  응답 처리: 성공·실패 모두 본문을 text 로 받아 JSON.parse 한다(createFetchClient.ts:9-12). 성공 응답 본문이 비어 있거나 JSON 이 아니면 SyntaxError 로 실패 처리된다. 바디를 쓰지 않는 호출(친구 요청·수락·거절·삭제·이름 변경)도 2xx 응답에 JSON 본문이 있어야 한다.
+  실패 시 JSON.parse 한 본문을 throw 하고 화면은 본문의 displayMessage 만 읽어 Alert 로 보여준다. errcode 는 보지 않는다.
+  id 사용: 친구 id(content[].id)는 문자열 그대로 경로에 넣고 === 로 비교하며 AsyncStorage('selectedFriendId')에 저장했다가 다음 실행 때 목록의 id 와 === 로 다시 찾는다(MainScreen/index.tsx:101-106). 그래서 전환 전후로 친구 id 문자열이 같아야 선택이 유지된다.
+  userId, 시간표 id, 강의 id 는 읽지 않는다. 숫자 변환은 학기 선택값 "year-semester" 를 split('-').map(Number) 하는 곳뿐이다(createCourseBookService.ts:9).
+endpoints:
+  - name: listFriends
+    method: GET
+    path: /v1/friends
+    auth: true
+    startup: true
+    query: {state: ACTIVE}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: string, required: true}
+        - {path: "$.content[*].nickname", type: object, required: true}
+        - {path: "$.content[*].nickname.nickname", type: string, required: true}
+        - {path: "$.content[*].nickname.tag", type: string, required: true}
+        - {path: "$.content[*].displayName", type: string, required: false}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:10
+    notes: |
+      시작 시 state=ACTIVE 와 state=REQUESTED 두 번 나간다(MainScreen/index.tsx:91,194). REQUESTING 은 타입에만 있고 부르지 않는다.
+      res.content.map 에서 c.id 와 c.nickname 을 펼친다(createFriendService.ts:13). content 나 nickname 객체가 없으면 예외.
+      표시 이름은 displayName ?? `${nickname}#${tag}`. displayName 이 빈 문자열이면 빈 이름이 보인다.
+      첫 친구(content[0].id)를 기본 선택으로 삼아 coursebooks 를 부른다(MainScreen/index.tsx:156-157).
+      REQUESTED 가 1건 이상이면 알림 점을 보이고 서랍의 탭을 '요청'으로 바꾼다.
+
+  - name: getFriendCourseBooks
+    method: GET
+    path: /v1/friends/{friendId}/coursebooks
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$[*].year", type: int, required: true}
+        - {path: "$[*].semester", type: int, required: true}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:19
+    notes: |
+      친구가 1명 이상일 때 시작 시 호출. friendId 는 listFriends 의 content[].id.
+      응답은 배열이어야 한다(.at(0), .length, .map). 첫 원소를 기본 학기로 삼는다(MainScreen/index.tsx:158).
+      year, semester 를 `${year}-${semester}` 로 묶었다가 Number 로 되돌려 primary-table 쿼리에 넣는다. semester 는 1~4 를 '1/여름/2/겨울' 로 바꾼다(밖이면 'undefined학기' 로 보인다).
+      빈 배열이면 '시간표 없음' 안내를 보인다.
+
+  - name: getFriendPrimaryTable
+    method: GET
+    path: /v1/friends/{friendId}/primary-table
+    auth: true
+    startup: true
+    query: {year: 2026, semester: 3}
+    response:
+      fields:
+        - {path: "$.lectures", type: array, required: true}
+        - {path: "$.lectures[*].courseTitle", type: string, required: true}
+        - {path: "$.lectures[*].classPlaceAndTimes", type: array, required: true}
+        - {path: "$.lectures[*].classPlaceAndTimes[*].day", type: int, required: true}
+        - {path: "$.lectures[*].classPlaceAndTimes[*].startMinute", type: int, required: true}
+        - {path: "$.lectures[*].classPlaceAndTimes[*].endMinute", type: int, required: true}
+        - {path: "$.lectures[*].classPlaceAndTimes[*].place", type: string, required: true}
+        - {path: "$.lectures[*].colorIndex", type: int, required: true}
+        - {path: "$.lectures[*].color", type: object, required: false}
+        - {path: "$.theme", type: int, required: false}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:18
+    notes: |
+      친구와 학기가 정해지면 시작 시 호출. 쿼리 순서는 year, semester.
+      lectures.flatMap(l => l.classPlaceAndTimes) 로 그린다. c.place.trim() 을 부르므로 place 가 없거나 null 이면 예외(Timetable.tsx:39).
+      colorIndex === 0 이면 lecture.color({bg, fg})를, 아니면 내장 팔레트[theme % 6] 의 colorIndex-1 번째를 쓴다(createTimetableViewService.ts:19-22, createColorService.ts:149). theme 이 없으면 0.
+      id, lectures[*].id, themeId 는 읽지 않는다. 커스텀 테마(themeId)는 반영하지 않는다.
+
+  - name: generateToken
+    method: GET
+    path: /v1/friends/generate-link
+    auth: true
+    response:
+      fields:
+        - {path: "$.requestToken", type: string, required: true}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:22
+    notes: 친구 추가 바텀시트를 열 때 호출(시트 내용은 열릴 때 마운트된다고 추정). requestToken 을 네이티브 이벤트 'add-friend-kakao' 로 넘겨 카카오 공유 링크를 만든다(RequestFriendsMethodList/index.tsx:14-31)
+
+  - name: requestFriend
+    method: POST
+    path: /v1/friends
+    auth: true
+    body: {nickname: "닉네임#1234"}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:11
+    notes: nickname 은 "이름#태그4자리" 형식만 보낸다(createFriendService.ts:38-44). 2xx 응답 본문이 JSON 이어야 성공 처리된다. 실패 시 displayMessage 를 Alert 로 표시
+
+  - name: acceptFriend
+    method: POST
+    path: /v1/friends/{friendId}/accept
+    auth: true
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:12
+    notes: 바디 없이 보낸다(Content-Type 헤더는 붙는다). friendId 는 state=REQUESTED 목록의 id. 2xx 응답 본문이 JSON 이어야 성공 처리된다
+
+  - name: acceptFriendWithKakao
+    method: POST
+    path: /v1/friends/accept-link/{requestToken}
+    auth: true
+    response:
+      fields:
+        - {path: "$.id", type: string, required: true}
+        - {path: "$.nickname", type: object, required: true}
+        - {path: "$.nickname.nickname", type: string, required: true}
+        - {path: "$.nickname.tag", type: string, required: true}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:14
+    notes: 네이티브가 딥링크로 받은 requestToken 을 'add-friend-kakao' 이벤트로 넘기면 호출. 응답의 nickname.nickname, nickname.tag 로 알림을 띄우고 id 를 선택된 친구로 삼는다(MainScreen/index.tsx:125-130). 바디 없음. 실패 시 displayMessage 표시
+
+  - name: declineFriend
+    method: POST
+    path: /v1/friends/{friendId}/decline
+    auth: true
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:15
+    notes: 바디 없이 보낸다. 2xx 응답 본문이 JSON 이어야 성공 처리된다
+
+  - name: deleteFriend
+    method: DELETE
+    path: /v1/friends/{friendId}
+    auth: true
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:16
+    notes: 2xx 응답 본문이 JSON 이어야 성공 처리된다
+
+  - name: patchFriendDisplayName
+    method: PATCH
+    path: /v1/friends/{friendId}/display-name
+    auth: true
+    body: {displayName: "별명"}
+    source: apps/friends-react-native/src/infrastructures/createFriendRepository.ts:21
+    notes: displayName 은 1~10자. 2xx 응답 본문이 JSON 이어야 성공 처리된다. 실패 시 displayMessage 표시

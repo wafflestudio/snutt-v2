@@ -1,0 +1,6977 @@
+{
+  "components" : {
+    "schemas" : {
+      "AuthProvidersCheckDto" : {
+        "properties" : {
+          "apple" : {
+            "type" : "boolean"
+          },
+          "facebook" : {
+            "type" : "boolean"
+          },
+          "google" : {
+            "type" : "boolean"
+          },
+          "kakao" : {
+            "type" : "boolean"
+          },
+          "local" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "apple",
+          "facebook",
+          "google",
+          "kakao",
+          "local"
+        ],
+        "type" : "object"
+      },
+      "BookmarkLectureDto" : {
+        "properties" : {
+          "_id" : {
+            "type" : "string"
+          },
+          "academic_year" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "class_time_json" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClassPlaceAndTimeLegacyDto"
+            },
+            "type" : "array"
+          },
+          "classification" : {
+            "type" : "string"
+          },
+          "course_number" : {
+            "type" : "string"
+          },
+          "course_title" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "department" : {
+            "type" : "string"
+          },
+          "freshmanQuota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "instructor" : {
+            "type" : "string"
+          },
+          "lecture_number" : {
+            "type" : "string"
+          },
+          "quota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "snuttEvLecture" : {
+            "$ref" : "#/components/schemas/SnuttEvLectureSummaryDto"
+          }
+        },
+        "required" : [
+          "class_time_json",
+          "course_number",
+          "course_title",
+          "credit",
+          "lecture_number"
+        ],
+        "type" : "object"
+      },
+      "BookmarkLectureModifyRequest" : {
+        "properties" : {
+          "lecture_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "lecture_id"
+        ],
+        "type" : "object"
+      },
+      "BookmarkResponse" : {
+        "properties" : {
+          "lectures" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BookmarkLectureDto"
+            },
+            "type" : "array"
+          },
+          "semester" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "lectures",
+          "semester",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "ClassPlaceAndTimeDto" : {
+        "properties" : {
+          "day" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "endMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "startMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "day",
+          "endMinute",
+          "startMinute"
+        ],
+        "type" : "object"
+      },
+      "ClassPlaceAndTimeLegacyDto" : {
+        "properties" : {
+          "day" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "end_time" : {
+            "type" : "string"
+          },
+          "endMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "len" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "start" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "start_time" : {
+            "type" : "string"
+          },
+          "startMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "day",
+          "endMinute",
+          "end_time",
+          "len",
+          "start",
+          "startMinute",
+          "start_time"
+        ],
+        "type" : "object"
+      },
+      "ClassPlaceAndTimeLegacyRequestDto" : {
+        "properties" : {
+          "day" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "endMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "startMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "day"
+        ],
+        "type" : "object"
+      },
+      "ColorSet" : {
+        "properties" : {
+          "bg" : {
+            "type" : "string"
+          },
+          "fg" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ConfigResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "maxVersion" : {
+            "$ref" : "#/components/schemas/ConfigVersionDto"
+          },
+          "minVersion" : {
+            "$ref" : "#/components/schemas/ConfigVersionDto"
+          }
+        },
+        "required" : [
+          "data",
+          "id"
+        ],
+        "type" : "object"
+      },
+      "ConfigVersionDto" : {
+        "properties" : {
+          "android" : {
+            "type" : "string"
+          },
+          "ios" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "android",
+          "ios"
+        ],
+        "type" : "object"
+      },
+      "CoursebookDto" : {
+        "properties" : {
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "semester",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "CoursebookOfficialResponse" : {
+        "properties" : {
+          "noProxyUrl" : {
+            "type" : "string"
+          },
+          "proxyUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "noProxyUrl",
+          "url"
+        ],
+        "type" : "object"
+      },
+      "CoursebookResponse" : {
+        "properties" : {
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updated_at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "semester",
+          "updated_at",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "CustomTimetableLectureAddLegacyRequestDto" : {
+        "properties" : {
+          "class_time_json" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClassPlaceAndTimeLegacyRequestDto"
+            },
+            "type" : "array"
+          },
+          "color" : {
+            "$ref" : "#/components/schemas/ColorSet"
+          },
+          "colorIndex" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "course_title" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "instructor" : {
+            "type" : "string"
+          },
+          "is_forced" : {
+            "type" : "boolean"
+          },
+          "remark" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "class_time_json",
+          "course_title",
+          "is_forced"
+        ],
+        "type" : "object"
+      },
+      "DiaryAddQuestionRequestDto" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "answers" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "question" : {
+            "type" : "string"
+          },
+          "shortAnswers" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "shortQuestion" : {
+            "type" : "string"
+          },
+          "targetDailyClassTypes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "active",
+          "answers",
+          "question",
+          "shortAnswers",
+          "shortQuestion",
+          "targetDailyClassTypes"
+        ],
+        "type" : "object"
+      },
+      "DiaryDailyClassType" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "active",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "DiaryDailyClassTypeDto" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "DiaryQuestion" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "answers" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "question" : {
+            "type" : "string"
+          },
+          "shortAnswers" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "shortQuestion" : {
+            "type" : "string"
+          },
+          "targetDailyClassTypeIds" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "active",
+          "answers",
+          "question",
+          "shortAnswers",
+          "shortQuestion",
+          "targetDailyClassTypeIds"
+        ],
+        "type" : "object"
+      },
+      "DiaryQuestionDto" : {
+        "properties" : {
+          "answers" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "question" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "answers",
+          "id",
+          "question"
+        ],
+        "type" : "object"
+      },
+      "DiaryQuestionnaireDto" : {
+        "properties" : {
+          "courseTitle" : {
+            "type" : "string"
+          },
+          "nextLecture" : {
+            "$ref" : "#/components/schemas/DiaryTargetLectureDto"
+          },
+          "questions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DiaryQuestionDto"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "courseTitle",
+          "questions"
+        ],
+        "type" : "object"
+      },
+      "DiaryQuestionnaireRequestDto" : {
+        "properties" : {
+          "dailyClassTypes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "lectureId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "dailyClassTypes",
+          "lectureId"
+        ],
+        "type" : "object"
+      },
+      "DiaryShortQuestionReply" : {
+        "properties" : {
+          "answer" : {
+            "type" : "string"
+          },
+          "question" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "answer",
+          "question"
+        ],
+        "type" : "object"
+      },
+      "DiarySubmissionRequestDto" : {
+        "properties" : {
+          "comment" : {
+            "type" : "string"
+          },
+          "dailyClassTypes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "lectureId" : {
+            "type" : "string"
+          },
+          "questionAnswers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QuestionAnswer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "comment",
+          "dailyClassTypes",
+          "lectureId",
+          "questionAnswers"
+        ],
+        "type" : "object"
+      },
+      "DiarySubmissionsOfYearSemesterDto" : {
+        "properties" : {
+          "semester" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "submissions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DiarySubmissionSummaryDto"
+            },
+            "type" : "array"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "semester",
+          "submissions",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "DiarySubmissionSummaryDto" : {
+        "properties" : {
+          "comment" : {
+            "type" : "string"
+          },
+          "courseTitle" : {
+            "type" : "string"
+          },
+          "date" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lectureId" : {
+            "type" : "string"
+          },
+          "shortQuestionReplies" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DiaryShortQuestionReply"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "comment",
+          "courseTitle",
+          "date",
+          "id",
+          "lectureId",
+          "shortQuestionReplies"
+        ],
+        "type" : "object"
+      },
+      "DiaryTargetLectureDto" : {
+        "properties" : {
+          "courseTitle" : {
+            "type" : "string"
+          },
+          "lectureId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "courseTitle",
+          "lectureId"
+        ],
+        "type" : "object"
+      },
+      "EmailResponse" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email"
+        ],
+        "type" : "object"
+      },
+      "EmailVerificationResultDto" : {
+        "properties" : {
+          "is_email_verified" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "is_email_verified"
+        ],
+        "type" : "object"
+      },
+      "ExistenceResponse" : {
+        "properties" : {
+          "exists" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "exists"
+        ],
+        "type" : "object"
+      },
+      "FacebookLoginRequest" : {
+        "properties" : {
+          "fb_id" : {
+            "type" : "string"
+          },
+          "fb_token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "fb_token"
+        ],
+        "type" : "object"
+      },
+      "FeedbackPostRequestDto" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "message"
+        ],
+        "type" : "object"
+      },
+      "FileUploadUriDto" : {
+        "properties" : {
+          "fileOriginUri" : {
+            "type" : "string"
+          },
+          "fileUri" : {
+            "type" : "string"
+          },
+          "uploadUri" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "fileOriginUri",
+          "fileUri",
+          "uploadUri"
+        ],
+        "type" : "object"
+      },
+      "ForcedReq" : {
+        "properties" : {
+          "is_forced" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "FriendRequest" : {
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "nickname"
+        ],
+        "type" : "object"
+      },
+      "FriendRequestLinkResponse" : {
+        "properties" : {
+          "requestToken" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "requestToken"
+        ],
+        "type" : "object"
+      },
+      "FriendResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "$ref" : "#/components/schemas/NicknameDto"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "createdAt",
+          "id",
+          "nickname",
+          "userId"
+        ],
+        "type" : "object"
+      },
+      "GeoCoordinate" : {
+        "properties" : {
+          "latitude" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "longitude" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "latitude",
+          "longitude"
+        ],
+        "type" : "object"
+      },
+      "GetMaskedEmailRequest" : {
+        "properties" : {
+          "user_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "user_id"
+        ],
+        "type" : "object"
+      },
+      "GetSemesterStatusResponse" : {
+        "properties" : {
+          "current" : {
+            "$ref" : "#/components/schemas/YearAndSemester"
+          },
+          "next" : {
+            "$ref" : "#/components/schemas/YearAndSemester"
+          }
+        },
+        "required" : [
+          "next"
+        ],
+        "type" : "object"
+      },
+      "InsertNotificationRequest" : {
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "dataPayload" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "insertFcm" : {
+            "type" : "boolean"
+          },
+          "shouldSendAsDataMessage" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "body",
+          "dataPayload",
+          "insertFcm",
+          "shouldSendAsDataMessage",
+          "title",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "JsonNode" : {
+        "properties" : {
+          "array" : {
+            "type" : "boolean"
+          },
+          "bigDecimal" : {
+            "type" : "boolean"
+          },
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "binary" : {
+            "type" : "boolean"
+          },
+          "boolean" : {
+            "type" : "boolean"
+          },
+          "container" : {
+            "type" : "boolean"
+          },
+          "double" : {
+            "type" : "boolean"
+          },
+          "embeddedValue" : {
+            "type" : "boolean"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "float" : {
+            "type" : "boolean"
+          },
+          "floatingPointNumber" : {
+            "type" : "boolean"
+          },
+          "int" : {
+            "type" : "boolean"
+          },
+          "integralNumber" : {
+            "type" : "boolean"
+          },
+          "long" : {
+            "type" : "boolean"
+          },
+          "missingNode" : {
+            "type" : "boolean"
+          },
+          "nodeType" : {
+            "enum" : [
+              "ARRAY",
+              "BINARY",
+              "BOOLEAN",
+              "MISSING",
+              "NULL",
+              "NUMBER",
+              "OBJECT",
+              "POJO",
+              "STRING"
+            ],
+            "type" : "string"
+          },
+          "null" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "boolean"
+          },
+          "object" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
+            "type" : "boolean"
+          },
+          "short" : {
+            "type" : "boolean"
+          },
+          "string" : {
+            "type" : "boolean"
+          },
+          "textual" : {
+            "deprecated" : true,
+            "type" : "boolean"
+          },
+          "valueNode" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "LectureBuilding" : {
+        "properties" : {
+          "buildingNameEng" : {
+            "type" : "string"
+          },
+          "buildingNameKor" : {
+            "type" : "string"
+          },
+          "buildingNumber" : {
+            "type" : "string"
+          },
+          "campus" : {
+            "enum" : [
+              "GWANAK",
+              "YEONGEON",
+              "PYEONGCHANG"
+            ],
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "locationInDecimal" : {
+            "$ref" : "#/components/schemas/GeoCoordinate"
+          },
+          "locationInDMS" : {
+            "$ref" : "#/components/schemas/GeoCoordinate"
+          }
+        },
+        "required" : [
+          "buildingNameEng",
+          "buildingNameKor",
+          "buildingNumber",
+          "campus"
+        ],
+        "type" : "object"
+      },
+      "LectureDto" : {
+        "properties" : {
+          "_id" : {
+            "type" : "string"
+          },
+          "academic_year" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "categoryPre2025" : {
+            "type" : "string"
+          },
+          "class_time_json" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClassPlaceAndTimeLegacyDto"
+            },
+            "type" : "array"
+          },
+          "classification" : {
+            "type" : "string"
+          },
+          "course_number" : {
+            "type" : "string"
+          },
+          "course_title" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "department" : {
+            "type" : "string"
+          },
+          "freshmanQuota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "instructor" : {
+            "type" : "string"
+          },
+          "lecture_number" : {
+            "type" : "string"
+          },
+          "quota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "registrationCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "snuttEvLecture" : {
+            "$ref" : "#/components/schemas/SnuttEvLectureSummaryDto"
+          },
+          "wasFull" : {
+            "type" : "boolean"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "class_time_json",
+          "course_number",
+          "course_title",
+          "credit",
+          "lecture_number",
+          "registrationCount",
+          "semester",
+          "wasFull",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "ListResponseFriendResponse" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FriendResponse"
+            },
+            "type" : "array"
+          },
+          "totalCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "content",
+          "totalCount"
+        ],
+        "type" : "object"
+      },
+      "ListResponseLectureBuilding" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LectureBuilding"
+            },
+            "type" : "array"
+          },
+          "totalCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "content",
+          "totalCount"
+        ],
+        "type" : "object"
+      },
+      "ListResponsePopupResponse" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PopupResponse"
+            },
+            "type" : "array"
+          },
+          "totalCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "content",
+          "totalCount"
+        ],
+        "type" : "object"
+      },
+      "ListResponseTimetableThemeDto" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TimetableThemeDto"
+            },
+            "type" : "array"
+          },
+          "totalCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "content",
+          "totalCount"
+        ],
+        "type" : "object"
+      },
+      "LocalLoginRequest" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "password"
+        ],
+        "type" : "object"
+      },
+      "LocalRegisterRequest" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "password"
+        ],
+        "type" : "object"
+      },
+      "LoginResponse" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "user_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "message",
+          "token",
+          "user_id"
+        ],
+        "type" : "object"
+      },
+      "LogoutRequest" : {
+        "properties" : {
+          "registration_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "registration_id"
+        ],
+        "type" : "object"
+      },
+      "MultiValueMapStringString" : {
+        "additionalProperties" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "properties" : {
+          "empty" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "NicknameDto" : {
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "nickname",
+          "tag"
+        ],
+        "type" : "object"
+      },
+      "NotificationCountResponse" : {
+        "properties" : {
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "count"
+        ],
+        "type" : "object"
+      },
+      "NotificationResponse" : {
+        "properties" : {
+          "_id" : {
+            "type" : "string"
+          },
+          "created_at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "deeplink" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "user_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "created_at",
+          "message",
+          "title",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "OkResponse" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "message"
+        ],
+        "type" : "object"
+      },
+      "PasswordChangeRequest" : {
+        "properties" : {
+          "new_password" : {
+            "type" : "string"
+          },
+          "old_password" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "new_password",
+          "old_password"
+        ],
+        "type" : "object"
+      },
+      "PasswordResetRequest" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "user_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "password",
+          "user_id"
+        ],
+        "type" : "object"
+      },
+      "PatchConfigRequest" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "maxVersion" : {
+            "$ref" : "#/components/schemas/ConfigVersionDto"
+          },
+          "minVersion" : {
+            "$ref" : "#/components/schemas/ConfigVersionDto"
+          }
+        },
+        "type" : "object"
+      },
+      "PopupResponse" : {
+        "properties" : {
+          "hidden_days" : {
+            "deprecated" : true,
+            "description" : "Use hiddenDays instead",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hiddenDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "image_url" : {
+            "deprecated" : true,
+            "description" : "Use imageUri instead",
+            "type" : "string"
+          },
+          "imageUri" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "linkUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "imageUri",
+          "image_url",
+          "key"
+        ],
+        "type" : "object"
+      },
+      "PostConfigRequest" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "maxVersion" : {
+            "$ref" : "#/components/schemas/ConfigVersionDto"
+          },
+          "minVersion" : {
+            "$ref" : "#/components/schemas/ConfigVersionDto"
+          }
+        },
+        "required" : [
+          "data"
+        ],
+        "type" : "object"
+      },
+      "PostPopupRequest" : {
+        "properties" : {
+          "hiddenDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "imageOriginUri" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "linkUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "imageOriginUri",
+          "key"
+        ],
+        "type" : "object"
+      },
+      "PushPreferenceDto" : {
+        "properties" : {
+          "pushPreferences" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PushPreferenceItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "pushPreferences"
+        ],
+        "type" : "object"
+      },
+      "PushPreferenceItem" : {
+        "properties" : {
+          "isEnabled" : {
+            "type" : "boolean"
+          },
+          "type" : {
+            "enum" : [
+              "NORMAL",
+              "LECTURE_UPDATE",
+              "VACANCY_NOTIFICATION",
+              "DIARY"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "isEnabled",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "QuestionAnswer" : {
+        "properties" : {
+          "answerIndex" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "questionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "answerIndex",
+          "questionId"
+        ],
+        "type" : "object"
+      },
+      "RegistrationDate" : {
+        "properties" : {
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "phase" : {
+            "enum" : [
+              "CURRENT_STUDENT",
+              "FRESHMAN",
+              "COURSE_CHANGE"
+            ],
+            "type" : "string"
+          },
+          "vacantSeatRegistrationTimes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RegistrationTimeSlot"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "date",
+          "phase",
+          "vacantSeatRegistrationTimes"
+        ],
+        "type" : "object"
+      },
+      "RegistrationTimeSlot" : {
+        "properties" : {
+          "endMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "endMinute",
+          "startMinute"
+        ],
+        "type" : "object"
+      },
+      "SearchQueryLegacy" : {
+        "properties" : {
+          "academic_year" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "category" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "categoryPre2025" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "classification" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "course_number" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "credit" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "department" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "etc" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "limit" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "offset" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sortCriteria" : {
+            "type" : "string"
+          },
+          "times" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SearchTimeDto"
+            },
+            "type" : "array"
+          },
+          "timesToExclude" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SearchTimeDto"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "limit",
+          "offset",
+          "page",
+          "semester",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "SearchTimeDto" : {
+        "properties" : {
+          "day" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "endMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "day",
+          "endMinute",
+          "startMinute"
+        ],
+        "type" : "object"
+      },
+      "SemesterRegistrationPeriod" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "registrationPeriods" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RegistrationDate"
+            },
+            "type" : "array"
+          },
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "registrationPeriods",
+          "semester",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "SendEmailRequest" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email"
+        ],
+        "type" : "object"
+      },
+      "SnuttEvLectureIdDto" : {
+        "properties" : {
+          "evLectureId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "snuttId" : {
+            "type" : "string",
+            "writeOnly" : true
+          }
+        },
+        "required" : [
+          "evLectureId"
+        ],
+        "type" : "object"
+      },
+      "SnuttEvLectureSummaryDto" : {
+        "properties" : {
+          "avgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "evaluationCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "evLectureId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "snuttId" : {
+            "type" : "string",
+            "writeOnly" : true
+          }
+        },
+        "required" : [
+          "evLectureId",
+          "evaluationCount"
+        ],
+        "type" : "object"
+      },
+      "SocialLoginRequest" : {
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "token"
+        ],
+        "type" : "object"
+      },
+      "TagListResponse" : {
+        "properties" : {
+          "academic_year" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "category" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "categoryPre2025" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "classification" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "credit" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "department" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "instructor" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "sortCriteria" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "updated_at" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "academic_year",
+          "category",
+          "categoryPre2025",
+          "classification",
+          "credit",
+          "department",
+          "instructor",
+          "sortCriteria",
+          "updated_at"
+        ],
+        "type" : "object"
+      },
+      "TagListUpdateTimeResponse" : {
+        "properties" : {
+          "updated_at" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "updated_at"
+        ],
+        "type" : "object"
+      },
+      "ThemeMarketInfoDto" : {
+        "properties" : {
+          "authorName" : {
+            "type" : "string"
+          },
+          "downloads" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "publishName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "authorName",
+          "downloads",
+          "publishName"
+        ],
+        "type" : "object"
+      },
+      "ThemeOrigin" : {
+        "properties" : {
+          "authorId" : {
+            "type" : "string"
+          },
+          "originId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "authorId",
+          "originId"
+        ],
+        "type" : "object"
+      },
+      "TimetableAddRequestDto" : {
+        "properties" : {
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "semester",
+          "title",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "TimetableBriefDto" : {
+        "properties" : {
+          "_id" : {
+            "type" : "string"
+          },
+          "isPrimary" : {
+            "type" : "boolean"
+          },
+          "semester" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "total_credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "updated_at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "_id",
+          "isPrimary",
+          "semester",
+          "title",
+          "total_credit",
+          "updated_at",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "TimetableDto" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "isPrimary" : {
+            "type" : "boolean"
+          },
+          "lectures" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TimetableLectureDto"
+            },
+            "type" : "array"
+          },
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "theme" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "themeId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "isPrimary",
+          "lectures",
+          "semester",
+          "theme",
+          "title",
+          "updatedAt",
+          "userId",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "TimetableLectureDto" : {
+        "properties" : {
+          "academicYear" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "categoryPre2025" : {
+            "type" : "string"
+          },
+          "classification" : {
+            "type" : "string"
+          },
+          "classPlaceAndTimes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClassPlaceAndTimeDto"
+            },
+            "type" : "array"
+          },
+          "color" : {
+            "$ref" : "#/components/schemas/ColorSet"
+          },
+          "colorIndex" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "courseNumber" : {
+            "type" : "string"
+          },
+          "courseTitle" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "department" : {
+            "type" : "string"
+          },
+          "freshmanQuota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "instructor" : {
+            "type" : "string"
+          },
+          "lectureId" : {
+            "type" : "string"
+          },
+          "lectureNumber" : {
+            "type" : "string"
+          },
+          "quota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "snuttEvLecture" : {
+            "$ref" : "#/components/schemas/SnuttEvLectureIdDto"
+          }
+        },
+        "required" : [
+          "classPlaceAndTimes",
+          "colorIndex",
+          "courseTitle"
+        ],
+        "type" : "object"
+      },
+      "TimetableLectureLegacyDto" : {
+        "properties" : {
+          "_id" : {
+            "type" : "string"
+          },
+          "academic_year" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "categoryPre2025" : {
+            "type" : "string"
+          },
+          "class_time_json" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClassPlaceAndTimeLegacyDto"
+            },
+            "type" : "array"
+          },
+          "classification" : {
+            "type" : "string"
+          },
+          "color" : {
+            "$ref" : "#/components/schemas/ColorSet"
+          },
+          "colorIndex" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "course_number" : {
+            "type" : "string"
+          },
+          "course_title" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "department" : {
+            "type" : "string"
+          },
+          "freshman_quota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "instructor" : {
+            "type" : "string"
+          },
+          "lecture_id" : {
+            "type" : "string"
+          },
+          "lecture_number" : {
+            "type" : "string"
+          },
+          "quota" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "snuttEvLecture" : {
+            "$ref" : "#/components/schemas/SnuttEvLectureIdDto"
+          }
+        },
+        "required" : [
+          "class_time_json",
+          "colorIndex",
+          "course_title"
+        ],
+        "type" : "object"
+      },
+      "TimetableLectureModifyLegacyRequestDto" : {
+        "properties" : {
+          "academic_year" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "categoryPre2025" : {
+            "type" : "string"
+          },
+          "class_time_json" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClassPlaceAndTimeLegacyRequestDto"
+            },
+            "type" : "array"
+          },
+          "classification" : {
+            "type" : "string"
+          },
+          "color" : {
+            "$ref" : "#/components/schemas/ColorSet"
+          },
+          "colorIndex" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "course_title" : {
+            "type" : "string"
+          },
+          "credit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "instructor" : {
+            "type" : "string"
+          },
+          "is_forced" : {
+            "type" : "boolean"
+          },
+          "remark" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "is_forced"
+        ],
+        "type" : "object"
+      },
+      "TimetableLectureReminderDto" : {
+        "properties" : {
+          "courseTitle" : {
+            "type" : "string"
+          },
+          "option" : {
+            "enum" : [
+              "NONE",
+              "TEN_MINUTES_BEFORE",
+              "ZERO_MINUTE",
+              "TEN_MINUTES_AFTER"
+            ],
+            "type" : "string"
+          },
+          "timetableLectureId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "courseTitle",
+          "option",
+          "timetableLectureId"
+        ],
+        "type" : "object"
+      },
+      "TimetableLectureReminderModifyRequestDto" : {
+        "properties" : {
+          "option" : {
+            "enum" : [
+              "NONE",
+              "TEN_MINUTES_BEFORE",
+              "ZERO_MINUTE",
+              "TEN_MINUTES_AFTER"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "option"
+        ],
+        "type" : "object"
+      },
+      "TimetableLegacyDto" : {
+        "properties" : {
+          "_id" : {
+            "type" : "string"
+          },
+          "isPrimary" : {
+            "type" : "boolean"
+          },
+          "lecture_list" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TimetableLectureLegacyDto"
+            },
+            "type" : "array"
+          },
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "theme" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "themeId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updated_at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "user_id" : {
+            "type" : "string"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "isPrimary",
+          "lecture_list",
+          "semester",
+          "theme",
+          "title",
+          "updated_at",
+          "user_id",
+          "year"
+        ],
+        "type" : "object"
+      },
+      "TimetableModifyRequestDto" : {
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "title"
+        ],
+        "type" : "object"
+      },
+      "TimetableModifyThemeRequestDto" : {
+        "properties" : {
+          "theme" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "themeId" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TimetableThemeAddRequestDto" : {
+        "properties" : {
+          "colors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ColorSet"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "colors",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "TimetableThemeDownloadRequestDto" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name"
+        ],
+        "type" : "object"
+      },
+      "TimetableThemeDto" : {
+        "properties" : {
+          "colors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ColorSet"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "isCustom" : {
+            "type" : "boolean"
+          },
+          "isDefault" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/ThemeOrigin"
+          },
+          "publishInfo" : {
+            "$ref" : "#/components/schemas/ThemeMarketInfoDto"
+          },
+          "status" : {
+            "enum" : [
+              "BASIC",
+              "DOWNLOADED",
+              "PUBLISHED",
+              "PRIVATE"
+            ],
+            "type" : "string"
+          },
+          "theme" : {
+            "enum" : [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "isCustom",
+          "isDefault",
+          "name",
+          "status",
+          "theme",
+          "userId"
+        ],
+        "type" : "object"
+      },
+      "TimetableThemeModifyRequestDto" : {
+        "properties" : {
+          "colors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ColorSet"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TimetableThemePublishRequestDto" : {
+        "properties" : {
+          "isAnonymous" : {
+            "type" : "boolean"
+          },
+          "publishName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "isAnonymous",
+          "publishName"
+        ],
+        "type" : "object"
+      },
+      "TokenResponse" : {
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "token"
+        ],
+        "type" : "object"
+      },
+      "UpdateFriendDisplayNameRequest" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "displayName"
+        ],
+        "type" : "object"
+      },
+      "UserDto" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "fbName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "isAdmin" : {
+            "type" : "boolean"
+          },
+          "localId" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "$ref" : "#/components/schemas/NicknameDto"
+          },
+          "notificationCheckedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "regDate" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "isAdmin",
+          "nickname",
+          "notificationCheckedAt",
+          "regDate"
+        ],
+        "type" : "object"
+      },
+      "UserLegacyDto" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "fb_name" : {
+            "type" : "string"
+          },
+          "isAdmin" : {
+            "type" : "boolean"
+          },
+          "local_id" : {
+            "type" : "string"
+          },
+          "notificationCheckedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "regDate" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "isAdmin",
+          "notificationCheckedAt",
+          "regDate"
+        ],
+        "type" : "object"
+      },
+      "UserPatchRequest" : {
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "VacancyNotificationLecturesResponse" : {
+        "properties" : {
+          "lectures" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LectureDto"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "lectures"
+        ],
+        "type" : "object"
+      },
+      "VerificationCodeRequest" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "user_id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code"
+        ],
+        "type" : "object"
+      },
+      "YearAndSemester" : {
+        "properties" : {
+          "semester" : {
+            "enum" : [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "year" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "semester",
+          "year"
+        ],
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "AccessToken" : {
+        "in" : "header",
+        "name" : "x-access-token",
+        "type" : "apiKey"
+      },
+      "ApiKey" : {
+        "in" : "header",
+        "name" : "x-access-apikey",
+        "type" : "apiKey"
+      }
+    }
+  },
+  "info" : {
+    "title" : "SNUTT timetable api spec",
+    "version" : "1.0.0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/v1/admin/configs/{name}" : {
+      "get" : {
+        "operationId" : "getConfigs",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConfigResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "postConfig",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PostConfigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfigResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/configs/{name}/{id}" : {
+      "delete" : {
+        "operationId" : "deleteConfig",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "patch" : {
+        "operationId" : "patchConfig",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PatchConfigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfigResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/diary/dailyClassTypes" : {
+      "delete" : {
+        "operationId" : "removeDiaryDailyClassType",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "getAllDiaryDailyClassTypes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DiaryDailyClassType"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "insertDiaryDailyClassType",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/diary/questions" : {
+      "get" : {
+        "operationId" : "getDiaryQuestions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DiaryQuestion"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "insertDiaryQuestion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DiaryAddQuestionRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/diary/questions/{id}" : {
+      "delete" : {
+        "operationId" : "removeDiaryQuestion",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/images/{source}/upload-uris" : {
+      "post" : {
+        "operationId" : "getUploadSignedUris",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "source",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "count",
+            "required" : false,
+            "schema" : {
+              "default" : 1,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/FileUploadUriDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/insert_noti" : {
+      "post" : {
+        "operationId" : "insertNotification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InsertNotificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/popups" : {
+      "post" : {
+        "operationId" : "postPopup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PostPopupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PopupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/popups/{id}" : {
+      "delete" : {
+        "operationId" : "deletePopup",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/registrationPeriods" : {
+      "get" : {
+        "operationId" : "getSemesterRegistrationPeriods",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SemesterRegistrationPeriod"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/admin/registrationPeriods/{year}/{semester}" : {
+      "delete" : {
+        "operationId" : "deleteSemesterRegistrationPeriod",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "getSemesterRegistrationPeriod",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SemesterRegistrationPeriod"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      },
+      "patch" : {
+        "operationId" : "patchSemesterRegistrationPeriod",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "items" : {
+                  "$ref" : "#/components/schemas/RegistrationDate"
+                },
+                "type" : "array"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/v1/auth/id/find" : {
+      "post" : {
+        "operationId" : "findId",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login_apple" : {
+      "post" : {
+        "operationId" : "loginAppleLegacy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login_fb" : {
+      "post" : {
+        "operationId" : "loginFacebookLegacy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FacebookLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login_local" : {
+      "post" : {
+        "operationId" : "loginLocal",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocalLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login/apple" : {
+      "post" : {
+        "operationId" : "loginApple",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login/facebook" : {
+      "post" : {
+        "operationId" : "loginFacebook",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login/google" : {
+      "post" : {
+        "operationId" : "loginGoogle",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/login/kakao" : {
+      "post" : {
+        "operationId" : "loginKakao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LogoutRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/password/reset" : {
+      "post" : {
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/password/reset/email/check" : {
+      "post" : {
+        "operationId" : "getMaskedEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GetMaskedEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/password/reset/email/send" : {
+      "post" : {
+        "operationId" : "sendResetPasswordCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/password/reset/verification/code" : {
+      "post" : {
+        "operationId" : "verifyResetPasswordCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerificationCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/auth/register_local" : {
+      "post" : {
+        "operationId" : "registerLocal",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocalRegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "auth-controller"
+        ]
+      }
+    },
+    "/v1/bookmarks" : {
+      "get" : {
+        "operationId" : "getBookmarks",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BookmarkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "bookmark-controller"
+        ]
+      }
+    },
+    "/v1/bookmarks/lecture" : {
+      "delete" : {
+        "operationId" : "deleteBookmark",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BookmarkLectureModifyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "bookmark-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "addLecture_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BookmarkLectureModifyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "bookmark-controller"
+        ]
+      }
+    },
+    "/v1/bookmarks/lectures/{lectureId}/state" : {
+      "get" : {
+        "operationId" : "existsBookmarkLecture",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "lectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExistenceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "bookmark-controller"
+        ]
+      }
+    },
+    "/v1/buildings" : {
+      "get" : {
+        "operationId" : "searchBuildings",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "places",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseLectureBuilding"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "building-controller"
+        ]
+      }
+    },
+    "/v1/configs" : {
+      "get" : {
+        "operationId" : "getConfigs_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : true,
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "config-controller"
+        ]
+      }
+    },
+    "/v1/course_books" : {
+      "get" : {
+        "operationId" : "getCoursebooks_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CoursebookResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "coursebook-controller"
+        ]
+      }
+    },
+    "/v1/course_books/official" : {
+      "get" : {
+        "operationId" : "getCoursebookOfficial",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "course_number",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "lecture_number",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CoursebookOfficialResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "coursebook-controller"
+        ]
+      }
+    },
+    "/v1/course_books/recent" : {
+      "get" : {
+        "operationId" : "getLatestCoursebook",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CoursebookResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "coursebook-controller"
+        ]
+      }
+    },
+    "/v1/diary" : {
+      "post" : {
+        "operationId" : "submitDiary",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DiarySubmissionRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "diary-controller"
+        ]
+      }
+    },
+    "/v1/diary/{id}" : {
+      "delete" : {
+        "operationId" : "removeDiarySubmission",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "diary-controller"
+        ]
+      }
+    },
+    "/v1/diary/dailyClassTypes" : {
+      "get" : {
+        "operationId" : "getDailyClassTypes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DiaryDailyClassTypeDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "diary-controller"
+        ]
+      }
+    },
+    "/v1/diary/my" : {
+      "get" : {
+        "operationId" : "getMySubmissions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/DiarySubmissionsOfYearSemesterDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "diary-controller"
+        ]
+      }
+    },
+    "/v1/diary/questionnaire" : {
+      "post" : {
+        "operationId" : "getQuestionnaireFromDailyClassTypes",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DiaryQuestionnaireRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DiaryQuestionnaireDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "diary-controller"
+        ]
+      }
+    },
+    "/v1/diary/target" : {
+      "get" : {
+        "operationId" : "getRandomTargetLecture",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DiaryTargetLectureDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "diary-controller"
+        ]
+      }
+    },
+    "/v1/ev-service/{requestPath}" : {
+      "delete" : {
+        "operationId" : "handleDelete",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "requestPath",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "queryParams",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/MultiValueMapStringString"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "ev-service-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "handleGet",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "requestPath",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "queryParams",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/MultiValueMapStringString"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "ev-service-controller"
+        ]
+      },
+      "patch" : {
+        "operationId" : "handlePatch",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "requestPath",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "queryParams",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/MultiValueMapStringString"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "ev-service-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "handlePost",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "requestPath",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "queryParams",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/MultiValueMapStringString"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "ev-service-controller"
+        ]
+      }
+    },
+    "/v1/ev-service/v1/users/me/lectures/latest" : {
+      "get" : {
+        "operationId" : "getMyLatestLectures",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "queryParams",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/MultiValueMapStringString"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "limit",
+            "required" : false,
+            "schema" : {
+              "default" : 100,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "ev-service-controller"
+        ]
+      }
+    },
+    "/v1/ev/lectures/{lectureId}/summary" : {
+      "get" : {
+        "operationId" : "getLectureEvaluationSummary",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "lectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SnuttEvLectureSummaryDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "ev-controller"
+        ]
+      }
+    },
+    "/v1/feedback" : {
+      "post" : {
+        "operationId" : "postFeedback",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FeedbackPostRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "feedback-controller"
+        ]
+      }
+    },
+    "/v1/friends" : {
+      "get" : {
+        "operationId" : "getFriends",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "state",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseFriendResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "requestFriend",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FriendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}" : {
+      "delete" : {
+        "operationId" : "breakFriend",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}/accept" : {
+      "post" : {
+        "operationId" : "acceptFriend",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}/coursebooks" : {
+      "get" : {
+        "operationId" : "getCoursebooks",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CoursebookDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-table-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}/decline" : {
+      "post" : {
+        "operationId" : "declineFriend",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}/display-name" : {
+      "patch" : {
+        "operationId" : "updateFriendDisplayName",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateFriendDisplayNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}/primary-table" : {
+      "get" : {
+        "operationId" : "getPrimaryTable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-table-controller"
+        ]
+      }
+    },
+    "/v1/friends/{friendId}/registered-course-books" : {
+      "get" : {
+        "operationId" : "getCoursebooksLegacy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "friendId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CoursebookDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-table-controller"
+        ]
+      }
+    },
+    "/v1/friends/accept-link/{requestToken}" : {
+      "post" : {
+        "operationId" : "acceptFriendByLink",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "requestToken",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/friends/generate-link" : {
+      "get" : {
+        "operationId" : "generateFriendLink",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendRequestLinkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "friend-controller"
+        ]
+      }
+    },
+    "/v1/notification" : {
+      "get" : {
+        "operationId" : "getNotifications",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "offset",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "format" : "int64",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "limit",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "explicit",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotificationResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "notification-controller"
+        ]
+      }
+    },
+    "/v1/notification/count" : {
+      "get" : {
+        "operationId" : "getUnreadCounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationCountResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "notification-controller"
+        ]
+      }
+    },
+    "/v1/popups" : {
+      "get" : {
+        "operationId" : "getPopups",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponsePopupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "popup-controller"
+        ]
+      }
+    },
+    "/v1/push/preferences" : {
+      "get" : {
+        "operationId" : "getPushPreferences",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PushPreferenceDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "push-preference-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "savePushPreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushPreferenceDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "push-preference-controller"
+        ]
+      }
+    },
+    "/v1/search_query" : {
+      "post" : {
+        "operationId" : "searchLectures",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SearchQueryLegacy"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/LectureDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "lecture-search-controller"
+        ]
+      }
+    },
+    "/v1/semesters/status" : {
+      "get" : {
+        "operationId" : "getSemesterStatus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GetSemesterStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "semester-controller"
+        ]
+      }
+    },
+    "/v1/tables" : {
+      "get" : {
+        "operationId" : "getTimetableBriefs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableBriefDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "addTimetable",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "source",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableAddRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableBriefDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}" : {
+      "delete" : {
+        "operationId" : "deleteTimetable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableBriefDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "getTimetable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "modifyTimetable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableModifyRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableBriefDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/copy" : {
+      "post" : {
+        "operationId" : "copyTimetable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableBriefDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/lecture" : {
+      "post" : {
+        "operationId" : "addCustomLecture",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "isForced",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomTimetableLectureAddLegacyRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/lecture/{lectureId}" : {
+      "post" : {
+        "operationId" : "addLecture",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "lectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "isForced",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForcedReq"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/lecture/{timetableLectureId}" : {
+      "delete" : {
+        "operationId" : "deleteTimetableLecture",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "timetableLectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "modifyTimetableLecture",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "timetableLectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "isForced",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableLectureModifyLegacyRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/lecture/{timetableLectureId}/reminder" : {
+      "get" : {
+        "operationId" : "getReminder",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "timetableLectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLectureReminderDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-reminder-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "modifyReminder",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "timetableLectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableLectureReminderModifyRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLectureReminderDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-reminder-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/lecture/{timetableLectureId}/reset" : {
+      "put" : {
+        "operationId" : "resetTimetableLecture",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "timetableLectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "isForced",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForcedReq"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/lecture/reminders" : {
+      "get" : {
+        "operationId" : "getReminders",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableLectureReminderDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-lecture-reminder-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/primary" : {
+      "delete" : {
+        "operationId" : "unSetPrimary",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "setPrimary",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tables/{timetableId}/theme" : {
+      "put" : {
+        "operationId" : "modifyTimetableTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "timetableId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableModifyThemeRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tables/{year}/{semester}" : {
+      "get" : {
+        "operationId" : "getTimetablesBySemester",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableLegacyDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tables/recent" : {
+      "get" : {
+        "operationId" : "getMostRecentlyUpdatedTimetables",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-controller"
+        ]
+      }
+    },
+    "/v1/tags/{year}/{semester}" : {
+      "get" : {
+        "operationId" : "getTagList",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TagListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "tag-controller"
+        ]
+      }
+    },
+    "/v1/tags/{year}/{semester}/update_time" : {
+      "get" : {
+        "operationId" : "getTagListUpdateTime",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "year",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "semester",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TagListUpdateTimeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "tag-controller"
+        ]
+      }
+    },
+    "/v1/themes" : {
+      "get" : {
+        "operationId" : "getThemes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TimetableThemeDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "addTheme",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableThemeAddRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/{themeId}" : {
+      "delete" : {
+        "operationId" : "deleteTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "getTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      },
+      "patch" : {
+        "operationId" : "modifyTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableThemeModifyRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/{themeId}/copy" : {
+      "post" : {
+        "operationId" : "copyTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/{themeId}/default" : {
+      "delete" : {
+        "operationId" : "unsetDefault",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "setDefault",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/{themeId}/download" : {
+      "post" : {
+        "operationId" : "downloadTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableThemeDownloadRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/{themeId}/publish" : {
+      "delete" : {
+        "operationId" : "deletePublishedTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "publishTheme",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "themeId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimetableThemePublishRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/basic/{basicThemeTypeValue}/default" : {
+      "delete" : {
+        "operationId" : "unsetBasicThemeTypeDefault",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "basicThemeTypeValue",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "setBasicThemeTypeDefault",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "basicThemeTypeValue",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/best" : {
+      "get" : {
+        "operationId" : "getBestThemes",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseTimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/friends" : {
+      "get" : {
+        "operationId" : "getFriendsThemes",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : true,
+            "schema" : {
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseTimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/themes/search" : {
+      "post" : {
+        "operationId" : "searchThemes",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "query",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseTimetableThemeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "timetable-theme-controller"
+        ]
+      }
+    },
+    "/v1/user/account" : {
+      "delete" : {
+        "operationId" : "deleteAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/apple" : {
+      "delete" : {
+        "operationId" : "detachApple",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "attachApple",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/device/{id}" : {
+      "delete" : {
+        "operationId" : "removeRegistrationId",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "device-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "addRegistrationId",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "device-controller"
+        ]
+      }
+    },
+    "/v1/user/email/verification" : {
+      "delete" : {
+        "operationId" : "resetEmailVerification",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailVerificationResultDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "get" : {
+        "operationId" : "getEmailVerification",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailVerificationResultDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "sendVerificationEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/email/verification/code" : {
+      "post" : {
+        "operationId" : "confirmEmailVerification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerificationCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailVerificationResultDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/facebook" : {
+      "delete" : {
+        "operationId" : "detachFacebook",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "attachFacebook",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/google" : {
+      "delete" : {
+        "operationId" : "detachGoogle",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "attachGoogle",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/info" : {
+      "get" : {
+        "operationId" : "getUserInfo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserLegacyDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/kakao" : {
+      "delete" : {
+        "operationId" : "detachKakao",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "attachKakao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/user/password" : {
+      "post" : {
+        "operationId" : "attachLocal",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocalLoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "changePassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "user-controller"
+        ]
+      }
+    },
+    "/v1/users/me" : {
+      "get" : {
+        "operationId" : "getUserMe",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "users-controller"
+        ]
+      },
+      "patch" : {
+        "operationId" : "patchUserInfo",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "users-controller"
+        ]
+      }
+    },
+    "/v1/users/me/auth-providers" : {
+      "get" : {
+        "operationId" : "checkAuthProviders_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthProvidersCheckDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "users-controller"
+        ]
+      }
+    },
+    "/v1/users/me/social_providers" : {
+      "get" : {
+        "operationId" : "checkAuthProviders",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthProvidersCheckDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "users-controller"
+        ]
+      }
+    },
+    "/v1/vacancy-notifications/lectures" : {
+      "get" : {
+        "operationId" : "getVacancyNotificationLectures",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VacancyNotificationLecturesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "vacancy-notification-controller"
+        ]
+      }
+    },
+    "/v1/vacancy-notifications/lectures/{lectureId}" : {
+      "delete" : {
+        "operationId" : "deleteVacancyNotification",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "lectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "vacancy-notification-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "addVacancyNotification",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "lectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "vacancy-notification-controller"
+        ]
+      }
+    },
+    "/v1/vacancy-notifications/lectures/{lectureId}/state" : {
+      "get" : {
+        "operationId" : "existsVacancyNotification",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "lectureId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExistenceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "vacancy-notification-controller"
+        ]
+      }
+    }
+  },
+  "security" : [
+    {
+      "ApiKey" : [
+
+      ]
+    },
+    {
+      "AccessToken" : [
+
+      ]
+    }
+  ],
+  "servers" : [
+    {
+      "description" : "Local",
+      "url" : "/"
+    }
+  ]
+}

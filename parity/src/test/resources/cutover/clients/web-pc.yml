@@ -1,0 +1,578 @@
+client: web-pc
+platform: web
+label: PC 웹 (snutt-webclient, snutt.wafflestudio.com)
+source:
+  repo: wafflestudio/snutt-frontend
+  ref: aebb9c6 # 태그 snutt-webclient-prod-26.11.28-1 (최신 prod 배포 태그)
+  files:
+    - apps/snutt-webclient/src/App.tsx
+    - apps/snutt-webclient/src/main.tsx
+    - apps/snutt-webclient/.env.prod
+    - apps/snutt-webclient/vite.config.ts
+    - apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implSemesterSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implSearchSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implBookmarkSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implNotificationSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implFeedbackSnuttApiRepository.ts
+    - apps/snutt-webclient/src/infrastructures/implBrowserStorageRepository.ts
+    - apps/snutt-webclient/src/usecases/semesterService.ts
+    - apps/snutt-webclient/src/pages/main/index.tsx
+    - apps/snutt-webclient/src/pages/mypage/index.tsx
+    - packages/snutt-api/src/index.ts
+    - packages/snutt-api/src/apis/snutt/index.ts
+    - packages/snutt-api/src/apis/snutt-timetable/v1/index.ts
+    - .github/workflows/deploy-snutt-webclient-prod.yml
+apiKeyPlatform: web
+headers:
+  content-type: application/json;charset=UTF-8
+  x-access-apikey: "@{apikey}"
+  x-access-token: "@{token}"
+tokenWhenLoggedOut: omit
+notes: |
+  배포: 태그 snutt-webclient-prod-* → vite build:prod → S3 + CloudFront 정적 배포(SPA). README 기준 prod https://snutt.wafflestudio.com, dev https://snutt-dev.wafflestudio.com.
+  base URL: 프로덕션 빌드는 VITE_BASE_URL=https://snutt-api.wafflestudio.com 에 경로(/v1/...)를 그대로 붙인다(App.tsx:71). /v1 은 base 가 아니라 경로에 들어 있다.
+  로컬 개발(NODE_ENV != production)은 같은 origin 의 /api{path} 로 부르고 vite proxy 가 /api 를 떼어 VITE_BASE_URL 로 넘긴다(vite.config.ts) → 로컬 개발은 CORS 를 타지 않는다.
+  헤더: 모든 요청(GET 포함)에 content-type, x-access-apikey 를 붙이고, 토큰이 있는 호출에만 x-access-token 을 붙인다(packages/snutt-api/src/index.ts:33-37). 그 밖의 커스텀 헤더는 없다.
+  CORS: 전부 브라우저에서 cross-origin 으로 부른다(SSR 없음). content-type 이 application/json 이라 GET 포함 모든 호출이 preflight 대상이다.
+  허용해야 하는 요청 헤더는 content-type, x-access-apikey, x-access-token, 메서드는 GET/POST/PUT/DELETE, Origin 은 https://snutt.wafflestudio.com (dev: https://snutt-dev.wafflestudio.com).
+  apikey: 빌드 때 VITE_API_KEY(배포 시크릿 BACKEND_API_KEY)로 박힌다.
+  토큰: sessionStorage['snutt_token'] 이 먼저, 없으면 localStorage['snutt_token'](implBrowserStorageRepository.ts:5, tokenService.ts:21). 로그인 유지 체크 시 localStorage, 아니면 sessionStorage 에 저장.
+  토큰이 없으면 Landing 화면만 그리고 API 를 부르지 않는다(App.tsx:183-191). 로그아웃은 저장소만 비우고 서버를 부르지 않는다(mypage/index.tsx:44).
+  성공 판정: 모든 저장소 구현이 status === 200 만 성공으로 본다(2xx 전체가 아니다). 그 밖에는 응답 바디의 errcode 를 읽는다. 에러 바디가 JSON 이 아니면(null) data.errcode 접근에서 TypeError 가 난다.
+  에러 문구: displayMessage 가 있으면 그것을, 없으면 errcode 로 내장 표(entities/error.ts)를 찾고, 없으면 '오류가 발생했습니다'.
+  시작 시 에러 처리(App.tsx):
+    - 응답이 ok 가 아니고 바디 errcode === 8194 이면 setWrongTokenDialogOpen(true) (App.tsx:79-86). 다른 errcode(8192, 8193 포함)와 상태 코드는 따로 처리하지 않는다. status >= 500 이면 truffle 로 에러만 보낸다(App.tsx:87-89).
+    - '인증정보가 올바르지 않아요' 다이얼로그는 course_books 가 성공한 뒤의 분기에서만 렌더된다(App.tsx:249-257). course_books 데이터가 없으면 그 앞에서 LoadingPage 를 반환한다(App.tsx:234-239).
+    - 그래서 GET /v1/course_books 가 200 이 아니면(8194, 8193, 8192, 401/403/404/5xx 모두) semesterService 가 throw 하고(semesterService.ts:24), retry: false·staleTime: Infinity 라 다시 부르지 않고 스피너에 머문다. 8194 여도 다이얼로그는 보이지 않는다.
+    - 네트워크 오류(fetch reject)도 같은 경로로 스피너에 머문다. 에러 화면이나 자동 로그아웃은 없다.
+    - course_books 가 200 이고 그 뒤 호출(/v1/tables, /v1/user/info 등)이 errcode 8194 를 주면 다이얼로그가 떠서 '로그아웃하기'로 토큰을 지운다. 그 밖의 실패는 /v1/tables 면 스피너, 나머지는 해당 영역이 비어 보인다.
+  정의만 있고 쓰지 않는 호출: POST /v1/auth/login_fb, GET /v1/colors/vivid_ios (색상표는 코드에 내장).
+  id 는 모두 문자열 그대로 경로·바디에 넣고 === 로만 비교한다(숫자 변환 없음).
+  서버가 내려주는 URL 로 이 앱에 들어오는 경로는 코드에 없다. /timetable-picker?origin=... 는 외부 페이지가 팝업으로 여는 경로이고 허용 origin 은 빌드 시크릿(TIMETABLE_PICKER_ORIGINS)이다.
+endpoints:
+  - name: POST /v1/auth/login_local
+    method: POST
+    path: /v1/auth/login_local
+    auth: false
+    body: {id: "snuttuser", password: "password1"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:12
+    notes: 응답 token 을 저장소에 넣고 이후 모든 호출의 x-access-token 으로 쓴다(landing-login/index.tsx:34-36). 실패 시 errcode/displayMessage 로 문구 표시
+
+  - name: POST /auth/login/facebook
+    method: POST
+    path: /v1/auth/login/facebook
+    auth: false
+    body: {token: "facebook-access-token"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:17
+
+  - name: POST /auth/login/google
+    method: POST
+    path: /v1/auth/login/google
+    auth: false
+    body: {token: "google-access-token"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:26
+    notes: 구글은 id token 이 아니라 access_token 을 보낸다(landing-login/index.tsx:51-53)
+
+  - name: POST /auth/login/kakao
+    method: POST
+    path: /v1/auth/login/kakao
+    auth: false
+    body: {token: "kakao-access-token"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:35
+
+  - name: POST /v1/auth/register_local
+    method: POST
+    path: /v1/auth/register_local
+    auth: false
+    body: {id: "snuttuser", password: "password1", email: "user@example.com"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:44
+    notes: 응답 token 으로 바로 로그인 상태가 된다(landing-signup/index.tsx:34-36)
+
+  - name: POST /v1/auth/id/find
+    method: POST
+    path: /v1/auth/id/find
+    auth: false
+    body: {email: "user@example.com"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:49
+
+  - name: POST /v1/auth/password/reset/email/check
+    method: POST
+    path: /v1/auth/password/reset/email/check
+    auth: false
+    body: {user_id: "snuttuser"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.email", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:54
+    notes: 응답 email 을 화면에 보여주고 다음 호출(email/send)의 user_email 로 그대로 보낸다(reset-password-dialog/index.tsx:88,97)
+
+  - name: POST /v1/auth/password/reset/email/send
+    method: POST
+    path: /v1/auth/password/reset/email/send
+    auth: false
+    body: {user_email: "us**@example.com"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:61
+    notes: 200 이 아니면 바디를 throw 한다
+
+  - name: POST /v1/auth/password/reset/verification/code
+    method: POST
+    path: /v1/auth/password/reset/verification/code
+    auth: false
+    body: {user_id: "snuttuser", code: "123456"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:68
+
+  - name: POST /v1/auth/password/reset
+    method: POST
+    path: /v1/auth/password/reset
+    auth: false
+    body: {user_id: "snuttuser", password: "password2"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:75
+
+  - name: POST /v1/feedback
+    method: POST
+    path: /v1/feedback
+    auth: false
+    body: {email: "user@example.com", message: "피드백 내용"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implFeedbackSnuttApiRepository.ts:12
+    notes: 로그인 상태에서도 토큰 헤더 없이 보낸다(callWithoutToken). 바디는 읽지 않는다
+
+  - name: GET /v1/course_books
+    method: GET
+    path: /v1/course_books
+    auth: true
+    startup: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*].year", type: int, required: true}
+        - {path: "$[*].semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$[*].updated_at", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implSemesterSnuttApiRepository.ts:12
+    notes: |
+      로그인 상태의 첫 호출(App.tsx:223-227). 200 이 아니면 스피너에서 멈춘다(위 notes 참고).
+      semester 가 1~4 밖이면 throw 해서 전체가 실패한다(implSemesterSnuttApiRepository.ts:17-18).
+      URL 의 ?year=&semester= 와 cb.year === year && cb.semester === semester 로 비교하고 없으면 배열의 첫 원소를 현재 학기로 쓴다(App.tsx:232). 즉 최신 학기가 맨 앞이어야 한다.
+      updated_at 은 new Date() 로 읽어 검색창에 날짜로 보여준다.
+
+  - name: GET /v1/user/info
+    method: GET
+    path: /v1/user/info
+    auth: true
+    startup: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$.local_id", type: string, required: false}
+        - {path: "$.fb_name", type: string, required: false}
+        - {path: "$.email", type: string, required: false}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:12
+    notes: 헤더의 표시 이름을 local_id → fb_name → email 의 @ 앞부분 순으로 고른다. 셋 다 없으면 '로그인' 링크를 보인다(layout-profile/index.tsx:12-23). 실패해도 화면은 유지된다
+
+  - name: GET /v1/tables
+    method: GET
+    path: /v1/tables
+    auth: true
+    startup: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*]._id", type: string, required: true}
+        - {path: "$[*].year", type: int, required: true}
+        - {path: "$[*].semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$[*].title", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:13
+    notes: |
+      semester 가 1~4 밖이면 throw(implTimetableSnuttApiRepository.ts:89-92).
+      현재 학기(tt.year === year && tt.semester === semester) 시간표만 추리고 첫 원소의 _id 로 GET /v1/tables/{id} 를 부른다(pages/main/index.tsx:37-45). isPrimary 는 보지 않는다.
+      실패하면 스피너에 머문다(pages/main/index.tsx:56).
+
+  - name: GET /v1/tables/:timetableId
+    method: GET
+    path: /v1/tables/{timetableId}
+    auth: true
+    startup: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$._id", type: string, required: true}
+        - {path: "$.year", type: int, required: true}
+        - {path: "$.semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$.theme", type: int, required: false}
+        - {path: "$.lecture_list", type: array, required: true}
+        - {path: "$.lecture_list[*]._id", type: string, required: true}
+        - {path: "$.lecture_list[*].course_title", type: string, required: true}
+        - {path: "$.lecture_list[*].colorIndex", type: int, required: true, enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+        - {path: "$.lecture_list[*].color", type: object, required: false}
+        - {path: "$.lecture_list[*].class_time_json", type: array, required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: int, required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: int, required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: int, required: true}
+        - {path: "$.lecture_list[*].lecture_id", type: string, required: false}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:18
+    notes: |
+      현재 학기에 시간표가 있을 때만 시작 시 호출된다. timetableId 는 GET /v1/tables 의 _id.
+      semester 가 1~4 밖이거나 lecture 의 colorIndex 가 0~9 밖이면 throw(implTimetableSnuttApiRepository.ts:101-104, 122-137).
+      colorIndex === 0 이면 color.bg/fg 를 쓰고(없으면 기본색), 아니면 내장 팔레트[theme] 의 colorIndex-1 번째를 쓴다. theme 은 0~5 를 가정한 배열 인덱스다.
+      lecture_id 가 없으면(== undefined) 직접 만든 강의로 본다(lectureService.ts:52).
+      lecture_list[*]._id 를 수정/삭제 경로의 timetableLectureId 로 쓴다.
+
+  - name: GET /v1/bookmarks
+    method: GET
+    path: /v1/bookmarks
+    auth: true
+    startup: true
+    query: {year: "2026", semester: "3"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.year", type: int, required: true}
+        - {path: "$.semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$.lectures", type: array, required: true}
+        - {path: "$.lectures[*]._id", type: string, required: true}
+        - {path: "$.lectures[*].course_title", type: string, required: true}
+        - {path: "$.lectures[*].class_time_json", type: array, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implBookmarkSnuttApiRepository.ts:12
+    notes: |
+      쿼리는 URLSearchParams({year, semester}) 순서 그대로 붙는다.
+      lectures 가 비어 있지 않을 때 semester 가 1~4 밖이면 throw(implBookmarkSnuttApiRepository.ts:34-38).
+      검색 결과의 관심강좌 표시를 bookmark._id === lecture._id 로 판정한다(main-lecture-listitem/index.presenter.ts:88).
+
+  - name: GET /v1/tags/:year/:semester
+    method: GET
+    path: /v1/tags/{year}/{semester}
+    auth: true
+    startup: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$.academic_year", type: array, required: true}
+        - {path: "$.category", type: array, required: true}
+        - {path: "$.classification", type: array, required: true}
+        - {path: "$.credit", type: array, required: true}
+        - {path: "$.department", type: array, required: true}
+        - {path: "$.categoryPre2025", type: array, required: false}
+    source: apps/snutt-webclient/src/infrastructures/implSearchSnuttApiRepository.ts:12
+    notes: |
+      필터 다이얼로그 컴포넌트가 메인 화면에 항상 마운트되어 있어 열지 않아도 호출된다(main-searchbar-filter-dialog/index.tsx:45, 323-335).
+      year, semester 는 course_books 에서 고른 현재 학기의 숫자.
+      각 배열을 .map 으로 그린다(tags?.department.map 등, 같은 파일 76-130). categoryPre2025 만 없으면 [] 로 대체한다. 값은 그대로 search_query 바디로 돌려보낸다.
+
+  - name: GET /v1/notification
+    method: GET
+    path: /v1/notification
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*]._id", type: string, required: true}
+        - {path: "$[*].message", type: string, required: true}
+        - {path: "$[*].created_at", type: string, required: true}
+        - {path: "$[*].type", type: int, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implNotificationSnuttApiRepository.ts:13
+    notes: 알림 팝오버를 열 때 호출. 쿼리 없이 부른다. type 0~6 을 아이콘으로 바꾸고(밖이면 아이콘 없음), created_at 은 new Date() 로 읽는다
+
+  - name: POST /v1/search_query
+    method: POST
+    path: /v1/search_query
+    auth: true
+    body:
+      year: 2026
+      semester: 3
+      title: "컴퓨터"
+      classification: ["전선"]
+      credit: ["3학점"]
+      academic_year: ["1학년"]
+      department: ["컴퓨터공학부"]
+      category: ["foundation_computer"]
+      categoryPre2025: ["foundation_computer"]
+      etc: ["E"]
+      times: [{day: 0, startMinute: 540, endMinute: 660}]
+      timesToExclude: [{day: 1, startMinute: 600, endMinute: 690}]
+      limit: 200
+      page: 1
+      offset: 0
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*]._id", type: string, required: true}
+        - {path: "$[*].course_title", type: string, required: true}
+        - {path: "$[*].class_time_json", type: array, required: true}
+        - {path: "$[*].class_time_json[*].day", type: int, required: true}
+        - {path: "$[*].class_time_json[*].startMinute", type: int, required: true}
+        - {path: "$[*].class_time_json[*].endMinute", type: int, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implSearchSnuttApiRepository.ts:30
+    notes: |
+      항상 year, semester, title, limit: 200, page: 1, offset: 0 을 보내고 나머지 필터는 고른 것이 있을 때만 넣는다(비면 키 자체가 빠진다, main-searchbar/index.tsx:74-94).
+      필터 값은 GET /v1/tags 응답의 문자열을 그대로 쓴다. credit 도 태그 문자열 배열이다.
+      결과의 _id 를 POST /v1/tables/{id}/lecture/{_id} 와 bookmarks 바디의 lecture_id 로 쓴다.
+      결과 _id 가 현재 시간표 lecture_list[*]._id 에 들어 있는지 includes 로 본다(main-search-lecture-tab/index.tsx:54). lecture_id 가 아니라 _id 끼리 비교한다.
+      course_number 가 있으면 수강편람 링크(snutt-proxy.wafflestudio.com)를 course_number, lecture_number 로 만든다(lectureService.ts:20-28).
+
+  - name: POST /v1/bookmarks/lecture
+    method: POST
+    path: /v1/bookmarks/lecture
+    auth: true
+    body: {lecture_id: "5f0000000000000000000001"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implBookmarkSnuttApiRepository.ts:47
+    notes: lecture_id 는 search_query/bookmarks 응답의 _id. 바디는 읽지 않지만 status 200 이어야 성공
+
+  - name: DELETE /v1/bookmarks/lecture
+    method: DELETE
+    path: /v1/bookmarks/lecture
+    auth: true
+    body: {lecture_id: "5f0000000000000000000001"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implBookmarkSnuttApiRepository.ts:57
+    notes: DELETE 에 JSON 바디를 실어 보낸다
+
+  - name: POST /v1/tables
+    method: POST
+    path: /v1/tables
+    auth: true
+    body: {title: "나의 시간표", year: 2026, semester: 3}
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*]._id", type: string, required: true}
+        - {path: "$[*].year", type: int, required: true}
+        - {path: "$[*].semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$[*].title", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:28
+    notes: 응답은 시간표 목록 전체여야 한다. 그 안에서 title·year·semester 가 같은 항목의 _id 를 새 시간표로 선택한다(main-create-timetable-dialog/index.tsx:66-69)
+
+  - name: PUT /v1/tables/:timetableId
+    method: PUT
+    path: /v1/tables/{timetableId}
+    auth: true
+    body: {title: "새 이름"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*]._id", type: string, required: true}
+        - {path: "$[*].semester", type: int, required: true, enum: [1, 2, 3, 4]}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:73
+    notes: 응답(시간표 목록)을 timetableMapper 로 읽는다
+
+  - name: DELETE /v1/tables/:timetableId
+    method: DELETE
+    path: /v1/tables/{timetableId}
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$[*]._id", type: string, required: true}
+        - {path: "$[*].semester", type: int, required: true, enum: [1, 2, 3, 4]}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:23
+    notes: 응답(시간표 목록)을 timetableMapper 로 읽는다
+
+  - name: POST /v1/tables/:timetableId/lecture
+    method: POST
+    path: /v1/tables/{timetableId}/lecture
+    auth: true
+    body:
+      course_title: "직접 만든 강의"
+      instructor: "홍길동"
+      credit: 3
+      remark: ""
+      class_time_json: [{day: 0, startMinute: 540, endMinute: 630, place: "301-101"}]
+      colorIndex: 1
+      is_forced: false
+    success: [200]
+    response:
+      fields:
+        - {path: "$._id", type: string, required: true}
+        - {path: "$.semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$.lecture_list", type: array, required: true}
+        - {path: "$.lecture_list[*]._id", type: string, required: true}
+        - {path: "$.lecture_list[*].colorIndex", type: int, required: true, enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:45
+    notes: colorIndex 가 0 이면 color {bg, fg} 를 함께 보낸다. is_forced 는 항상 false. 응답을 fullTimetableMapper 로 읽는다
+
+  - name: PUT /v1/tables/:timetableId/lecture/:timetableLectureId
+    method: PUT
+    path: /v1/tables/{timetableId}/lecture/{timetableLectureId}
+    auth: true
+    body:
+      course_title: "강의명"
+      instructor: "홍길동"
+      credit: 3
+      remark: "비고"
+      class_time_json: [{day: 0, startMinute: 540, endMinute: 630, place: "301-101"}]
+      colorIndex: 0
+      color: {bg: "#e54459", fg: "#ffffff"}
+      is_forced: false
+    success: [200]
+    response:
+      fields:
+        - {path: "$._id", type: string, required: true}
+        - {path: "$.semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$.lecture_list", type: array, required: true}
+        - {path: "$.lecture_list[*]._id", type: string, required: true}
+        - {path: "$.lecture_list[*].colorIndex", type: int, required: true, enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:33
+    notes: "timetableLectureId 는 시간표 lecture_list[*]._id. 바뀐 필드만 들어가고(undefined 는 빠진다) is_forced: false 는 항상 들어간다(main-lecture-edit-dialog/index.tsx:36-57)"
+
+  - name: DELETE /v1/tables/:timetableId/lecture/:timetableLectureId
+    method: DELETE
+    path: /v1/tables/{timetableId}/lecture/{timetableLectureId}
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$._id", type: string, required: true}
+        - {path: "$.semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$.lecture_list", type: array, required: true}
+        - {path: "$.lecture_list[*].colorIndex", type: int, required: true, enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:57
+
+  - name: POST /v1/tables/:timetableId/lecture/:timetableLectureId
+    method: POST
+    path: /v1/tables/{timetableId}/lecture/{lectureId}
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$._id", type: string, required: true}
+        - {path: "$.semester", type: int, required: true, enum: [1, 2, 3, 4]}
+        - {path: "$.lecture_list", type: array, required: true}
+        - {path: "$.lecture_list[*].colorIndex", type: int, required: true, enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+    source: apps/snutt-webclient/src/infrastructures/implTimetableSnuttApiRepository.ts:65
+    notes: 검색/관심강좌 목록의 강의를 시간표에 넣는다. lectureId 는 search_query·bookmarks 응답의 _id. 바디 없이 보낸다(content-type 헤더는 붙는다). 실패 시 errcode/displayMessage 로 문구 표시(시간 겹침 12300 등)
+
+  - name: GET /v1/users/me/auth-providers
+    method: GET
+    path: /v1/users/me/auth-providers
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$.local", type: boolean, required: false}
+        - {path: "$.facebook", type: boolean, required: false}
+        - {path: "$.google", type: boolean, required: false}
+        - {path: "$.kakao", type: boolean, required: false}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:28
+    notes: /mypage 진입 시 호출. true 인 키로 연동/해제 버튼을 가른다(mypage/index.tsx:72-87)
+
+  - name: POST /v1/user/password
+    method: POST
+    path: /v1/user/password
+    auth: true
+    body: {id: "snuttuser", password: "password1"}
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:37
+    notes: 소셜 계정에 아이디/비밀번호 추가. 응답 token 은 쓰지 않고 기존 토큰을 다시 저장한다(mypage-register-id/index.tsx:77-80)
+
+  - name: PUT /v1/user/password
+    method: PUT
+    path: /v1/user/password
+    auth: true
+    body: {old_password: "password1", new_password: "password2"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:87
+    notes: 응답 token 으로 저장된 토큰을 바꾼다(mypage-change-password/index.tsx:44)
+
+  - name: POST /v1/user/facebook
+    method: POST
+    path: /v1/user/facebook
+    auth: true
+    body: {token: "facebook-access-token"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:42
+    notes: 응답 token 으로 저장된 토큰을 바꾼다(mypage/index.tsx:181)
+
+  - name: DELETE /v1/user/facebook
+    method: DELETE
+    path: /v1/user/facebook
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:66
+    notes: 응답 token 으로 저장된 토큰을 바꾼다(mypage/index.tsx:195)
+
+  - name: POST /v1/user/google
+    method: POST
+    path: /v1/user/google
+    auth: true
+    body: {token: "google-access-token"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:50
+
+  - name: DELETE /v1/user/google
+    method: DELETE
+    path: /v1/user/google
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:73
+
+  - name: POST /v1/user/kakao
+    method: POST
+    path: /v1/user/kakao
+    auth: true
+    body: {token: "kakao-access-token"}
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:58
+
+  - name: DELETE /v1/user/kakao
+    method: DELETE
+    path: /v1/user/kakao
+    auth: true
+    success: [200]
+    response:
+      fields:
+        - {path: "$.token", type: string, required: true}
+    source: apps/snutt-webclient/src/infrastructures/implUserSnuttApiRepository.ts:80
+
+  - name: DELETE /v1/user/account
+    method: DELETE
+    path: /v1/user/account
+    auth: true
+    success: [200]
+    source: apps/snutt-webclient/src/infrastructures/implAuthSnuttApiRepository.ts:82
+    notes: 회원 탈퇴. 성공하면 저장된 토큰을 지운다
