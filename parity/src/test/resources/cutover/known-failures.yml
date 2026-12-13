@@ -1,0 +1,80 @@
+# cutover replay가 찾은 차이 중 아직 열려 있는 것. 여기 걸린 Finding은 cutoverTest를 실패시키지 않고 리포트(findings.md)에 남는다.
+# - accepted가 없거나 false: v2 결함. CutoverKnownFailureTest(@CutoverKnownFailure, ./gradlew cutoverKnownFailureTest)가
+#   이 목록 없이 같은 요청을 재현해 실패한다. 고치면 항목을 지우고 재현 테스트를 CutoverReplayTest 쪽 검사로 옮긴다.
+# - accepted: true: 의도한 차이. parity allowed-diffs.yml에 같은 근거로 등록된 것만 둔다. 재현 테스트를 두지 않는다.
+# 필드(정규식, 생략하면 아무것과 맞음): check(Finding.check 전체 일치), client(전체 일치), request(부분 일치), detail(부분 일치).
+# 형식과 규칙은 docs/cutover-e2e.md "알려진 결함".
+
+# ---------------------------------------------------------------------------
+# v2 결함
+# ---------------------------------------------------------------------------
+- id: ios-3.11-unprefixed-paths
+  check: not-served|server-url
+  request: "^(GET|POST|PUT|DELETE) /(course_books|notification|tags|search_query|tables|feedback)|^$"
+  detail: "HTTP 404|course_books/official"
+  reason: >-
+    iOS 3.11.0(SNUTT-2022/SNUTT/Repositories/Router)은 일부 경로를 /v1 없이 부른다(/course_books, /course_books/official,
+    /notification, /notification/count, /tags/{year}/{semester}, /search_query, /tables/{id}/lecture..., /feedback).
+    v1은 모든 컨트롤러를 /v1/x와 /x 두 곳에 매핑했고(docs/v1-compat-audit.md 49행) v1compat은 /v1/**만 받아 404다.
+    이 앱은 수강편람 목록, 알림, 태그, 검색, 강의 추가·수정·삭제, 강의계획서 링크가 컷오버 뒤 동작하지 않는다.
+
+- id: ios-3.11-empty-instructor
+  check: decode
+  client: ios-3\.11\.0
+  detail: "instructor: 없음"
+  reason: >-
+    이관이 빈 문자열 강사를 NULL로 넣고(LectureStep·TimetableStep nullIfBlank) v1compat은 null 필드를 생략한다.
+    iOS 3.11.0의 LectureDto는 `let instructor: String`(SNUTT-2022/SNUTT/Repositories/Dto/TimetableDto.swift:34)이라
+    키가 없으면 시간표 전체 디코딩이 실패한다. 강사 미정 강의(시드의 대학 글쓰기)를 담은 시간표를 iOS 3.11.0이 열지 못한다.
+    parity allowed-diffs의 같은 항목은 Android와 iOS 4.x만 근거로 들었다.
+
+- id: notification-deeplink-v2-ids
+  check: deeplink|v2-deeplink
+  detail: "v1 ObjectId가 아니다|GET /v1/tables/\\d+ →|북마크 목록에 \\d+ 가 없다|questionnaire →|deeplink가 바뀌었다"
+  reason: >-
+    이관(NotificationStep)이 알림 deeplink의 ObjectId를 v2 숫자 PK로 바꾸고, v2가 새로 만드는 딥링크(DeeplinkResolver,
+    수강편람 동기화·일기장 알림)도 숫자 PK를 넣는다. 구 앱은 이 값을 /v1/tables/{id}, 북마크 목록 비교, /v1/diary/questionnaire에
+    그대로 쓰므로 알림을 눌러도 시간표·강의를 찾지 못한다.
+  ref: "PR #90"
+
+- id: v1-friend-link
+  check: friend-link
+  reason: >-
+    v1이 발급한 친구 초대 링크(v1 Redis `friend-link:<token>`)를 v2가 모른다(v2는 JWT 링크만 검증). 컷오버 전 14일 안에 보낸 초대가 실패한다.
+    PR #91은 v2가 Redis에서 v1 키를 다시 찾게 한다. 이 lab은 v1과 v2가 다른 Redis를 쓰므로 PR #91이 들어와도 lab에서는
+    v1 Redis의 키를 v2 Redis로 옮기거나 같은 Redis를 쓰게 해야 통과한다(운영에서 두 서버가 같은 Redis를 쓰는지는 레포로 확인하지 못했다).
+  ref: "PR #91"
+
+# ---------------------------------------------------------------------------
+# 의도한 차이(parity allowed-diffs.yml과 같은 근거)
+# ---------------------------------------------------------------------------
+- id: friends-order
+  accepted: true
+  check: id
+  request: "GET /v1/friends\\?"
+  reason: >-
+    친구 목록 순서: v1은 상대 가입 순, v2는 친구 관계 created_at desc. 원소는 같다. Android는 다시 정렬하지 않아 화면 순서가 바뀐다
+    (parity allowed-diffs "판단 필요로 보고").
+
+- id: bookmarks-order-and-missing-lecture
+  accepted: true
+  check: id
+  request: "GET /v1/bookmarks\\?"
+  reason: >-
+    북마크 순서: v1은 담은 순, v2는 강의 id 순. 수강편람에서 사라진 강의를 가리키던 항목은 이관이 뺀다(BOOKMARK_LECTURE_MISSING).
+    parity allowed-diffs와 같은 근거("판단 필요로 보고").
+
+- id: themes-order
+  accepted: true
+  check: id
+  request: "GET /v1/themes$"
+  reason: >-
+    사용자 테마 순서: v1은 updatedAt desc, v1compat은 id asc. 원소와 origin은 같고 위치만 바뀌어 같은 인덱스 비교에서 차이로 나온다.
+    parity allowed-diffs와 같은 근거.
+
+- id: configs-duplicate-name
+  accepted: true
+  check: server-url
+  detail: "GET /v1/configs"
+  reason: >-
+    같은 이름의 설정이 여럿이면 v1은 먼저 만든 것, v2는 최신 것을 쓴다(시드에 vacancy_notification 둘). parity allowed-diffs, audit #36.

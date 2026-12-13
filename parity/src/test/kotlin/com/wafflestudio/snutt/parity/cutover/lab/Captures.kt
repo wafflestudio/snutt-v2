@@ -65,6 +65,22 @@ object Captures {
 
     fun extractCode(html: String): String? = codePattern.find(html.replace(Regex("<[^>]+>"), " "))?.groupValues?.get(1)
 
+    private val tokenPattern = Regex("""(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]{8})(?![A-Za-z0-9_\-])""")
+
+    /**
+     * 메일 본문의 코드 후보. 이메일 인증은 숫자 6자리, 비밀번호 재설정은 v1·v2 모두 6바이트 base64url 8자다.
+     * 템플릿에 따라 위치가 달라 후보를 모두 돌려주고, 쓰는 쪽이 확인 API로 고른다.
+     */
+    fun codeCandidates(html: String): List<String> {
+        val text = html.replace(Regex("<[^>]+>"), " ")
+        return (
+            listOfNotNull(extractCode(html)) +
+                tokenPattern.findAll(text).map { it.groupValues[1] }.filter { token ->
+                    token.any(Char::isDigit) || token.any(Char::isUpperCase)
+                }
+        ).distinct()
+    }
+
     fun mail(
         server: String,
         to: String,

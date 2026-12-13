@@ -88,6 +88,7 @@ class LabSeed(
         ParityEnvironment.resetV1()
         val loaded = SeedDataSource.load(ParityEnvironment.legacyStores())
         aliases = loaded.aliases.associate { it.name to it.v1 }
+        seedUsers(loaded.users)
         diaryDefinitions()
         admin()
         rich()
@@ -115,6 +116,29 @@ class LabSeed(
     }
 
     fun lecture(alias: String): String = aliases.getValue("lecture:$alias")
+
+    /**
+     * parity 시드의 레거시 모양 사용자 중 활성이고 토큰이 하나뿐인 사용자를 `seed-<별칭>` 페르소나로 둔다(isEmailVerified 없는 계정,
+     * 이메일 없는 Apple 계정, 같은 학기 대표 시간표 둘 등). 토큰은 시드의 credentialHash다.
+     */
+    private fun seedUsers(users: Map<String, com.wafflestudio.snutt.parity.seed.SeedUser>) {
+        listOf("alice", "bob", "carol", "dave", "frank-new").mapNotNull { users[it] }.forEach { user ->
+            val persona =
+                Persona(
+                    "seed-${user.alias}",
+                    "parity 시드 사용자 ${user.alias}(docs/parity.md \"시드\")",
+                    user.id.toHexString(),
+                    user.token,
+                    user.localId,
+                    user.password,
+                    fcmRegistrationId = mapOf("alice" to "fcm-alice", "bob" to "fcm-bob")[user.alias],
+                )
+            personas[persona.name] = persona
+            step("${persona.name}: 시간표") { refreshTimetables(persona) }
+            step("${persona.name}: 내 정보") { me(persona) }
+        }
+        users["alice"]?.let { alice -> personas.getValue("seed-alice").ids["friendId:bob"] = aliases["friend:alice-bob"] }
+    }
 
     // ---- Mongo에 직접 넣는 것 ----
 
@@ -215,6 +239,8 @@ class LabSeed(
         type: Int,
         deeplink: String?,
     ): String {
+        // 알림 목록은 created_at 순이다. 같은 밀리초에 넣으면 순서가 정해지지 않으므로 겹치지 않게 한다.
+        Thread.sleep(3)
         val id = ObjectId()
         mongo.getCollection("notifications").insertOne(
             Document(
@@ -503,7 +529,7 @@ class LabSeed(
                 "북마크",
                 "관심 강좌가 바뀌었습니다",
                 2,
-                "snutt://bookmarks?year=2026&semester=3&lectureId=${lecture("writing")}",
+                "snutt://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture("online")}",
             )
             insertNotification(p.userId, "강의 일기장", "오늘 수업은 어땠나요?", 7, "snutt://diary?lectureId=${lecture("os")}&courseTitle=운영체제")
             insertNotification(p.userId, "공지", "딥링크 없는 알림", 0, null)

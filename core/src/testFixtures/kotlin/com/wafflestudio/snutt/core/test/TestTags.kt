@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Tag
 
 /**
  * `./gradlew test`에서 제외되고 전용 태스크(`parityTest`, `perfTest`, `stressTest`, `liveTest`, `parityKnownFailureTest`,
- * `paritySnapshotTest`, `stressKnownFailureTest`, `rehearsalTest`)로만 도는 JUnit 태그.
+ * `paritySnapshotTest`, `stressKnownFailureTest`, `rehearsalTest`, `cutoverTest`, `cutoverKnownFailureTest`)로만 도는 JUnit 태그.
  * 루트 build.gradle.kts의 태그 목록과 값이 같아야 한다.
  */
 object TestTags {
@@ -18,6 +18,12 @@ object TestTags {
 
     /** stress에서 재현된 버그(데드락, 정합성 깨짐). 고칠 때까지 `test`와 `stressTest` 모두에서 빠지고 `stressKnownFailureTest`로만 돈다. */
     const val STRESS_KNOWN_FAILURE = "stress-known-failure"
+
+    /** v1 → down → v2 컷오버를 구 클라이언트 요청으로 재현하는 replay 스위트(docs/cutover-e2e.md). */
+    const val CUTOVER = "cutover"
+
+    /** cutover가 찾은 v2 결함 재현. 고칠 때까지 `cutoverTest`에서 빠지고 `cutoverKnownFailureTest`로만 돈다. */
+    const val CUTOVER_KNOWN_FAILURE = "cutover-known-failure"
 }
 
 /** v1 서버와 v2(v1compat) 응답을 비교하는 테스트. `./gradlew parityTest`로 돈다. */
@@ -82,3 +88,18 @@ annotation class StressKnownFailure
 @Retention(AnnotationRetention.RUNTIME)
 @Tag(TestTags.REHEARSAL)
 annotation class RehearsalTest
+
+/** 구 클라이언트 요청으로 컷오버(v1 → down → v2)를 재현하는 replay 테스트. `./gradlew cutoverTest`로 돈다. */
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+@Tag(TestTags.CUTOVER)
+annotation class CutoverTest
+
+/**
+ * cutover가 찾은 v2 결함(구 클라이언트가 컷오버 뒤 깨지는 것)을 재현하는 테스트. 고쳐지기 전까지 실패하므로
+ * `./gradlew cutoverKnownFailureTest`로만 돈다. 고치면 `known-failures.yml` 항목을 지우고 이 테스트를 [CutoverTest]로 옮긴다.
+ */
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+@Tag(TestTags.CUTOVER_KNOWN_FAILURE)
+annotation class CutoverKnownFailure
