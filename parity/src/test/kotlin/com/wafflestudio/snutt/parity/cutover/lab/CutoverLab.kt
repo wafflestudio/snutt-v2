@@ -110,11 +110,18 @@ class CutoverLab(
         reset()
     }
 
-    /** 처음 상태로: v2를 내리고 DB를 지운 뒤 v1을 새로 띄워 시드를 넣는다. */
+    private var resets = 0
+
+    /** 처음 상태로: v2를 내리고 DB를 지운 뒤 v1을 새로 띄워 시드를 넣는다. 두 번째부터는 트래픽 기록도 새 파일로 바꾼다. */
     @Synchronized
     fun reset() {
         busy = "reset"
         try {
+            if (resets++ > 0) {
+                traffic.marker(phase, "reset")
+                traffic.rotate(config.outDir.resolve("traffic-$runId-reset$resets.jsonl"))
+                phaseLog.clear()
+            }
             proxy.switch(Route.Down(config.downMode))
             phase = "starting"
             LabV2.stop()

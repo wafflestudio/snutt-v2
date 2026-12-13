@@ -414,6 +414,17 @@ class LabSeed(
         }
     }
 
+    /** 색 셋짜리 내 테마를 v1 API로 만든다. id는 `ids.customThemeId`. */
+    private fun customTheme(
+        persona: Persona,
+        name: String,
+    ) {
+        val colors =
+            listOf("#E54459" to "#FFFFFF", "#F58D3D" to "#FFFFFF", "#7AC73F" to "#FFFFFF").map { (bg, fg) -> mapOf("bg" to bg, "fg" to fg) }
+        persona.ids["customThemeId"] =
+            v1.post("/v1/themes", mapOf("name" to name, "colors" to colors), persona.token).require2xx("테마 $name").text("id")
+    }
+
     private fun localPersona(
         name: String,
         description: String,
@@ -592,7 +603,17 @@ class LabSeed(
     }
 
     private fun friend() {
-        val p = localPersona("friend", "rich와 친구인 로컬 사용자(대표 시간표 있음)", "labfriend", "labpass12", "labfriend@snu.ac.kr", "fcm-lab-friend")
+        val p =
+            localPersona(
+                "friend",
+                "rich와 친구인 로컬 사용자(이메일 인증, 대표 시간표, 내 테마)",
+                "labfriend",
+                "labpass12",
+                "labfriend@snu.ac.kr",
+                "fcm-lab-friend",
+            )
+        step("friend: 이메일 인증") { verifyEmail(p) }
+        step("friend: 테마") { customTheme(p, "친구 테마") }
         step("friend: 시간표") {
             val main = createTimetable(p, 2026, 3, "친구 시간표")
             addLecture(p, main, "os")
@@ -691,6 +712,7 @@ class LabSeed(
         withSocial.socialLoginTokens["kakao"] = SocialStubs.register("kakao", kakao, "labmulti@kakao.com")
         withSocial.socialLoginTokens["google"] = SocialStubs.register("google", google, "labmulti@gmail.com")
         personas["multi"] = withSocial
+        step("multi: 테마") { customTheme(withSocial, "멀티 테마") }
         step("multi: 시간표") {
             createTimetable(withSocial, 2026, 3, "멀티 시간표")
             refreshTimetables(withSocial)

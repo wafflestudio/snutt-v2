@@ -16,6 +16,7 @@ import java.util.zip.GZIPInputStream
 
 /** 프록시를 지난 요청 하나. JSONL 한 줄이 된다. */
 data class TrafficEntry(
+    /** 요청을 받은 시각. 줄은 응답을 끝낸 순서로 쓰이므로 줄 순서와 다를 수 있다. */
     val ts: String,
     val phase: String,
     val client: String,
@@ -37,6 +38,8 @@ data class TrafficEntry(
     val durationMs: Long,
     /** 백엔드에 닿지 못한 이유(down 단계의 응답 방식, 연결 실패). 정상 전달이면 null. */
     val note: String?,
+    /** 이 lab 프로세스 안에서 기록 순서대로 1씩 늘어나는 번호. [TrafficLog.append]가 채운다. */
+    val seq: Long = 0,
 )
 
 /**
@@ -44,20 +47,34 @@ data class TrafficEntry(
  * 바디는 gzip이면 풀고, UTF-8이 아니면 base64로 남긴다. 토큰은 원문 대신 안정된 해시(`sha256:` 앞 12자)로 남긴다.
  */
 class TrafficLog(
-    val file: Path,
+    file: Path,
 ) {
-    private val writer: BufferedWriter
+    /** 지금 쓰는 파일. `POST /reset`이 [rotate]로 새 파일로 바꾼다. */
+    @Volatile
+    var file: Path = file
+        private set
 
-    init {
-        Files.createDirectories(file.parent)
-        writer = Files.newBufferedWriter(file, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+    private var writer: BufferedWriter = open(file)
+    private var seq = 0L
+
+    private fun open(path: Path): BufferedWriter {
+        Files.createDirectories(path.parent)
+        return Files.newBufferedWriter(path, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
     }
 
     @Synchronized
     fun append(entry: TrafficEntry) {
-        writer.write(labJson.writeValueAsString(entry))
+        writer.write(labJson.writeValueAsString(entry.copy(seq = ++seq)))
         writer.newLine()
         writer.flush()
+    }
+
+    /** 다음 기록부터 [next]에 쓴다. 번호(seq)는 이어진다. */
+    @Synchronized
+    fun rotate(next: Path) {
+        writer.close()
+        file = next
+        writer = open(next)
     }
 
     @Synchronized
@@ -88,8 +105,11 @@ class TrafficLog(
     )
 
     fun entries(): List<JsonNode> =
-        synchronized(this) { writer.flush() }.let {
-            Files.newBufferedReader(file).useLines { lines ->
+        synchronized(this) {
+            writer.flush()
+            file
+        }.let { current ->
+            Files.newBufferedReader(current).useLines { lines ->
                 lines.filter { it.isNotBlank() }.map { labJson.readTree(it) }.toList()
             }
         }
@@ -190,6 +210,44 @@ class TrafficLog(
 object TrafficSummary {
     private val AUTH_ERRCODES = setOf(0x2000, 0x2001, 0x2002)
 
+    /**
+     * 기록을 한 실행으로 좁힌다. [sinceMark]: 그 이름의 마지막 표시 줄(`POST /traffic/mark`)을 넣은 뒤에 받은 요청,
+     * [afterSeq]: 그 번호 뒤에 쓰인 줄, [afterTs]: 그 시각(ISO-8601) 뒤에 받은 요청.
+     */
+    fun window(
+        entries: List<JsonNode>,
+        sinceMark: String? = null,
+        afterSeq: Long? = null,
+        afterTs: String? = null,
+    ): List<JsonNode> {
+        var out = entries
+        if (sinceMark != null) {
+            // 줄은 응답을 끝낸 순서로 쓰이므로, 표시보다 먼저 받았지만 늦게 끝난 요청이 뒤에 올 수 있다. 받은 시각(ts)으로 자른다.
+            val mark = out.lastOrNull { it.path("method").asString() == "MARK" && it.path("requestBody").asString() == sinceMark }
+            require(mark != null) { "표시 줄 '$sinceMark'이 없다" }
+            val from = java.time.Instant.parse(mark.path("ts").asString())
+            out =
+                out.filter {
+                    it !== mark &&
+                        !java.time.Instant
+                            .parse(it.path("ts").asString())
+                            .isBefore(from) &&
+                        it.path("seq").asLong() != mark.path("seq").asLong()
+                }
+        }
+        if (afterSeq != null) out = out.filter { it.path("seq").asLong() > afterSeq }
+        if (afterTs != null) {
+            val from = java.time.Instant.parse(afterTs)
+            out =
+                out.filter {
+                    java.time.Instant
+                        .parse(it.path("ts").asString())
+                        .isAfter(from)
+                }
+        }
+        return out
+    }
+
     fun summarize(
         entries: List<JsonNode>,
         phase: String? = null,
@@ -203,6 +261,8 @@ object TrafficSummary {
         val groups = requests.groupBy { it.path("phase").asString() to it.path("client").asString() }
         return mapOf(
             "total" to requests.size,
+            "firstSeq" to requests.firstOrNull()?.path("seq")?.asLong(),
+            "lastSeq" to requests.lastOrNull()?.path("seq")?.asLong(),
             "groups" to
                 groups.map { (key, list) ->
                     val (groupPhase, groupClient) = key

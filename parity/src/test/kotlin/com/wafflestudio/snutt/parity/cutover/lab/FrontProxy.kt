@@ -155,6 +155,7 @@ class FrontProxy(
 
     private fun handle(exchange: HttpExchange) {
         val started = System.nanoTime()
+        val startedAt = Instant.now()
         val current = route
         val requestHeaders = exchange.requestHeaders.toMap()
         val origin = exchange.requestHeaders.getFirst("Origin")
@@ -207,7 +208,7 @@ class FrontProxy(
             note = (note?.let { "$it; " } ?: "") + "프록시 오류: $e"
         } finally {
             exchange.close()
-            record(current.phase, method, uri, requestHeaders, requestBody, status, responseHeaders, responseBody, started, note)
+            record(current.phase, method, uri, requestHeaders, requestBody, status, responseHeaders, responseBody, started, startedAt, note)
         }
     }
 
@@ -265,6 +266,7 @@ class FrontProxy(
         responseHeaders: Map<String, List<String>>,
         responseBody: ByteArray,
         started: Long,
+        startedAt: Instant,
         note: String?,
     ) {
         val lowerResponse = responseHeaders.mapKeys { it.key.lowercase() }
@@ -280,7 +282,7 @@ class FrontProxy(
         val (responseText, responseEncoding) = TrafficLog.body(responseBody, lowerResponse["content-encoding"]?.firstOrNull())
         log.append(
             TrafficEntry(
-                ts = Instant.now().toString(),
+                ts = startedAt.toString(),
                 phase = phase,
                 client = TrafficLog.clientLabel(requestHeaders),
                 method = method,

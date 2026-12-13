@@ -66,14 +66,14 @@ object SocialStubs {
 
     /** WireMock stub이 지워졌을 때(다른 테스트가 resetAll) 다시 건다. */
     fun reapply() {
-        stubJwks()
+        stubStatic()
         registered.forEach { stub(it.provider, it.token, it.socialId, it.email) }
     }
 
     fun clear() {
         registered.clear()
         ExternalApiMock.server.resetAll()
-        stubJwks()
+        stubStatic()
     }
 
     private fun stub(
@@ -103,11 +103,48 @@ object SocialStubs {
                         .withQueryParam("access_token", equalTo(token))
                         .willReturn(json("""{"id":"$socialId","email":"$mail","name":"lab $socialId"}""")),
                 )
-            "apple" -> stubJwks()
+            "apple" -> stubStatic()
         }
     }
 
-    private fun stubJwks() {
+    /** v2 피드백(`POST /v1/feedback`)이 만드는 GitHub 이슈. 응답은 api 테스트 fixture `fixtures/github/issue-created.json`과 같은 모양이다. */
+    private val githubIssues = ExternalApiMock.path(ExternalService.GITHUB, "/repos/wafflestudio/snutt-feedbacks/issues")
+
+    private fun stubGithub() {
+        ExternalApiMock.server.stubFor(
+            com.github.tomakehurst.wiremock.client.WireMock
+                .post(urlPathEqualTo(githubIssues))
+                .willReturn(
+                    aResponse()
+                        .withStatus(201)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody(
+                            """{"id":1,"number":1347,"state":"open","title":"[SNUTT] lab 피드백",""" +
+                                """"url":"https://api.github.com/repos/wafflestudio/snutt-feedbacks/issues/1347",""" +
+                                """"html_url":"https://github.com/wafflestudio/snutt-feedbacks/issues/1347"}""",
+                        ),
+                ),
+        )
+    }
+
+    /** v2가 GitHub에 만든 피드백 이슈(요청 바디). v1 쪽 호출은 잡지 않는다. */
+    fun feedbackIssues(): List<Map<String, Any?>> =
+        ExternalApiMock.server.allServeEvents
+            .filter { it.request.url.substringBefore('?') == githubIssues }
+            .sortedBy { it.request.loggedDate }
+            .map { event ->
+                mapOf(
+                    "at" to
+                        event.request.loggedDate
+                            .toInstant()
+                            .toString(),
+                    "status" to event.response.status,
+                    "body" to runCatching { labJson.readTree(event.request.bodyAsString) }.getOrElse { event.request.bodyAsString },
+                )
+            }
+
+    private fun stubStatic() {
+        stubGithub()
         val jwks = jwks()
         listOf(
             ExternalApiMock.path(ExternalService.APPLE, ExternalApiMockConfig.APPLE_JWKS_PATH),

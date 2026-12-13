@@ -114,13 +114,30 @@ class ControlApi(
                         "POST /trigger/diary" -> lab.triggerDiary()
                         "POST /traffic/mark" -> {
                             lab.traffic.marker(lab.phase, param("label") ?: "mark")
-                            mapOf("ok" to true)
+                            mapOf(
+                                "ok" to true,
+                                "file" to lab.traffic.file.toString(),
+                                "seq" to
+                                    lab.traffic
+                                        .entries()
+                                        .lastOrNull()
+                                        ?.path("seq")
+                                        ?.asLong(),
+                            )
                         }
-                        "GET /traffic/summary" -> TrafficSummary.summarize(lab.traffic.entries(), param("phase"), param("client"))
+                        "GET /traffic/summary" ->
+                            TrafficSummary.summarize(
+                                TrafficSummary.window(lab.traffic.entries(), param("since"), param("after")?.toLong(), param("afterTs")),
+                                param("phase"),
+                                param("client"),
+                            )
+                        "GET /feedback" -> SocialStubs.feedbackIssues()
                         else -> throw NoSuchElementException("없는 경로: $method $path")
                     }
             } catch (e: NoSuchElementException) {
                 404 to mapOf("error" to e.message)
+            } catch (e: IllegalArgumentException) {
+                400 to mapOf("error" to e.message)
             } catch (e: Exception) {
                 500 to mapOf("error" to e.toString())
             }
