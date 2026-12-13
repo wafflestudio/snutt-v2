@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
@@ -93,6 +94,7 @@ class SugangSnuSyncService(
     private val userRepository: UserRepository,
     private val jdbcTemplate: JdbcTemplate,
     transactionManager: PlatformTransactionManager,
+    private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val transactionTemplate = TransactionTemplate(transactionManager)
@@ -337,7 +339,7 @@ class SugangSnuSyncService(
         repeat(PENDING_ROUNDS) {
             val pendings = pendingRepository.findLectures()
             if (pendings.isEmpty()) return
-            val expandedFrom = Instant.now().minus(REEXPAND_MARGIN)
+            val expandedFrom = SYSTEM_CLOCK.instant().minus(REEXPAND_MARGIN)
             run.step("시간표 펼치기") { transactionTemplate.executeWithoutResult { expandPending(pendings, since) } } ?: return
             since = expandedFrom
             val todo = pendingRepository.findUnprocessedTimetableIds() - run.failedTimetableIds
@@ -438,7 +440,7 @@ class SugangSnuSyncService(
         }
 
         if (removedEntryIds.isNotEmpty()) timetableLectureRepository.deleteAllByIdInBatch(removedEntryIds)
-        if (changedTimetableIds.isNotEmpty()) timetableRepository.touchUpdatedAt(changedTimetableIds, Instant.now())
+        if (changedTimetableIds.isNotEmpty()) timetableRepository.touchUpdatedAt(changedTimetableIds, clock.instant())
         // notification이 아니라 outbox에 넣는다. notification INSERT는 사용자 행에 FK S락을 잡는데, 시간표를 잠근 채 사용자 행을 기다리면
         // 사용자 행 → 시간표 순으로 잠그는 요청(시간표 이름 변경·대표 지정·테마 변경 등)과 데드락이 난다.
         pendingRepository.insertOutbox(outbox)
@@ -512,7 +514,7 @@ class SugangSnuSyncService(
         }
         if (removedEntryIds.isEmpty()) return
         timetableLectureRepository.deleteAllByIdInBatch(removedEntryIds)
-        timetableRepository.touchUpdatedAt(changedTimetableIds, Instant.now())
+        timetableRepository.touchUpdatedAt(changedTimetableIds, clock.instant())
         pendingRepository.insertOutbox(outbox)
     }
 
@@ -852,6 +854,9 @@ class SugangSnuSyncService(
         private const val PENDING_ROUNDS = 5
         private const val OUTBOX_BATCH_SIZE = 1_000
         private const val SYNC_LOCK_NAME = "snutt.sugang_sync"
+
+        /** timetable_lecture.created_at(시스템 시각)과 비교하는 시각. 주입된 Clock이 아니다. */
+        private val SYSTEM_CLOCK: Clock = Clock.systemUTC()
 
         /** 다시 펼칠 때 앞 바퀴 시작보다 이만큼 앞서 담긴 행까지 읽는다. 복사 트랜잭션이 펼치기 전에 행을 넣고 늦게 커밋해도 놓치지 않게. */
         private val REEXPAND_MARGIN: Duration = Duration.ofMinutes(5)

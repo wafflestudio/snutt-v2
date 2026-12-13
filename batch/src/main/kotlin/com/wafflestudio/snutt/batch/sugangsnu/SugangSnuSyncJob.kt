@@ -15,7 +15,7 @@ import com.wafflestudio.snutt.core.domain.notification.service.PushService
 import com.wafflestudio.snutt.core.domain.vacancy.repository.VacancyNotificationRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import java.time.Instant
+import java.time.Clock
 
 @Component
 class SugangSnuSyncJob(
@@ -30,6 +30,7 @@ class SugangSnuSyncJob(
     private val pushService: PushService,
     private val lectureVocabularyService: LectureVocabularyService,
     private val courseVocabularyService: CourseVocabularyService,
+    private val clock: Clock,
 ) : BatchJob {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -104,7 +105,7 @@ class SugangSnuSyncJob(
             courseVocabularyService.evict()
             if (touchCoursebook && lecturesCommitted) {
                 // 동기화가 실패한 중이면 그 예외(단계별 실패가 suppressed로 붙어 있다)를 덮지 않는다.
-                runCatching { coursebookRepository.touchUpdatedAt(year, semester, Instant.now()) }
+                runCatching { coursebookRepository.touchUpdatedAt(year, semester, clock.instant()) }
                     .onFailure { failure?.addSuppressed(it) ?: throw it }
             }
         }
