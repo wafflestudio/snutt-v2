@@ -111,6 +111,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.NOT_CUSTOM_THEME -> V1Error(HttpStatus.CONFLICT, 40905)
             ErrorType.DUPLICATE_POPUP_KEY -> V1Error(HttpStatus.CONFLICT, 40906)
             ErrorType.ALREADY_DOWNLOADED_THEME -> V1Error(HttpStatus.CONFLICT, 40907)
+            ErrorType.CANNOT_DOWNLOAD_OWN_THEME -> V1Error(HttpStatus.CONFLICT, 40916)
             ErrorType.DUPLICATE_SOCIAL_ACCOUNT -> V1Error(HttpStatus.CONFLICT, 40908)
             ErrorType.CANNOT_REMOVE_LAST_AUTH_PROVIDER -> V1Error(HttpStatus.CONFLICT, 40909)
             ErrorType.DUPLICATE_EVALUATION -> V1Error(HttpStatus.CONFLICT, 40910)

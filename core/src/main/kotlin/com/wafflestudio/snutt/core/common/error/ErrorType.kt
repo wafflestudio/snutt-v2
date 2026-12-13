@@ -413,6 +413,11 @@ enum class ErrorType(
         LocalizedMessage(ko = "이미 다운로드한 테마입니다", en = "You've already downloaded this theme"),
         LocalizedMessage(ko = "테마 중복", en = "Duplicate theme"),
     ),
+    CANNOT_DOWNLOAD_OWN_THEME(
+        HttpStatus.CONFLICT,
+        LocalizedMessage(ko = "내가 공유한 테마는 다운로드할 수 없습니다", en = "You can't download a theme you shared"),
+        LocalizedMessage(ko = "테마 다운로드 불가", en = "Can't download theme"),
+    ),
     DUPLICATE_SOCIAL_ACCOUNT(
         HttpStatus.CONFLICT,
         LocalizedMessage(ko = "이미 연결된 소셜 계정입니다", en = "That social account is already connected"),

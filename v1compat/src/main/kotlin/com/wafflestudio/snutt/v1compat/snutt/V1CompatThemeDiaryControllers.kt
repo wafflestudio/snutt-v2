@@ -37,7 +37,6 @@ import com.wafflestudio.snutt.v1compat.snutt.dto.legacyBuiltinCode
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyThemeValue
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.repository.findByIdOrNull
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -164,10 +163,6 @@ class V1CompatThemeController(
                 publishedThemeRepository.findAllById(publicationIds).associateBy { it.id!! }
             }
         val sourceAuthors = v1Ids.v1Ids(V1IdTable.USER, sources.values.mapNotNull { it.authorId })
-        val ownPublications =
-            legacyPublishedThemeRepository
-                .findByAuthorIdAndListedTrueAndSourceThemeIdIsNotNullOrderById(user.id!!)
-                .associateBy { it.sourceThemeId }
         return themes.map { theme ->
             val origin =
                 theme.publicationId?.let { id ->
@@ -182,8 +177,8 @@ class V1CompatThemeController(
                     }
                 }
             val publishInfo =
-                ownPublications[theme.id]?.let {
-                    LegacyThemePublishInfoDto(it.name, if (it.authorAnonymous) "익명" else user.nickname, it.downloadCount)
+                theme.publication?.let {
+                    LegacyThemePublishInfoDto(it.name, if (it.authorAnonymous) "익명" else it.authorNickname, it.downloadCount)
                 }
             theme.toLegacy(user.idV1, origin, publishInfo)
         }
@@ -262,24 +257,13 @@ class V1CompatThemeController(
         timetableThemeService.deleteTheme(user.id!!, id)
     }
 
-    @Transactional
     @PostMapping("/{themeId}/publish")
     fun publishTheme(
         @V1CurrentUser user: User,
         @PathVariable themeId: String,
         @RequestBody body: LegacyThemePublishRequest,
     ): LegacyOkResponse {
-        val id = v1Ids.id(V1IdTable.THEME, themeId)
-        val publication =
-            timetableThemeService.publishTheme(
-                user.id!!,
-                id,
-                body.publishName,
-                body.isAnonymous,
-            )
-        listedPublicationsOf(user, id).filter { it.id != publication.id }.forEach {
-            timetableThemeService.unpublishTheme(user.id!!, it.id!!)
-        }
+        timetableThemeService.publishTheme(user.id!!, v1Ids.id(V1IdTable.THEME, themeId), body.publishName, body.isAnonymous)
         return LegacyOkResponse()
     }
 
@@ -350,7 +334,7 @@ class V1CompatThemeController(
     private fun listedPublicationsOf(
         user: User,
         themeId: Long,
-    ): List<PublishedTheme> = legacyPublishedThemeRepository.findByAuthorIdAndSourceThemeIdAndListedTrue(user.id!!, themeId)
+    ): List<PublishedTheme> = publishedThemeRepository.findByAuthorIdAndSourceThemeIdInAndListedTrue(user.id!!, listOf(themeId))
 
     private fun defaultTheme(user: User): TimetableThemeDisplay =
         timetableThemeService.getTheme(user.id!!, timetableThemeService.getDefaultThemeId(user.id!!))
