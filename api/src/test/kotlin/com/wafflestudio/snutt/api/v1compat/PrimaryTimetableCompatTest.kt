@@ -56,17 +56,17 @@ class PrimaryTimetableCompatTest : AbstractV1CompatTest() {
     fun `구앱이 대표를 바꿔도 두 시간표의 수정 시각과 처음 여는 시간표는 그대로다`() {
         assertEquals("본 시간표", recentTitle())
 
-        assertEquals(200, v1Post("/v1/tables/${planB.id}/primary", legacyToken = legacyToken).statusCode.value())
+        assertEquals(200, v1Post("/v1/tables/${planB.idV1}/primary", legacyToken = legacyToken).statusCode.value())
 
         assertEquals(false to editedAt, stored(main))
         assertEquals(true to olderAt, stored(planB))
         assertEquals("본 시간표", recentTitle())
-        assertEquals(editedAt, Instant.parse(body(v1Get("/v1/tables/${main.id}", legacyToken))["updated_at"].asString()))
+        assertEquals(editedAt, Instant.parse(body(v1Get("/v1/tables/${main.idV1}", legacyToken))["updated_at"].asString()))
     }
 
     @Test
     fun `구앱이 대표를 해제해도 수정 시각은 그대로다`() {
-        assertEquals(200, v1Delete("/v1/tables/${main.id}/primary", legacyToken).statusCode.value())
+        assertEquals(200, v1Delete("/v1/tables/${main.idV1}/primary", legacyToken).statusCode.value())
 
         assertEquals(false to editedAt, stored(main))
     }

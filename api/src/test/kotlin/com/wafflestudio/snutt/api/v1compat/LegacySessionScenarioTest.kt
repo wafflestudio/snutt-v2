@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod
+import org.springframework.http.ResponseEntity
 import java.time.Instant
 import java.util.Date
 import javax.crypto.spec.SecretKeySpec
@@ -18,6 +19,7 @@ import javax.crypto.spec.SecretKeySpec
  * 전환 당일 구앱의 로그인 유지와, 신앱으로 업그레이드하는 순간(레거시 토큰 → v2 토큰 교환).
  * 구앱은 v1이 발급한 `credentialHash`를 `x-access-token`에, 빌드에 박힌 API key JWT를 `x-access-apikey`에 보낸다.
  * 0x2001·0x2002·0x2000을 받으면 구앱은 강제 로그아웃한다(iOS AuthenticationMiddleware, Android ExceptionMapper).
+ * 교환은 업그레이드된 신앱이 부르므로 v2 경로(`POST /v2/auth/token/exchange`, v2 플랫폼 키)에 있고 v2 에러 형식으로 답한다(#93, #96).
  */
 class LegacySessionScenarioTest : AbstractV1CompatTest() {
     @Autowired
@@ -49,12 +51,12 @@ class LegacySessionScenarioTest : AbstractV1CompatTest() {
 
         val me = callMe(migrated.token)
         assertEquals(200, me.statusCode.value(), "body=${me.body}")
-        assertEquals(migrated.id.toString(), body(me)["id"].asString())
+        assertEquals(migrated.idV1, body(me)["id"].asString())
         assertEquals("keepalive", body(me)["nickname"]["nickname"].asString())
         assertEquals("0001", body(me)["nickname"]["tag"].asString())
 
         val tables = body(v1Get("/v1/tables", migrated.token))
-        assertEquals(listOf(timetable.id.toString()), tables.items().map { it["_id"].asString() })
+        assertEquals(listOf(timetable.idV1), tables.items().map { it["_id"].asString() })
         assertEquals(200, v1Get("/v1/notification/count", migrated.token).statusCode.value())
     }
 
@@ -133,10 +135,10 @@ class LegacySessionScenarioTest : AbstractV1CompatTest() {
         val autumn = fixtures.coursebook(2026, Semester.AUTUMN)
         val timetable = fixtures.timetable(user, autumn, title = "업그레이드 전 시간표")
 
-        val exchanged = v1Post("/v1/auth/token/exchange", """{"legacyToken":"${migrated.token}"}""")
+        val exchanged = exchange(migrated.token)
         assertEquals(200, exchanged.statusCode.value(), "body=${exchanged.body}")
         val tokens = body(exchanged)
-        assertEquals(migrated.id.toString(), tokens["userId"].asString())
+        assertEquals(migrated.id, tokens["userId"].asLong())
         val accessToken = tokens["accessToken"].asString()
 
         assertEquals(migrated.id, body(get("/v2/users/me", accessToken))["id"].asLong())
@@ -148,25 +150,38 @@ class LegacySessionScenarioTest : AbstractV1CompatTest() {
         assertEquals(200, refreshed.statusCode.value(), "body=${refreshed.body}")
         assertEquals(migrated.id, body(get("/v2/users/me", body(refreshed)["accessToken"].asString()))["id"].asLong())
 
-        // 교환은 레거시 토큰을 지우지 않는다(V1CompatAuthController.exchangeLegacyToken). 같은 기기의 구앱이나
+        // 교환은 레거시 토큰을 지우지 않는다(AuthController.exchangeLegacyToken). 같은 기기의 구앱이나
         // 아직 업그레이드하지 않은 다른 기기가 계속 쓸 수 있고, 같은 토큰으로 다시 교환할 수도 있다.
         assertEquals(200, callMe(migrated.token).statusCode.value())
-        assertEquals(200, v1Post("/v1/auth/token/exchange", """{"legacyToken":"${migrated.token}"}""").statusCode.value())
+        assertEquals(200, exchange(migrated.token).statusCode.value())
         // v2 토큰은 구앱 토큰 자리에서 쓸 수 없다
         assertV1Error(callMe(accessToken), 403, 0x2002)
     }
 
     @Test
-    fun `교환할 수 없는 레거시 토큰은 v1 에러 형식으로 거절한다`() {
+    fun `교환할 수 없는 레거시 토큰은 v2 에러 형식으로 거절한다`() {
         val withdrawn = migratedUser("exchangewithdrawn", active = false)
 
-        assertV1Error(v1Post("/v1/auth/token/exchange", """{"legacyToken":"${sha256Hex("forged")}"}"""), 403, 0x2002)
-        assertV1Error(v1Post("/v1/auth/token/exchange", """{"legacyToken":"${withdrawn.token}"}"""), 403, 0x2002)
-        assertV1Error(v1Post("/v1/auth/token/exchange", """{}"""), 400, 40002)
-        assertV1Error(
-            v1Send(HttpMethod.POST, "/v1/auth/token/exchange", """{"legacyToken":"${withdrawn.token}"}""", apiKey = null),
+        // 신앱이 access token 만료(invalid-access-token)와 구분해 다시 로그인시키도록 별도 type을 받는다.
+        assertProblem(exchange(sha256Hex("forged")), 401, "invalid-legacy-token")
+        assertProblem(exchange(withdrawn.token), 401, "invalid-legacy-token")
+        assertProblem(post("/v2/auth/token/exchange", """{}"""), 400, "invalid-request-body")
+        // v2 플랫폼 키 없이 구앱 API key만으로는 교환할 수 없다
+        assertProblem(
+            v1Send(HttpMethod.POST, "/v2/auth/token/exchange", """{"legacyToken":"${withdrawn.token}"}"""),
             403,
-            0x2000,
+            "wrong-api-key",
         )
+    }
+
+    private fun exchange(legacyToken: String) = post("/v2/auth/token/exchange", """{"legacyToken":"$legacyToken"}""")
+
+    private fun assertProblem(
+        response: ResponseEntity<String>,
+        status: Int,
+        type: String,
+    ) {
+        assertEquals(status, response.statusCode.value(), "body=${response.body}")
+        assertEquals("/problems/$type", body(response)["type"].asString(), "body=${response.body}")
     }
 }

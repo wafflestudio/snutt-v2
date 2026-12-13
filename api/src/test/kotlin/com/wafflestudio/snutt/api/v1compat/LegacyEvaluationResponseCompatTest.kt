@@ -48,7 +48,7 @@ class LegacyEvaluationResponseCompatTest : AbstractV1CompatTest() {
         courseId = course.id!!
         // snuev에서 넘어온 강의평: 세부 점수 없이 rating만 있다. 과목 목록은 본인 강의평을 빼므로 다른 사람 것과 본인 것을 하나씩 둔다.
         othersEvaluationId = snuevEvaluation(fixtures.user("evwriter").id!!, "다른 사람이 snuev에 남긴 강의평입니다.")
-        myEvaluationId = snuevEvaluation(userId.toLong(), "내가 snuev에 남긴 강의평입니다.")
+        myEvaluationId = snuevEvaluation(v2Id("user", userId), "내가 snuev에 남긴 강의평입니다.")
     }
 
     private fun snuevEvaluation(

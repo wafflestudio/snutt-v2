@@ -25,7 +25,7 @@ class EmailVerificationCompatTest : AbstractV1CompatTest() {
 
         assertEquals(false, body(v1Get("/v1/user/email/verification", unset.token))["is_email_verified"].asBoolean())
 
-        val exchanged = body(v1Post("/v1/auth/token/exchange", """{"legacyToken":"${unset.token}"}"""))
+        val exchanged = body(post("/v2/auth/token/exchange", """{"legacyToken":"${unset.token}"}"""))
         val v2Token = exchanged["accessToken"].asString()
         assertEquals(false, body(get("/v2/users/me", v2Token))["isEmailVerified"].asBoolean())
         // 신앱은 v2 정책대로 인증된 사용자만 강의평을 쓴다.

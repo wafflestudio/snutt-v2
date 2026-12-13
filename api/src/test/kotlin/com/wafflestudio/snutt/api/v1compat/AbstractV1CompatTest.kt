@@ -23,15 +23,19 @@ abstract class AbstractV1CompatTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var jdbcTemplate: JdbcTemplate
 
-    /** 이관된 사용자. [token]은 v1이 앱에 저장해 둔 `credentialHash`(HMAC-SHA256 hex 64자) 형식이다. */
+    /**
+     * 이관된 사용자. [idV1]은 Mongo ObjectId(v1compat 응답의 사용자 id), [id]는 v2 PK다.
+     * [token]은 v1이 앱에 저장해 둔 `credentialHash`(HMAC-SHA256 hex 64자) 형식이다.
+     */
     protected data class MigratedUser(
         val id: Long,
+        val idV1: String,
         val token: String,
     )
 
     /**
      * migration UserStep·LegacyTokenStep이 만드는 행을 그대로 넣는다.
-     * user는 Mongo 필드를 평면 컬럼으로, legacy_access_token은 `credentialHash`의 SHA-256 hex를 저장한다.
+     * user는 Mongo `_id`를 idv1에, 나머지 필드를 평면 컬럼으로, legacy_access_token은 `credentialHash`의 SHA-256 hex를 저장한다.
      */
     protected fun migratedUser(
         localId: String,
@@ -40,9 +44,11 @@ abstract class AbstractV1CompatTest : AbstractApiIntegrationTest() {
         nicknameTag: String = "0001",
     ): MigratedUser {
         val now = Timestamp.from(clock.instant())
+        val idV1 = sha256Hex("v1-user:$localId").take(24) // Mongo ObjectId 형식(24자 hex). localId마다 정해진 값
         jdbcTemplate.update(
-            "INSERT INTO `user` (email, is_email_verified, nickname, nickname_tag, local_id, local_pw, active, is_admin, " +
-                "last_login_at, notification_checked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, FALSE, ?, ?, ?, ?)",
+            "INSERT INTO `user` (idv1, email, is_email_verified, nickname, nickname_tag, local_id, local_pw, active, is_admin, " +
+                "last_login_at, notification_checked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, FALSE, ?, ?, ?, ?)",
+            idV1,
             "$localId@snu.ac.kr",
             isEmailVerified,
             localId,
@@ -63,8 +69,20 @@ abstract class AbstractV1CompatTest : AbstractApiIntegrationTest() {
             now,
             now,
         )
-        return MigratedUser(userId, credentialHash)
+        return MigratedUser(userId, idV1, credentialHash)
     }
+
+    /** v1compat이 요청·응답에 쓰는 ObjectId(idv1)를 v2 PK로 찾는다. */
+    protected fun idV1(
+        table: String,
+        id: Long,
+    ): String = jdbcTemplate.queryForObject("SELECT idv1 FROM `$table` WHERE id = ?", String::class.java, id)!!
+
+    /** v1compat 응답의 ObjectId(idv1)에 해당하는 v2 PK. 시간표 강의는 시간표마다 idv1이 겹칠 수 있어 [timetableLectureId]를 쓴다. */
+    protected fun v2Id(
+        table: String,
+        idV1: String,
+    ): Long = jdbcTemplate.queryForObject("SELECT id FROM `$table` WHERE idv1 = ?", Long::class.java, idV1)!!
 
     protected fun sha256Hex(value: String): String =
         HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
@@ -122,7 +140,7 @@ abstract class AbstractV1CompatTest : AbstractApiIntegrationTest() {
     /** JSON 배열을 원소 목록으로 바꾼다. */
     protected fun JsonNode.items(): List<JsonNode> = (0 until size()).map { get(it) }
 
-    /** 구앱으로 가입하고 레거시 토큰과 사용자 id(문자열)를 돌려준다. */
+    /** 구앱으로 가입하고 레거시 토큰과 사용자 id(ObjectId 문자열)를 돌려준다. */
     protected fun v1Register(
         localId: String,
         password: String = "password1",

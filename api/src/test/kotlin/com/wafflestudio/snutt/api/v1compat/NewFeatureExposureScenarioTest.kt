@@ -75,12 +75,13 @@ class NewFeatureExposureScenarioTest : AbstractV1CompatTest() {
         val publication = post("/v2/themes/$themeId/publish", """{"name":"새벽 테마","authorAnonymous":true}""", authorToken)
         assertEquals(200, publication.statusCode.value(), "body=${publication.body}")
         val publicationId = body(publication)["id"].asLong()
+        val publicationIdV1 = idV1("published_theme", publicationId)
         assertEquals(200, post("/v2/theme-publications/$publicationId/download", "{}", downloaderToken).statusCode.value())
 
-        // 구앱 테마 마켓: 익명 게시자는 "익명"으로, 게시본 id로 보인다
+        // 구앱 테마 마켓: 익명 게시자는 "익명"으로, 게시본 ObjectId로 보인다
         val market = body(v1Get("/v1/themes/best?page=1", authorLegacy))
         assertLegacyThemes(market["content"])
-        val listed = market["content"].items().single { it["id"].asString() == publicationId.toString() }
+        val listed = market["content"].items().single { it["id"].asString() == publicationIdV1 }
         assertEquals("PUBLISHED", listed["status"].asString())
         assertEquals("익명", listed["publishInfo"]["authorName"].asString())
         assertEquals("새벽 테마", listed["publishInfo"]["publishName"].asString())
@@ -89,7 +90,7 @@ class NewFeatureExposureScenarioTest : AbstractV1CompatTest() {
         val downloaderThemes = body(v1Get("/v1/themes", downloaderLegacy))
         assertLegacyThemes(downloaderThemes)
         val downloaded = downloaderThemes.items().single { it["status"].asString() == "DOWNLOADED" }
-        assertEquals(publicationId.toString(), downloaded["origin"]["originId"].asString())
+        assertEquals(publicationIdV1, downloaded["origin"]["originId"].asString())
         assertEquals("#101820", downloaded["colors"][0]["bg"].asString())
         assertEquals(6, downloaderThemes.items().count { it["status"].asString() == "BASIC" })
     }
@@ -118,7 +119,7 @@ class NewFeatureExposureScenarioTest : AbstractV1CompatTest() {
             v2Token,
         )
 
-        val legacy = body(v1Get("/v1/tables/$timetableId", legacyToken))
+        val legacy = body(v1Get("/v1/tables/${idV1("timetable", timetableId)}", legacyToken))
         assertTrue(legacy["theme"].asInt() in 0..5)
         val byTitle = legacy["lecture_list"].items().associateBy { it["course_title"].asString() }
         // 빌트인 테마 + 팔레트 색: v1 colorIndex는 1부터, color는 생략
@@ -146,10 +147,10 @@ class NewFeatureExposureScenarioTest : AbstractV1CompatTest() {
             }
         val timetableId =
             body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"언어"}""", legacyToken)).items().single()["_id"].asString()
-        v1Post("/v1/tables/$timetableId/lecture/${lecture.id}", "{}", legacyToken)
+        v1Post("/v1/tables/$timetableId/lecture/${lecture.idV1}", "{}", legacyToken)
         notificationRepository.save(
             Notification(
-                userId = userId.toLong(),
+                userId = v2Id("user", userId),
                 title = "빈자리 알림",
                 titleEn = "Vacancy alert",
                 message = "\"자료구조\" 강의에 빈자리가 생겼습니다.",
@@ -176,7 +177,7 @@ class NewFeatureExposureScenarioTest : AbstractV1CompatTest() {
     fun `v2가 만드는 알림 종류는 모두 구앱이 아는 정수 type으로 내려간다`() {
         val (legacyToken, userId) = v1Register("notitypes")
         NotificationType.entries.forEach { type ->
-            notificationRepository.save(Notification(userId = userId.toLong(), title = type.name, message = "본문", type = type))
+            notificationRepository.save(Notification(userId = v2Id("user", userId), title = type.name, message = "본문", type = type))
         }
 
         val types =
@@ -231,7 +232,7 @@ class NewFeatureExposureScenarioTest : AbstractV1CompatTest() {
         assertEquals(3, legacy[0]["semester"].asInt())
         val submission = legacy[0]["submissions"].items().single()
         assertTrue(submission["id"].isString)
-        assertEquals(lecture.id.toString(), submission["lectureId"].asString())
+        assertEquals(lecture.idV1, submission["lectureId"].asString())
         assertEquals("알고리즘", submission["courseTitle"].asString())
         assertEquals("신앱에서 쓴 일기", submission["comment"].asString())
         assertEquals("수업", submission["shortQuestionReplies"][0]["question"].asString())

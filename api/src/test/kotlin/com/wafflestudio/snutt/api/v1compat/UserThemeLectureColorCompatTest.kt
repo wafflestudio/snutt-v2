@@ -26,6 +26,7 @@ class UserThemeLectureColorCompatTest : AbstractV1CompatTest() {
     private lateinit var v2Token: String
     private var themeId: Long = 0
     private var timetableId: Long = 0
+    private lateinit var timetableIdV1: String
     private lateinit var first: TimetableLecture
     private lateinit var second: TimetableLecture
 
@@ -48,6 +49,7 @@ class UserThemeLectureColorCompatTest : AbstractV1CompatTest() {
         val autumn = fixtures.coursebook(2026, Semester.AUTUMN)
         val timetable = fixtures.timetable(user, autumn, themeId = themeId)
         timetableId = timetable.id!!
+        timetableIdV1 = timetable.idV1
         val os = fixtures.lecture(autumn, courseTitle = "운영체제", times = listOf(ClassPlaceAndTime(DayOfWeek.MONDAY, "", 600, 660)))
         val ds = fixtures.lecture(autumn, courseTitle = "자료구조", times = listOf(ClassPlaceAndTime(DayOfWeek.TUESDAY, "", 600, 660)))
         first = fixtures.addLecture(timetable, os, paletteIndex = 0)
@@ -55,9 +57,8 @@ class UserThemeLectureColorCompatTest : AbstractV1CompatTest() {
     }
 
     private fun legacyLecture(timetableLecture: TimetableLecture): JsonNode =
-        body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"].items().single {
-            it["_id"].asString() ==
-                timetableLecture.id.toString()
+        body(v1Get("/v1/tables/$timetableIdV1", legacyToken))["lecture_list"].items().single {
+            it["_id"].asString() == timetableLecture.idV1
         }
 
     private fun v2Lecture(timetableLecture: TimetableLecture): JsonNode =
@@ -71,7 +72,7 @@ class UserThemeLectureColorCompatTest : AbstractV1CompatTest() {
         val response =
             v1Send(
                 HttpMethod.PUT,
-                "/v1/tables/$timetableId/lecture/${timetableLecture.id}",
+                "/v1/tables/$timetableIdV1/lecture/${timetableLecture.idV1}",
                 """{"remark":"메모","colorIndex":0,"color":{"bg":"${color["bg"].asString().uppercase()}","fg":"${color["fg"].asString().uppercase()}"}}""",
                 legacyToken,
             )
@@ -119,7 +120,7 @@ class UserThemeLectureColorCompatTest : AbstractV1CompatTest() {
         val response =
             v1Send(
                 HttpMethod.PUT,
-                "/v1/tables/$timetableId/lecture/${second.id}",
+                "/v1/tables/$timetableIdV1/lecture/${second.idV1}",
                 """{"colorIndex":0,"color":{"bg":"#123456","fg":"#FFFFFF"}}""",
                 legacyToken,
             )
