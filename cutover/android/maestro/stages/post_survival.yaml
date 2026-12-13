@@ -1,0 +1,29 @@
+# post(랩 v2, 실제 이관 뒤): 앱 데이터를 그대로 둔 채 콜드 스타트. 로그인 화면 없이 홈, pre 에서 고른 시간표와 첫 강의,
+# 서랍의 시간표 목록(서버), 더보기의 닉네임(서버 /v1/users/me).
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/assert_home.yaml
+- assertVisible: ${TITLE_RE}
+- runFlow:
+    when:
+      true: ${TT_LECTURE_RE != '__none__'}
+    commands:
+      - assertVisible: ${TT_LECTURE_RE}
+- runFlow:
+    file: ../common/open_drawer.yaml
+    env:
+      TITLE_RE: ${TITLE_RE}
+      SEMESTER_LABEL: ${SEMESTER_LABEL}
+- tapOn: "탐색 메뉴 닫기"
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: settings
+- extendedWaitUntil:
+    visible: ${NICK_RE}
+    timeout: 10000
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable

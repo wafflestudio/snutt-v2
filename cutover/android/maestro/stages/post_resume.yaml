@@ -1,0 +1,24 @@
+# post(랩 v2): 컷오버 전부터 백그라운드에 있던 앱을 재개. 로그인 화면 없이 홈, 같은 시간표, 서버에서 다시 읽은 목록과 닉네임.
+appId: ${APP_ID}
+---
+- runFlow: ../common/resume.yaml
+- runFlow: ../common/assert_home.yaml
+- assertVisible: ${TITLE_RE}
+- runFlow:
+    file: ../common/open_drawer.yaml
+    env:
+      TITLE_RE: ${TITLE_RE}
+      SEMESTER_LABEL: ${SEMESTER_LABEL}
+- tapOn: "탐색 메뉴 닫기"
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: settings
+- extendedWaitUntil:
+    visible: ${NICK_RE}
+    timeout: 10000
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+- runFlow: ../common/assert_home.yaml

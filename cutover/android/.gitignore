@@ -1,0 +1,5 @@
+# 빌드 소스·APK·AVD·앱 상태 백업(비밀값 포함 가능)
+.build/
+# 실행 결과(Maestro 리포트, 스크린샷, logcat, 트래픽)
+reports/
+config.env

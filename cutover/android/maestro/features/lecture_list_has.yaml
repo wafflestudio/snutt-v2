@@ -1,0 +1,25 @@
+# 시간표 탭 + → 현재 시간표 목록에 LECTURE_RE 가 있다(SHOULD=visible) 또는 없다(SHOULD=absent).
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+- tapOn:
+    point: "93%,6%"
+- tapOn: "현재 시간표 목록"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${SHOULD == 'visible'}
+    commands:
+      - scrollUntilVisible:
+          element: ${LECTURE_RE}
+          direction: DOWN
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${SHOULD == 'absent'}
+    commands:
+      - assertNotVisible: ${LECTURE_RE}
+- back

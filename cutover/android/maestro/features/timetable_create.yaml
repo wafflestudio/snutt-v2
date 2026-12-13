@@ -1,0 +1,18 @@
+# 서랍 → "나의 시간표" 옆 + → 시트에 제목 입력 → 완료(학기는 기본값, 맨 위 학기).
+# home_drawer_create_table_bottom_sheet_title "새로운 시간표 만들기", _hint "시간표 제목을 입력하세요"
+appId: ${APP_ID}
+---
+- runFlow: ../common/open_drawer.yaml
+- tapOn: "\\+"
+- extendedWaitUntil:
+    visible: "새로운 시간표 만들기"
+    timeout: 10000
+- tapOn: "시간표 제목을 입력하세요"
+- inputText: ${NEW_TITLE}
+- tapOn: "완료"
+- extendedWaitUntil:
+    notVisible: "새로운 시간표 만들기"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: ${NEW_TITLE}
+    timeout: 10000

@@ -1,0 +1,24 @@
+# 시간표 탭 + → 직접 추가 → 강의명·교수 입력 → 완료(시간 없이: 다른 강의와 겹치지 않게).
+# 문구: home_dropdown_menu_content_add_lecture_manually "직접 추가", lecture_detail_lecture_title_hint "예) 기초 영어",
+# lecture_detail_instructor_hint "예) 홍길동", lecture_detail_top_bar_complete "완료"
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+# 시간표 탭 오른쪽 위 + (contentDescription 없음, FRAGILE 좌표)
+- tapOn:
+    point: "93%,6%"
+- tapOn: "직접 추가"
+- extendedWaitUntil:
+    visible: "예\\) 기초 영어"
+    timeout: 10000
+- tapOn: "예\\) 기초 영어"
+- inputText: ${LECTURE_NAME}
+- tapOn: "예\\) 홍길동"
+- inputText: "E2E"
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "서랍 메뉴"
+    timeout: 10000

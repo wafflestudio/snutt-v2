@@ -1,0 +1,17 @@
+# 친구 탭 → 오른쪽 위 친구 추가(contentDescription 없음, FRAGILE 좌표) → 닉네임으로 친구 초대 → 요청 보내기.
+# 문구: friend_add_nickname "닉네임으로 친구 초대", friend_request_nickname_hint "예) 홍길동#1234", friend_request_send "요청 보내기"
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: friends
+- tapOn:
+    point: "94%,5%"
+- tapOn: "닉네임으로 친구 초대"
+- tapOn: "예\\) 홍길동#1234"
+- inputText: ${FRIEND_NICK}
+- tapOn: "요청 보내기"
+- extendedWaitUntil:
+    notVisible: "요청 보내기"
+    timeout: 10000

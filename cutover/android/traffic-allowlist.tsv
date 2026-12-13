@@ -1,0 +1,3 @@
+# check-traffic.sh 허용 목록. 탭 구분: <랩 요약 what 정규식>	<이유>
+# what 예: "GET /v1/notification/count -> 401 errcode=8193"
+# 항목마다 앱 소스 근거를 남긴다. 근거 없이 늘리지 않는다.
