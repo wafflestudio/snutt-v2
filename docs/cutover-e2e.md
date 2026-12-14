@@ -313,6 +313,6 @@ cutover/explore/explore.sh finish               # 0 = PASS, 1 = FAIL, 2 = 판정
 ## 한계
 
 - v1 단계의 소셜 로그인은 실제 제공자를 부르므로 lab에서 할 수 없다. v2 단계만 stub으로 본다.
-- lab의 v1과 v2는 다른 Redis를 쓴다. 운영에서 두 서버가 같은 Redis를 쓰는지는 레포로 확인하지 못했다(친구 초대 링크, PR #91과 관련).
+- lab의 v2는 v1 snutt와 같은 Valkey의 같은 db(0)를 쓴다. 운영 OCI Vault(`snutt-timetable-*`, `snutt-v2-*`)가 둘 다 `snutt-valkey` db 0을 가리키는 데 맞췄다. snutt-ev는 운영에서도 db 0이지만 lab에서는 parity와 같이 db 1에 둔다.
 - 시각은 실제 시각이다. 수강편람 동기화 배치, 빈자리 배치는 돌지 않는다(트리거로 같은 모양의 알림·푸시만 만든다).
 - iOS 4.x OpenAPI 검사는 `$ref`, `allOf`/`oneOf`/`anyOf`, `required`, 타입, 문자열 enum, `date-time`만 본다.

@@ -8,6 +8,7 @@ import com.wafflestudio.snutt.core.test.external.ExternalApiMock
 import com.wafflestudio.snutt.core.test.external.ExternalApiMockConfig
 import com.wafflestudio.snutt.core.test.external.ExternalService
 import com.wafflestudio.snutt.migration.MigrationDataSourceConfig
+import com.wafflestudio.snutt.parity.env.ParityContainers
 import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
 import org.springframework.boot.SpringBootConfiguration
@@ -55,7 +56,10 @@ class CutoverV2Application {
     fun uploadUriIssuer(): UploadUriIssuer = LabUploadUriIssuer()
 }
 
-/** v2 DB(공용 MySQL의 기본 DB)와 v2 api 프로세스 안 기동. */
+/**
+ * v2 DB(공용 MySQL의 기본 DB)와 v2 api 프로세스 안 기동.
+ * Redis는 운영(OCI Vault의 snutt-timetable-*·snutt-v2-*: `snutt-valkey` db 0)처럼 v1 snutt와 같은 Valkey의 같은 db를 쓴다.
+ */
 object LabV2 {
     private val mysql get() = IntegrationContainers.mysql
 
@@ -68,7 +72,7 @@ object LabV2 {
 
     val url: String get() = "http://127.0.0.1:$port"
 
-    /** v2 DB를 지우고 다시 만든다. */
+    /** v2 DB를 지우고 다시 만든다. Redis는 v1과 같이 쓰므로 v1 서버가 내려가 있을 때만 부른다. */
     fun recreateDatabase() {
         val root = "jdbc:mysql://${mysql.host}:${mysql.getMappedPort(3306)}/"
         DriverManager.getConnection(root, "root", mysql.password).use { connection ->
@@ -78,7 +82,7 @@ object LabV2 {
                 it.execute("GRANT ALL ON `${mysql.databaseName}`.* TO '${mysql.username}'@'%'")
             }
         }
-        IntegrationContainers.redis.execInContainer("valkey-cli", "FLUSHALL")
+        ParityContainers.v1Redis.execInContainer("valkey-cli", "FLUSHALL")
     }
 
     /** 이관 대상 DB. v2와 같은 Flyway 스크립트로 스키마를 먼저 만든다(이관은 빈 표를 채운다). */
@@ -110,11 +114,12 @@ object LabV2 {
                 "spring.datasource.username" to mysql.username,
                 "spring.datasource.password" to mysql.password,
                 "spring.datasource.hikari.maximum-pool-size" to "10",
-                "spring.data.redis.host" to IntegrationContainers.redis.host,
+                "spring.data.redis.host" to ParityContainers.v1Redis.host,
                 "spring.data.redis.port" to
-                    IntegrationContainers.redis
+                    ParityContainers.v1Redis
                         .getMappedPort(6379)
                         .toString(),
+                "spring.data.redis.database" to ParityContainers.V1_SNUTT_REDIS_DATABASE.toString(),
                 "snutt.sugang.base-url" to ExternalApiMock.baseUrl(ExternalService.SUGANG_SNU),
                 "snutt.snumap.base-url" to ExternalApiMock.baseUrl(ExternalService.SNU_MAP),
                 "snutt.github.base-url" to ExternalApiMock.baseUrl(ExternalService.GITHUB),

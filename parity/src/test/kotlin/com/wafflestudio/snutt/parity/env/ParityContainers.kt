@@ -27,6 +27,9 @@ object ParityContainers {
     const val EV_DATABASE = "snutt_ev"
     const val MONGO_DATABASE = "snutt"
 
+    /** v1 snutt가 쓰는 [v1Redis] db. cutover lab의 v2도 운영처럼 같은 db를 쓴다. */
+    const val V1_SNUTT_REDIS_DATABASE = 0
+
     /** v2 테스트 프로파일의 `snutt.auth.legacy-secret-key`. v1 `snutt.secret-key`와 같아야 apikey·토큰이 양쪽에서 통한다. */
     const val LEGACY_SECRET_KEY = "test-legacy-secret-key-0123456789abcdef"
 
@@ -128,7 +131,7 @@ object ParityContainers {
                     "--spring.mongodb.uri=mongodb://${bridgeIp(mongo)}:27017/$MONGO_DATABASE",
                     "--spring.data.redis.host=${bridgeIp(v1Redis)}",
                     "--spring.data.redis.port=6379",
-                    "--spring.data.redis.database=0",
+                    "--spring.data.redis.database=$V1_SNUTT_REDIS_DATABASE",
                     "--snutt.secret-key=$LEGACY_SECRET_KEY",
                     "--api.server.snuttev.base-url=http://${bridgeIp(ev)}:8080",
                     *listOfNotNull(capture?.let { "--parity.capture-url=$it" }).toTypedArray(),
