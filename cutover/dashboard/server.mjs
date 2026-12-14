@@ -977,11 +977,11 @@ function addGwt(s, run) {
 const NOTES_FILE = path.join(HERE, 'test-cases.json');
 const TRIAGE = { 'KNOWN ISSUE': 'known', '이슈 아님': 'accepted' };
 let NOTES = {};
-/** 실패 내용: 실패한 결과마다 이름표와 오류 문구(숫자는 #). 픽셀 수, 시간, 건수처럼 매번 바뀌는 값은 비교하지 않는다. */
+/** 실패 내용: 실패한 결과마다 이름표와 오류 문구(ObjectId 는 <id>, 숫자는 #). 픽셀 수, 시간, 건수처럼 매번 바뀌는 값은 비교하지 않는다. */
 function failureSignature(s) {
   return s.instances
     .filter((i) => i.status === 'failed')
-    .map((i) => `${i.label}: ${String(i.error ?? '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim()}`)
+    .map((i) => `${i.label}: ${String(i.error ?? '').replace(/\b[0-9a-f]{24}\b/g, '<id>').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim()}`)
     .sort()
     .join('\n');
 }
@@ -1005,13 +1005,14 @@ function setTriage(id, value, runId) {
 const SEVERITY = ['상', '중', '하'];
 /** agent(.claude/skills/cutover-triage)가 조사한 중요도와 원인. 그때의 실패 내용을 같이 남겨, 실패 내용이 바뀌면 비어 보이게 한다. */
 function setNote(id, { 중요도, 원인 }, runId) {
-  const s = buildModel(runId).scenarios.find((x) => x.id === id);
+  const m = buildModel(runId);
+  const s = m.scenarios.find((x) => x.id === id);
   if (!s) throw new Error(`test case 없음: ${id}`);
   if (s.result !== 'failed') throw new Error('FAIL인 test case에만 중요도와 원인을 적는다');
   if (!SEVERITY.includes(중요도)) throw new Error('중요도는 상, 중, 하 중 하나');
   if (typeof 원인 !== 'string' || !원인.trim()) throw new Error('원인이 비었다');
   loadNotes();
-  Object.assign((NOTES[id] ??= {}), { 중요도, 원인: 원인.trim(), 조사한실패내용: failureSignature(s), 조사회차: s.layer === 2 ? runId ?? null : null });
+  Object.assign((NOTES[id] ??= {}), { 중요도, 원인: 원인.trim(), 조사한실패내용: failureSignature(s), 조사회차: s.layer === 2 ? m.run?.id ?? null : null });
   saveNotes();
 }
 function saveNotes() {
@@ -1121,8 +1122,8 @@ if (process.argv[2] === '--fails') {
       원인: s.원인,
       needsCause: !s.원인,
     }));
-  // 파이프로 넘길 때 process.exit 가 출력을 자르지 않게 동기로 쓴다
-  fs.writeSync(
+  // 파이프로 넘길 때 process.exit 가 출력을 자르지 않게 동기로 쓴다. 읽는 쪽이 먼저 닫으면(EPIPE) 조용히 끝낸다.
+  try { fs.writeSync(
     1,
     JSON.stringify(
       {
@@ -1138,7 +1139,9 @@ if (process.argv[2] === '--fails') {
       null,
       2,
     ) + '\n',
-  );
+  ); } catch (e) {
+    if (e.code !== 'EPIPE') throw e;
+  }
   process.exit(0);
 }
 if (process.argv[2] === '--note') {
