@@ -649,7 +649,7 @@ function layer1Scenarios(l1) {
       client: clientOfL1(name),
       stage: stageOfTitle(name),
       kind: m ? 'replay-client' : 'replay',
-      title: m ? `${m.label ?? name} 앱의 API 응답 비교` : name,
+      title: m ? `${m.label ?? name} 앱의 API 응답 비교` : name.replace('매니페스트의 요청', '앱별 API 목록의 API'),
       description,
       judge: m ? '앱별 API 목록의 디코더 규칙 + v1 응답과 비교. 차이는 known-failures.yml 에 있으면 실패로 치지 않는다.' : '테스트 안의 단언',
       source: 'parity/src/test/kotlin/.../cutover/replay/CutoverReplayTest.kt',
@@ -862,6 +862,165 @@ function finalize(s) {
   return s;
 }
 
+// ---------- Given / When / 기대결과 ----------
+// 시나리오마다 손으로 적지 않고, 구간, 클라이언트, 페르소나, 테스트 이름과 주석, 판정 방식에서 만든다.
+const PERSONA_NAMES = new Set(['rich', 'webrich', 'friend', 'newbie', 'unverified', 'multi', 'kakao', 'google', 'apple', 'facebook', 'admin']);
+const SERVER_GIVEN = {
+  pre: '랩 서버가 v1(지금 운영 중인 기존 서버)이다',
+  down: '랩 서버가 내려가 있다(v1을 멈췄고 v2는 아직 안 떴다)',
+  cutover: '랩 서버가 v1이고 시험용 사용자 데이터가 들어 있다',
+  post: '컷오버를 마쳤다: v1 데이터를 실제 이관 코드로 v2에 옮기고 랩 서버를 v2로 바꿨다',
+};
+const WEB_PROJECT = {
+  webclient: 'PC 브라우저(Chromium)',
+  'ev-android': 'Android 앱 안의 강의평 웹뷰(앱이 넣는 쿠키를 흉내)',
+  'ev-ios': 'iOS 앱 안의 강의평 웹뷰(앱이 넣는 쿠키를 흉내)',
+  'tm-android': 'Android 앱 안의 테마 마켓 웹뷰(앱이 넣는 쿠키를 흉내)',
+  'tm-ios': 'iOS 앱 안의 테마 마켓 웹뷰(앱이 넣는 쿠키를 흉내)',
+};
+const NO_ERRORS = '서버가 5xx, 404/405, 인증 오류(errcode 8192~8194)를 내지 않는다';
+
+function androidConditions(label) {
+  const seg = label.split('/');
+  const out = [];
+  const head = seg[0];
+  if (['503', 'refused', 'reset'].includes(head)) out.push(`서버를 ${{ 503: '503 응답으로', refused: '연결 거부로', reset: '연결 끊김으로' }[head]} 내렸다`);
+  if (head === 'baseline') out.push('v1에서 같은 동작을 먼저 해 보는 기준값 측정');
+  if (head === 'fresh') out.push('앱을 새로 설치했다(저장된 로그인 없음)');
+  if (['survival', 'features', 'shots', 'webviews'].includes(head)) out.push('pre에서 로그인해 둔 앱 데이터를 그대로 두었다');
+  if (head === 'links') {
+    const k = seg[1] ?? '';
+    out.push(/push-v1/.test(k) ? 'v1 시절 형식으로 만든 푸시나 링크' : /push-v2/.test(k) ? 'v2가 새로 만든 푸시나 링크' : /push-fixed/.test(k) ? '고정 주소로 여는 푸시' : '컷오버 전에 발급한 링크');
+  }
+  if (head === 'reset-probe') out.push('이메일을 인증하지 않은 사용자');
+  return out;
+}
+
+function splitTitle(title) {
+  // "상황: 내용" 형태면 상황은 Given 으로, 내용은 "…다"로 끝나면 기대결과, 아니면 When 으로 본다
+  const m = title.match(/^([^:]{1,40}):\s*(.+)$/);
+  const situation = m ? m[1] : null;
+  const rest = m ? m[2] : title;
+  return /다$/.test(rest.trim()) ? { situation, expected: rest, when: null } : { situation, expected: null, when: rest };
+}
+
+function addGwt(s, run) {
+  const given = [];
+  const when = [];
+  const expected = [];
+  if (SERVER_GIVEN[s.stage]) given.push(`서버: ${SERVER_GIVEN[s.stage]}`);
+  const personas = new Set();
+  const conds = new Set();
+
+  if (s.layer === 1) {
+    if (s.kind === 'replay-client') {
+      given.push(`앱: ${s.title.replace(/ 앱의 API 응답 비교$/, '')}의 앱별 API 목록(API ${s.endpoints?.length ?? 0}개)`);
+      given.push('사용자: 모든 페르소나와 시드 사용자, 컷오버 전에 v1이 발급한 토큰');
+      when.push(`API ${s.endpoints?.length ?? 0}개를 사용자마다 v1과 v2에 똑같이 보낸다`);
+      expected.push('모든 응답이 이 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족한다', 'v2 응답이 v1 응답과 같다(KNOWN ISSUE로 등록한 차이는 따로 센다)');
+    } else if (s.kind === 'repro') {
+      given.push('앱: 없음(테스트가 결함 조건을 직접 만든다)');
+      const t = s.title.replace(/^결함 재현:\s*/, '');
+      const m = t.match(/^(.+?(?:하면|으면|면))\s+(.+)$/);
+      when.push(m ? m[1].replace(/하면$/, '한다').replace(/으면$/, '는다') : '결함이 나타나는 요청을 v2에 보낸다');
+      expected.push(m ? m[2] : t, '결함이 남아 있으면 이 기대결과가 깨져 KNOWN ISSUE로 보인다. 고치면 PASS가 된다');
+    } else {
+      given.push('앱: 없음(테스트가 앱 대신 요청한다)');
+      const [topic, ...rest] = s.title.split(' - ');
+      const body = rest.length ? rest.join(' - ') : s.title;
+      if (s.stage === 'pre') {
+        when.push(body);
+        expected.push('모든 사용자의 요청이 응답을 받고, v2와 비교할 기준 응답으로 저장된다');
+      } else if (s.stage === 'down') {
+        when.push(body);
+        expected.push('앱이 시작할 때 보내는 요청마다 중단 방식(503 응답, 연결 거부, 연결 끊김)별 응답이 기록된다');
+      } else if (s.stage === 'cutover') {
+        when.push(body);
+        expected.push('이관이 실패 없이 끝나고, 같은 주소에서 v2가 응답한다');
+      } else {
+        when.push(s.description || `${topic}: 해당 API를 v1과 v2에 똑같이 보낸다`);
+        expected.push(body);
+      }
+    }
+  } else if (s.layer === 3) {
+    given.push(`앱: Android ${run?.appVersion ?? '3.13.2'}, 사용자 rich로 로그인`);
+    when.push('AI agent가 정해진 순서 없이 앱을 쓴다. 한 일은 아래 실제결과에 있다');
+    expected.push(`랩 트래픽 로그(시작 표시 이후)에서 ${NO_ERRORS}`, '앱이 죽지 않는다(logcat 크래시 0건)');
+  } else if (s.kind === 'web-ui' || s.kind === 'web-traffic') {
+    const app = GUIDE.CLIENTS.find((c) => c.id === s.client);
+    given.push(`앱: ${app?.name ?? s.client} ${app?.versions ?? ''}, 서버 주소만 랩으로 바꿔 빌드`);
+    for (const i of s.instances) if (WEB_PROJECT[i.label]) conds.add(`환경: ${WEB_PROJECT[i.label]}`);
+    if (s.kind === 'web-traffic') {
+      when.push(`${s.stage} 구간의 웹 시험이 랩에 보낸 요청을 모두 모은다`);
+      expected.push(`${NO_ERRORS}. 테스트가 일부러 낸 실패만 뺀다`);
+    } else {
+      const t = splitTitle(s.title);
+      if (t.situation && t.situation !== '새 흐름') given.push(`상황: ${t.situation}`);
+      else if (s.stage === 'post' || s.stage === 'down') given.push('상황: pre에서 같은 브라우저로 로그인하고 데이터를 만들어 두었다');
+      if (/^새 흐름/.test(s.title)) given.push('상황: 새로 시작하는 흐름(기존 세션을 쓰지 않는다)');
+      if (s.steps?.length) when.push(...s.steps);
+      else if (t.when) when.push(t.when);
+      else if (s.stage === 'down') when.push('서버가 내려간 동안 페이지를 열거나 새로고침한다');
+      else if (/세션/.test(t.situation ?? '')) when.push('pre에서 쓰던 브라우저 세션 그대로 페이지를 연다(다시 로그인하지 않는다)');
+      else when.push('페이지를 열어 화면을 확인한다');
+      if (t.expected) expected.push(t.expected);
+      else if (s.stage === 'post') expected.push('위 흐름이 오류 없이 끝까지 된다');
+      if (s.stage === 'pre') expected.push('이 화면의 글자와 스크린샷을 post 비교 기준으로 저장한다');
+      if (s.stage === 'down') expected.push('브라우저에 저장된 로그인이 지워지지 않는다');
+      if (s.stage === 'post') expected.push(`브라우저가 받은 응답에서 ${NO_ERRORS}`);
+    }
+  } else {
+    // Android, iOS
+    const ver = s.client === 'android' ? `Android ${run?.appVersion ?? ''} 릴리스 빌드(서버 주소만 랩으로 바꿈), 에뮬레이터` : 'iOS 앱(맥이 없어 아직 돌리지 않았다)';
+    given.push(`앱: ${ver}`);
+    // 결과마다 시작 조건이 다를 수 있다(로그인해 둔 앱, 새로 설치한 앱). 조건이 같은 결과끼리 묶는다.
+    const byCond = new Map();
+    for (const i of s.instances) {
+      const segs = String(i.label).split('/');
+      const last = segs.at(-1);
+      if (PERSONA_NAMES.has(last)) personas.add(last);
+      const key = androidConditions(String(i.label))
+        .map((c) => (s.stage === 'pre' && c.startsWith('pre에서') ? 'v1에서 이 사용자로 로그인해 둔 앱(로그인 흐름 다음)' : c))
+        .join(', ');
+      if (!byCond.has(key)) byCond.set(key, []);
+      byCond.get(key).push(i.label);
+    }
+    if (byCond.size === 1) for (const c of [...byCond.keys()][0].split(', ').filter(Boolean)) conds.add(c);
+    else for (const [k, labels] of byCond) if (k) conds.add(`${labels.join(', ')}: ${k}`);
+    if (s.kind === 'android-traffic') {
+      when.push(`${s.title.match(/\((.+)\)/)?.[1] ?? s.stage} 묶음 동안 앱이 랩에 보낸 요청을 모두 모은다`);
+      expected.push(`${NO_ERRORS}. 허용 목록(traffic-allowlist.tsv)에 있는 것만 뺀다`);
+    } else if (s.kind === 'android-check') {
+      when.push(s.title.replace(/^스크립트 판정:\s*/, ''));
+      expected.push('스크립트가 본 값(메일 도착, 화면, 링크)이 v1 때와 같다');
+    } else {
+      when.push(s.title);
+      if (s.description) when.push(s.description);
+      const fresh = [...conds].some((c) => c.includes('앱을 새로 설치'));
+      const kept = [...conds].some((c) => c.includes('로그인해 둔 앱'));
+      const link = [...conds].some((c) => /푸시|링크/.test(c)) || /^(notification_tap|push_tap|expect)$/.test(s.name ?? '');
+      // 토큰과 스크린샷 비교는 생존 확인 흐름과 스냅샷 흐름에서만 한다
+      const compares = /^(post_survival|post_resume|snapshots|snapshots_rich)$/.test(s.name ?? '');
+      if (link) expected.push('링크가 가리키는 화면(v1 때와 같은 화면)으로 간다', '로그인 화면이나 빈 화면으로 가지 않는다');
+      else if (s.stage === 'pre') expected.push('흐름에 적힌 화면이 모두 나타난다', ...(compares || /^pre_/.test(s.name ?? '') ? ['이 화면과 저장된 토큰을 post 비교 기준으로 남긴다'] : []));
+      else if (s.stage === 'down') expected.push('앱이 죽지 않는다', '저장된 로그인이 지워지지 않는다');
+      else if (fresh && kept) expected.push('로그인해 둔 앱: 로그인 화면 없이 흐름에 적힌 화면이 모두 나타난다', '새로 설치한 앱: 로그인부터 해서 흐름에 적힌 화면이 모두 나타난다');
+      else if (fresh) expected.push('흐름에 적힌 화면이 모두 나타난다');
+      else {
+        expected.push('로그인 화면 없이 흐름에 적힌 화면이 모두 나타난다');
+        if (compares) expected.push('저장된 토큰이 pre와 같다', '읽기 전용 화면이 pre 스크린샷과 픽셀 단위로 같다');
+      }
+      if (s.stage === 'post') expected.push(`이 구간 트래픽에서 ${NO_ERRORS}(트래픽 판정 시나리오에서 따로 본다)`);
+    }
+  }
+  if (personas.size) given.push(`사용자: ${[...personas].join(', ')}`);
+  for (const c of conds) given.push(c);
+  s.given = given;
+  s.when = when;
+  s.expected = expected;
+  return s;
+}
+
 function buildModel(runId) {
   const l1 = layer1();
   const latest = l1.findings?.run;
@@ -869,7 +1028,7 @@ function buildModel(runId) {
   const runs = listRuns();
   const id = runId && runs.some((r) => r.id === runId) ? runId : runs.find((r) => r.finished && r.steps.length >= 6)?.id ?? runs[0]?.id;
   const run = id ? runDetail(id) : null;
-  const scenarios = [...layer1Scenarios(l1), ...webScenarios(run), ...mobileScenarios(run), ...layer3Scenarios()].map(finalize);
+  const scenarios = [...layer1Scenarios(l1), ...webScenarios(run), ...mobileScenarios(run), ...layer3Scenarios()].map(finalize).map((x) => addGwt(x, run));
   const defects = l1.known.map((k) => {
     const hits = scenarios.filter((s) => s.known.includes(k.id)).map((s) => s.id);
     const repro = scenarios.find((s) => s.kind === 'repro' && s.known.includes(k.id));

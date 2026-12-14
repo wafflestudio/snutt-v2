@@ -161,6 +161,12 @@
   .drawer dt { color: var(--muted); font-size: 13px; }
   .drawer dd { margin: 0; }
   .drawer ol { margin: 0; padding-left: 18px; }
+  .gwt { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+  .gwt h3 { font-size: 13px; margin: 0 0 6px; }
+  .gwt ul, .gwt ol { margin: 0; padding-left: 20px; }
+  .gwt li { margin-bottom: 3px; }
+  .gwt.extra { margin-top: 10px; }
+  .gwt.extra h3 { color: var(--muted); }
   .inst { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; margin-top: 8px; }
   .inst .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
@@ -207,6 +213,8 @@ const st = (s, text) => `<span class="st s-${esc(s)}">${esc(text ?? ST[s] ?? s)}
 const CLIENT = { android: 'Android', ios: 'iOS', webclient: 'PC 웹', 'ev-web': '강의평 웹뷰', 'theme-market': '테마 마켓 웹뷰', all: '공통(모든 앱)', web: '웹' };
 const CLIENT_ORDER = ['all', 'android', 'ios', 'webclient', 'ev-web', 'theme-market'];
 const STATUS_ORDER = ['failed', 'known', 'passed', 'observed', 'skipped', 'notrun'];
+/** 결과 기록의 이름표: 웹은 브라우저 설정, Android 는 묶음/사용자 경로 그대로 */
+const INSTANCE = { webclient: 'PC 브라우저', 'ev-android': 'Android 앱 웹뷰', 'ev-ios': 'iOS 앱 웹뷰', 'tm-android': 'Android 앱 웹뷰', 'tm-ios': 'iOS 앱 웹뷰', 'ev-web': '강의평 웹뷰 트래픽', 'theme-market': '테마 마켓 웹뷰 트래픽', cutoverTest: 'cutoverTest', cutoverKnownFailureTest: 'cutoverKnownFailureTest' };
 const LAYER = { 1: '1단계 API 응답 비교', 2: '2단계 실제 앱', 3: '3단계 AI agent 자유 사용 시험' };
 const emptyFilter = () => ({ layer: new Set(), client: new Set(), status: new Set(), stage: '', q: '' });
 
@@ -623,24 +631,39 @@ function renderDrawer() {
   const stage = state.model.guide.STAGES.find((x) => x.id === s.stage);
   const defects = s.known.map((k) => state.model.defects.find((x) => x.id === k) ?? { id: k });
   const shots = (xs) => (xs?.length ? `<div class="thumbs">${xs.map((x) => `<figure><a href="${x.url}" target="_blank"><img loading="lazy" src="${x.url}" alt="${esc(x.name)}"></a><figcaption>${esc(x.name)}</figcaption></figure>`).join('')}</div>` : '');
+  const list = (xs, ordered) => (xs?.length ? `<${ordered ? 'ol' : 'ul'}>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>` : '<p class="muted">없음</p>');
+  const c = count(s.instances);
+  const summary = s.instances.length ? `${s.instances.length}번 중 ${STATUS_ORDER.filter((k) => c[k]).map((k) => `${ST[k]} ${c[k]}`).join(', ')}` : '';
+  const actual = s.instances.length
+    ? `<p>${st(s.status)} <span class="muted">${esc(summary)}</span></p>` +
+      s.instances
+        .map((i) => {
+          const msg = i.error
+            ? s.layer === 3
+              ? `<p class="small" style="margin:6px 0 0">${esc(i.error)}</p>`
+              : `<pre>${esc(i.error)}</pre>`
+            : i.status === 'passed'
+              ? '<p class="small muted" style="margin:6px 0 0">기대결과대로 동작했다</p>'
+              : '';
+          return `<div class="inst"><div class="top">${st(i.status)}<b>${esc(INSTANCE[i.label] ?? i.label)}</b><span class="muted small">${fmtMs(i.ms)}</span>${i.known ? `<span class="tag">${esc(i.known)}</span>` : ''}</div>${msg}${shots(i.shots)}</div>`;
+        })
+        .join('')
+    : `<p>${st('notrun')} <span class="muted">${s.client === 'ios' ? 'iOS 는 맥이 필요해 아직 돌리지 않았다(cutover/ios/README.md).' : '이 시험 회차에서 돌지 않았다. 오른쪽 위에서 다른 회차를 고르거나 run-all.sh 로 돌린다.'}</span></p>`;
   d.hidden = false;
   d.innerHTML = `
     <button class="btn close" id="drawer-close" aria-label="상세 닫기">닫기</button>
     <div class="meta">${st(s.status)}<span class="tag">${LAYER[s.layer]}</span><span class="tag">${esc(CLIENT[s.client] ?? s.client)}</span><span class="tag">${esc(stage?.name ?? s.stage)}</span></div>
     <h2>${esc(s.title)}</h2>
-    <dl>
-      ${s.description ? `<dt>무엇을 하나</dt><dd>${esc(s.description)}</dd>` : ''}
-      ${s.steps?.length ? `<dt>순서</dt><dd><ol>${s.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></dd>` : ''}
-      <dt>판정</dt><dd>${esc(s.judge)}</dd>
-      ${stage ? `<dt>이 구간</dt><dd class="muted">${esc(stage.what)}</dd>` : ''}
+    <section class="gwt"><h3>Given</h3>${list(s.given)}</section>
+    <section class="gwt"><h3>When</h3>${list(s.when, s.when?.length > 2)}</section>
+    <section class="gwt"><h3>기대결과</h3>${list(s.expected)}</section>
+    <section class="gwt"><h3>실제결과</h3>${actual}</section>
+    <section class="gwt extra"><h3>참고</h3><dl>
       ${defects.length ? `<dt>걸린 결함</dt><dd>${defects.map((k) => `<div style="margin-bottom:6px"><button class="link" data-defect="${esc(k.id)}">${esc(k.id)}</button> <span class="tag">${k.accepted ? '이슈 아님' : 'v2 결함'}</span><div class="muted small">${esc(k.reason ?? '')}</div></div>`).join('')}</dd>` : ''}
+      <dt>판정 방식</dt><dd>${esc(s.judge)}</dd>
       <dt>정의</dt><dd><code>${esc(s.source)}</code>${s.name ? ` <span class="muted small">${esc(s.name)}</span>` : ''}</dd>
     </dl>
-    <h3 style="margin-top:18px">결과 기록 ${s.instances.length ? `<span class="muted small">${s.instances.length}개</span>` : ''}</h3>
-    ${s.instances.length
-      ? s.instances.map((i) => `<div class="inst"><div class="top">${st(i.status)}<b>${esc(i.label)}</b><span class="muted small">${fmtMs(i.ms)}</span>${i.known ? `<span class="tag">${esc(i.known)}</span>` : ''}</div>${i.error ? (s.layer === 3 ? `<p class="small" style="margin:6px 0 0">${esc(i.error)}</p>` : `<pre>${esc(i.error)}</pre>`) : ''}${shots(i.shots)}</div>`).join('')
-      : `<p class="muted">${s.client === 'ios' ? 'iOS 는 맥이 필요해 아직 돌리지 않았다(cutover/ios/README.md).' : '이 시험 회차에서 돌지 않았다. 오른쪽 위에서 다른 회차를 고르거나 run-all.sh 로 돌린다.'}</p>`}
-    ${s.endpoints?.length ? `<details style="margin-top:14px"><summary><b>비교하는 API ${s.endpoints.length}개</b></summary><table><thead><tr><th>메서드</th><th>경로</th><th>인증</th></tr></thead><tbody>${s.endpoints.map((e) => `<tr><td>${esc(e.method)}</td><td><code>${esc(e.path)}</code></td><td>${esc(e.auth ?? '')}</td></tr>`).join('')}</tbody></table></details>` : ''}`;
+    ${s.endpoints?.length ? `<details style="margin-top:10px"><summary><b>비교하는 API ${s.endpoints.length}개</b></summary><table><thead><tr><th>메서드</th><th>경로</th><th>인증</th></tr></thead><tbody>${s.endpoints.map((e) => `<tr><td>${esc(e.method)}</td><td><code>${esc(e.path)}</code></td><td>${esc(e.auth ?? '')}</td></tr>`).join('')}</tbody></table></details>` : ''}</section>`;
   $('#drawer-close').addEventListener('click', closeDrawer);
   d.querySelectorAll('[data-defect]').forEach((b) =>
     b.addEventListener('click', () => {

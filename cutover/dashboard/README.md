@@ -16,7 +16,7 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 |---|---|
 | 개요 | 목적과 판정(FAIL 수), 구조도(클라이언트 → 랩 고정 주소 → v1, 중단, v2), 네 구간 흐름과 구간별 결과, 세 가지 시험 방법, 페르소나, 결과 읽는 법 |
 | 시험 1회 흐름 | 고른 시험 회차의 구간 타임라인(웹, Android, 랩 레인)과 구간 표, 시험 중이면 Android 에뮬레이터와 웹 테스트의 실제 화면, 랩 트래픽, Android 컷오버 전후 화면 |
-| 시나리오 | 1~3단계의 모든 시나리오를 pre → down → 컷오버 → post 보드에 클라이언트별로 놓는다. 카드를 누르면 하는 일, 순서, 판정 방법, 걸린 결함, 정의 파일, 결과 기록(페르소나별, 브라우저 설정별 결과, 오류, 스크린샷)이 열린다 |
+| 시나리오 | 1~3단계의 모든 시나리오를 pre → down → 컷오버 → post 보드에 클라이언트별로 놓는다. 카드를 누르면 오른쪽 패널이 Given(서버 상태, 앱, 사용자, 시작 조건), When(하는 일), 기대결과, 실제결과(페르소나별, 브라우저 설정별 결과, 오류, 스크린샷) 순서로 열린다. Given, When, 기대결과는 손으로 적지 않고 구간, 클라이언트, 테스트 이름과 주석, 판정 방식에서 만든다(`server.mjs`의 `addGwt`) |
 | 결함 | known-failures.yml 의 v2 결함과 이슈 아님. 재현 테스트 상태, 수정 PR, 1단계 차이 건수, 걸린 시나리오 |
 
 읽는 곳: 1단계는 `parity/build/test-results/`, `cutover/out/replay-*/findings.json`, 앱별 API 목록(`parity/src/test/resources/cutover/clients`). 2단계는 `cutover/out/run-all/<시각>/`, 정의는 `cutover/web/tests`, `cutover/{android,ios}/maestro`. 3단계는 `docs/cutover-e2e.md`의 "탐색" 절. 설명 문구(단계, 방법, 페르소나, 흐름 이름)는 `guide.mjs`에 있다.
