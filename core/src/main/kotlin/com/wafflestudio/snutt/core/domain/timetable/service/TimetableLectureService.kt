@@ -145,11 +145,10 @@ class TimetableLectureService(
         val timetable = lockTimetable(userId, timetableId)
         val timetableLecture = getTimetableLecture(timetable, timetableLectureId)
         if (request.customColor != null && request.paletteIndex != null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
-        if (request.legacyColorIndex != null && (request.customColor == null || request.legacyColorIndex !in 1..9)) {
-            throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
-        }
+        if (request.legacyColorIndex != null && request.customColor == null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
         if (request.courseTitle?.isBlank() == true) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
         val display = timetableService.displayOf(timetable)
+        request.legacyColorIndex?.let { validatePaletteIndex(display.theme, it - 1) }
         val currentDisplay = display.lectures.first { it.id == timetableLecture.id }
         val lecture =
             timetableLecture.lectureId?.let {

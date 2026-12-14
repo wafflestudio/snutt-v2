@@ -467,7 +467,7 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `사용자 테마 시간표에서 팔레트 밖 colorIndex 를 받으면 v1처럼 색은 두고 번호만 저장한다`() {
+    fun `사용자 테마 시간표에서 colorIndex 를 받으면 v1처럼 색은 두고 번호만 저장하고 팔레트 밖 번호는 거부한다`() {
         val timetableId =
             body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"테마"}""", legacyToken))[0]["_id"].asString()
         val oldPalette = listOf("#222222" to "#EEEEEE", "#444444" to "#DDDDDD")
@@ -488,10 +488,14 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val slot = oldPalette.indexOf(before)
         assertTrue(slot >= 0, "color=$before")
 
-        val modified = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":9}""", legacyToken)
+        val overPalette = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":9}""", legacyToken)
+        assertEquals(400, overPalette.statusCode.value(), "body=${overPalette.body}")
+        assertEquals(40002, body(overPalette)["errcode"].asInt())
+
+        val modified = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":2}""", legacyToken)
         assertEquals(200, modified.statusCode.value(), "body=${modified.body}")
         for (lecture in listOf(body(modified)["lecture_list"][0], body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0])) {
-            assertEquals(9, lecture["colorIndex"].asInt())
+            assertEquals(2, lecture["colorIndex"].asInt())
             assertEquals(before, colorOf(lecture))
         }
 
@@ -505,7 +509,7 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
             )
         assertEquals(200, recolored.statusCode.value(), "body=${recolored.body}")
         val followed = body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0]
-        assertEquals(9, followed["colorIndex"].asInt())
+        assertEquals(2, followed["colorIndex"].asInt())
         assertEquals(newPalette[slot], colorOf(followed))
 
         val direct =

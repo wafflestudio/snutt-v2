@@ -377,10 +377,6 @@ CREATE TABLE timetable_lecture
     custom_color  JSON   NULL,
     palette_index INT    NOT NULL DEFAULT 0,
     CONSTRAINT ck_timetable_lecture_palette_index CHECK (palette_index BETWEEN 0 AND 8),
-    legacy_color_index INT NULL,
-    CONSTRAINT ck_timetable_lecture_legacy_color_index CHECK (
-        legacy_color_index IS NULL OR (legacy_color_index BETWEEN 1 AND 9 AND custom_color IS NOT NULL)
-    ),
     overrides     JSON   NULL,
     created_at    DATETIME(6) NOT NULL,
     updated_at    DATETIME(6) NOT NULL,
