@@ -537,7 +537,7 @@ class CutoverReplayTest {
         return out
     }
 
-    private val EV_MAIN_TAGS_MISSING_IN_SEED = setOf("교양")
+    private val evMainTagsMissingInSeed = setOf("교양")
 
     private val evIdKeys = setOf("id", "lecture_id", "lectureId", "evLectureId", "evaluation_id")
 
@@ -595,7 +595,7 @@ class CutoverReplayTest {
                     .send(front)
                     .json
             // 교양(main 그룹, id 317, ordering 2)은 dev EV DB(snutt_dev.tag)에 실제로 있고 v2 하드코딩과 같다. lab의 v1 EV 시드(ev-seed/tag.csv)에만 빠져 있다.
-            (names(v2) - names(v1.json).toSet() - EV_MAIN_TAGS_MISSING_IN_SEED).forEach {
+            (names(v2) - names(v1.json).toSet() - evMainTagsMissingInSeed).forEach {
                 found +=
                     Finding("ev-tag", "web-ev", "rich", "GET /ev-service/v1/tags/main", "v2에만 있는 태그: $it")
             }
