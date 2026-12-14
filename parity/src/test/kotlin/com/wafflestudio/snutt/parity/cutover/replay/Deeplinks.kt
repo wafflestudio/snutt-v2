@@ -6,8 +6,9 @@ import com.wafflestudio.snutt.core.common.push.Deeplink
 import com.wafflestudio.snutt.core.common.push.DeeplinkResolver
 import com.wafflestudio.snutt.core.common.push.LocalizedPushMessage
 import com.wafflestudio.snutt.core.domain.notification.model.NotificationType
-import com.wafflestudio.snutt.core.domain.notification.model.toNotification
-import com.wafflestudio.snutt.core.domain.notification.service.NotificationService
+import com.wafflestudio.snutt.core.domain.notification.service.PushService
+import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
+import com.wafflestudio.snutt.parity.cutover.lab.Captures
 import com.wafflestudio.snutt.parity.cutover.lab.CutoverLab
 import com.wafflestudio.snutt.parity.cutover.lab.LabHttp
 import com.wafflestudio.snutt.parity.cutover.lab.LabV2
@@ -146,16 +147,24 @@ object Deeplinks {
                 resolver.build(Deeplink.Diary(lecturePk, "운영체제")),
             )
         val userId = lab.v2UserId(persona)
-        val notifications = LabV2.bean(NotificationService::class.java)
+        // 실제 발송 경로(PushService)로 보내 기기로 나간 푸시를 본다. 구 앱 기기에는 발송 시점에 링크가 바뀔 수 있다.
+        val since = Captures.pushes.maxOfOrNull { it.seq } ?: 0
+        val pushService = LabV2.bean(PushService::class.java)
         links.forEach { link ->
-            notifications.sendNotification(
-                LocalizedPushMessage(
-                    LocalizedMessage.same("v2 딥링크"),
-                    LocalizedMessage.same(link),
-                    urlScheme = link,
-                ).toNotification(userId, NotificationType.LECTURE_UPDATE),
+            pushService.sendPushAndNotification(
+                listOf(userId),
+                LocalizedPushMessage(LocalizedMessage.same("v2 딥링크"), LocalizedMessage.same(link), urlScheme = link),
+                NotificationType.LECTURE_UPDATE,
+                PushPreferenceType.NORMAL,
             )
         }
+        Thread.sleep(500)
+        val pushed =
+            Captures.pushes
+                .filter { it.seq > since && it.server == "v2" && it.title == "v2 딥링크" }
+                .mapNotNull { it.urlScheme }
+                .distinct()
+        check(pushed.size == links.size) { "v2 딥링크 푸시가 ${links.size}개 잡혀야 하는데 ${pushed.size}개다: $pushed" }
         val readBack =
             LabHttp(lab.frontUrl, emptyMap())
                 .call(
@@ -173,6 +182,6 @@ object Deeplinks {
                 ).json!!
                 .values()
                 .mapNotNull { it.path("deeplink").takeIf { d -> d.isString }?.asString() }
-        return links.map { "push:$it" } + readBack.map { "notification:$it" }
+        return pushed.map { "push:$it" } + readBack.map { "notification:$it" }
     }
 }
