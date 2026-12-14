@@ -1,0 +1,6 @@
+# 백그라운드에 있던 앱을 다시 앞으로(프로세스를 멈추지 않는다). 런처 아이콘을 누른 것과 같다.
+appId: ${APP_ID}
+---
+- launchApp:
+    appId: ${APP_ID}
+    stopApp: false

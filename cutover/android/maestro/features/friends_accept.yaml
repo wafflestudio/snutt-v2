@@ -1,0 +1,19 @@
+# 친구 탭 → 서랍 → 친구 요청 → REQUESTER_NICK_RE 의 수락 → 친구 목록에 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: friends
+- tapOn: "서랍 메뉴"
+- tapOn: "친구 요청"
+- extendedWaitUntil:
+    visible: ${REQUESTER_NICK_RE}
+    timeout: 10000
+- tapOn: "수락"
+- tapOn: "친구 목록"
+- extendedWaitUntil:
+    visible: ${REQUESTER_NICK_RE}
+    timeout: 10000
+- tapOn: "탐색 메뉴 닫기"

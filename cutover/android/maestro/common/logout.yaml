@@ -1,0 +1,14 @@
+# 더보기 → 로그아웃 → 확인 → 온보딩. settings_logout_title "로그아웃", settings_logout_message "로그아웃 하시겠습니까?"
+appId: ${APP_ID}
+---
+- runFlow:
+    file: settings_row.yaml
+    env:
+      ROW: "로그아웃"
+- extendedWaitUntil:
+    visible: "로그아웃 하시겠습니까?"
+    timeout: 5000
+- tapOn:
+    text: "로그아웃"
+    index: 1
+- runFlow: assert_onboarding.yaml

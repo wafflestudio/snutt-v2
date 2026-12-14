@@ -1,0 +1,16 @@
+# 시스템 경고창. 문구는 iOS 시스템 문자열(한국어)이고 앱 소스에 없다.
+appId: ${APP_ID}
+---
+# 알림 권한 요청: 실행할 때마다 requestAuthorization 을 부르고(SNUTT/Sources/AppDelegate+Notifications.swift
+# setupNotificationSystem) 처음 한 번만 경고창이 뜬다.
+- runFlow:
+    when:
+      visible: '허용'
+    commands:
+      - tapOn: '허용'
+# 비밀번호 저장 제안, 앱 평가 요청(Modules/Feature/AppReviewPrompt 가 SKStoreReviewController 를 부를 수 있다) 등
+- runFlow:
+    when:
+      visible: '지금 안 함|나중에|Not Now'
+    commands:
+      - tapOn: '지금 안 함|나중에|Not Now'

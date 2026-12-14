@@ -1,0 +1,17 @@
+# 계정 삭제(버리는 페르소나 전용). 끝나면 첫 화면.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: my_account.yaml
+- scrollUntilVisible:
+    element:
+      text: '계정 삭제'                             # account.signOut (Settings Base:51), MyAccountScene.swift:85
+    direction: DOWN
+- tapOn: '계정 삭제'
+- extendedWaitUntil:
+    visible: 'SNUTT 계정을 삭제하시겠습니까\?'      # account.signOut.alert (Base:52), MyAccountScene.swift:98
+    timeout: 5000
+- tapOn:
+    text: '삭제'                                    # alert.delete (SharedUIComponents Base:28), MyAccountScene.swift:101
+    below: 'SNUTT 계정을 삭제하시겠습니까\?'
+- runFlow: ../common/assert_onboarding.yaml

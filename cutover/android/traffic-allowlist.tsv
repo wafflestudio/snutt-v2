@@ -1,0 +1,4 @@
+# check-traffic.sh 허용 목록. 탭 구분: <랩 요약 what 정규식>	<이유>
+# what 예: "GET /v1/notification/count -> 401 errcode=8193"
+# 항목마다 앱 소스 근거를 남긴다. 근거 없이 늘리지 않는다.
+^GET /v1/diary/target -> 404 errcode=40413$	v1도 같은 경우에 404 40413을 준다(replay-20261214-112627 트래픽 v1·v2 비교, android 3.13.2·3.13.3-rc)

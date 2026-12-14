@@ -1,0 +1,33 @@
+# 읽기 전용 화면 스크린샷(pre 와 post 를 픽셀 비교한다). 시간표 격자는 커스텀 View 라 이 비교로만 확인된다.
+# KIND=basic: 시간표, 서랍, 더보기. KIND=rich: + 관심강좌, 친구 탭(친구 시간표), 시간표 테마, 빈자리 알림.
+# 상대 시간("n시간 전")이 찍히는 알림함은 찍지 않는다.
+appId: ${APP_ID}
+---
+# 같은 출발점(콜드 스타트 직후 시간표 탭)에서 찍는다.
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/assert_home.yaml
+- assertVisible: ${TITLE_RE}
+- waitForAnimationToEnd
+- takeScreenshot: timetable
+- runFlow:
+    file: ../common/open_drawer.yaml
+    env:
+      TITLE_RE: ${TITLE_RE}
+      SEMESTER_LABEL: ${SEMESTER_LABEL}
+- waitForAnimationToEnd
+- takeScreenshot: drawer
+- tapOn: "탐색 메뉴 닫기"
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: settings
+- waitForAnimationToEnd
+- takeScreenshot: settings
+- runFlow:
+    when:
+      true: ${KIND == 'rich'}
+    file: snapshots_rich.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable

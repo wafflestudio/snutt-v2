@@ -1,0 +1,12 @@
+# 콜드 스타트. 앱 프로세스를 끝내고 다시 띄운다. 키체인과 UserDefaults 는 지우지 않는다.
+# 매 기능 플로가 이걸로 시작해 알려진 상태(시간표 탭)에서 출발한다. v2 에서 콜드 스타트를 여러 번 겪게 되는 효과도 있다.
+appId: ${APP_ID}
+---
+- runScript: selectors.js
+- launchApp:
+    appId: ${APP_ID}
+    stopApp: true
+    clearState: false
+    clearKeychain: false
+- runFlow: system_alerts.yaml
+- runFlow: popups.yaml

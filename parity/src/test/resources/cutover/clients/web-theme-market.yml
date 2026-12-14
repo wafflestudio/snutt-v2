@@ -1,0 +1,152 @@
+client: web-theme-market
+platform: web
+label: 테마 마켓 웹뷰 (snutt-frontend apps/theme-market)
+source:
+  repo: wafflestudio/snutt-frontend
+  ref: 1d0a6c9 # 태그 theme-market-prod-26.11.08.1 (최신 prod 배포 태그)
+  files:
+    - apps/theme-market/src/clients/HttpClient.ts
+    - apps/theme-market/src/repositories/AuthRepository.ts
+    - apps/theme-market/src/repositories/ThemeRepository.ts
+    - apps/theme-market/src/repositories/CookieRepository.ts
+    - apps/theme-market/src/services/ThemeService.ts
+    - apps/theme-market/src/services/CookieService.ts
+    - apps/theme-market/src/app/(routes)/layout.tsx
+    - apps/theme-market/src/app/(routes)/(main)/(bottomsheet)/index.tsx
+    - apps/theme-market/src/app/_pages/Main/ThemeDownload/index.tsx
+    - apps/theme-market/src/app/_pages/Main/ThemeDownload/ThemeList/index.tsx
+    - apps/theme-market/src/app/_pages/Main/MyTheme/index.tsx
+    - apps/theme-market/src/app/_pages/Search/index.tsx
+    - apps/theme-market/.env.prod
+    - .github/workflows/deploy-snutt-theme-market-prod-ocir.yml
+apiKeyPlatform: web
+headers:
+  content-type: application/json;charset=UTF-8
+  x-access-apikey: "@{apikey}"
+  x-access-token: "@{token}"
+tokenWhenLoggedOut: omit
+notes: |
+  배포: 태그 theme-market-prod-* → Docker(Next.js 14 서버, yarn start) → OCIR snutt-prod/snutt-theme-market → ArgoCD. 서비스 도메인은 레포에 없다(앱의 빌드 시크릿 theme_market_base_url / THEME_WEB_URL).
+  base URL: 서버 쪽은 SERVER_SIDE_API_URL, 브라우저 쪽은 NEXT_PUBLIC_API_URL 이고 prod 는 둘 다 https://snutt-api.wafflestudio.com (.env.prod). /v1 은 경로에 들어 있다(HttpClient.ts:14-15).
+  헤더: 모든 요청(GET/DELETE 포함)에 content-type, x-access-apikey 를 붙이고 토큰이 있으면 x-access-token 을 붙인다(HttpClient.ts:18-30). 그 밖의 헤더는 없다.
+  apikey: 앱이 심는 x-access-apikey 쿠키를 쓰지 않는다. 빌드 때 NEXT_PUBLIC_API_KEY(배포 시크릿 BACKEND_API_KEY)로 박힌다. PC 웹 배포와 같은 이름의 시크릿이라 web apikey 로 추정한다(추정). 즉 앱 토큰 + web apikey 조합으로 호출된다.
+  토큰: 네이티브 앱이 웹뷰 쿠키 x-access-token 으로 심는다(Android ThemeMarketWebViewContainer.setCookies, iOS ThemeMarketViewModel.webCookies). 서버 컴포넌트가 next/headers cookies() 로 읽고(CookieRepository.ts:9), 클라이언트 컴포넌트에는 props 로 넘긴다(layout.tsx:37,46).
+  쿠키가 없으면 토큰 헤더 없이 GET /v1/users/me 를 부르고, 실패하면 루트 레이아웃이 throw 해서 Next 에러 페이지가 된다(layout.tsx:39).
+  SSR(서버→API, CORS 없음): GET /v1/users/me, GET /v1/themes/best, GET /v1/themes/friends, GET /v1/themes, POST /v1/themes/search, 무한 스크롤의 다음 페이지(server action).
+  브라우저(cross-origin, CORS 필요): POST /v1/themes/{id}/publish, DELETE /v1/themes/{id}/publish, POST /v1/themes/{id}/download ("use client" 인 (bottomsheet)/index.tsx 에서 호출).
+  CORS 로 허용해야 하는 요청 헤더는 content-type, x-access-apikey, x-access-token, 메서드는 POST/DELETE. Origin 은 테마 마켓 웹뷰 도메인(레포에서 확인 불가), 로컬 개발은 http://localhost:3000.
+  에러 처리: response.ok 가 아니면 바디의 displayMessage, message, errCode(대문자 C. 서버의 errcode 와 달라 항상 undefined)를 읽는다. 에러 바디가 JSON 이 아니면(null) data.displayMessage 에서 TypeError 가 난다(HttpClient.ts:39-47). 브라우저 호출 실패 시 displayMessage 를 알림창에 그대로 보여준다.
+  id 비교: theme.userId === user.id (ThemeService.ts:58), theme.userId == user.id ((bottomsheet)/index.tsx:29). id 를 숫자로 바꾸는 곳은 없고 theme.id 는 문자열 그대로 경로에 넣는다.
+  라우트는 /download, /download/best, /download/friends, /my, /search?query= 뿐이고 / 는 없다. 서버가 이 앱의 URL 을 내려주는 코드는 클라이언트에 없다(앱이 base URL 을 빌드에 넣는다).
+  getTheme(GET /v1/themes/{id})은 정의만 있고 호출하지 않는다.
+endpoints:
+  - name: authRepositry.me
+    method: GET
+    path: /v1/users/me
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.id", type: string, required: true}
+    source: apps/theme-market/src/repositories/AuthRepository.ts:10
+    notes: |
+      SSR. 루트 레이아웃이 모든 페이지 요청마다 부르고(layout.tsx:39), /my 에서는 한 번 더 부른다(ThemeService.ts:55).
+      실패하면 페이지 전체가 에러가 된다.
+      응답 id 를 테마의 userId 와 비교해 내 테마 여부를 정한다. id 의 형식(ObjectId 문자열 등)은 상관없고 GET /v1/themes 의 userId 와 같은 값이어야 한다.
+
+  - name: themeRepositry.getBestThemes
+    method: GET
+    path: /v1/themes/best
+    auth: true
+    startup: true
+    query: {page: "1"}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: string, required: true}
+        - {path: "$.content[*].name", type: string, required: true}
+        - {path: "$.content[*].colors", type: array, required: true}
+        - {path: "$.content[*].colors[*].bg", type: string, required: true}
+        - {path: "$.content[*].colors[*].fg", type: string, required: true}
+        - {path: "$.content[*].userId", type: string, required: false}
+        - {path: "$.content[*].publishInfo.publishName", type: string, required: false}
+        - {path: "$.content[*].publishInfo.authorName", type: string, required: false}
+        - {path: "$.content[*].publishInfo.downloads", type: int, required: false}
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:97
+    notes: |
+      SSR. /download 첫 화면(page=1)과 /download/best 목록. 다음 페이지는 server action 으로 page=2 부터 부르고 content 가 빈 배열이면 멈춘다(ThemeListWithInfiniteScroll.tsx:27-34).
+      content 를 구조 분해해 .length 와 .map 을 쓴다. 실패하면 페이지가 에러가 된다.
+      content[*].id 를 publish/download 경로에 넣고, userId == user.id 이면 '담기' 버튼을 숨긴다.
+
+  - name: themeRepositry.getFriendsThemes
+    method: GET
+    path: /v1/themes/friends
+    auth: true
+    startup: true
+    query: {page: "1"}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: string, required: true}
+        - {path: "$.content[*].name", type: string, required: true}
+        - {path: "$.content[*].colors", type: array, required: true}
+        - {path: "$.content[*].userId", type: string, required: false}
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:109
+    notes: SSR. /download 첫 화면에서 best 다음에 순서대로 부른다(ThemeDownload/index.tsx:11-18). /download/friends 목록과 무한 스크롤도 같은 호출
+
+  - name: themeRepositry.getMyThemes
+    method: GET
+    path: /v1/themes
+    auth: true
+    response:
+      fields:
+        - {path: "$[*].id", type: string, required: true}
+        - {path: "$[*].name", type: string, required: true}
+        - {path: "$[*].userId", type: string, required: true}
+        - {path: "$[*].isCustom", type: boolean, required: true}
+        - {path: "$[*].status", type: string, required: true}
+        - {path: "$[*].colors", type: array, required: true}
+        - {path: "$[*].colors[*].bg", type: string, required: true}
+        - {path: "$[*].colors[*].fg", type: string, required: true}
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:93
+    notes: |
+      SSR. /my 진입 시(직전에 GET /v1/users/me 를 한 번 더 부른다).
+      응답은 배열이어야 한다. theme.userId === user.id 인 것만 남기고(ThemeService.ts:57-59), isCustom 이 참이고 status !== "DOWNLOADED" 인 것만 보여준다(MyTheme/index.tsx:12-14).
+      userId 가 /v1/users/me 의 id 와 다르면 내 테마가 하나도 안 보인다.
+      status === "PUBLISHED" 면 '내리기', 아니면 '등록' 버튼이 된다((bottomsheet)/index.tsx:28,153-167).
+
+  - name: themeRepositry.search
+    method: POST
+    path: /v1/themes/search
+    auth: true
+    query: {query: "검색어"}
+    body: {}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: string, required: true}
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:74
+    notes: SSR. /search?query= 진입 시. 검색어는 쿼리스트링으로, 바디는 빈 객체 {} 로 보낸다. 실패하면 빈 결과로 처리한다(ThemeRepository.ts:81-86)
+
+  - name: themeRepositry.publishTheme
+    method: POST
+    path: /v1/themes/{themeId}/publish
+    auth: true
+    body: {publishName: "내 테마", isAnonymous: false}
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:123
+    notes: 브라우저 호출(CORS). themeId 는 GET /v1/themes 의 id. 응답 바디는 읽지 않는다(JSON 이 아니어도 된다). 실패 시 바디의 displayMessage 를 알림창에 보여준다
+
+  - name: themeRepositry.unpublishTheme
+    method: DELETE
+    path: /v1/themes/{themeId}/publish
+    auth: true
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:134
+    notes: 브라우저 호출(CORS). DELETE 에도 content-type 헤더가 붙는다. 응답 바디는 읽지 않는다
+
+  - name: themeRepositry.downloadTheme
+    method: POST
+    path: /v1/themes/{themeId}/download
+    auth: true
+    body: {name: "테마 이름"}
+    source: apps/theme-market/src/repositories/ThemeRepository.ts:141
+    notes: 브라우저 호출(CORS). themeId 와 name 은 best/friends/search 응답의 id, name 을 그대로 쓴다((bottomsheet)/index.tsx:126). 응답 바디는 읽지 않는다

@@ -1,0 +1,29 @@
+# post(v2): primary 의 기능 워크. 각 기능 플로는 콜드 스타트로 시작한다.
+# env: RUN_TAG, TIMETABLE_TITLE_RE, TT_LECTURE_RE, SEARCH_QUERY, LECTURE_RE, FILTER_CATEGORY, FILTER_OPTION,
+#      PRE_THEME_NAME, POST_THEME_NAME, FRIEND_NICK_RE, NOTIF_TEXT_RE, NEW_NICK
+appId: ${APP_ID}
+---
+- runFlow: ../features/timetable_menu.yaml
+- runFlow: ../features/search_add_remove.yaml
+- runFlow: ../features/bookmarks_verify.yaml
+- runFlow: ../features/vacancy_verify.yaml
+- runFlow: ../features/custom_lecture.yaml
+- runFlow: ../features/lecture_detail.yaml
+- runFlow:
+    file: ../features/theme_verify.yaml
+    env:
+      THEME_NAME: ${PRE_THEME_NAME}
+- runFlow:
+    file: ../features/theme_create.yaml
+    env:
+      THEME_NAME: ${POST_THEME_NAME}
+- runFlow:
+    file: ../features/theme_edit_delete.yaml
+    env:
+      THEME_NAME: ${POST_THEME_NAME}
+- runFlow: ../features/notifications.yaml
+- runFlow: ../features/push_prefs.yaml
+- runFlow: ../features/reminders.yaml
+- runFlow: ../features/diary_list.yaml
+- runFlow: ../features/settings_pages.yaml
+- runFlow: ../features/account_nickname.yaml

@@ -1,0 +1,17 @@
+# 시간표 목록에서 TIMETABLE_TITLE_RE 를 골라 현재 시간표로 만든다. 앱은 이걸 앱 그룹 UserDefaults 에 캐시하고
+# 다음 실행 때 GET /v1/tables/{캐시된 id} 로 새로고침한다(TimetableUseCase.swift selectTimetable/storeSelectedTimetable,
+# TimetableViewModel.swift:113-124). 컷오버를 넘기는 핵심 상태라 pre 에서 명시적으로 정한다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: ${output.sel.timetableMenu}
+- extendedWaitUntil:
+    visible: '나의 시간표'
+    timeout: 10000
+- tapOn: '${TIMETABLE_TITLE_RE}.*'                  # TimetableMenuSectionRow.swift:44-57 (지난 학기 섹션이 접혀 있으면 못 찾는다)
+- runFlow: ../common/assert_no_error_alert.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: 95%,50%                                  # 메뉴 닫기(레이블 없는 닫기 버튼 대신 바깥 탭). FRAGILE
+- runFlow: timetable_view.yaml

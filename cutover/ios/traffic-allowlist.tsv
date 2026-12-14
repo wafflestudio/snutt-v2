@@ -1,0 +1,10 @@
+# check-traffic.sh 허용 목록. 탭 구분: <랩 요약 what 정규식>	<이유>
+# what 예: "GET /v1/notification/count -> 401 errcode=8193"
+# 항목마다 앱 소스 근거를 남긴다. 근거 없이 늘리지 않는다.
+#
+# 4.3.3 은 로그아웃 직후 설정 화면이 안 읽은 알림 수를 한 번 더 읽어 토큰 없이 요청한다.
+# 4.3.2 에는 이를 막는 가드(41c9247e "skip the unread notification count after logging out")가 있지만
+# 4.3.3 태그는 4.3.2 의 자손이 아니라 그 가드가 빠져 있다
+# (Modules/Feature/Settings/Sources/Presentation/SettingsViewModel.swift loadUnreadNotificationCount).
+# 로그아웃 플로를 돌면 v1 에서도 같은 요청이 생긴다. 토큰 없음 errcode 는 8193(0x2001).
+^GET /v1/notification/count -> [0-9]+ errcode=8193	4.3.3 로그아웃 직후 토큰 없는 안 읽은 알림 수 조회

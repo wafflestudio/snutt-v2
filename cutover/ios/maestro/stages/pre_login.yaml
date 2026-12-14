@@ -1,0 +1,17 @@
+# pre(v1): 설치 직후 첫 실행 → 로컬 로그인 → 기대한 시간표를 현재 시간표로 고정. 모든 페르소나.
+# env: USER_ID, USER_PW, TIMETABLE_TITLE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    when:
+      visible: 'SNS 계정으로 계속하기'
+    commands:
+      - runFlow: ../common/login_local.yaml
+- runFlow: ../common/assert_logged_in.yaml
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    when:
+      true: ${TIMETABLE_TITLE_RE !== ''}
+    commands:
+      - runFlow: ../features/select_timetable.yaml

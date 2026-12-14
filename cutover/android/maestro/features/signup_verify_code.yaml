@@ -1,0 +1,15 @@
+# 메일 코드 입력 → 확인 → find_password_enter_verification_code_success_alert "인증에 성공하였습니다." → 홈.
+appId: ${APP_ID}
+---
+- tapOn: "인증코드 8자리를 입력하세요"
+- inputText: ${CODE}
+- tapOn: "확인"
+- extendedWaitUntil:
+    visible: "인증에 성공하였습니다\\."
+    timeout: 15000
+- runFlow:
+    when:
+      visible: "확인"
+    commands:
+      - tapOn: "확인"
+- runFlow: ../common/assert_home.yaml

@@ -1,0 +1,13 @@
+# 빈자리 알림 목록(랩의 rich 는 1개). 내용은 스크린샷 비교로 본다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '빈자리 알림'                            # service.vacancy (Settings Base:89), SettingsScene.swift:77
+- extendedWaitUntil:
+    visible: '수강신청 사이트'                      # sugang_site_button (Vacancy Base:30), VacancySugangSnuButton.swift:18
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- assertNotVisible: '자세히 보기'                   # see_more (Vacancy Base:33) 는 빈 목록 화면(VacancyEmptyListView.swift:35)에만

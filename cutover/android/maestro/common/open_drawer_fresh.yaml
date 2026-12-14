@@ -1,0 +1,5 @@
+# 홈에서 다시 시작해 서랍을 연다(서랍 행 위치를 읽기 전에).
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow: open_drawer.yaml

@@ -1,0 +1,13 @@
+# 더보기 탭에서 ROW 문구의 행을 찾아(필요하면 스크롤) 누른다.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: tab.yaml
+    env:
+      TAB: settings
+- scrollUntilVisible:
+    element:
+      text: ${ROW}
+    direction: DOWN
+    timeout: 15000
+- tapOn: ${ROW}

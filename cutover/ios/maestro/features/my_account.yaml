@@ -1,0 +1,10 @@
+# 내 계정 화면 열기. 설정 첫 행은 '내 계정'과 닉네임이 합쳐진 레이블일 수 있다
+# (SettingsScene.swift:26-31 title: account 'Settings Base:27', detail: titleDescription).
+appId: ${APP_ID}
+---
+- runFlow: ../common/go_settings.yaml
+- tapOn: '내 계정.*'
+- extendedWaitUntil:
+    visible: '닉네임 변경'                          # account.nickname.change (Settings Base:28), MyAccountScene.swift:24
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml

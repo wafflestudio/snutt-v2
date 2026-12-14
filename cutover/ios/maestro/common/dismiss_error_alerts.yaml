@@ -1,0 +1,12 @@
+# 공용 오류 경고창을 닫는다. 버튼은 SharedUIComponentsStrings.errorDismiss '닫기'
+# (SharedUIComponents/Resources/Base.lproj:26, ErrorAlertHandler.swift:114). 여러 개가 연달아 뜰 수 있다.
+appId: ${APP_ID}
+---
+- repeat:
+    times: 4
+    while:
+      visible: '닫기'
+    commands:
+      - tapOn: '닫기'
+      - waitForAnimationToEnd:
+          timeout: 2000

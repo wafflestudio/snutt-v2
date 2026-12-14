@@ -1,0 +1,37 @@
+# 하단 탭. 탭 아이콘에 텍스트·contentDescription 이 없어 좌표로 누른다(FRAGILE: 1080x2400, 탭 5개 균등 배치,
+# 아이콘 중심 y=2263 → 94%). TAB: timetable | search | reviews | friends | settings
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${TAB == 'timetable'}
+    commands:
+      - tapOn:
+          point: "10%,94%"
+- runFlow:
+    when:
+      true: ${TAB == 'search'}
+    commands:
+      - tapOn:
+          point: "30%,94%"
+- runFlow:
+    when:
+      true: ${TAB == 'reviews'}
+    commands:
+      - tapOn:
+          point: "50%,94%"
+- runFlow:
+    when:
+      true: ${TAB == 'friends'}
+    commands:
+      - tapOn:
+          point: "70%,94%"
+- runFlow:
+    when:
+      true: ${TAB == 'settings'}
+    commands:
+      - tapOn:
+          point: "90%,94%"
+      - extendedWaitUntil:
+          visible: "더보기"
+          timeout: 10000

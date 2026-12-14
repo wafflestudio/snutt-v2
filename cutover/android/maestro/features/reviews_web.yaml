@@ -1,0 +1,20 @@
+# 강의평 탭(웹뷰, review_base_url = cutover/web 의 강의평 빌드). 앱이 심은 쿠키(x-access-token, x-access-apikey)로
+# 웹이 인증된 화면을 그리는지 본다: 둘러보기 목록, 그리고 "내가 남긴 강의평"에 이 사용자가 v1 에서 쓴 강의평.
+# 오류 화면(reviews_error_message "네트워크 연결을 확인해주세요", "다시 불러오기")이 아니어야 한다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: reviews
+- extendedWaitUntil:
+    visible: "강의평 둘러보기"
+    timeout: 20000
+- assertNotVisible: "다시 불러오기"
+- takeScreenshot: reviews_tab
+- tapOn: "내가 남긴 강의평.*"
+- extendedWaitUntil:
+    visible: "랩 사용자가 쓴 강의평입니다.*"
+    timeout: 20000
+- takeScreenshot: reviews_mine

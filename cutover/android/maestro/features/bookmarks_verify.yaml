@@ -1,0 +1,18 @@
+# 관심강좌(시간표 탭 오른쪽 위 책갈피, FRAGILE 좌표 84%,6%)에 v1 에서 담은 강의가 있다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+- tapOn:
+    point: "84%,6%"
+- extendedWaitUntil:
+    visible: "관심강좌"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "대학 글쓰기 1"
+    timeout: 10000
+- assertVisible: "인공지능 개론"
+- back

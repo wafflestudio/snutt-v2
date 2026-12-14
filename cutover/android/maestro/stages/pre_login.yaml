@@ -1,0 +1,14 @@
+# pre(랩 v1): 새로 설치(또는 데이터를 지운) 앱을 열어 로그인하고, 컷오버 때 보고 있을 시간표를 고정한다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/login_local.yaml
+    env:
+      USER_ID: ${USER_ID}
+      USER_PW: ${USER_PW}
+- runFlow:
+    file: ../features/select_timetable.yaml
+    env:
+      TITLE_RE: ${TITLE_RE}
+      SEMESTER_LABEL: ${SEMESTER_LABEL}

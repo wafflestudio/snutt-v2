@@ -1,0 +1,321 @@
+client: web-ev
+platform: web
+label: 강의평 웹뷰 (snutt-ev-web)
+source:
+  repo: wafflestudio/snutt-ev-web
+  ref: bb62ca1 # 태그 prod/26.10.15-1 (최신 prod 배포 태그)
+  files:
+    - src/clients/evClient.ts
+    - src/clients/coreClient.ts
+    - src/clients/cookie.ts
+    - src/clients/utils.ts
+    - src/apis/ev/index.ts
+    - src/apis/core/index.ts
+    - src/utils/getServerSideHeaders.ts
+    - src/utils/withGetServersideProps.ts
+    - src/pages/main/index.tsx
+    - src/pages/detail/index.tsx
+    - src/pages/search/index.tsx
+    - src/pages/me/evaluations.tsx
+    - src/pages/edit/index.tsx
+    - src/pages/lectures/[lectureId]/evaluations/edit/[evaluationId].tsx
+    - src/pageImpl/detailImpl/index.tsx
+    - src/pageImpl/createImpl/CreateImpl.tsx
+    - src/pageImpl/createImpl/EditImpl.tsx
+    - src/pageImpl/createImpl/CreateHeader/index.tsx
+    - src/pageImpl/mainImpl/__containers__/useSelectTag.ts
+    - src/pageImpl/searchImpl/__containers__/useSearchOptions.ts
+    - src/pageImpl/mailVerifyImpl/index.tsx
+    - .env.prod
+    - Dockerfile
+    - .github/workflows/deploy-prod-ocir.yml
+apiKeyPlatform: android
+headers:
+  x-access-token: "@{token}"
+  x-access-apikey: "@{apikey}"
+tokenWhenLoggedOut: empty
+notes: |
+  배포: 태그 prod/* → Docker(Next.js 13 pages router, .env.prod 를 .env.production 으로 복사) → OCIR snutt-prod/snutt-ev-web → ArgoCD. 서비스 도메인은 레포에 없다(앱의 빌드 시크릿 review_base_url / SNUEV_WEB_URL).
+  base URL(.env.prod): core = https://snutt-api.wafflestudio.com, ev = https://snutt-api.wafflestudio.com/ev-service. 서버용(SERVER_SIDE_*)과 브라우저용(NEXT_PUBLIC_*) 값이 같다.
+  즉 강의평 호출은 같은 호스트의 /ev-service/v1/... 이고 core 호출은 /v1/... 이다. 별도 ev 호스트는 쓰지 않는다. 아래 path 는 접두사를 포함한 전체 경로다.
+  토큰·apikey: 네이티브 앱이 웹뷰 쿠키 x-access-token, x-access-apikey 로 심는다(같이 심는 쿠키: x-os-type, x-os-version, x-app-version, x-app-type, theme). apikey 는 앱의 것이므로 Android 앱에서는 android, iOS 앱에서는 ios apikey 다.
+  SSR(getServerSideProps, CORS 없음): 요청 Cookie 헤더에서 두 쿠키를 읽어 x-access-token, x-access-apikey 헤더로 옮기고, 웹뷰 요청의 Accept-Language 가 있으면 그대로 넘긴다(getServerSideHeaders.ts:19-30). 두 쿠키 중 하나라도 없으면 API 를 부르지 않고 404 페이지를 낸다(withGetServersideProps.ts:38-39).
+  브라우저(cross-origin, CORS 필요): js-cookie 로 같은 쿠키를 모듈 로드 때 한 번 읽어 x-access-token, x-access-apikey 헤더로 보낸다. 쿠키가 없으면 빈 문자열을 보낸다(evClient.ts:11, coreClient.ts:11).
+  POST/PATCH 에는 content-type: application/json;charset=UTF-8 이 더 붙는다(clients/utils.ts:35,48). GET/DELETE 에는 붙지 않는다.
+  CORS 로 허용해야 하는 요청 헤더는 x-access-token, x-access-apikey, content-type, 메서드는 GET/POST/PATCH/DELETE. Origin 은 강의평 웹뷰 도메인(레포에서 확인 불가), 로컬 개발은 http://localhost:3000.
+  SSR 로 받은 데이터는 react-query 로 hydrate 되지만 staleTime 이 0 이라 마운트 직후 브라우저에서 같은 호출이 한 번 더 나간다(추정: react-query 기본 동작). 아래 'SSR+브라우저' 표기가 그 경우다.
+  이메일 인증 게이트: /verify 를 뺀 모든 페이지가 SSR 에서 GET /v1/user/email/verification 을 먼저 부른다. is_email_verified 가 참이면 httpOnly 쿠키 is-email-verified 를 심고 이후 SSR 에서는 호출을 건너뛴다. 거짓이면 /verify 로 보낸다. 이 호출이 실패하면 throw 해서 500 페이지가 된다(withGetServersideProps.ts:43-63,79-85).
+  나머지 SSR 호출은 prefetchQuery 라 실패해도 페이지는 뜨고 브라우저가 다시 부른다.
+  성공 판정은 response.ok. 본문은 json() 실패 시 null 로 받는다(빈 본문 허용). 실패 시 본문을 그대로 throw 한다.
+  에러 본문: ev 는 error.code === 29001(중복 강의평)만 본다(CreateImpl.tsx:80, EditImpl.tsx:87). core 는 errcode 40901 과 displayMessage 를 본다(mailVerifyImpl/index.tsx:60-68).
+  id 는 숫자여야 한다. 응답의 id 를 `${id}` 로 URL 에 넣었다가 Number() 로 되읽어 다음 요청 경로에 쓴다:
+    - 강의 id: Number(context.query.id) (pages/detail/index.tsx:18, pages/edit/index.tsx:18-19), Number(router.query.id) (detailImpl/index.tsx:34, CreateImpl.tsx:27)
+    - 강의 id·강의평 id: Number(context.query.lectureId), Number(context.query.evaluationId) (pages/lectures/[lectureId]/evaluations/edit/[evaluationId].tsx:18-19), EditImpl.tsx:26-27
+    - 태그 id: Number(selectedTagId) (useSelectTag.ts:31), Number(tag) (useSearchOptions.ts:22-23)
+    - 인증 코드: Number(code) (mailVerifyImpl/index.tsx:74)
+  숫자가 아니면 NaN 이 되어 브라우저 쿼리는 enabled: !isNaN(id) 로 꺼지고(빈 화면), SSR 은 /v1/lectures/NaN/... 을 부른다.
+  태그 id 는 JSON 숫자여야 한다: tag.id === Number(...) (mainImpl/index.tsx:28), selectedTagIDs.includes(tag.id) (searchImpl/index.tsx:45), tg.id === selectedTagGroupId (SearchOptionSheet/index.tsx:31). 문자열 "1" 이면 선택 표시가 맞지 않는다.
+  앱이 여는 진입 URL: {base}(/ → /main 리다이렉트), {base}/detail?id={evLectureId}&on_back=close. evLectureId 는 core API 의 snuttEvLecture.evLectureId(숫자). 서버가 이 웹뷰의 URL 을 내려주는 코드는 클라이언트에 없다.
+endpoints:
+  - name: getEmailVerification
+    method: GET
+    path: /v1/user/email/verification
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.is_email_verified", type: boolean, required: true}
+    source: src/apis/core/index.ts:14
+    notes: SSR 전용(core). 헤더는 x-access-token, x-access-apikey, Accept-Language. is-email-verified 쿠키가 없을 때 모든 페이지 요청마다 호출. 실패하면 500 페이지. is_email_verified 의 참/거짓으로 /verify, /main 리다이렉트를 정한다
+
+  - name: postEmailVerification
+    method: POST
+    path: /v1/user/email/verification
+    auth: true
+    body: {email: "user@snu.ac.kr"}
+    source: src/apis/core/index.ts:22
+    notes: 브라우저(core, CORS). 입력값 뒤에 '@snu.ac.kr' 을 붙여 보낸다. 응답 바디는 읽지 않는다. 실패 시 errcode 40901 이면 '다른 메일로 인증됨' 상태, displayMessage 를 문구로 쓴다
+
+  - name: postEmailVerificationCode
+    method: POST
+    path: /v1/user/email/verification/code
+    auth: true
+    body: {code: 123456}
+    response:
+      fields:
+        - {path: "$.is_email_verified", type: boolean, required: true}
+    source: src/apis/core/index.ts:30
+    notes: 브라우저(core, CORS). code 를 Number() 로 바꿔 JSON 숫자로 보낸다(앞자리 0 은 사라진다). is_email_verified 가 참이 아니면 실패로 처리한다(mailVerifyImpl/index.tsx:74-76)
+
+  - name: getMainTagInfos
+    method: GET
+    path: /ev-service/v1/tags/main
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.tags", type: array, required: false}
+        - {path: "$.tags[*].id", type: int, required: true}
+        - {path: "$.tags[*].name", type: string, required: true}
+    source: src/apis/ev/index.ts:119
+    notes: SSR+브라우저. /main. tags 가 없으면 [] 로 본다. tags[0].id 를 기본 선택으로 삼아 /v1/tags/main/{id}/evaluations 를 부른다(useSelectTag.ts:13,31)
+
+  - name: fetchLatestLectures
+    method: GET
+    path: /ev-service/v1/users/me/lectures/latest
+    auth: true
+    startup: true
+    query: {filter: no-my-evaluations}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: false}
+        - {path: "$.content[*].id", type: int, required: true}
+        - {path: "$.content[*].title", type: string, required: true}
+        - {path: "$.content[*].taken_year", type: int, required: false}
+        - {path: "$.content[*].taken_semester", type: int, required: false}
+    source: src/apis/ev/index.ts:31
+    notes: |
+      SSR+브라우저. /main 은 filter=no-my-evaluations, /recent 는 쿼리 없이 브라우저에서만 부른다(recentImpl/__containers__/useLatestLectures.ts:12).
+      content[*].id 를 /detail?id= 와 /create?id= 에 넣는다(LectureCard.tsx:20,27, RecentResultItem.tsx:21,46). 이후 Number() 로 읽어 /v1/lectures/{id}/... 에 쓴다.
+      /recent 는 taken_year, taken_semester 로 묶어 보여준다.
+
+  - name: getMainTagEvaluations
+    method: GET
+    path: /ev-service/v1/tags/main/{tagId}/evaluations
+    auth: true
+    startup: true
+    query: {cursor: "1234"}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: int, required: true}
+        - {path: "$.content[*].lecture.id", type: int, required: true}
+        - {path: "$.cursor", type: string, required: false}
+    source: src/apis/ev/index.ts:127
+    notes: |
+      브라우저 전용(CORS). /main 에서 태그 목록이 온 뒤 첫 태그로 호출. 첫 페이지는 cursor 없이, 다음 페이지는 응답 cursor 를 그대로 보낸다(null 이면 끝). 실패 시 2초 간격으로 5번 다시 부른다.
+      tagId 는 tags/main 의 tags[].id 또는 URL 의 ?tag= 를 Number() 한 값.
+      content[*].lecture.id 를 /detail?id= 에(EvaluationCard.tsx:33-34), content[*].id 를 likes 경로에 넣는다.
+
+  - name: fetchTagInfos
+    method: GET
+    path: /ev-service/v1/tags/search
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.tag_groups", type: array, required: true}
+        - {path: "$.tag_groups[*].id", type: int, required: true}
+        - {path: "$.tag_groups[*].tags", type: array, required: true}
+        - {path: "$.tag_groups[*].tags[*].id", type: int, required: true}
+        - {path: "$.tag_groups[*].tags[*].name", type: string, required: true}
+    source: src/apis/ev/index.ts:43
+    notes: SSR+브라우저. /search. tag_groups.map, tags.map 으로 읽는다(useSearchTags.ts:6-11). tags[*].id 를 /v1/lectures 의 tags 쿼리와 URL 의 ?tag= 에 넣고 Number() 로 되읽어 === 비교한다
+
+  - name: getLectures
+    method: GET
+    path: /ev-service/v1/lectures
+    auth: true
+    startup: true
+    query: {tags: "1,5", query: "컴퓨터", page: 1}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: int, required: true}
+        - {path: "$.last", type: boolean, required: true}
+        - {path: "$.page", type: int, required: false}
+    source: src/apis/ev/index.ts:106
+    notes: |
+      브라우저 전용(CORS). /search 진입 즉시 호출된다. tags 는 id 를 ',' 로 이은 값이고 고른 태그가 없어도 빈 값(tags=)으로 붙는다([] 가 truthy, apis/ev/index.ts:111). query 는 비어 있으면 빠지고 page 는 첫 페이지에서 빠진다.
+      다음 페이지는 last 가 false 일 때 (page ?? 0) + 1 로 부른다(useSearchResult.ts:9).
+      content[*].id 를 /detail?id= 에 넣는다(SearchResultItem.tsx:21-22).
+
+  - name: fetchEvaluationSummary
+    method: GET
+    path: /ev-service/v1/lectures/{lectureId}/evaluation-summary
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.title", type: string, required: false}
+        - {path: "$.evaluation.avg_rating", type: number, required: false}
+        - {path: "$.evaluation.avg_life_balance", type: number, required: false}
+    source: src/apis/ev/index.ts:98
+    notes: SSR+브라우저. /detail?id={lectureId}. lectureId 는 Number(query.id). evaluation.avg_life_balance 가 falsy 면 'snuev 평점' 안내를 띄운다(detailImpl/index.tsx:58). 브라우저는 실패 시 2초 간격 4번 재시도
+
+  - name: fetchMyLectureEvaluations
+    method: GET
+    path: /ev-service/v1/lectures/{lectureId}/evaluations/users/me
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.evaluations", type: array, required: true}
+        - {path: "$.evaluations[*].id", type: int, required: true}
+    source: src/apis/ev/index.ts:90
+    notes: SSR+브라우저. /detail. evaluations.length 를 바로 읽는다(detailImpl/index.tsx:57). evaluations[*].id 를 수정/삭제/좋아요 경로에 쓴다
+
+  - name: fetchLectureEvaluations
+    method: GET
+    path: /ev-service/v1/lectures/{lectureId}/evaluations
+    auth: true
+    startup: true
+    query: {cursor: "1234"}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: int, required: true}
+        - {path: "$.total_count", type: int, required: false}
+        - {path: "$.cursor", type: string, required: false}
+    source: src/apis/ev/index.ts:79
+    notes: |
+      SSR+브라우저. /detail. 첫 페이지는 cursor 없이, 다음은 응답 cursor(문자열, null 이면 끝)를 그대로 보낸다.
+      total_count === 0 이고 내 강의평도 없으면 빈 화면 안내를 띄운다.
+      content[*].id 로 신고·좋아요를 부르고, 수정은 /lectures/{lectureId}/evaluations/edit/{id} 로 이동한다(detailImpl/index.tsx:62-74).
+      is_modifiable, is_reportable, is_liked, like_count, from_snuev, year, semester 로 버튼과 문구를 정한다.
+
+  - name: listMyEvaluations
+    method: GET
+    path: /ev-service/v1/evaluations/users/me
+    auth: true
+    startup: true
+    query: {cursor: "1234"}
+    response:
+      fields:
+        - {path: "$.content", type: array, required: true}
+        - {path: "$.content[*].id", type: int, required: true}
+        - {path: "$.content[*].lecture.id", type: int, required: true}
+        - {path: "$.cursor", type: string, required: false}
+    source: src/apis/ev/index.ts:154
+    notes: SSR+브라우저. /me/evaluations. cursor 규칙은 위와 같다. content[*].lecture.id 를 /detail?id= 에(MyEvaluationCard.tsx:28-29), content[*].id 를 likes 경로에 쓴다
+
+  - name: fetchSemesterLectures
+    method: GET
+    path: /ev-service/v1/lectures/{lectureId}/semester-lectures
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.semester_lectures", type: array, required: true}
+        - {path: "$.semester_lectures[*].id", type: int, required: true}
+        - {path: "$.semester_lectures[*].year", type: int, required: true}
+        - {path: "$.semester_lectures[*].semester", type: int, required: true}
+        - {path: "$.title", type: string, required: false}
+    source: src/apis/ev/index.ts:52
+    notes: |
+      /create?id={lectureId} 는 브라우저에서만, /lectures/{lectureId}/evaluations/edit/{evaluationId} 는 SSR+브라우저.
+      semester_lectures.length 를 바로 읽고 첫 원소의 id 를 기본 학기로 고른다(CreateHeader/index.tsx:26-27).
+      그 id 가 POST /v1/semester-lectures/{id}/evaluations 의 경로와 PATCH 바디의 semester_lecture_id 가 된다. id 가 0 이면 falsy 로 걸려 작성이 막힌다(CreateImpl.tsx:59).
+
+  - name: postLectureEvaluation
+    method: POST
+    path: /ev-service/v1/semester-lectures/{semesterLectureId}/evaluations
+    auth: true
+    body:
+      content: "강의평 내용입니다. 30자 이상이어야 합니다. 예시 문장을 더 적습니다."
+      grade_satisfaction: 3
+      teaching_skill: 3
+      gains: 3
+      life_balance: 3
+      rating: 5
+    source: src/apis/ev/index.ts:61
+    notes: 브라우저 전용(CORS). 응답 바디는 읽지 않는다. 실패 본문의 error.code === 29001 이면 '이미 작성한 강의평' 문구, 아니면 일반 오류 문구
+
+  - name: fetchEvaluation
+    method: GET
+    path: /ev-service/v1/evaluations/{evaluationId}
+    auth: true
+    response:
+      fields:
+        - {path: "$.content", type: string, required: true}
+        - {path: "$.rating", type: number, required: true}
+        - {path: "$.grade_satisfaction", type: number, required: false}
+        - {path: "$.teaching_skill", type: number, required: false}
+        - {path: "$.gains", type: number, required: false}
+        - {path: "$.life_balance", type: number, required: false}
+    source: src/apis/ev/index.ts:180
+    notes: SSR+브라우저. 수정 화면 진입 시. evaluationId 는 Number(query.evaluationId). 응답으로 폼을 채운다(rating - 1, 세부 점수가 falsy 면 기본값, EditImpl.tsx:44-57)
+
+  - name: patchEvaluation
+    method: PATCH
+    path: /ev-service/v1/evaluations/{evaluationId}
+    auth: true
+    body:
+      content: "수정한 강의평 내용입니다. 30자 이상이어야 합니다. 예시 문장을 더 적습니다."
+      grade_satisfaction: 4
+      teaching_skill: 4
+      gains: 4
+      life_balance: 4
+      rating: 4
+      semester_lecture_id: 101
+    source: src/apis/ev/index.ts:70
+    notes: 브라우저 전용(CORS, PATCH preflight). semester_lecture_id 는 semester-lectures 응답의 id. 응답 바디는 읽지 않는다. 실패 처리는 작성과 같다
+
+  - name: deleteEvaluation
+    method: DELETE
+    path: /ev-service/v1/evaluations/{evaluationId}
+    auth: true
+    source: src/apis/ev/index.ts:138
+    notes: 브라우저 전용(CORS). 응답 바디는 읽지 않는다(빈 본문 허용)
+
+  - name: postReportEvaluation
+    method: POST
+    path: /ev-service/v1/evaluations/{evaluationId}/report
+    auth: true
+    body: {content: "신고 사유"}
+    source: src/apis/ev/index.ts:146
+    notes: 브라우저 전용(CORS). 응답 바디는 읽지 않는다
+
+  - name: likeEvaluation
+    method: POST
+    path: /ev-service/v1/evaluations/{evaluationId}/likes
+    auth: true
+    source: src/apis/ev/index.ts:164
+    notes: 브라우저 전용(CORS). 바디 없이 보낸다(content-type 헤더는 붙는다). 응답 바디는 읽지 않는다
+
+  - name: unlikeEvaluation
+    method: DELETE
+    path: /ev-service/v1/evaluations/{evaluationId}/likes
+    auth: true
+    source: src/apis/ev/index.ts:172
+    notes: 브라우저 전용(CORS). 응답 바디는 읽지 않는다
