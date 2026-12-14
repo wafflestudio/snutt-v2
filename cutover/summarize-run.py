@@ -3,6 +3,7 @@
 사용법: python3 -I cutover/summarize-run.py <run 디렉터리>
 - 웹: <run>/web/<stage>/**/results.json (Playwright JSON 리포터)의 실패한 테스트
 - Android: <run>/android/failures.txt(실패한 플로, 트래픽 판정)와 traffic/<stage>.tsv(v2 의 이상 응답 줄)
+- iOS: <run>/ios/failures.txt 와 traffic/post*.tsv (Android 와 같은 모양)
 - 실패를 분류하지 않고 모두 적는다. 실패를 어떻게 볼지(KNOWN ISSUE, 이슈 아님)는 사람이 대시보드에서 정하고,
   run-all.sh 의 종료 코드는 대시보드의 check 모드(node cutover/dashboard/server.mjs --check <시험 회차>)가 정한다.
 """
@@ -56,6 +57,20 @@ if (adir / "failures.txt").exists():
     for line in (adir / "failures.txt").read_text(encoding="utf-8").splitlines():
         if line.strip():
             rows.append(("android", line.split("/")[0], line))
+# ---- iOS(맥) ----
+idir = run / "ios"
+ifails = (idir / "failures.txt").read_text(encoding="utf-8").splitlines() if (idir / "failures.txt").exists() else []
+# 트래픽 판정에 실패한 묶음만(허용 목록을 거친 판정은 failures.txt 의 traffic/<이름>). tsv 는 허용 전 원본이다.
+for tsv in sorted((idir / "traffic").glob("*.tsv")) if (idir / "traffic").exists() else []:
+    if f"traffic/{tsv.stem}" not in ifails:
+        continue
+    for line in tsv.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            rows.append(("ios", f"traffic {tsv.stem}", line.replace("\t", " ")))
+if (idir / "failures.txt").exists():
+    for line in (idir / "failures.txt").read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("traffic/"):
+            rows.append(("ios", line.split("/")[0], line))
 app_findings = (adir / "app-findings.txt").read_text(encoding="utf-8").splitlines() if (adir / "app-findings.txt").exists() else []
 
 
@@ -83,4 +98,4 @@ if app_findings:
     for line in app_findings:
         print(f"- {line}")
 print("\n## 자세히\n\n- 웹: `web/<stage>/<앱>/ui/html/index.html`, `traffic/html`\n- Android: `android/` (`summarize.sh` 로도 볼 수 있다), "
-      "`android/traffic/<stage>.evidence.jsonl`\n- 단계 로그: `<client>-<stage>.log`")
+      "`android/traffic/<stage>.evidence.jsonl`\n- iOS: `ios/` (`<stage>/<페르소나>/<순번>-<플로>-junit.xml`, `traffic/<stage>.tsv`)\n- 단계 로그: `<client>-<stage>.log`")

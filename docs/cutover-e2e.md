@@ -10,8 +10,8 @@
 | replay 스위트: lab을 JVM 안에서 띄워 클라이언트 소스에서 뽑은 요청을 보낸다 | `parity/src/test/kotlin/.../cutover/replay`, `./gradlew cutoverTest` | 응답이 클라이언트 디코더·v1과 맞는지 |
 | 웹 E2E: 배포된 PC 웹·강의평 웹·테마 마켓을 Playwright로 | [`cutover/web`](../cutover/web/README.md) | 화면 단언, 기준 글자·스크린샷, 트래픽 |
 | Android E2E: 출시 APK(설정만 바꾼 liveRelease)를 에뮬레이터에서 Maestro로 | [`cutover/android`](../cutover/android/README.md) | Maestro 단언, 저장된 토큰, 스크린샷, 트래픽 |
-| iOS E2E: 같은 구조로 맥에서 돌 스크립트(리눅스에서 작성, 한 번도 실행하지 않았다) | [`cutover/ios`](../cutover/ios/README.md) | 같음 |
-| 한 번에 돌리기: lab 하나에 웹과 Android를 붙여 pre → down → 컷오버 → post | `cutover/run-all.sh` | 사람이 상태를 정하지 않은 FAIL이 있으면 실패 |
+| iOS E2E: 출시 태그 빌드를 시뮬레이터에서 Maestro로(맥만. 리눅스에서 작성했고 맥에서 아직 돌려 보지 않았다) | [`cutover/ios`](../cutover/ios/README.md) | 같음 |
+| 한 번에 돌리기: lab 하나에 웹, Android, iOS(맥) 중 고른 것을 붙여 pre → down → 컷오버 → post. 대시보드에서도 띄운다 | `cutover/run-all.sh` | 사람이 상태를 정하지 않은 FAIL이 있으면 실패 |
 | 대시보드: 1~3단계 test case와 결과, 돌고 있는 실행의 실제 화면, 사람이 정하는 상태 | [`cutover/dashboard`](../cutover/dashboard/README.md) | 없음(보기와 상태 기록) |
 | 3단계 자유 사용 시험: 컷오버 뒤 Android 앱을 agent가 자유롭게 쓴다 | `cutover/explore/explore.sh`, skill `/cutover-explore` | 랩 트래픽 이상 응답, logcat 크래시 |
 
@@ -122,6 +122,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 | `kakao`, `google`, `apple`, `facebook` | 소셜만 | Mongo에 v1 소셜 가입 문서 모양으로 넣었다. 토큰은 v1과 같은 방식(credential JSON의 HMAC-SHA256)으로 만든 값이다 |
 | `multi` | `labmulti` / `labpass12` + 카카오 + 구글 | 로컬 가입 뒤 소셜 필드를 더했다. rich에게 친구 요청(대기), 내 테마(색 3개). 이메일은 인증하지 않았다 |
 | `admin` | `labadmin` / `labadmin1` | 관리자. 트리거가 v1 관리자 API를 부를 때 쓴다 |
+| `iosrich`, `iosfriend`, `iosmulti`, `iosnewbie`, `iosunverified` | `lab<이름>` / `labpass12` | iOS E2E 전용 묶음. rich·friend·multi·newbie·unverified와 같은 데이터와 관계(iosrich ↔ iosfriend 친구, iosmulti → iosrich 요청 대기, iosrich 친구 초대 링크). Android와 iOS를 한 lab에서 돌려도 서로의 사용자를 바꾸지 않게 한다. `:parity:cutoverLab`은 기본으로 만들고(`-Dcutover.ios-personas=false`로 끈다), replay 스위트는 만들지 않는다 |
 | `seed-alice` 등 | parity 시드 | `isEmailVerified` 없는 계정(carol), 이메일 없는 Apple 계정(dave), 같은 학기 대표 시간표 둘(dave) 등 레거시 모양(docs/parity.md "시드") |
 
 `socialLoginTokens`는 v2의 소셜 제공자 stub(WireMock)만 받는 가짜 토큰이다. 컷오버 뒤 "다시 로그인"을 API로 볼 때 `POST /v1/auth/login/{kakao,google,facebook,apple}`에 `{"token": …}`으로 보낸다. Apple과 Facebook id token은 lab이 만든 RSA 키로 서명하고 JWKS를 stub한다. v1 단계의 v1은 실제 제공자를 부르므로 통하지 않는다.
@@ -233,21 +234,27 @@ Finding이 하나라도 있으면 그 테스트는 실패한다. 테스트가 �
 
 - 같은 lab(앞단 `:18080`, 제어 `:18081`)을 쓴다. 웹은 `http://localhost:18080`, Android 에뮬레이터는 `http://10.0.2.2:18080`.
 - 단계마다 `POST /traffic/mark`로 시작 표시를 남기고 판정은 `GET /traffic/summary?client=…&phase=…&since=<그 표시>`로 그 실행의 요청만 센다. v2에서 5xx, 404·405, errcode 8192~8194는 실패, v1·down은 기록만 한다.
-- 페르소나를 나눠 쓴다: 웹은 `webrich`·`newbie`·`kakao`·`multi`·`friend`·`unverified`·`admin`, Android·iOS는 `rich`와 나머지(Android는 newbie·multi·friend·unverified를 생존 확인과 읽기에만, 새 흐름은 그 자리에서 가입한 계정으로).
+- 페르소나를 나눠 쓴다: 웹은 `webrich`·`newbie`·`kakao`·`multi`·`friend`·`unverified`·`admin`, Android는 `rich`와 나머지(newbie·multi·friend·unverified를 생존 확인과 읽기에만, 새 흐름은 그 자리에서 가입한 계정으로), iOS는 자기 묶음 `iosrich`… (스크립트는 역할 이름을 쓰고 `PERSONA_PREFIX=ios`를 붙여 찾는다).
 - 웹뷰: 웹 빌드는 브라우저 쪽 API 주소(`LAB_API_URL`, `http://localhost:18080`)를 굽는다. Android 에뮬레이터는 `adb reverse`로 자기 localhost의 15174(강의평)·15175(테마 마켓)·18080을 호스트로 잇고, 앱의 `review_base_url`·`theme_market_base_url`을 `http://localhost:15174`·`http://localhost:15175/download`로 빌드한다. 그래서 빌드 하나를 데스크톱 Playwright와 에뮬레이터 WebView가 같이 쓴다. 앱은 연 웹뷰마다 `x-access-token`·`x-access-apikey` 쿠키를 심고 웹은 그 쿠키로 API를 부른다(Next SSR은 호스트에서 같은 주소로).
-- iOS는 맥이 필요해 이 저장소에서 돌린 적이 없다. 스크립트는 같은 포트와 `since=`를 쓴다.
+- iOS는 맥이 필요하다. 같은 포트와 `since=`를 쓰고, 앱이 https만 부르므로 맥의 Caddy가 TLS를 받아 lab으로 넘긴다(`cutover/ios/README.md`). 시뮬레이터 웹뷰 플로는 run-all에서 돌리지 않는다(https 페이지가 http lab API를 부르면 WKWebView가 막는다).
 
 ## 한 번에 돌리기
 
 ```bash
-cutover/run-all.sh                      # ANDROID_VERSION=3.13.3-rc.2, CLIENTS="web", KEEP_RUNNING=1
+cutover/run-all.sh                      # CLIENTS="web android"(기본, 고를 수 있는 것: web android ios), ANDROID_VERSION=3.13.3-rc.2, KEEP_RUNNING=1, FRESH_LAB=0
+node cutover/dashboard/server.mjs       # 또는 대시보드 "시험 1회 흐름" 탭의 "시험 실행"에서 환경을 골라 띄우고 멈춘다
 ```
 
-1. lab을 띄운다(`:parity:cutoverLab`, 떠 있으면 그대로, v1이 아니면 `/reset`).
-2. 없거나 맞지 않는 빌드를 만든다: 웹 세 앱(`cutover/web/build/build.sh <app> lab`, API 주소·키가 lab과 다르면 다시), Android APK(`api_server`가 다르면 다시).
+리눅스와 맥에서 돈다. iOS는 맥에서만 고를 수 있다. 맥에서 Android는 arm64-v8a 에뮬레이터 이미지를 쓴다.
+
+0. 고른 환경에 필요한 명령(docker, java, jq, fnm, adb, emulator, maestro, xcrun, caddy 등)이 있는지 보고 없으면 인프라 오류로 끝낸다.
+1. lab을 띄운다(`:parity:cutoverLab`). 이미 떠 있으면 처음 상태로 다시 시드한다(`/reset`, `FRESH_LAB=0`이면 v1일 때 그대로 쓴다).
+2. 없거나 맞지 않는 빌드를 만든다: 웹 세 앱(`cutover/web/build/build.sh <app> lab`, API 주소·키가 lab과 다르면 다시, Android만 골라도 웹뷰 둘은 만든다), Android APK(`api_server`가 다르면 다시), iOS 앱(`cutover/ios/.build`, 태그·lab API 키가 다르면 다시).
 3. 강의평(15174)·테마 마켓(15175) 서버를 띄우고 에뮬레이터를 켠다(`REUSE_SERVERS=1`로 Playwright가 같은 서버를 쓴다).
-4. pre(v1): 웹 → Android. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다). 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
-5. 모든 리포트를 `cutover/out/run-all/<시각>/`(gitignore)에 모으고 `summary.md`를 만든다.
+4. pre(v1): 웹 → Android → iOS. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다) → iOS. 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → iOS → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
+5. 모든 리포트를 `cutover/out/run-all/<시각>/`(gitignore)에 모으고 `summary.md`를 만든다. iOS 결과는 `ios/`(시뮬레이터는 페르소나마다 하나, 회차마다 새로 만든다).
+
+대시보드에서 띄운 실행은 `<시각>/runner.json`(pid, 고른 환경)과 `console.log`를 남긴다. "중지"는 그 프로세스 그룹에 SIGTERM을 보내고, run-all.sh는 정리(에뮬레이터·TLS 프록시·lab 끄기, `KEEP_RUNNING=1`이면 두기) 뒤 종료 코드 2로 끝난다. 실행을 바꾸는 API는 대시보드를 띄운 머신에서 온 요청만 받는다.
 
 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL이 없다, 1 = 그런 FAIL이 있다(`node cutover/dashboard/server.mjs --check <시각>`이 정한다), 2 = 인프라 오류(lab, 빌드, 서버, 에뮬레이터, 이관). 메모리: lab, 에뮬레이터(2GB), Next 서버 둘, Playwright Chromium으로 약 8GB. lab은 Gradle 데몬 아래에서 돌아 메모리가 모자라면 데몬째 죽는다(그때는 `infra-errors.txt`).
 

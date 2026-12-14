@@ -1,12 +1,22 @@
 # 컷오버 E2E 대시보드
 
-1~3단계 test case 목록과 PASS와 FAIL, 돌고 있는 시험의 실제 화면을 한 페이지에서 본다. 결과 파일과 랩 상태를 읽기만 하고 랩을 바꾸지 않는다. 쓰는 파일은 `test-cases.json` 하나다.
+1~3단계 test case 목록과 PASS와 FAIL, 돌고 있는 시험의 실제 화면을 한 페이지에서 본다. 환경을 골라 시험 1회(`cutover/run-all.sh`)를 띄우고 멈출 수도 있다. 랩 phase 를 직접 바꾸지 않는다. 쓰는 것은 `test-cases.json` 과 대시보드가 띄운 회차의 `runner.json`, `console.log` 다.
 
 ```bash
 node cutover/dashboard/server.mjs        # http://localhost:18095
 ```
 
-의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`.
+의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`, `DASHBOARD_ALLOW_REMOTE_RUN`(1 이면 다른 머신의 브라우저도 시험을 띄우고 멈출 수 있다).
+
+## 시험 실행
+
+"시험 1회 흐름" 탭 맨 위. 리눅스와 맥에서 같다.
+
+- 환경을 여러 개 고른다: 웹(Playwright), Android(에뮬레이터), iOS(시뮬레이터, 맥만). 대시보드가 이 머신에서 필요한 명령과 설정(docker, java, fnm, Android SDK, maestro, Xcode, caddy, bash 4 등)을 확인해 모자란 환경은 고를 수 없게 하고 무엇이 없는지 보여 준다.
+- "시험 1회 시작"은 `CLIENTS=<고른 것> ANDROID_VERSION=… KEEP_RUNNING=… cutover/run-all.sh` 를 새 프로세스 그룹으로 띄운다. 이미 떠 있는 랩은 처음 상태로 다시 시드한다. 대시보드를 꺼도 실행은 계속되고, 다시 띄우면 `runner.json` 의 pid 로 이어서 본다.
+- 한 번에 하나만 돈다(랩 포트가 고정이고 같은 사용자를 바꾼다). 터미널에서 띄운 run-all.sh 가 돌고 있으면 시작을 막고, 그 실행은 대시보드에서 멈출 수 없다.
+- "중지"는 프로세스 그룹에 SIGTERM 을 보낸다. run-all.sh 가 정리하고 끝나며, 3분 안에 끝나지 않으면 SIGKILL 을 보낸다.
+- 시작과 중지는 대시보드를 띄운 머신에서 온 요청만, `x-dashboard: run` 헤더가 있을 때만 받는다(다른 사이트가 보내는 요청을 막는다).
 
 ## 화면
 
@@ -34,4 +44,4 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 
 - Android: 대시보드가 요청마다 `adb exec-out screencap -p`를 부른다. 에뮬레이터가 떠 있으면 시험과 상관없이 보인다.
 - 웹: `LIVE_SHOT_DIR`가 있으면 Playwright 픽스처(`cutover/web/lib/live.ts`)가 마지막으로 연 페이지를 1초마다 `web-<worker>.jpg`로 남긴다. `run-all.sh`는 `cutover/out/live`로 켜고, `LIVE_SHOT=0`이면 끈다. 기준 스크린샷 비교 중에는 찍지 않는다.
-- iOS는 맥에서만 돌아 실시간 화면이 없다.
+- iOS는 실시간 화면이 없다. 결과(`<회차>/ios/`)는 Android 와 같은 모양으로 읽어 test case 에 붙는다.

@@ -106,6 +106,18 @@
   button.link { border: 0; background: none; color: var(--run); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-align: left; }
   button.btn { border: 1px solid var(--line-strong); background: #fff; border-radius: var(--r); padding: 4px 10px; font: inherit; cursor: pointer; color: var(--text); }
   button.btn:hover { border-color: var(--text); }
+  button.btn.primary { background: var(--run); border-color: var(--run); color: #fff; font-weight: 600; }
+  button.btn.danger { border-color: var(--fail); color: var(--fail); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  .envs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+  .env { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: block; cursor: pointer; }
+  .env:has(input:checked) { border-color: var(--run); background: var(--run-bg); }
+  .env.off { cursor: not-allowed; background: #fafafa; }
+  .env .env-head { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+  .env ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+  .env li.miss { color: var(--fail); }
+  .run-opts { display: flex; gap: 8px 18px; align-items: center; flex-wrap: wrap; }
+  .run-err { color: var(--fail); }
 
   .layers td:first-child { width: 150px; font-weight: 600; }
   .layers tr.clickable { cursor: pointer; }
@@ -220,6 +232,10 @@ const LAYER = { 1: '1단계 API 응답 비교', 2: '2단계 실제 앱', 3: '3�
 const emptyFilter = () => ({ layer: new Set(), client: new Set(), status: new Set(), sev: new Set(), stage: '', q: '' });
 
 const state = { tab: 'overview', run: null, model: null, live: null, sel: null, f: emptyFilter() };
+// 시험 실행 패널의 선택(다시 그려도, 새로고침해도 남게 localStorage 에 둔다)
+const pick = JSON.parse(localStorage.getItem('cutover-run-pick') ?? 'null') ?? { clients: ['web', 'android'], androidVersion: '3.13.2', keepRunning: true };
+const savePick = () => localStorage.setItem('cutover-run-pick', JSON.stringify(pick));
+const runner = { data: null, key: null, msg: '' };
 let tabTimers = [];
 
 // 주소(#탭?run=…&id=…)에 상태를 남겨 링크로 공유할 수 있게 한다
@@ -249,7 +265,7 @@ async function load() {
   state.run = state.model.run?.id ?? null;
   $('#run-sel').innerHTML = state.model.runs.length
     ? state.model.runs
-        .map((r) => `<option value="${esc(r.id)}" ${r.id === state.run ? 'selected' : ''}>${esc(runLabel(r.id))}${r.running ? ' 진행 중' : ''}${r.steps.length < 6 && !r.running ? ', 일부 클라이언트' : ''}</option>`)
+        .map((r) => `<option value="${esc(r.id)}" ${r.id === state.run ? 'selected' : ''}>${esc(runLabel(r.id))}${r.running ? ' 진행 중' : ''}${r.clients?.length ? ` (${r.clients.map((c) => ({ web: '웹', android: 'Android', ios: 'iOS' })[c] ?? c).join(', ')})` : r.steps.length < 6 && !r.running ? ', 일부 클라이언트' : ''}</option>`)
         .join('')
     : '<option>시험 기록 없음</option>';
 }
@@ -397,7 +413,8 @@ function renderOverview() {
 // ================= 시험 1회 흐름 =================
 function lanes(run) {
   if (!run) return '<p class="muted">시험 기록이 없다. <code>cutover/run-all.sh</code> 로 한 번 돌린다.</p>';
-  const plan = [['web', 'pre'], ['android', 'pre'], ['web', 'down'], ['android', 'down'], ['lab', 'cutover'], ['android', 'post'], ['web', 'post']];
+  const plan = [['web', 'pre'], ['android', 'pre'], ['ios', 'pre'], ['web', 'down'], ['android', 'down'], ['ios', 'down'], ['lab', 'cutover'], ['android', 'post'], ['ios', 'post'], ['web', 'post']];
+  const chosen = new Set(run.clients ?? []); // 대시보드나 run-all.sh 가 남긴 이 회차의 환경(clients.txt). 없으면 돈 것으로 짐작한다
   const done = new Map(run.steps.map((s) => [`${s.client}/${s.stage}`, s]));
   const est = { pre: 300, down: 200, cutover: 30, post: 600 };
   const ranClients = new Set(run.steps.map((s) => s.client));
@@ -422,7 +439,8 @@ function lanes(run) {
       cls = 'running';
       label = `${stg} 진행 중`;
     } else {
-      if (run.finished || (ranClients.size && !ranClients.has(c) && run.steps.length)) continue; // 이 실행에서 돌리지 않은 클라이언트
+      if (chosen.size ? !chosen.has(c) : run.finished || (ranClients.size && !ranClients.has(c) && run.steps.length)) continue; // 이 실행에서 돌리지 않은 클라이언트
+      if (run.finished || run.infraErrors) continue;
       secs = est[stg];
       cls = 'pending';
       label = `${stg} 대기`;
@@ -431,15 +449,15 @@ function lanes(run) {
     t += secs;
   }
   const total = t || 1;
-  const names = { web: '웹', android: 'Android', lab: '랩' };
+  const names = { web: '웹', android: 'Android', ios: 'iOS', lab: '랩' };
   const lane = (c) => blocks.filter((b) => b.c === c).map((b) => `<div class="blk ${b.cls}" style="left:${(b.start / total) * 100}%;width:${(b.secs / total) * 100}%" title="${esc(b.label)}">${esc(b.label)}</div>`).join('');
-  return `<div class="lanes">${['web', 'android', 'lab'].filter((c) => blocks.some((b) => b.c === c)).map((c) => `<div class="lane-name">${names[c]}</div><div class="lane">${lane(c)}</div>`).join('')}
+  return `<div class="lanes">${['web', 'android', 'ios', 'lab'].filter((c) => blocks.some((b) => b.c === c)).map((c) => `<div class="lane-name">${names[c]}</div><div class="lane">${lane(c)}</div>`).join('')}
     <div class="axis"><span>시작</span><span>${run.finished ? `끝, 약 ${fmtMs(total * 1000)}` : '진행 중(대기 칸 길이는 어림값)'}</span></div></div>
     <p class="muted small" style="margin-top:8px">클라이언트는 같은 사용자를 동시에 바꾸지 않게 번갈아 돈다. 빨간 칸은 FAIL이 하나라도 있어 종료 코드가 0이 아닌 구간이다.</p>
     <table style="margin-top:6px"><thead><tr><th style="width:40px">순서</th><th>클라이언트</th><th>구간</th><th>결과</th><th class="num">시간</th><th>test case</th></tr></thead><tbody>${blocks
       .map((b, i) => {
         const stg = b.c === 'lab' ? 'cutover' : b.label.split(' ')[0];
-        const list = state.model.scenarios.filter((x) => x.layer === 2 && x.stage === stg && (b.c === 'lab' ? false : b.c === 'android' ? x.client === 'android' : ['webclient', 'ev-web', 'theme-market'].includes(x.client)) && x.status !== 'notrun');
+        const list = state.model.scenarios.filter((x) => x.layer === 2 && x.stage === stg && (b.c === 'lab' ? false : b.c === 'android' || b.c === 'ios' ? x.client === b.c : ['webclient', 'ev-web', 'theme-market'].includes(x.client)) && x.status !== 'notrun');
         const res = { passed: st('passed'), failed: st('failed', 'FAIL'), running: st('running'), pending: st('notrun', '대기') }[b.cls];
         return `<tr><td class="num">${i + 1}</td><td>${names[b.c]}</td><td>${esc(b.c === 'lab' ? '컷오버(이관)' : stg)}</td><td>${res}</td><td class="num">${b.cls === 'pending' || b.cls === 'running' ? '' : fmtMs(b.secs * 1000)}</td><td style="width:240px">${list.length ? bar(list, { legend: false }) + `<span class="small muted">${list.length}개</span>` : ''}</td></tr>`;
       })
@@ -460,9 +478,10 @@ function renderRun() {
   const gal = run?.gallery ?? {};
   const personas = [...new Set(Object.keys(gal).map((k) => k.split('/')[1]))].filter((p) => gal[`pre/${p}`]?.length);
   $('#main').innerHTML = `
+  <section class="panel" id="runner-panel"><div class="section-head"><h2>시험 실행</h2><p class="muted">환경을 골라 시험 1회(랩 기동 → 빌드 → pre → down → 컷오버 → post → 요약)를 처음부터 끝까지 돌린다. <code>cutover/run-all.sh</code> 와 같다.</p></div><div id="runner"><p class="muted">이 머신의 준비 상태를 확인하는 중</p></div></section>
   <section class="panel">
     <div class="section-head"><h2>시험 회차 ${esc(runLabel(run?.id))}</h2>
-      <div class="meta-line muted">${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.failures}건` : '끝나지 않음'}</span>
+      <div class="meta-line muted">${run?.clients?.length ? `<span>환경 ${esc(run.clients.map((c) => ({ web: '웹', android: 'Android', ios: 'iOS' })[c] ?? c).join(', '))}</span>` : ''}${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}${run?.iosVersion ? `<span>iOS ${esc(run.iosVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.failures}건` : '끝나지 않음'}</span>
       ${run?.summaryUrl ? `<a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
       ${(run?.reports ?? []).length ? `<span>웹 리포트 ${run.reports.map((r) => `<a href="${r.url}" target="_blank">${esc(r.app)} ${esc(r.stage)}</a>`).join(' ')}</span>` : ''}</div></div>
     ${run?.infraErrors ? `<p>${st('failed', '인프라 오류')} ${esc(run.infraErrors)}</p>` : ''}
@@ -489,7 +508,9 @@ function renderRun() {
         .join('')}</div></details>`;
     }).join('')}</section>` : ''}`;
 
+  let n = 0;
   const tick = async () => {
+    if (n++ % 2 === 0) refreshRunner();
     const live = await refreshLive();
     if (state.tab !== 'run') return;
     const running = live?.run;
@@ -524,9 +545,151 @@ function renderRun() {
       : `<div class="screen web"><div class="empty">웹 테스트가 돌고 있지 않다. run-all.sh 를 돌리면 테스트가 보는 페이지가 1초마다 뜬다.${stale ? `<br>마지막 화면: ${esc(stale.stage)} ${esc(stale.title)} (${fmtTime(stale.at)})` : ''}</div></div>`;
     $('#traffic').innerHTML = trafficTable(live?.traffic);
     if (running && running.id === state.run) $('#lanes').innerHTML = lanes({ ...state.model.run, ...running });
+    // 진행 중이던 회차가 끝나면 결과를 다시 읽는다
+    if (!running && state.model.run?.running) { await load(); render(); }
   };
+  runner.key = null;
+  drawRunner();
   tick();
   tabTimers.push(setInterval(tick, 1500));
+}
+
+// ================= 시험 실행 =================
+async function refreshRunner() {
+  const d = await api('/api/runner');
+  if (!d || state.tab !== 'run' || !$('#runner')) return;
+  runner.data = d;
+  drawRunner();
+}
+
+function drawRunner() {
+  const d = runner.data;
+  const el = $('#runner');
+  if (!d || !el) return;
+  const active = d.active;
+  // 입력 중인 폼을 다시 그리지 않도록, 고를 수 있는 환경이나 진행 상태가 바뀔 때만 폼을 새로 그린다
+  const key = JSON.stringify([active?.id ?? null, d.envs.map((e) => e.ok), d.commonOk]);
+  if (key !== runner.key) {
+    runner.key = key;
+    el.innerHTML = active ? activeHtml(d) : formHtml(d);
+    bindRunner();
+  }
+  const tail = $('#runner-tail');
+  if (tail) {
+    const last = d.last;
+    tail.textContent = last ? [...(last.log ?? []), ...(last.log?.length ? [] : last.console ?? [])].join('\n') || '로그 없음' : '';
+  }
+  const status = $('#runner-status');
+  if (status) status.innerHTML = statusHtml(d);
+  $('#runner-msg') && ($('#runner-msg').textContent = runner.msg);
+}
+
+const ENV_NAME = { web: '웹', android: 'Android', ios: 'iOS' };
+function statusHtml(d) {
+  const a = d.active;
+  if (a) return `${st('running', '시험 중')} <b>${esc(runLabel(a.id))}</b> ${esc((a.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))}${a.current ? ` · 지금 ${esc(ENV_NAME[a.current.client] ?? a.current.client)} ${esc(a.current.stage)}` : ''}`;
+  const l = d.last;
+  if (!l) return '<span class="muted">대시보드에서 띄운 시험이 아직 없다.</span>';
+  const res = l.infraErrors ? st('failed', '인프라 오류') : l.exitCode === 0 ? st('passed', '새 FAIL 없음') : l.exitCode === 1 ? st('failed', '상태를 정하지 않은 FAIL 있음') : l.exitCode == null ? st('off', '끝남') : st('failed', `종료 코드 ${l.exitCode}`);
+  return `마지막 실행 <b>${esc(runLabel(l.id))}</b> ${esc((l.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))} ${res}${l.infraErrors ? ` <span class="small">${esc(l.infraErrors)}</span>` : ''}
+    <button class="link" data-goto="${esc(l.id)}">결과 보기</button>`;
+}
+
+function formHtml(d) {
+  const chk = (c) => `<li class="${c.ok ? '' : 'miss'}">${c.ok ? '✓' : '✗'} ${esc(c.name)}${c.hint ? ` <span class="muted">${esc(c.hint)}</span>` : ''}</li>`;
+  return `
+    <p class="small muted">이 머신: ${esc(d.platform)}${d.commonOk ? '' : ` · ${st('failed', '공통 준비 부족')}`}</p>
+    ${d.commonOk ? '' : `<ul class="small">${d.common.filter((c) => !c.ok).map(chk).join('')}</ul>`}
+    <fieldset style="border:0;padding:0;margin:0"><legend class="small muted">환경(여러 개 고를 수 있다. 같은 랩에서 차례로 돈다)</legend>
+    <div class="envs">${d.envs
+      .map((e) => {
+        const on = e.ok && pick.clients.includes(e.id);
+        const miss = e.checks.filter((c) => !c.ok);
+        return `<label class="env ${e.ok ? '' : 'off'}"><span class="env-head"><input type="checkbox" name="env" value="${e.id}" ${on ? 'checked' : ''} ${e.ok ? '' : 'disabled'}>${esc(e.label)} ${e.ok ? st('passed', '준비됨') : st('off', '이 머신에서 못 돎')}</span>
+          <span class="small muted">${esc(e.desc)}</span>
+          <details ${miss.length ? 'open' : ''}><summary class="small">${miss.length ? `부족한 것 ${miss.length}개` : '확인한 것'}</summary><ul>${e.checks.map(chk).join('')}</ul></details></label>`;
+      })
+      .join('')}</div></fieldset>
+    <div class="run-opts">
+      <label class="small">Android 버전 <select id="run-android">${d.androidVersions.map((v) => `<option ${v === pick.androidVersion ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label class="small"><input type="checkbox" id="run-keep" ${pick.keepRunning ? 'checked' : ''}> 끝나도 랩과 에뮬레이터를 둔다(중지하면 에뮬레이터도 끈다)</label>
+      <button class="btn primary" id="run-start">시험 1회 시작</button>
+      <span class="small run-err" id="runner-msg"></span>
+    </div>
+    <p class="small muted" style="margin-top:8px">이미 떠 있는 랩은 처음 상태로 다시 시드한다. 처음 빌드(웹 앱, APK, iOS 앱)는 수십 분 걸리고, 그다음부터는 재사용한다.</p>
+    <p class="small" id="runner-status" style="margin-top:6px"></p>
+    <details><summary class="small">마지막 실행 로그</summary><pre id="runner-tail"></pre></details>`;
+}
+
+function activeHtml(d) {
+  const a = d.active;
+  return `<p id="runner-status"></p>
+    <div class="run-opts" style="margin:6px 0">
+      ${a.byDashboard ? '<button class="btn danger" id="run-stop">중지</button>' : '<span class="small muted">터미널에서 띄운 시험이다. 그 터미널에서 Ctrl+C 로 멈춘다.</span>'}
+      ${a.id !== state.run ? `<button class="link" data-goto="${esc(a.id)}">이 회차 결과 보기</button>` : ''}
+      <span class="small run-err" id="runner-msg"></span>
+    </div>
+    <pre id="runner-tail"></pre>`;
+}
+
+async function runnerPost(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-dashboard': 'run' }, body: JSON.stringify(body) }).catch((e) => ({ ok: false, json: async () => ({ error: String(e) }) }));
+  const j = await r.json().catch(() => ({}));
+  return r.ok ? j : Promise.reject(new Error(j.error ?? `HTTP ${r.status}`));
+}
+
+function bindRunner() {
+  document.querySelectorAll('#runner input[name="env"]').forEach((i) =>
+    i.addEventListener('change', () => {
+      pick.clients = [...document.querySelectorAll('#runner input[name="env"]:checked')].map((x) => x.value);
+      savePick();
+      $('#run-start').disabled = !pick.clients.length;
+    }),
+  );
+  $('#run-android')?.addEventListener('change', (e) => { pick.androidVersion = e.target.value; savePick(); });
+  $('#run-keep')?.addEventListener('change', (e) => { pick.keepRunning = e.target.checked; savePick(); });
+  const start = $('#run-start');
+  if (start) {
+    const sel = () => [...document.querySelectorAll('#runner input[name="env"]:checked')].map((x) => x.value);
+    start.disabled = !sel().length;
+    start.addEventListener('click', async () => {
+      const clients = sel();
+      if (!clients.length) return;
+      const names = clients.map((c) => ENV_NAME[c]).join(', ');
+      if (!confirm(`${names} 로 시험 1회를 시작한다. 랩을 처음 상태로 다시 시드하고, 끝까지 수십 분 걸린다.`)) return;
+      start.disabled = true;
+      runner.msg = '시작하는 중';
+      drawRunner();
+      try {
+        const r = await runnerPost('/api/runner/start', { clients, androidVersion: pick.androidVersion, keepRunning: pick.keepRunning });
+        runner.msg = '';
+        state.run = r.id;
+        await load();
+        render();
+      } catch (e) {
+        runner.msg = e.message;
+        start.disabled = false;
+        drawRunner();
+      }
+    });
+  }
+  $('#run-stop')?.addEventListener('click', async () => {
+    if (!confirm('도는 시험을 멈춘다. 정리(에뮬레이터, 랩 끄기)에 1~2분 걸릴 수 있다.')) return;
+    try {
+      await runnerPost('/api/runner/stop', { id: runner.data.active.id });
+      runner.msg = '중지 신호를 보냈다. 정리하는 중';
+    } catch (e) {
+      runner.msg = e.message;
+    }
+    drawRunner();
+  });
+  document.querySelectorAll('#runner [data-goto]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      state.run = b.dataset.goto;
+      await load();
+      render();
+    }),
+  );
 }
 
 // ================= test case =================

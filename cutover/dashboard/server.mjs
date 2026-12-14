@@ -2,12 +2,13 @@
 // 컷오버 E2E 대시보드: 1~3단계 시나리오 목록, 통과/실패, 돌고 있는 실행의 실제 화면.
 // 의존성 없음. 사용법: node cutover/dashboard/server.mjs  →  http://localhost:18095
 //   DASHBOARD_PORT=18095  LAB_CONTROL_URL=http://127.0.0.1:18081  ADB=~/Android/Sdk/platform-tools/adb  ANDROID_SERIAL=(첫 에뮬레이터)
-// 읽기만 한다. 랩을 바꾸는 호출(phase 전환 등)은 하지 않는다.
+// 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: test-cases.json(사람이 정한 상태), 그리고 "시험 실행"(cutover/run-all.sh 를 띄우고 멈춘다).
+// 랩 phase 를 직접 바꾸지 않는다(run-all.sh 가 한다).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as GUIDE from './guide.mjs';
 
@@ -166,7 +167,11 @@ function runHeader(id) {
   const summary = read(path.join(dir, 'summary.md'));
   const log = read(path.join(dir, 'run.log')) ?? '';
   const lastWrite = Math.max(mtime(path.join(dir, 'run.log')), mtime(path.join(dir, 'steps.tsv')));
-  const running = !summary && !exists(path.join(dir, 'infra-errors.txt')) && Date.now() - lastWrite < 30 * 60 * 1000 && labUp.value;
+  // 대시보드가 띄운 실행은 runner.json 의 pid 로 판단한다. 터미널에서 띄운 실행은 로그가 최근에 바뀌었고 랩이 떠 있으면 진행 중으로 본다.
+  const runner = readJson(path.join(dir, 'runner.json'));
+  const running = runner
+    ? runAllAlive(runner) && !summary && !exists(path.join(dir, 'infra-errors.txt'))
+    : !summary && !exists(path.join(dir, 'infra-errors.txt')) && Date.now() - lastWrite < 30 * 60 * 1000 && labUp.value;
   const head = summary?.match(/결과: 실패 (\d+)건/);
   const current = currentStep(log);
   return {
@@ -178,6 +183,10 @@ function runHeader(id) {
     steps,
     current: running ? current : null,
     appVersion: read(path.join(dir, 'android/state.env'))?.match(/^APP_VERSION=(.+)$/m)?.[1] ?? null,
+    iosVersion: read(path.join(dir, 'ios/build-info.txt'))?.match(/^marketing_version=(.+)$/m)?.[1] ?? null,
+    clients: (read(path.join(dir, 'clients.txt')) ?? '').split('\n').filter(Boolean),
+    byDashboard: !!runner,
+    exitCode: runner?.exitCode ?? null,
   };
 }
 
@@ -251,8 +260,10 @@ function webResults(dir) {
   return out;
 }
 
-function androidResults(dir) {
-  const base = path.join(dir, 'android');
+/** Android(cutover/android)와 iOS(cutover/ios) 실행 결과. 두 스크립트는 같은 모양으로 남긴다:
+ *  <단계>/<묶음…>/<순번>-<플로>-junit.xml, debug-<순번>-<플로>/, failures.txt, traffic/, <단계>/shots/<페르소나>/*.png */
+function mobileResults(dir, platform = 'android') {
+  const base = path.join(dir, platform);
   const failures = (read(path.join(base, 'failures.txt')) ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
   const out = [];
   const used = new Set();
@@ -279,7 +290,7 @@ function androidResults(dir) {
     if (status === 'failed' && failLine) used.add(failLine);
     out.push({
       layer: 2,
-      client: 'android',
+      client: platform,
       stage,
       group,
       seq: Number(m?.[1] ?? 0),
@@ -295,7 +306,24 @@ function androidResults(dir) {
   for (const line of failures) {
     if (used.has(line) || line.startsWith('traffic/')) continue;
     const stage = line.split('/')[0];
-    out.push({ layer: 2, client: 'android', stage, group: 'checks', seq: 9999, title: line, flow: line, status: 'failed', error: null, shots: [] });
+    out.push({ layer: 2, client: platform, stage, group: 'checks', seq: 9999, title: line, flow: line, status: 'failed', error: null, shots: [] });
+  }
+  // iOS 트래픽 판정: check-traffic.sh 가 traffic/<이름>.tsv 에 "종류\t요청\t횟수" 를 남기고, 허용 목록 밖이면 failures.txt 에 traffic/<이름>
+  for (const t of platform === 'ios' ? walk(path.join(base, 'traffic'), (p) => p.endsWith('.tsv')) : []) {
+    const name = path.basename(t, '.tsv');
+    const lines = (read(t) ?? '').split('\n').filter((l) => l.trim());
+    out.push({
+      layer: 2,
+      client: platform,
+      stage: name.split('-')[0],
+      group: 'traffic',
+      seq: 10000,
+      title: `트래픽 판정 ${name}`,
+      flow: `traffic/${name}`,
+      status: failures.includes(`traffic/${name}`) ? 'failed' : 'passed',
+      error: lines.length ? lines.map((l) => l.split('\t')).map(([k, w, c]) => `${k} ${w} ×${c}`).join('\n') : null,
+      shots: [],
+    });
   }
   // 트래픽 판정 요약
   for (const s of walk(path.join(base, 'traffic'), (p) => p.endsWith('.summary.json'))) {
@@ -306,7 +334,7 @@ function androidResults(dir) {
     const failed = failures.includes(`traffic/${tsv}`);
     out.push({
       layer: 2,
-      client: 'android',
+      client: platform,
       stage: name.split('-')[0],
       group: 'traffic',
       seq: 10000,
@@ -322,7 +350,9 @@ function androidResults(dir) {
   for (const stage of ['pre', 'post']) {
     for (const e of ls(path.join(base, stage, 'shots'))) {
       if (!e.isDirectory()) continue;
-      gallery[`${stage}/${e.name}`] = walk(path.join(base, stage, 'shots', e.name), (p) => p.endsWith('.png') && !p.includes(`${path.sep}debug-`)).map((p) => ({
+      // 비교 대상 화면만: 디버그·테스트 출력과 비교 결과(diff/)는 뺀다
+      const noise = (p) => [`${path.sep}debug-`, `${path.sep}out-`, `${path.sep}diff${path.sep}`].some((x) => p.includes(x));
+      gallery[`${stage}/${e.name}`] = walk(path.join(base, stage, 'shots', e.name), (p) => p.endsWith('.png') && !noise(p)).map((p) => ({
         name: path.basename(p),
         url: fileUrl(p),
       }));
@@ -335,13 +365,16 @@ function androidResults(dir) {
 function runDetail(id) {
   const dir = path.join(RUNS, id);
   if (!exists(dir) || id.includes('..')) return null;
-  const android = androidResults(dir);
+  const android = mobileResults(dir, 'android');
+  const ios = mobileResults(dir, 'ios');
   return {
     ...runHeader(id),
     migration: readJson(path.join(dir, 'migration-report.json')),
     web: webResults(dir),
     android: android.results,
     gallery: android.gallery,
+    ios: ios.results,
+    iosGallery: ios.gallery,
     logs: ls(dir)
       .filter((e) => e.isFile() && e.name.endsWith('.log'))
       .map((e) => ({ name: e.name, url: fileUrl(path.join(dir, e.name)) })),
@@ -690,24 +723,26 @@ function flowStage(group, name) {
 function mobileScenarios(run) {
   const out = new Map();
   const cat = catalog();
-  const descOf = new Map(cat.android.map((f) => [f.name, f]));
+  for (const platform of ['android', 'ios']) {
+  const PNAME = { android: 'Android', ios: 'iOS' }[platform];
+  const descOf = new Map(cat[platform].map((f) => [f.name, f]));
   // common/ 의 흐름(앱 띄우기, 로그아웃 등)은 다른 흐름의 준비 과정이다. 실패했을 때만 시나리오로 보인다.
-  const helpers = new Set(walk(path.join(CUT, 'android', 'maestro', 'common'), (p) => p.endsWith('.yaml')).map((p) => path.basename(p, '.yaml')));
-  for (const r of run?.android ?? []) {
+  const helpers = new Set(walk(path.join(CUT, platform, 'maestro', 'common'), (p) => p.endsWith('.yaml')).map((p) => path.basename(p, '.yaml')));
+  for (const r of run?.[platform] ?? []) {
     if (helpers.has(r.flow) && r.status === 'passed') continue;
     const isTraffic = r.group === 'traffic';
     const isCheck = r.group === 'checks';
-    const flow = isTraffic ? r.flow : isCheck ? r.flow : r.flow;
-    const id = `android:${r.stage}:${isCheck ? 'check:' + flow : flow}`;
+    const flow = r.flow;
+    const id = `${platform}:${r.stage}:${isCheck ? 'check:' + flow : flow}`;
     const f = descOf.get(r.flow);
     if (!out.has(id)) {
       out.set(id, {
         id,
         layer: 2,
-        client: 'android',
+        client: platform,
         stage: r.stage,
-        kind: isTraffic ? 'android-traffic' : isCheck ? 'android-check' : 'android-flow',
-        title: isTraffic ? `Android 트래픽 판정 (${r.flow.replace('traffic/', '')})` : isCheck ? `스크립트 판정: ${r.flow}` : GUIDE.FLOW_TITLES[r.flow] ?? r.flow.replace(/_/g, ' '),
+        kind: isTraffic ? `${platform}-traffic` : isCheck ? `${platform}-check` : `${platform}-flow`,
+        title: isTraffic ? `${PNAME} 트래픽 판정 (${r.flow.replace('traffic/', '')})` : isCheck ? `스크립트 판정: ${r.flow}` : GUIDE.FLOW_TITLES[r.flow] ?? r.flow.replace(/_/g, ' '),
         name: r.flow,
         description: isTraffic
           ? '이 묶음 동안 앱이 랩에 보낸 요청 전체에서 5xx, 404/405, 인증 오류를 센다. 허용 목록(traffic-allowlist.tsv)에 있는 것만 뺀다.'
@@ -717,23 +752,24 @@ function mobileScenarios(run) {
         judge: isTraffic
           ? '랩 트래픽 로그'
           : isCheck
-            ? 'run-cutover.sh 의 판정'
+            ? `cutover/${platform}/scripts/run-cutover.sh 의 판정`
             : r.stage === 'down'
               ? 'Maestro 화면 단언 + 저장된 토큰이 그대로인지'
               : r.stage === 'pre'
                 ? 'Maestro 화면 단언. 화면과 토큰을 post 비교 기준으로 저장'
                 : 'Maestro 화면 단언 + 저장된 토큰 + 컷오버 전 스크린샷과 픽셀 비교',
-        source: f ? `cutover/android/maestro/${f.group}/${f.name}.yaml` : 'cutover/android/scripts/run-cutover.sh',
+        source: f ? `cutover/${platform}/maestro/${f.group}/${f.name}.yaml` : `cutover/${platform}/scripts/run-cutover.sh`,
         instances: [],
       });
     }
     out.get(id).instances.push({ label: r.group, status: effStatus(r.status), ms: r.ms, error: r.error, shots: r.shots ?? [] });
   }
-  // 이 실행에서 안 돈 Android 흐름, iOS 흐름 전부
-  const ranFlows = new Set((run?.android ?? []).map((r) => r.flow));
+  }
+  // 이 실행에서 안 돈 흐름
   for (const [platform, list] of [['android', cat.android], ['ios', cat.ios]]) {
+    const ranFlows = new Set((run?.[platform] ?? []).map((r) => r.flow));
     for (const f of list) {
-      if (platform === 'android' && ranFlows.has(f.name)) continue;
+      if (ranFlows.has(f.name)) continue;
       const stage = flowStage(f.group, f.name);
       const id = `${platform}:${stage}:${f.name}`;
       if (out.has(id)) continue;
@@ -746,7 +782,7 @@ function mobileScenarios(run) {
         title: GUIDE.FLOW_TITLES[f.name] ?? f.name.replace(/_/g, ' '),
         name: f.name,
         description: f.description,
-        judge: platform === 'ios' ? 'Maestro 화면 단언(맥에서 돌릴 때)' : 'Maestro 화면 단언',
+        judge: 'Maestro 화면 단언',
         source: `cutover/${platform}/maestro/${f.group}/${f.name}.yaml`,
         instances: [],
       });
@@ -923,14 +959,18 @@ function addGwt(s, run) {
     }
   } else {
     // Android, iOS
-    const ver = s.client === 'android' ? `Android ${run?.appVersion ?? ''} 릴리스 빌드(서버 주소만 랩으로 바꿈), 에뮬레이터` : 'iOS 앱(맥이 없어 아직 돌리지 않았다)';
+    const ver =
+      s.client === 'android'
+        ? `Android ${run?.appVersion ?? ''} 릴리스 빌드(서버 주소만 랩으로 바꿈), 에뮬레이터`
+        : `iOS ${run?.iosVersion ?? '4.3.3'} 출시 태그 빌드(서버 주소만 랩으로 바꿈), 시뮬레이터(맥)`;
     given.push(`앱: ${ver}`);
     // 결과마다 시작 조건이 다를 수 있다(로그인해 둔 앱, 새로 설치한 앱). 조건이 같은 결과끼리 묶는다.
     const byCond = new Map();
     for (const i of s.instances) {
       const segs = String(i.label).split('/');
       const last = segs.at(-1);
-      if (PERSONA_NAMES.has(last)) personas.add(last);
+      const who = segs.find((x) => PERSONA_NAMES.has(x)) ?? last;
+      if (PERSONA_NAMES.has(who)) personas.add(s.client === 'ios' ? `ios${who}` : who);
       const key = androidConditions(String(i.label))
         .map((c) => (s.stage === 'pre' && c.startsWith('pre에서') ? 'v1에서 이 사용자로 로그인해 둔 앱(로그인 흐름 다음)' : c))
         .join(', ');
@@ -939,10 +979,10 @@ function addGwt(s, run) {
     }
     if (byCond.size === 1) for (const c of [...byCond.keys()][0].split(', ').filter(Boolean)) conds.add(c);
     else for (const [k, labels] of byCond) if (k) conds.add(`${labels.join(', ')}: ${k}`);
-    if (s.kind === 'android-traffic') {
+    if (s.kind === 'android-traffic' || s.kind === 'ios-traffic') {
       when.push(`${s.title.match(/\((.+)\)/)?.[1] ?? s.stage} 묶음 동안 앱이 랩에 보낸 요청을 모두 모은다`);
       expected.push(`${NO_ERRORS}. 허용 목록(traffic-allowlist.tsv)에 있는 것만 뺀다`);
-    } else if (s.kind === 'android-check') {
+    } else if (s.kind === 'android-check' || s.kind === 'ios-check') {
       when.push(s.title.replace(/^스크립트 판정:\s*/, ''));
       expected.push('스크립트가 본 값(메일 도착, 화면, 링크)이 v1 때와 같다');
     } else {
@@ -1033,10 +1073,258 @@ function buildModel(runId) {
   return {
     guide: GUIDE,
     runs,
-    run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, reports: run.web.filter((r) => r.kind === 'report') },
+    run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, iosGallery: run.iosGallery, reports: run.web.filter((r) => r.kind === 'report') },
     layer1: { ranAt: l1.suites[0].ranAt, reproRanAt: l1.suites[1].ranAt, replay: l1.findings && { run: l1.findings.run, total: l1.findings.total, report: l1.findings.report, downReport: l1.findings.downReport } },
     scenarios,
   };
+}
+
+// ---------- 시험 실행: 대시보드에서 cutover/run-all.sh 를 띄우고 멈춘다 ----------
+// 한 번에 하나만 돈다(랩 포트가 고정이고 같은 사용자를 바꾼다). 대시보드가 띄운 실행은 <회차>/runner.json 에 pid 를 남겨
+// 대시보드를 다시 띄워도 진행 여부를 알고 멈출 수 있다. 실행은 새 프로세스 그룹이라 대시보드를 꺼도 계속 돈다.
+const RUN_ALL = path.join(CUT, 'run-all.sh');
+const IS_MAC = os.platform() === 'darwin';
+const ENV_IDS = ['web', 'android', 'ios'];
+const ANDROID_VERSIONS = ['3.13.2', '3.13.3-rc.2'];
+
+function pidAlive(pid) {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
+/** runner.json 의 실행이 아직 도는가. 끝난 기록이 있으면 아니고, pid 가 살아 있어도 그 pid 가 run-all.sh 가 아니면(재사용된 pid) 아니다. */
+function runAllAlive(info) {
+  if (!info?.pid || info.exitCode != null || info.endedAt || !pidAlive(info.pid)) return false;
+  try {
+    // 대시보드가 띄운 그대로의 명령(bash <절대 경로>/run-all.sh)일 때만
+    return execFileSync('ps', ['-o', 'command=', '-p', String(info.pid)], { encoding: 'utf8', timeout: 3000 }).trim() === `bash ${RUN_ALL}`;
+  } catch {
+    return false;
+  }
+}
+
+function findCmd(cmd, extraDirs = []) {
+  for (const d of [...extraDirs, ...(process.env.PATH ?? '').split(path.delimiter)]) {
+    if (!d) continue;
+    const p = path.join(d, cmd);
+    try {
+      fs.accessSync(p, fs.constants.X_OK);
+      if (fs.statSync(p).isFile()) return p;
+    } catch {}
+  }
+  return null;
+}
+
+/** KEY=VALUE 줄만 읽는다(스크립트의 load_config 와 같은 규칙: 환경 변수가 우선) */
+function envFile(p) {
+  const out = {};
+  for (const line of (read(p) ?? '').split('\n')) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+    if (m) out[m[1]] = m[2].replace(/^"(.*)"$/, '$1');
+  }
+  return out;
+}
+const cfgVal = (cfg, key) => process.env[key] ?? cfg[key] ?? '';
+
+/** 이 머신에서 각 환경을 돌릴 수 있는지. 실패 항목이 있으면 그 환경은 고를 수 없다. 10초 동안 기억한다. */
+let envCache = { at: 0, value: null };
+async function environments() {
+  if (Date.now() - envCache.at < 10000 && envCache.value) return envCache.value;
+  const item = (name, ok, hint = '') => ({ name, ok: !!ok, hint });
+  const cmd = (c, hint, extra) => item(c, findCmd(c, extra), hint);
+  const home = os.homedir();
+
+  const common = [
+    cmd('bash', '셸'),
+    cmd('curl', '랩 제어'),
+    cmd('jq', 'brew install jq / pacman -S jq'),
+    cmd('python3', '결과 요약'),
+    // 맥의 /usr/bin/java 는 JDK 가 없어도 있는 안내용 실행 파일이라 java_home 으로 본다
+    IS_MAC
+      ? item('java', (() => { try { execFileSync('/usr/libexec/java_home', [], { stdio: 'ignore', timeout: 3000 }); return true; } catch { return false; } })(), '랩(Gradle). JDK 를 설치한다(brew install --cask temurin)')
+      : cmd('java', '랩(Gradle, JDK 25 툴체인은 Gradle 이 받는다)'),
+    cmd('docker', '랩 컨테이너(Docker Desktop, OrbStack 등)'),
+  ];
+
+  const web = [cmd('fnm', '웹 앱별 Node 버전(brew install fnm)')];
+
+  const andCfgFile = exists(path.join(CUT, 'android', 'config.env')) ? path.join(CUT, 'android', 'config.env') : path.join(CUT, 'android', 'config.example.env');
+  const andCfg = envFile(andCfgFile);
+  const sdk = cfgVal(andCfg, 'ANDROID_SDK') || process.env.ANDROID_HOME || (IS_MAC ? path.join(home, 'Library/Android/sdk') : path.join(home, 'Android/Sdk'));
+  const apks = ls(path.join(CUT, 'android', '.build', 'apk')).filter((e) => e.name.endsWith('.apk')).map((e) => e.name);
+  const cfgSrc = cfgVal(andCfg, 'APP_CONFIG_SRC');
+  const jdk = cfgVal(andCfg, 'JAVA_HOME_ANDROID') || (exists(path.join(home, '.jdks/graalvm-jdk-21.0.7')) ? path.join(home, '.jdks/graalvm-jdk-21.0.7') : '') || process.env.JAVA_HOME || '';
+  const macJdk = IS_MAC && (() => { try { execFileSync('/usr/libexec/java_home', ['-v', '17+'], { stdio: 'ignore', timeout: 3000 }); return true; } catch { return false; } })();
+  const android = [
+    item('adb', findCmd('adb', [path.join(sdk, 'platform-tools')]), `Android SDK platform-tools (${sdk})`),
+    item('emulator', findCmd('emulator', [path.join(sdk, 'emulator')]), `Android SDK emulator (${sdk})`),
+    cmd('maestro', 'curl -fsSL https://get.maestro.mobile.dev | bash', [path.join(home, '.maestro/bin'), path.join(home, '.maestro/maestro/bin')]),
+    cmd('perl', 'Android 스크립트'),
+    cmd('fnm', '강의평·테마 마켓 웹뷰 빌드'),
+    item('JDK 17+', jdk || macJdk || (!IS_MAC && findCmd('java')), 'JAVA_HOME_ANDROID 또는 JAVA_HOME'),
+    item(
+      '앱 빌드 설정',
+      apks.length || (cfgSrc && exists(path.join(cfgSrc, 'google-services.json'))),
+      apks.length ? `빌드된 APK 재사용: ${apks.join(', ')}` : 'cutover/android/config.env 의 APP_CONFIG_SRC(snutt-android app/src/live: google-services.json, res/values/strings.xml)',
+    ),
+  ];
+
+  let bash4 = false;
+  const bashPath = findCmd('bash');
+  if (bashPath) {
+    const { stdout } = await sh(bashPath, ['-c', 'echo ${BASH_VERSINFO[0]}'], { encoding: 'utf8', timeout: 3000 });
+    bash4 = Number(String(stdout ?? '').trim()) >= 4;
+  }
+  const iosBuilt = exists(path.join(CUT, 'ios', '.build', 'SNUTT.app'));
+  const ios = [
+    item('macOS', IS_MAC, '시뮬레이터는 맥에서만 돈다'),
+    ...(IS_MAC
+      ? [
+          cmd('xcrun', 'Xcode 26.2 + iOS 26.2 시뮬레이터 런타임'),
+          cmd('maestro', 'curl -fsSL https://get.maestro.mobile.dev | bash', [path.join(home, '.maestro/bin'), path.join(home, '.maestro/maestro/bin')]),
+          cmd('caddy', 'brew install caddy'),
+          cmd('magick', 'brew install imagemagick'),
+          cmd('mise', 'brew install mise'),
+          cmd('mint', 'brew install mint'),
+          item('bash 4+', bash4, 'brew install bash 뒤 PATH 앞에 둔다(macOS 기본 bash 는 3.2)'),
+          item('앱 빌드', true, iosBuilt ? '빌드된 SNUTT.app 재사용(태그·API 키가 같으면)' : '처음 실행 때 빌드한다(30분 이상)'),
+        ]
+      : []),
+  ];
+
+  const commonOk = common.every((c) => c.ok);
+  const env = (id, label, desc, checks) => ({ id, label, desc, checks, ok: commonOk && checks.every((c) => c.ok) });
+  const value = {
+    platform: `${os.platform()} ${os.arch()}`,
+    common,
+    commonOk,
+    envs: [
+      env('web', '웹', 'PC 웹, 강의평 웹뷰, 테마 마켓 웹뷰를 브라우저(Playwright)로', web),
+      env('android', 'Android', `출시 APK 를 에뮬레이터(${os.arch() === 'arm64' ? 'arm64-v8a' : 'x86_64'})에서 Maestro 로`, android),
+      env('ios', 'iOS', '출시 태그 빌드를 시뮬레이터에서 Maestro 로(맥만, iOS 전용 사용자 iosrich 등)', ios),
+    ],
+    androidVersions: ANDROID_VERSIONS,
+  };
+  envCache = { at: Date.now(), value };
+  return value;
+}
+
+function tail(p, n) {
+  return (read(p) ?? '').split('\n').filter(Boolean).slice(-n).map(stripAnsi);
+}
+
+async function runnerState() {
+  await labStatus();
+  const runs = listRuns();
+  const active = runs.find((r) => r.running) ?? null;
+  const last = active ?? runs.find((r) => r.byDashboard) ?? null;
+  const dir = last && path.join(RUNS, last.id);
+  return {
+    ...(await environments()),
+    active: active && { id: active.id, byDashboard: active.byDashboard, clients: active.clients, current: active.current, steps: active.steps },
+    last: last && {
+      id: last.id,
+      running: last.running,
+      finished: last.finished,
+      clients: last.clients,
+      exitCode: last.exitCode,
+      infraErrors: last.infraErrors,
+      runner: readJson(path.join(dir, 'runner.json')),
+      log: tail(path.join(dir, 'run.log'), 30),
+      console: tail(path.join(dir, 'console.log'), 15),
+    },
+  };
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+async function startRun(body) {
+  const clients = [...new Set(Array.isArray(body.clients) ? body.clients : [])];
+  if (!clients.length) throw Object.assign(new Error('환경을 하나 이상 고른다'), { code: 400 });
+  const bad = clients.filter((c) => !ENV_IDS.includes(c));
+  if (bad.length) throw Object.assign(new Error(`모르는 환경: ${bad.join(', ')}`), { code: 400 });
+  const androidVersion = body.androidVersion ?? ANDROID_VERSIONS[0];
+  if (!ANDROID_VERSIONS.includes(androidVersion)) throw Object.assign(new Error(`Android 버전은 ${ANDROID_VERSIONS.join(', ')} 중 하나`), { code: 400 });
+  envCache.at = 0;
+  const envs = await environments();
+  const blocked = envs.envs.filter((e) => clients.includes(e.id) && !e.ok);
+  if (blocked.length) {
+    const why = (e) => [...envs.common, ...e.checks].filter((c) => !c.ok).map((c) => c.name).join(', ');
+    throw Object.assign(new Error(`이 머신에서 돌릴 수 없다: ${blocked.map((e) => `${e.label}(${why(e)} 없음)`).join('; ')}`), { code: 400 });
+  }
+  await labStatus();
+  const busy = listRuns().find((r) => r.running);
+  if (busy) throw Object.assign(new Error(`이미 도는 시험이 있다: ${busy.id}`), { code: 409 });
+
+  let d = new Date();
+  while (exists(path.join(RUNS, stamp(d)))) d = new Date(d.getTime() + 1000);
+  const id = stamp(d);
+  const dir = path.join(RUNS, id);
+  fs.mkdirSync(dir, { recursive: true });
+  const fd = fs.openSync(path.join(dir, 'console.log'), 'a');
+  // order 대로가 아니라 run-all.sh 가 정한 순서로 돈다(같은 사용자를 동시에 바꾸지 않게)
+  const ordered = ENV_IDS.filter((c) => clients.includes(c));
+  const child = spawn('bash', [RUN_ALL], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ['ignore', fd, fd],
+    // 대시보드가 maestro 를 찾은 곳을 run-all.sh 와 그 아래 스크립트도 보게 한다
+    env: { ...process.env, PATH: [path.join(os.homedir(), '.maestro/bin'), path.join(os.homedir(), '.maestro/maestro/bin'), process.env.PATH].join(path.delimiter), CLIENTS: ordered.join(' '), ANDROID_VERSION: androidVersion, KEEP_RUNNING: body.keepRunning ? '1' : '0', RUN_TS: id, LAB_CONTROL_URL: LAB },
+  });
+  fs.closeSync(fd);
+  const runnerFile = path.join(dir, 'runner.json');
+  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, startedAt: new Date().toISOString(), exitCode: null };
+  fs.writeFileSync(runnerFile, JSON.stringify(info, null, 2) + '\n');
+  child.on('exit', (code, signal) => {
+    const cur = readJson(runnerFile) ?? info;
+    fs.writeFileSync(runnerFile, JSON.stringify({ ...cur, exitCode: code, signal, endedAt: new Date().toISOString() }, null, 2) + '\n');
+  });
+  child.on('error', (e) => fs.appendFileSync(path.join(dir, 'console.log'), `run-all.sh 를 띄우지 못했다: ${e.message}\n`));
+  return { id, pid: child.pid, clients: ordered };
+}
+
+function stopRun(id) {
+  const dir = path.join(RUNS, path.basename(String(id ?? '')));
+  const runnerFile = path.join(dir, 'runner.json');
+  const info = readJson(runnerFile);
+  if (!info) throw Object.assign(new Error('대시보드가 띄운 실행이 아니다. 터미널에서 띄운 실행은 그 터미널에서 Ctrl+C 로 멈춘다'), { code: 400 });
+  if (!runAllAlive(info)) throw Object.assign(new Error('이미 끝났다'), { code: 409 });
+  // 프로세스 그룹 전체(run-all.sh, 빌드, Playwright, Maestro, 에뮬레이터)에 보낸다. run-all.sh 는 정리(cleanup) 뒤 끝난다.
+  // 랩은 따로 세션을 잡아 이 신호를 받지 않고, run-all.sh 의 cleanup 이 KEEP_RUNNING 이 아니면 내린다.
+  process.kill(-info.pid, 'SIGTERM');
+  fs.writeFileSync(runnerFile, JSON.stringify({ ...info, stopRequestedAt: new Date().toISOString() }, null, 2) + '\n');
+  setTimeout(() => {
+    if (pidAlive(info.pid)) {
+      try {
+        process.kill(-info.pid, 'SIGKILL');
+      } catch {}
+    }
+  }, 180000).unref();
+  return { ok: true };
+}
+
+/** 실행을 바꾸는 요청은 이 머신에서만, 그리고 다른 사이트가 보낼 수 없는 헤더가 있을 때만 받는다(CSRF). */
+// Host 도 본다: DNS 리바인딩으로 다른 사이트가 127.0.0.1 을 같은 출처처럼 부르면 Host 가 그 사이트 이름이 된다.
+function runControlAllowed(req) {
+  if (req.headers['x-dashboard'] !== 'run') return false;
+  if (process.env.DASHBOARD_ALLOW_REMOTE_RUN === '1') return true;
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  const host = String(req.headers.host ?? '').toLowerCase();
+  const okHost = [`localhost:${PORT}`, `127.0.0.1:${PORT}`, `[::1]:${PORT}`].includes(host);
+  const origin = req.headers.origin;
+  const okOrigin = !origin || origin === `http://${host}`;
+  return local && okHost && okOrigin;
+}
+async function readBody(req) {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  return JSON.parse(body || '{}');
 }
 
 // ---------- HTTP ----------
@@ -1072,6 +1360,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, buildModel(url.searchParams.get('run')));
     }
     if (p.startsWith('/api/test-cases/') && req.method === 'POST') {
+      // 다른 사이트의 폼·fetch 가 상태를 바꾸지 못하게: 브라우저가 붙인 Origin 은 이 대시보드여야 한다
+      if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return send(res, 403, { error: '다른 출처의 요청' });
       const id = p.slice('/api/test-cases/'.length);
       let body = '';
       for await (const chunk of req) body += chunk;
@@ -1084,6 +1374,16 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: e.message });
       }
       return send(res, 200, { ok: true });
+    }
+    if (p === '/api/runner' && req.method === 'GET') return send(res, 200, await runnerState());
+    if ((p === '/api/runner/start' || p === '/api/runner/stop') && req.method === 'POST') {
+      if (!runControlAllowed(req)) return send(res, 403, { error: '시험 실행은 대시보드를 띄운 머신의 브라우저에서만 한다(DASHBOARD_ALLOW_REMOTE_RUN=1 로 풀 수 있다)' });
+      try {
+        const body = await readBody(req);
+        return send(res, 200, p.endsWith('start') ? await startRun(body) : stopRun(body.id));
+      } catch (e) {
+        return send(res, e.code === 409 ? 409 : 400, { error: e.message });
+      }
     }
     if (p === '/api/layer1') return send(res, 200, layer1());
     if (p === '/api/catalog') return send(res, 200, catalog());
