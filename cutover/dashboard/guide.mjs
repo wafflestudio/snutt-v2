@@ -173,3 +173,16 @@ export const FLOW_TITLES = {
   vacancy_verify: 'v1에서 신청한 빈자리 알림이 보인다',
   expect: '링크나 푸시를 연 뒤 도착 화면 확인',
 };
+
+/** 결함 재현 테스트(CutoverKnownFailureTest)가 하는 일. 테스트 이름만으로는 When 이 드러나지 않아 적어 둔다. */
+export const REPRO_WHEN = {
+  'ios-3.11-unprefixed-paths': ['iOS 3.11.0 헤더와 rich 토큰으로 /course_books, /notification/count, /tags/2026/3 을 /v1 없이 부른다'],
+  'ios-3.11-empty-instructor': ['iOS 3.11.0 헤더와 friend 토큰으로 friend 의 대표 시간표(GET /v1/tables/{id})를 읽는다', '강사 미정 강의에 instructor 키가 있는지 본다'],
+  'notification-deeplink-v2-ids': ['rich 의 알림 목록(GET /v1/notification)을 읽는다', '알림 deeplink 의 id 들을 컷오버 전 v1 응답과 비교한다'],
+  'v1-friend-link': ['컷오버 전에 v1이 rich 에게 발급한 친구 초대 링크 토큰으로, newbie 가 POST /v1/friends/accept-link/{token} 을 부른다'],
+  'custom-theme-color-out-of-range': ['색이 적은 사용자 테마를 쓰는 시간표를 컷오버 전후로 읽는다', '각 강의의 색(colorIndex, color)을 v1 응답과 비교한다'],
+  'color-index-over-palette': ['색이 적은 사용자 테마를 쓰는 시간표에서 강의 색을 colorIndex 9로 바꾼다(PUT)'],
+  'web-pc-undefined-instructor': ['PC 웹이 보내는 강의 검색 요청을 보내고, 강사가 비어 있는 강의의 instructor 필드를 본다'],
+  'masked-email-reset-silent': ['PC 웹처럼 아이디로 이메일을 확인한 뒤, 돌려받은 가린 주소(lab*****@snu.ac.kr) 그대로 재설정 메일을 요청한다'],
+  'unverified-email-reset-silent': ['이메일을 인증하지 않은 사용자(unverified)의 이메일로 재설정 메일을 요청한다'],
+};

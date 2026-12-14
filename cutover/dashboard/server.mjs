@@ -922,7 +922,9 @@ function addGwt(s, run) {
       given.push('앱: 없음(테스트가 결함 조건을 직접 만든다)');
       const t = s.title.replace(/^결함 재현:\s*/, '');
       const m = t.match(/^(.+?(?:하면|으면|면))\s+(.+)$/);
-      when.push(m ? m[1].replace(/하면$/, '한다').replace(/으면$/, '는다') : '결함이 나타나는 요청을 v2에 보낸다');
+      const steps = GUIDE.REPRO_WHEN[s.known[0]];
+      if (steps) when.push(...steps);
+      else when.push(m ? m[1].replace(/하면$/, '한다').replace(/으면$/, '는다') : '결함이 나타나는 요청을 v2에 보낸다');
       expected.push(m ? m[2] : t, '결함이 남아 있으면 이 기대결과가 깨져 KNOWN ISSUE로 보인다. 고치면 PASS가 된다');
     } else {
       given.push('앱: 없음(테스트가 앱 대신 요청한다)');
