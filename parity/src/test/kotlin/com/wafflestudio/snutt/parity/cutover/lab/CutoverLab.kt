@@ -162,6 +162,9 @@ class CutoverLab(
             Captures.clear()
             SocialStubs.clear()
             migration = null
+            // 덤프 복원(--drop)은 v1이 만든 인덱스를 운영 인덱스로 바꾼다(예: taglists의 year_1_semester_1은 운영에서 유일이 아니다).
+            // 그대로 두면 다음 reset에서 v1이 같은 이름의 유일 인덱스를 만들다 IndexKeySpecsConflict로 뜨지 못한다. 처음 기동과 같게 비운다.
+            if (config.snapshot != null) ParityEnvironment.mongoClient.getDatabase(ParityContainers.MONGO_DATABASE).drop()
             ParityContainers.startV1Servers()
             seed = LabSeed(LabSeed.v1Client(ParityContainers.v1SnuttUrl), iosPersonas = config.iosPersonas)
             val snapshot = config.snapshot
