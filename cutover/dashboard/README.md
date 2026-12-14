@@ -8,14 +8,18 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 
 의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`.
 
-## 탭
+## 화면
 
-| 탭 | 보여 주는 것 | 읽는 곳 |
-|---|---|---|
-| 실시간 | Android 에뮬레이터 화면(`adb screencap`, 약 1초), 웹 테스트가 지금 보는 페이지, 단계 진행, 랩 트래픽 요약(5xx·404/405·인증 오류) | `adb`, `cutover/out/live/`, `run.log`·`steps.tsv`, 랩 `/status`·`/traffic/summary` |
-| 1단계 · API 재생 | `cutoverTest` 시나리오별 결과, 알려진 결함 재현(`cutoverKnownFailureTest`, 실패 = 결함이 아직 있다), 재생 차이의 known id별 건수와 NEW, 클라이언트 매니페스트의 엔드포인트 | `parity/build/test-results/`, `cutover/out/replay-*/findings.json`, `parity/src/test/resources/cutover/` |
-| 2단계 · 실제 앱 | `run-all.sh` 실행별 웹·Android 시나리오 결과(통과, NEW 실패, 알려진 결함, 관찰), 실패 스크린샷, Android pre·post 화면 비교, 정의된 전체 시나리오(iOS 포함)와 이 실행에서 돈 여부 | `cutover/out/run-all/<시각>/` |
-| 3단계 · 탐색 | 탐색 기록 표, 지금 랩 트래픽 | `docs/cutover-e2e.md`의 "탐색" 절, 랩 |
+처음 보는 사람이 개요 → 흐름 → 시나리오 순서로 따라오게 짰다. 주소(`#scenarios?id=…`)에 상태가 남아 링크로 공유할 수 있다.
+
+| 탭 | 보여 주는 것 |
+|---|---|
+| 개요 | 목적과 판정(새 실패 수), 구조도(클라이언트 → 랩 고정 주소 → v1·중단·v2), 네 단계 흐름과 단계별 결과, 세 가지 시험 방법, 페르소나, 결과 읽는 법 |
+| 실행 흐름 | 고른 실행의 단계 타임라인(웹·Android·랩 레인)과 단계 표, 실행 중이면 Android 에뮬레이터와 웹 테스트의 실제 화면, 랩 트래픽, Android 컷오버 전후 화면 |
+| 시나리오 | 1~3단계의 모든 시나리오를 pre → down → 컷오버 → post 보드에 클라이언트별로 놓는다. 카드를 누르면 하는 일, 순서, 판정 방법, 걸린 결함, 정의 파일, 실행 기록(페르소나·브라우저 설정별 결과, 오류, 스크린샷)이 열린다 |
+| 결함 | known-failures.yml 의 v2 결함과 허용한 차이. 재현 테스트 상태, 수정 PR, 1단계 차이 건수, 걸린 시나리오 |
+
+읽는 곳: 1단계는 `parity/build/test-results/`, `cutover/out/replay-*/findings.json`, 매니페스트(`parity/src/test/resources/cutover/clients`). 2단계는 `cutover/out/run-all/<시각>/`, 정의는 `cutover/web/tests`, `cutover/{android,ios}/maestro`. 3단계는 `docs/cutover-e2e.md`의 "탐색" 절. 설명 문구(단계, 방법, 페르소나, 흐름 이름)는 `guide.mjs`에 있다.
 
 ## 실시간 화면
 

@@ -9,6 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import * as GUIDE from './guide.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CUT = path.resolve(HERE, '..');
@@ -564,6 +565,332 @@ async function live() {
   };
 }
 
+// ---------- 시나리오 모델(개편된 화면이 쓰는 하나의 형태) ----------
+// scenario = { id, layer, client, stage, kind, title, description, judge, source, status, known[], instances[] }
+// instance = { label, status, ms, error, shots[], known }
+
+const RANK = { failed: 5, known: 4, observed: 3, passed: 2, skipped: 1, notrun: 0 };
+const worst = (xs) => xs.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'notrun');
+const effStatus = (status, known) => (status === 'failed' && known ? 'known' : status === 'flaky' ? 'passed' : status);
+
+/** Kotlin/TS 소스에서 테스트 바로 위의 /** *\/ 주석 */
+function docComments(file, nameRe) {
+  const lines = (read(file) ?? '').split('\n');
+  const out = new Map();
+  lines.forEach((line, i) => {
+    const m = line.match(nameRe);
+    if (!m) return;
+    let j = i - 1;
+    while (j >= 0 && /^\s*(@|\/\/)/.test(lines[j])) j--;
+    if (j < 0 || !/\*\/\s*$/.test(lines[j])) return;
+    const doc = [];
+    for (; j >= 0; j--) {
+      doc.unshift(lines[j]);
+      if (/\/\*\*/.test(lines[j])) break;
+    }
+    out.set(
+      m[1],
+      doc
+        .map((l) => l.replace(/^\s*\/?\*+\/?\s?/, '').replace(/\*\/\s*$/, ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+  });
+  return out;
+}
+
+function stageOfTitle(name) {
+  if (/^v1 단계/.test(name)) return 'pre';
+  if (/^down 단계/.test(name)) return 'down';
+  if (/^컷오버/.test(name)) return 'cutover';
+  return 'post';
+}
+function clientOfL1(name) {
+  if (/^android|Android/.test(name)) return 'android';
+  if (/^ios|iOS/.test(name)) return 'ios';
+  if (/^web-pc|PC 웹/.test(name)) return 'webclient';
+  if (/^web-ev|강의평/.test(name)) return 'ev-web';
+  if (/^web-theme|테마 마켓/.test(name)) return 'theme-market';
+  if (/^rn-friends/.test(name)) return 'android';
+  return 'all';
+}
+
+function layer1Scenarios(l1) {
+  const src = path.join(ROOT, 'parity/src/test/kotlin/com/wafflestudio/snutt/parity/cutover/replay');
+  const docs = new Map([...docComments(path.join(src, 'CutoverReplayTest.kt'), /fun `(.+?)`/), ...docComments(path.join(src, 'CutoverKnownFailureTest.kt'), /fun `(.+?)`/), ...docComments(path.join(src, 'CutoverSnapshotTest.kt'), /fun `(.+?)`/)]);
+  const manifests = new Map(l1.manifests.map((m) => [m.name, m]));
+  const knownById = new Map(l1.known.map((k) => [k.id, k]));
+  const byClientKnown = {};
+  for (const f of l1.findingsList ?? []) {
+    const c = f.finding?.client;
+    if (!c) continue;
+    (byClientKnown[c] ??= {})[f.knownFailure ?? '(NEW)'] = ((byClientKnown[c] ?? {})[f.knownFailure ?? '(NEW)'] ?? 0) + 1;
+  }
+  const out = [];
+  const [replay, repro] = l1.suites;
+  for (const c of replay.cases) {
+    const name = c.name.replace(/\(\)$/, '');
+    const m = manifests.get(name);
+    let status = c.status;
+    let known = [];
+    let description = docs.get(name) ?? '';
+    if (m) {
+      // 클라이언트별 재생: 알려진 차이는 테스트를 실패시키지 않으니, 그 클라이언트에 걸린 결함을 따로 보여 준다
+      const hits = byClientKnown[name] ?? {};
+      known = Object.keys(hits).filter((id) => id !== '(NEW)');
+      if (hits['(NEW)']) status = 'failed';
+      else if (status === 'passed' && known.some((id) => !knownById.get(id)?.accepted)) status = 'known';
+      description = `${m.label ?? name}(${m.ref ?? ''}) 소스에서 옮긴 엔드포인트 ${m.endpoints.length}개를 컷오버 전 토큰으로 모든 페르소나에 보낸다. 응답이 이 앱의 디코더 규칙을 만족하고 v1과 같아야 한다.`;
+    }
+    out.push({
+      id: `l1:${name}`,
+      layer: 1,
+      client: clientOfL1(name),
+      stage: stageOfTitle(name),
+      kind: m ? 'replay-client' : 'replay',
+      title: m ? `${m.label ?? name} 앱의 요청 재생` : name,
+      description,
+      judge: m ? '매니페스트의 디코더 규칙 + v1 응답과 비교. 차이는 known-failures.yml 에 있으면 실패로 치지 않는다.' : '테스트 안의 단언',
+      source: 'parity/src/test/kotlin/.../cutover/replay/CutoverReplayTest.kt',
+      status,
+      known,
+      instances: [
+        {
+          label: 'cutoverTest',
+          status,
+          ms: Math.round(c.time * 1000),
+          error: c.message ?? (known.length ? Object.entries(byClientKnown[name] ?? {}).map(([k, n]) => `${k}: 차이 ${n}건`).join('\n') : null),
+          shots: [],
+        },
+      ],
+      endpoints: m?.endpoints,
+    });
+  }
+  for (const c of repro.cases) {
+    const name = c.name.replace(/\(\)$/, '');
+    const id = c.known?.replaceAll('_', '.');
+    const k = knownById.get(id) ?? knownById.get(c.known);
+    const status = c.verdict === 'known' ? 'known' : c.verdict === 'fixed' ? 'passed' : c.status;
+    out.push({
+      id: `l1:repro:${name}`,
+      layer: 1,
+      client: clientOfL1(name.split(' - ')[1] ?? name) === 'all' ? clientOfL1(id ?? '') : clientOfL1(name.split(' - ')[1] ?? name),
+      stage: 'post',
+      kind: 'repro',
+      title: `결함 재현: ${name.split(' - ').slice(1).join(' - ') || name}`,
+      description: docs.get(name) || k?.reason || '',
+      judge: '결함이 있으면 실패하도록 쓴 테스트. 실패 = 아직 안 고쳐짐, 통과 = 고쳐졌으니 known-failures.yml 에서 지울 차례.',
+      source: 'parity/src/test/kotlin/.../cutover/replay/CutoverKnownFailureTest.kt',
+      status,
+      known: k ? [k.id] : [],
+      instances: [{ label: 'cutoverKnownFailureTest', status, ms: Math.round(c.time * 1000), error: c.message, shots: [] }],
+    });
+  }
+  return out;
+}
+
+function webScenarios(run) {
+  const docs = new Map();
+  const steps = new Map();
+  for (const f of walk(path.join(CUT, 'web', 'tests'), (p) => p.endsWith('.spec.ts'))) {
+    for (const [k, v] of docComments(f, /^\s*test\(\s*['`"](.+?)['`"]/)) docs.set(k, v);
+    // 테스트 본문의 // 주석 = 하는 일의 단계
+    let cur = null;
+    for (const line of (read(f) ?? '').split('\n')) {
+      const t = line.match(/^\s*test\(\s*['`"](.+?)['`"]/);
+      if (t) {
+        cur = t[1];
+        steps.set(cur, []);
+        continue;
+      }
+      if (/^\}\);/.test(line)) cur = null;
+      const c = cur && line.match(/^\s{2,}\/\/\s?(.+)$/);
+      if (c) steps.get(cur).push(c[1]);
+    }
+  }
+  const cat = catalog().web;
+  const groups = new Map();
+  // 정의된 테스트(실행 안 됐어도 보이게)
+  for (const spec of cat) {
+    const m = spec.file.match(/tests\/([^/]+)\/[^.]+\.(pre|down|post)\.spec\.ts$/);
+    const app = m?.[1] === 'traffic' ? 'traffic' : m?.[1];
+    const stage = m?.[2] ?? 'post';
+    for (const t of spec.tests) {
+      if (t.includes('${')) continue; // 매개변수로 만드는 테스트는 실행 결과의 실제 이름으로 보인다
+      const id = `web:${spec.file}:${t}`;
+      groups.set(id, { id, layer: 2, client: app, stage, kind: 'web-ui', title: t, description: docs.get(t) ?? '', steps: steps.get(t) ?? [], source: `cutover/web/${spec.file}`, instances: [] });
+    }
+  }
+  for (const r of run?.web ?? []) {
+    if (r.kind === 'report') continue;
+    const title = r.title.split(' › ').slice(1).join(' › ');
+    const project = r.title.split(' › ')[0];
+    const file = r.file?.startsWith('tests/') ? r.file : r.file ? `tests/${r.file}` : '';
+    let id = `web:${file}:${title}`;
+    if (r.kind === 'traffic') id = `web:traffic:${r.app}:${r.stage}`;
+    if (!groups.has(id)) {
+      groups.set(id, {
+        id,
+        layer: 2,
+        client: r.app,
+        stage: r.stage,
+        kind: r.kind === 'traffic' ? 'web-traffic' : 'web-ui',
+        title: r.kind === 'traffic' ? `${r.app} 트래픽 판정` : title,
+        description: r.kind === 'traffic' ? `${r.stage} 단계 동안 이 앱이 랩에 보낸 요청 전체를 본다. 테스트가 일부러 낸 실패만 뺀다.` : docs.get(title) ?? '',
+        steps: steps.get(title) ?? [],
+        source: `cutover/web/${file}`,
+        instances: [],
+      });
+    }
+    const g = groups.get(id);
+    if (g.client === 'web') g.client = r.app;
+    g.instances.push({ label: r.kind === 'traffic' ? r.app : project, status: effStatus(r.status, r.known), ms: r.ms, error: r.error, shots: r.shots ?? [], known: r.known });
+  }
+  for (const g of groups.values()) {
+    g.judge =
+      g.kind === 'web-traffic'
+        ? '랩 트래픽 로그에서 이 앱의 5xx, 404/405, 인증 오류(errcode 8192~8194)가 0건'
+        : g.stage === 'pre'
+          ? '화면 단언. 이 단계의 화면 글자·스크린샷을 post 비교 기준으로 저장'
+          : g.stage === 'down'
+            ? '서버가 내려간 동안의 화면 단언. 저장된 로그인이 지워지지 않아야 한다'
+            : '화면 단언 + pre 기준 글자·스크린샷과 비교 + 브라우저가 받은 5xx·404/405·인증 오류 0건';
+  }
+  return [...groups.values()];
+}
+
+function flowStage(group, name) {
+  if (/^pre_/.test(name)) return 'pre';
+  if (/^down(_|$)/.test(name)) return 'down';
+  if (/^post_/.test(name)) return 'post';
+  return 'post';
+}
+
+function mobileScenarios(run) {
+  const out = new Map();
+  const cat = catalog();
+  const descOf = new Map(cat.android.map((f) => [f.name, f]));
+  // common/ 의 흐름(앱 띄우기, 로그아웃 등)은 다른 흐름의 준비 과정이다. 실패했을 때만 시나리오로 보인다.
+  const helpers = new Set(walk(path.join(CUT, 'android', 'maestro', 'common'), (p) => p.endsWith('.yaml')).map((p) => path.basename(p, '.yaml')));
+  for (const r of run?.android ?? []) {
+    if (helpers.has(r.flow) && r.status === 'passed') continue;
+    const isTraffic = r.group === 'traffic';
+    const isCheck = r.group === 'checks';
+    const flow = isTraffic ? r.flow : isCheck ? r.flow : r.flow;
+    const id = `android:${r.stage}:${isCheck ? 'check:' + flow : flow}`;
+    const f = descOf.get(r.flow);
+    if (!out.has(id)) {
+      out.set(id, {
+        id,
+        layer: 2,
+        client: 'android',
+        stage: r.stage,
+        kind: isTraffic ? 'android-traffic' : isCheck ? 'android-check' : 'android-flow',
+        title: isTraffic ? `Android 트래픽 판정 (${r.flow.replace('traffic/', '')})` : isCheck ? `스크립트 판정: ${r.flow}` : GUIDE.FLOW_TITLES[r.flow] ?? r.flow.replace(/_/g, ' '),
+        name: r.flow,
+        description: isTraffic
+          ? '이 묶음 동안 앱이 랩에 보낸 요청 전체에서 5xx, 404/405, 인증 오류를 센다. 허용 목록(traffic-allowlist.tsv)에 있는 것만 뺀다.'
+          : isCheck
+            ? 'Maestro 흐름 밖에서 스크립트가 직접 본 것(메일, 화면 비교, 링크 등)'
+            : f?.description ?? '',
+        judge: isTraffic
+          ? '랩 트래픽 로그'
+          : isCheck
+            ? 'run-cutover.sh 의 판정'
+            : r.stage === 'down'
+              ? 'Maestro 화면 단언 + 저장된 토큰이 그대로인지'
+              : r.stage === 'pre'
+                ? 'Maestro 화면 단언. 화면과 토큰을 post 비교 기준으로 저장'
+                : 'Maestro 화면 단언 + 저장된 토큰 + 컷오버 전 스크린샷과 픽셀 비교',
+        source: f ? `cutover/android/maestro/${f.group}/${f.name}.yaml` : 'cutover/android/scripts/run-cutover.sh',
+        instances: [],
+      });
+    }
+    out.get(id).instances.push({ label: r.group, status: effStatus(r.status, r.known), ms: r.ms, error: r.error, shots: r.shots ?? [], known: r.known });
+  }
+  // 이 실행에서 안 돈 Android 흐름, iOS 흐름 전부
+  const ranFlows = new Set((run?.android ?? []).map((r) => r.flow));
+  for (const [platform, list] of [['android', cat.android], ['ios', cat.ios]]) {
+    for (const f of list) {
+      if (platform === 'android' && ranFlows.has(f.name)) continue;
+      const stage = flowStage(f.group, f.name);
+      const id = `${platform}:${stage}:${f.name}`;
+      if (out.has(id)) continue;
+      out.set(id, {
+        id,
+        layer: 2,
+        client: platform,
+        stage,
+        kind: `${platform}-flow`,
+        title: GUIDE.FLOW_TITLES[f.name] ?? f.name.replace(/_/g, ' '),
+        name: f.name,
+        description: f.description,
+        judge: platform === 'ios' ? 'Maestro 화면 단언(맥에서 돌릴 때)' : 'Maestro 화면 단언',
+        source: `cutover/${platform}/maestro/${f.group}/${f.name}.yaml`,
+        instances: [],
+      });
+    }
+  }
+  return [...out.values()];
+}
+
+function layer3Scenarios() {
+  return exploration().map((s, i) => ({
+    id: `l3:${i}`,
+    layer: 3,
+    client: /iOS/.test(s.title) ? 'ios' : 'android',
+    stage: 'post',
+    kind: 'explore',
+    title: s.title,
+    description: s.notes.replace(/`/g, ''),
+    judge: '랩 트래픽 로그(시작 표시 이후)의 5xx·404/405·인증 오류와 logcat 크래시가 0건',
+    source: 'docs/cutover-e2e.md',
+    instances: s.rows.map((r) => ({ label: r[0].replace(/`/g, ''), status: 'passed', error: (r[1] ?? '').replace(/`/g, ''), shots: [] })),
+  }));
+}
+
+function finalize(s) {
+  if (!s.instances.length) {
+    s.status ??= 'notrun';
+  } else if (!s.status) {
+    s.status = worst(s.instances.map((i) => i.status));
+  }
+  const ids = new Set(s.known ?? []);
+  for (const i of s.instances) for (const k of String(i.known ?? '').split(/,\s*/)) if (k && !k.startsWith('(')) ids.add(k);
+  s.known = [...ids];
+  return s;
+}
+
+function buildModel(runId) {
+  const l1 = layer1();
+  const latest = l1.findings?.run;
+  l1.findingsList = latest ? readJson(path.join(OUT, latest, 'findings.json')) ?? [] : [];
+  const runs = listRuns();
+  const id = runId && runs.some((r) => r.id === runId) ? runId : runs.find((r) => r.finished && r.steps.length >= 6)?.id ?? runs[0]?.id;
+  const run = id ? runDetail(id) : null;
+  const scenarios = [...layer1Scenarios(l1), ...webScenarios(run), ...mobileScenarios(run), ...layer3Scenarios()].map(finalize);
+  const defects = l1.known.map((k) => {
+    const hits = scenarios.filter((s) => s.known.includes(k.id)).map((s) => s.id);
+    const repro = scenarios.find((s) => s.kind === 'repro' && s.known.includes(k.id));
+    return {
+      ...k,
+      ...(GUIDE.DEFECT_EXTRA[k.id] ?? {}),
+      replayHits: l1.findings?.byKnown?.[k.id] ?? 0,
+      reproStatus: repro?.status ?? null,
+      scenarios: hits,
+    };
+  });
+  return {
+    guide: GUIDE,
+    runs,
+    run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, reports: run.web.filter((r) => r.kind === 'report') },
+    layer1: { ranAt: l1.suites[0].ranAt, reproRanAt: l1.suites[1].ranAt, replay: l1.findings && { run: l1.findings.run, total: l1.findings.total, report: l1.findings.report, downReport: l1.findings.downReport, newCount: l1.findings.byKnown['(NEW)'] ?? 0 } },
+    scenarios,
+    defects,
+  };
+}
+
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webm': 'video/webm', '.zip': 'application/zip', '.md': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.tsv': 'text/plain; charset=utf-8', '.jsonl': 'text/plain; charset=utf-8', '.xml': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
 function send(res, code, body, type = 'application/json; charset=utf-8') {
@@ -591,6 +918,10 @@ const server = http.createServer(async (req, res) => {
       await labStatus();
       const d = runDetail(p.slice('/api/runs/'.length));
       return d ? send(res, 200, d) : send(res, 404, { error: 'no run' });
+    }
+    if (p === '/api/model') {
+      await labStatus();
+      return send(res, 200, buildModel(url.searchParams.get('run')));
     }
     if (p === '/api/layer1') return send(res, 200, layer1());
     if (p === '/api/catalog') return send(res, 200, catalog());
