@@ -78,7 +78,7 @@ class V1CompatTimetableController(
         @V1CurrentUser user: User,
     ): List<LegacyTimetableBriefDto> {
         val userId = user.id!!
-        return timetableService.toBriefs(timetableService.getTimetables(userId)).map { brief ->
+        return timetableService.toBriefs(timetableService.getTimetables(userId).inCreatedOrder()).map { brief ->
             LegacyTimetableBriefDto(
                 id = brief.idV1,
                 year = brief.year,
@@ -109,6 +109,7 @@ class V1CompatTimetableController(
     ): List<LegacyTimetableDto> =
         timetableService
             .getTimetablesBySemester(user.id!!, year, semester)
+            .inCreatedOrder()
             .map { toLegacy(user, it, clientInfo.language) }
 
     @PostMapping("")
@@ -357,6 +358,9 @@ class V1CompatTimetableController(
             )
         return toLegacy(user, display, clientInfo.language)
     }
+
+    // v1은 시간표를 생성 순으로 응답했다. 이관된 시간표의 createdAt은 v1 생성 시각이다.
+    private fun List<Timetable>.inCreatedOrder() = sortedWith(compareBy({ it.createdAt }, { it.id }))
 
     private fun toLegacy(
         user: User,

@@ -32,6 +32,7 @@ import org.testcontainers.containers.GenericContainer
 import org.testcontainers.mysql.MySQLContainer
 import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.Date
 import java.util.HexFormat
 
@@ -48,7 +49,8 @@ class MigrationIntegrationTest {
     private val userShareA = ObjectId()
     private val userShareB = ObjectId()
     private val lectureId = ObjectId()
-    private val timetableId = ObjectId()
+    private val timetableCreatedAt = Instant.parse("2025-03-01T00:00:00Z")
+    private val timetableId = ObjectId(Date.from(timetableCreatedAt))
     private val timetableLectureId = ObjectId()
     private val friendId = ObjectId()
     private val duplicateFriendKept = ObjectId()
@@ -130,6 +132,17 @@ class MigrationIntegrationTest {
         assertEquals("FACEBOOK", social["provider"])
         assertEquals("fb-1", social["sub"])
         assertEquals("김와플", social["display_name"])
+    }
+
+    @Test
+    fun `시간표 생성 시각은 v1 ObjectId의 생성 시각으로 옮긴다`() {
+        val createdAt =
+            jdbc.queryForObject(
+                "SELECT created_at FROM timetable WHERE id = ?",
+                java.sql.Timestamp::class.java,
+                context.timetableIds.getValue(timetableId.toHexString()),
+            )
+        assertEquals(timetableCreatedAt, createdAt!!.toInstant())
     }
 
     @Test

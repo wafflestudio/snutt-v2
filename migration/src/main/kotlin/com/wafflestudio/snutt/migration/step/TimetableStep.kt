@@ -26,6 +26,7 @@ import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
 import org.bson.Document
+import org.bson.types.ObjectId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
@@ -62,6 +63,8 @@ class TimetableStep(
                     val year = doc.requireInt("year")
                     val semester = doc.requireInt("semester")
                     val updatedAt = doc.instant("updated_at").orNow().toSqlTimestamp()
+                    // v1 시간표 문서에는 생성 시각이 없다. ObjectId에 담긴 생성 시각을 쓴다(구 앱 목록이 이 순서를 따른다).
+                    val createdAt = ObjectId(externalId).date.toInstant().toSqlTimestamp()
                     val themeId = resolveThemeId(doc)
                     val userTheme = doc.oid("themeId")?.let(context.themeIds::containsKey) == true
                     val isPrimary = doc.bool("is_primary") && externalId in primaries
@@ -78,7 +81,7 @@ class TimetableStep(
                         uniqueTitle(userId, year, semester, doc.requireStr("title"), takenTitles),
                         themeId,
                         isPrimary,
-                        updatedAt,
+                        createdAt,
                         updatedAt,
                     )
 
