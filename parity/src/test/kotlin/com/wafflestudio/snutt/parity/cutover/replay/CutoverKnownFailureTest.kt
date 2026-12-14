@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 
 /**
- * `cutover/known-failures.yml`의 v2 결함(accepted 아닌 항목)을 목록 없이 재현한다. 고쳐지기 전까지 실패한다.
- * lab을 띄워 v1 단계 값을 모은 뒤 컷오버하고, 각 테스트가 결함 하나를 본다. `./gradlew cutoverKnownFailureTest`.
+ * cutoverTest와 E2E가 찾은 v1과의 차이 중 서버 동작이 다른 것을 하나씩 떼어 재현한다. v2가 v1과 다르게 동작하는 동안 실패한다.
+ * lab을 띄워 v1 단계 값을 모은 뒤 컷오버하고, 각 테스트가 차이 하나를 본다. `./gradlew cutoverKnownFailureTest`.
  */
 @CutoverKnownFailure
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

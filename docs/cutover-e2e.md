@@ -11,8 +11,9 @@
 | 웹 E2E: 배포된 PC 웹·강의평 웹·테마 마켓을 Playwright로 | [`cutover/web`](../cutover/web/README.md) | 화면 단언, 기준 글자·스크린샷, 트래픽 |
 | Android E2E: 출시 APK(설정만 바꾼 liveRelease)를 에뮬레이터에서 Maestro로 | [`cutover/android`](../cutover/android/README.md) | Maestro 단언, 저장된 토큰, 스크린샷, 트래픽 |
 | iOS E2E: 같은 구조로 맥에서 돌 스크립트(리눅스에서 작성, 한 번도 실행하지 않았다) | [`cutover/ios`](../cutover/ios/README.md) | 같음 |
-| 한 번에 돌리기: lab 하나에 웹과 Android를 붙여 pre → down → 컷오버 → post | `cutover/run-all.sh` | 알려지지 않은 실패(NEW)가 있으면 실패 |
-| 대시보드: 1~3단계 시나리오와 결과, 돌고 있는 실행의 실제 화면 | [`cutover/dashboard`](../cutover/dashboard/README.md) | 없음(보기만) |
+| 한 번에 돌리기: lab 하나에 웹과 Android를 붙여 pre → down → 컷오버 → post | `cutover/run-all.sh` | 사람이 상태를 정하지 않은 FAIL이 있으면 실패 |
+| 대시보드: 1~3단계 test case와 결과, 돌고 있는 실행의 실제 화면, 사람이 정하는 상태 | [`cutover/dashboard`](../cutover/dashboard/README.md) | 없음(보기와 상태 기록) |
+| 3단계 자유 사용 시험: 컷오버 뒤 Android 앱을 agent가 자유롭게 쓴다 | `cutover/explore/explore.sh`, skill `/cutover-explore` | 랩 트래픽 이상 응답, logcat 크래시 |
 
 lab과 replay는 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드, 실제 migration 단계를 그대로 쓴다. 필요한 것도 parity와 같다(Docker, JDK 25, v1 jar 빌드용 GitHub Packages 토큰).
 
@@ -152,7 +153,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 
 ```bash
 ./gradlew cutoverTest              # 약 1분 30초. 리포트: cutover/out/replay-<runId>/
-./gradlew cutoverKnownFailureTest  # 알려진 v2 결함 재현. 고쳐지기 전까지 실패한다
+./gradlew cutoverKnownFailureTest  # 찾은 차이를 하나씩 떼어 재현한다. v2가 v1과 다르게 동작하는 동안 실패한다
 ```
 
 `./gradlew test`에는 들어가지 않는다(태그 `cutover`, `cutover-known-failure`). 스위트는 lab을 JVM 안에서 앞단 `:18180`으로 띄우므로 따로 띄운 lab(`:18080`)과 겹치지 않는다.
@@ -173,19 +174,19 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 
 기동 호출(`startup: true`)의 v2 응답 바디는 `cutover/out/responses/<페르소나>/<클라이언트>/<이름>.json`에 남는다. 실제 클라이언트 디코더(Android Moshi 클래스, Swift 생성 타입)에 넣어 보는 별도 작업의 입력이다.
 
-리포트 `findings.md`는 새 결함, 알려진 결함, 의도한 차이, 단계별 메모를 담고 `findings.json`은 같은 내용을 기계가 읽는 형태로 담는다.
+Finding이 하나라도 있으면 그 테스트는 실패한다. 테스트가 차이를 걸러 주는 목록은 없다. 리포트 `findings.md`는 클라이언트별 차이와 단계별 메모를 담고 `findings.json`은 차이를 기계가 읽는 형태로 담는다.
 
-### 알려진 결함
+### 실패를 어떻게 보나
 
-[`cutover/known-failures.yml`](../parity/src/test/resources/cutover/known-failures.yml)에 둔다. 필드는 `id`, `check`·`client`·`request`·`detail`(정규식), `reason`, `ref`, `accepted`다.
+테스트와 스크립트는 실패를 분류하지 않는다. FAIL인 test case를 KNOWN ISSUE나 이슈 아님으로 볼지는 사람이 대시보드에서 정하고 `cutover/dashboard/test-cases.json`에 남는다. 상태는 정할 때의 실패 내용에만 붙어, 실패 내용이 바뀌면 풀린다. 같은 파일의 중요도와 원인은 처음에 비어 있고, agent가 skill `/cutover-triage`로 조사해 채운 제안이다(조사할 때의 실패 내용이 바뀌면 다시 빈다).
 
-- v2 결함(`accepted` 없음): `cutoverTest`는 실패하지 않고 리포트의 "알려진 결함"에 남긴다. 같은 결함을 `CutoverKnownFailureTest`가 목록 없이 재현해 실패한다. 고치면 항목과 재현 테스트를 지운다.
-- 의도한 차이(`accepted: true`): parity `allowed-diffs.yml`에 같은 근거로 등록된 것만 둔다. 지금은 친구·북마크·테마 순서, 같은 이름 설정, 검색 결과의 빈 비고·교양 영역 생략, 강의평 없는 강의의 `snuttEvLecture`, 강의평 메인 태그 교양(317), 내 테마의 `publishInfo`다.
-- 실제 버그를 `accepted`로 두거나 검사를 느슨하게 해서 통과시키지 않는다.
+### 재현 테스트
 
-지금 열려 있는 것:
+`CutoverKnownFailureTest`는 시험에서 본 차이 중 서버 동작이 v1과 다른 것을 하나씩 떼어, v1처럼 동작하기를 기대하는 테스트다. 고쳐지면 PASS가 되고, 그때 테스트를 `@CutoverTest`로 옮긴다. 차이를 고칠지, 그대로 둘지는 사람이 정한다.
 
-| id | 내용 | 근거 |
+재현 테스트가 보는 차이:
+
+| 테스트 | 내용 | 근거 |
 |---|---|---|
 | `ios-3.11-unprefixed-paths` | iOS 3.11.0이 `/v1` 없이 부르는 경로(`/course_books`, `/notification`, `/tags/…`, `/search_query`, `/tables/{id}/lecture…`, `/feedback`)를 v1compat이 받지 않아 404 | v1은 모든 컨트롤러를 두 경로에 매핑했다 |
 | `ios-3.11-empty-instructor` | 강사가 빈 문자열인 강의를 v2가 `instructor` 없이 내려 iOS 3.11.0이 시간표를 디코딩하지 못한다 | `TimetableDto.swift:34` `let instructor: String` |
@@ -248,30 +249,43 @@ cutover/run-all.sh                      # ANDROID_VERSION=3.13.3-rc.2, CLIENTS="
 4. pre(v1): 웹 → Android. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다). 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
 5. 모든 리포트를 `cutover/out/run-all/<시각>/`(gitignore)에 모으고 `summary.md`를 만든다.
 
-종료 코드: 0 = 실패가 모두 알려진 결함에 맞는다, 1 = 알려지지 않은 실패(NEW)가 있다, 2 = 인프라 오류(lab·빌드·서버·에뮬레이터·이관). 메모리: lab, 에뮬레이터(2GB), Next 서버 둘, Playwright Chromium으로 약 8GB. lab은 Gradle 데몬 아래에서 돌아 메모리가 모자라면 데몬째 죽는다(그때는 `infra-errors.txt`).
+종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL이 없다, 1 = 그런 FAIL이 있다(`node cutover/dashboard/server.mjs --check <시각>`이 정한다), 2 = 인프라 오류(lab, 빌드, 서버, 에뮬레이터, 이관). 메모리: lab, 에뮬레이터(2GB), Next 서버 둘, Playwright Chromium으로 약 8GB. lab은 Gradle 데몬 아래에서 돌아 메모리가 모자라면 데몬째 죽는다(그때는 `infra-errors.txt`).
 
 ### 요약 읽기
 
 `summary.md`:
 
 - 단계 표: 클라이언트·단계별 종료 코드와 시간. 웹은 통과·실패 테스트 수.
-- 실패 표: 실패 한 줄마다 [`cutover/known-failure-map.tsv`](../cutover/known-failure-map.tsv)로 `known-failures.yml`의 id를 붙인다. 맞는 것이 없으면 **NEW**. Android 트래픽 판정 실패는 그 단계의 이상 응답 줄(경로 템플릿·상태·errcode)이 모두 알려진 것이면 알려진 것으로 본다.
+- 실패 표: 실패를 분류하지 않고 한 줄씩 적는다. Android 트래픽은 post 단계의 이상 응답 줄(경로 템플릿, 상태, errcode)도 적는다.
+- 상태를 정하지 않은 FAIL: 그 회차의 2단계 test case 중 사람이 상태를 정하지 않은 FAIL 목록.
 - v1 기준선에서도 같은 앱 동작: Android가 pre(v1)에서 같은 확인을 돌려 v1에서도 실패한 것(서버와 무관).
 - 자세한 증거: 웹 `web/<stage>/<앱>/ui/html/index.html`, Android `android/`(`cutover/android/scripts/summarize.sh`), 트래픽 증거 `android/traffic/<stage>.evidence.jsonl`.
 
 결과는 대시보드(`node cutover/dashboard/server.mjs`, http://localhost:18095)에서도 볼 수 있다. 실행 중에는 에뮬레이터 화면과 웹 테스트가 보는 페이지가 실시간으로 뜬다.
 
-새 실패가 나오면 v1에서도 같은지(fresh lab, pre 단계) 먼저 본다. v2 결함이면 `known-failures.yml`에 항목을, `BrowserCases`·`CutoverKnownFailureTest`에 재현을, `known-failure-map.tsv`에 줄을 더한다. 앱 자체 동작이면 그 클라이언트 README에 적는다.
+새 실패가 나오면 v1에서도 같은지(fresh lab, pre 단계) 먼저 본다. 원인을 찾았으면 대시보드에서 그 test case의 상태를 정한다. 서버 동작이 v1과 다르면 `BrowserCases`나 `CutoverKnownFailureTest`에 재현을 더한다. 앱 자체 동작이면 그 클라이언트 README에 적는다.
 
 ## 실행 기록
 
-2026-12-14, `cutover/run-all.sh`(Android 3.13.2, 웹 세 앱): `cutover/out/run-all/20261214-061949/summary.md`. 실패 18건이 모두 알려진 결함·의도한 차이에 맞았다(NEW 0, 종료 코드 0).
+2026-12-14, `cutover/run-all.sh`(Android 3.13.2, 웹 세 앱): `cutover/out/run-all/20261214-061949/summary.md`. 실패 18건(당시 하네스는 known-failures.yml로 이 실패들을 모두 알려진 것으로 보고 종료 코드 0을 냈다. 그 목록은 이후 지웠다).
 Android: 9개 페르소나(로컬 5, 소셜 전용 4)가 컷오버를 넘어 콜드 스타트로 홈에 남고 저장된 토큰이 v1 토큰과 같았다. 컷오버 전부터 백그라운드에 있던 프로세스도 재개해 그대로 썼다.
-기능 워크·웹뷰(강의평 탭, 강의평 시트, 테마 마켓에서 담은 테마가 네이티브 목록에 보임)·링크·새 흐름은 알려진 결함 말고 통과했다.
+기능 워크, 웹뷰(강의평 탭, 강의평 시트, 테마 마켓에서 담은 테마가 네이티브 목록에 보임), 링크, 새 흐름은 위 재현 테스트가 보는 차이 말고 통과했다.
 down에서는 세 방식 모두 재개는 로그인을 유지하고 콜드 스타트는 5초 안에 로그아웃(저장된 토큰 삭제)했다. 3.13.3-rc.2는 통합 전 별도 실행에서 3.13.2와 같았다(cutover/android/README.md).
-replay: `cutoverTest` 25 통과·1 건너뜀, `cutoverKnownFailureTest` 9개가 모두 의도한 이유로 실패한다.
+replay: 당시 `cutoverTest` 25 통과, 1 건너뜀(목록이 차이를 걸러 준 결과다. 목록을 지운 지금은 차이가 있는 클라이언트마다 실패한다), `cutoverKnownFailureTest` 9개가 모두 실패한다.
 
-## Android 탐색(스크립트 밖, 컷오버 뒤 v2)
+## 3단계 자유 사용 시험
+
+1·2단계 스크립트가 정한 흐름 밖에서 컷오버 뒤 v2에 붙은 Android 앱을 쓴다. 앱을 쓰는 것은 agent(skill [`/cutover-explore`](../.claude/skills/cutover-explore/SKILL.md))지만, 기록과 판정은 스크립트가 한다.
+
+```bash
+cutover/explore/explore.sh start rich 25        # 랩 v2, 앱 확인 → 트래픽 표시 explore-<시각>, logcat 비우기
+cutover/explore/explore.sh note '<해 본 것>' '<본 것>' [스크린샷 이름]
+cutover/explore/explore.sh finish               # 0 = PASS, 1 = FAIL, 2 = 판정할 수 없음
+```
+
+판정: 표시 뒤 `android/*` 클라이언트 요청의 5xx, 404/405, 인증 errcode(8192~8194) 중 `cutover/android/traffic-allowlist.tsv` 밖의 것이 하나라도 있거나, logcat에 앱의 `FATAL EXCEPTION`이나 ANR이 있으면 FAIL이다. 그 밖의 4xx는 기록만 한다. 결과는 `cutover/out/explore/<시각>/`(`session.json`, `actions.jsonl`, `result.json`, `traffic-summary.json`, `logcat.txt`, `shots/`)에 남고 대시보드 test case `l3:android`에 보인다. 웹뷰 안의 요청(`web:` 클라이언트)은 판정에 넣지 않는다.
+
+### explore.sh 전 수동 기록
 
 2026-12-14, 3.13.2, rich, 약 25분. 판정은 lab 트래픽 요약(`since=android-explore-1`)과 logcat 크래시만 썼다.
 

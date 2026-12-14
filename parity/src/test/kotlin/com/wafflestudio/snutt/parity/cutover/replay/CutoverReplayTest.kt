@@ -34,7 +34,8 @@ import java.time.Duration
  * 요청은 클라이언트 매니페스트(`cutover/clients/` 아래 YAML)대로 만들고, 그 클라이언트가 보내는 헤더를 그대로 보낸다.
  *
  * 판정: v2 응답이 그 클라이언트를 깨뜨리면 [Finding]이다(인증 에러 8192~8194, 5xx, v1이 받던 요청의 404/405, 디코더 필드 위반,
- * OpenAPI 위반, v1과 다른 id). `cutover/known-failures.yml`에 걸린 것은 실패 대신 리포트에 남는다.
+ * OpenAPI 위반, v1과 다른 id). Finding이 하나라도 있으면 그 테스트는 실패한다. 실패를 어떻게 볼지는 사람이 정한다
+ * (대시보드 `cutover/dashboard/test-cases.json`).
  * 리포트는 `cutover/out/replay-<runId>/`, v2 응답 바디는 `cutover/out/responses/<페르소나>/<클라이언트>/`에 남는다.
  */
 @CutoverTest
@@ -46,7 +47,6 @@ class CutoverReplayTest {
     private lateinit var values: ReplayValues
     private lateinit var report: ReplayReport
     private val manifests = ClientManifest.all()
-    private val known = KnownFailure.load()
     private val v1Responses = HashMap<String, LabResponse>()
     private lateinit var browser: BrowserCases
 
@@ -125,10 +125,8 @@ class CutoverReplayTest {
             client.endpoints.filter(::replayable).mapNotNull { endpoint -> ReplayRequest.build(client, endpoint, persona, values) }
         }
 
-    private fun finding(finding: Finding): Boolean {
-        val match = known.firstOrNull { it.matches(finding) }
-        synchronized(report) { report.findings += finding to match }
-        return match == null
+    private fun finding(finding: Finding) {
+        synchronized(report) { report.findings += finding }
     }
 
     // ---- 1. v1 ----
@@ -242,11 +240,14 @@ class CutoverReplayTest {
                 requests(client).forEach { request ->
                     val response = request.send(front)
                     record(request, response)
-                    check(client, request, v1Responses[request.key], response).forEach { if (finding(it)) unexpected += it }
+                    check(client, request, v1Responses[request.key], response).forEach {
+                        finding(it)
+                        unexpected += it
+                    }
                 }
                 if (unexpected.isNotEmpty()) {
                     fail(
-                        "${client.client}: 새 결함 ${unexpected.size}건\n" + unexpected.take(40).joinToString("\n") { it.line() },
+                        "${client.client}: v1과 다른 곳 ${unexpected.size}건\n" + unexpected.take(40).joinToString("\n") { it.line() },
                     )
                 }
             }
@@ -474,7 +475,7 @@ class CutoverReplayTest {
             }
         }
         problems.forEach { finding(Finding("ev-id", "web-ev", "rich", "", it)) }
-        assertEquals(emptyList<String>(), report.findings.filter { it.first.check == "ev-id" && it.second == null }.map { it.first.detail })
+        assertEquals(emptyList<String>(), report.findings.filter { it.check == "ev-id" }.map { it.detail })
     }
 
     private fun tagIds(node: JsonNode): Map<String, Long> {
@@ -592,7 +593,7 @@ class CutoverReplayTest {
         found.forEach(::finding)
         report.note("브라우저가 찾은 차이", found.joinToString("\n") { "- ${it.line()}" })
         val checks = setOf("color-migrated", "color-put", "search-fields", "ev-tag", "theme-publish", "reset-masked")
-        assertEquals(emptyList<String>(), report.findings.filter { it.first.check in checks && it.second == null }.map { it.first.line() })
+        assertEquals(emptyList<String>(), report.findings.filter { it.check in checks }.map { it.line() })
     }
 
     // ---- 6. 이어 쓰기: 컷오버 전 데이터를 옛 경로로 고치고 지운다 ----
@@ -685,7 +686,8 @@ class CutoverReplayTest {
                     "POST /v1/friends/accept-link/{v1 token}",
                     "HTTP ${response.status} ${response.body.take(200)}",
                 )
-            if (finding(finding)) fail(finding.line())
+            finding(finding)
+            fail(finding.line())
         }
     }
 
@@ -711,8 +713,8 @@ class CutoverReplayTest {
         }
         v2Links.forEach { link -> problems += Deeplinks.problems(link, front, h, android()) }
         problems.forEach { finding(Finding("deeplink", "android-3.13.2", "rich", "GET /v1/notification", it)) }
-        val unexpected = report.findings.filter { it.first.check == "deeplink" && it.second == null }
-        assertEquals(emptyList<String>(), unexpected.map { it.first.detail })
+        val unexpected = report.findings.filter { it.check == "deeplink" }
+        assertEquals(emptyList<String>(), unexpected.map { it.detail })
     }
 
     @Test
@@ -745,7 +747,7 @@ class CutoverReplayTest {
         ) {
             finding(Finding("push", "android-3.13.2", "rich", "친구 요청 푸시", "v1 $v1Schemes, v2 $friend"))
         }
-        assertEquals(emptyList<String>(), report.findings.filter { it.first.check == "push" && it.second == null }.map { it.first.detail })
+        assertEquals(emptyList<String>(), report.findings.filter { it.check == "push" }.map { it.detail })
     }
 
     @Test
@@ -762,7 +764,7 @@ class CutoverReplayTest {
         }
         assertEquals(
             emptyList<String>(),
-            report.findings.filter { it.first.check == "v2-deeplink" && it.second == null }.map { it.first.line() },
+            report.findings.filter { it.check == "v2-deeplink" }.map { it.line() },
         )
     }
 
@@ -802,7 +804,7 @@ class CutoverReplayTest {
         problems.forEach { finding(Finding("server-url", "*", "rich", "", it)) }
         assertEquals(
             emptyList<String>(),
-            report.findings.filter { it.first.check == "server-url" && it.second == null }.map { it.first.detail },
+            report.findings.filter { it.check == "server-url" }.map { it.detail },
         )
     }
 
@@ -1027,7 +1029,7 @@ class CutoverReplayTest {
         problems.forEach { finding(Finding("session", client.client, "*", "", it)) }
         assertEquals(
             emptyList<String>(),
-            report.findings.filter { it.first.check == "session" && it.second == null }.map { it.first.detail },
+            report.findings.filter { it.check == "session" }.map { it.detail },
         )
     }
 

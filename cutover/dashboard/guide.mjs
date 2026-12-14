@@ -49,7 +49,7 @@ export const LAYERS = [
     id: 1,
     name: '1단계 API 응답 비교',
     what: '앱 코드를 돌리지 않고, 앱별 API 목록(각 앱 소스에서 옮겨 적은 호출 목록)을 v1과 v2에 똑같이 보내 응답을 비교한다.',
-    judge: '응답이 그 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족하는지, v1 응답과 같은지. KNOWN ISSUE는 따로 재현 테스트가 있다.',
+    judge: '응답이 그 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족하는지, v1 응답과 같은지. 다른 곳이 하나라도 있으면 FAIL. 찾은 차이는 따로 떼어 재현 테스트로도 둔다.',
     covers: '모든 앱(iOS 포함 9개 클라이언트 버전), 모든 페르소나. 빠르고 넓다.',
     run: './gradlew :parity:cutoverTest :parity:cutoverKnownFailureTest',
   },
@@ -65,9 +65,9 @@ export const LAYERS = [
     id: 3,
     name: '3단계 AI agent 자유 사용 시험',
     what: 'AI 에이전트가 정해진 순서 없이 정해진 시간 동안 앱을 자유롭게 써 본다.',
-    judge: 'AI의 판단이 아니라 랩 트래픽 로그와 크래시 로그로만 판정한다.',
-    covers: 'Android 3.13.2, 컷오버 뒤 v2.',
-    run: '랩에 POST /traffic/mark 로 시작 표시 → 앱 사용 → GET /traffic/summary',
+    judge: 'AI의 판단이 아니라 스크립트가 랩 트래픽 로그와 크래시 로그로만 판정한다.',
+    covers: 'Android, 컷오버 뒤 v2.',
+    run: 'cutover/explore/explore.sh start → 앱 사용(agent skill /cutover-explore) → explore.sh finish',
   },
 ];
 
@@ -85,17 +85,12 @@ export const PERSONAS = [
 
 export const STATUSES = [
   { id: 'passed', name: 'PASS', meaning: '기대대로 동작했다' },
-  { id: 'failed', name: 'FAIL', meaning: 'KNOWN ISSUE로 설명되지 않는 실패. 출시 전에 원인을 찾아야 한다' },
-  { id: 'known', name: 'KNOWN ISSUE', meaning: '이미 찾아 known-failures.yml 에 적어 둔 문제(v2 결함, 또는 이슈 아님으로 분류한 차이) 때문에 실패했다' },
+  { id: 'failed', name: 'FAIL', meaning: '기대결과와 다르게 동작했고, 아직 아무도 상태를 정하지 않았다' },
+  { id: 'known', name: 'KNOWN ISSUE', meaning: 'FAIL을 사람이 보고 알고 있는 문제로 정했다(고칠지는 중요도를 보고 따로 정한다)' },
+  { id: 'accepted', name: '이슈 아님', meaning: 'FAIL을 사람이 보고 v1과 달라도 괜찮다고 정했다' },
   { id: 'observed', name: '기록용', meaning: '판정하지 않고 기록만 하는 흐름(예: v1에서도 실패하는 동작을 비교용으로 남김)' },
   { id: 'notrun', name: '미실행', meaning: '정의됐지만 이 시험 회차에서 돌지 않았다(iOS 전부, 일부 클라이언트만 돌린 회차)' },
 ];
-
-/** known-failures.yml 에는 없는 보충 정보 */
-export const DEFECT_EXTRA = {
-  'notification-deeplink-v2-ids': { pr: 90 },
-  'v1-friend-link': { pr: 91, note: '#91은 운영 v1과 v2가 Redis를 공유할 때만 효과가 있다(확인 안 됨)' },
-};
 
 export const ARCH = {
   front: '랩 고정 주소 :18080',
@@ -174,7 +169,7 @@ export const FLOW_TITLES = {
   expect: '링크나 푸시를 연 뒤 도착 화면 확인',
 };
 
-/** 결함 재현 테스트(CutoverKnownFailureTest)가 하는 일. 테스트 이름만으로는 When 이 드러나지 않아 적어 둔다. */
+/** 재현 테스트(CutoverKnownFailureTest)가 하는 일. 테스트 이름만으로는 When 이 드러나지 않아 적어 둔다. */
 export const REPRO_WHEN = {
   'ios-3.11-unprefixed-paths': ['iOS 3.11.0 헤더와 rich 토큰으로 /course_books, /notification/count, /tags/2026/3 을 /v1 없이 부른다'],
   'ios-3.11-empty-instructor': ['iOS 3.11.0 헤더와 friend 토큰으로 friend 의 대표 시간표(GET /v1/tables/{id})를 읽는다', '강사 미정 강의에 instructor 키가 있는지 본다'],

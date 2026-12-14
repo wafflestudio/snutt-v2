@@ -97,7 +97,7 @@ annotation class CutoverTest
 
 /**
  * cutover가 찾은 v2 결함(구 클라이언트가 컷오버 뒤 깨지는 것)을 재현하는 테스트. 고쳐지기 전까지 실패하므로
- * `./gradlew cutoverKnownFailureTest`로만 돈다. 고치면 `known-failures.yml` 항목을 지우고 이 테스트를 [CutoverTest]로 옮긴다.
+ * `./gradlew cutoverKnownFailureTest`로만 돈다. 고치면 이 테스트를 [CutoverTest]로 옮긴다.
  */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)

@@ -9,7 +9,7 @@
 #   CLIENTS="web android"(기본)                    일부만
 #   KEEP_RUNNING=1                                 끝나도 랩·에뮬레이터·웹 서버를 둔다
 #   LIVE_SHOT=0                                    대시보드용 웹 실시간 화면 캡처를 끈다(node cutover/dashboard/server.mjs)
-# 종료 코드: 0 = 새 실패 없음, 1 = known-failures.yml 에 없는 실패(NEW), 2 = 인프라 오류(랩·빌드·에뮬레이터·서버)
+# 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL 없음, 1 = 그런 FAIL 이 있음(cutover/dashboard/test-cases.json), 2 = 인프라 오류(랩, 빌드, 에뮬레이터, 서버)
 #
 # 순서와 페르소나: 웹은 webrich·newbie·kakao·multi·friend·unverified·admin, Android 는 rich 와 그 밖의 페르소나를 쓴다.
 # 같은 사용자를 서로 바꾸는 단계가 겹치지 않게 pre 는 웹 → Android, post 는 Android → 웹 순서다
@@ -135,8 +135,9 @@ has android && step android post "$AND/scripts/run-cutover.sh" post
 has web && step web post web_stage post
 
 # ---- 8. 요약 ----------------------------------------------------------------
-cp "$ROOT/parity/src/test/resources/cutover/known-failures.yml" "$OUT/known-failures.yml"
-python3 -I "$CUT/summarize-run.py" "$OUT" "$CUT/known-failure-map.tsv" > "$OUT/summary.md"
+python3 -I "$CUT/summarize-run.py" "$OUT" > "$OUT/summary.md"
+# 실패를 어떻게 볼지는 사람이 대시보드에서 정한다. 상태를 정하지 않은 FAIL 이 있으면 1.
+node "$CUT/dashboard/server.mjs" --check "$TS" >> "$OUT/summary.md"
 code=$?
 log "요약: $OUT/summary.md (exit $code)"
 [[ -s "$OUT/infra-errors.txt" ]] && exit 2

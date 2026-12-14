@@ -87,17 +87,14 @@ class CutoverSnapshotTest {
                 }
             }
         }
-        // 알려진 결함(known-failures.yml)은 실패 대신 리포트에만 남긴다. 덤프에는 v1 응답이 없어 v1도 같은 위반인지는 가리지 않는다.
-        val known = KnownFailure.load()
-        val (expected, unexpected) = problems.partition { finding -> known.any { it.matches(finding) } }
+        // 덤프에는 v1 응답이 없어 v1도 같은 위반인지는 가리지 않는다.
         val out = lab.config.outDir.resolve("snapshot-${lab.runId}.md")
         Files.createDirectories(out.parent)
         Files.writeString(
             out,
-            "# 덤프 전수 검사\n\n- 사용자 ${users.size}명, 새 문제 ${unexpected.size}건, 알려진 결함 ${expected.size}건\n\n## 새 문제\n" +
-                unexpected.joinToString("\n") { "- ${it.line()}" } + "\n\n## 알려진 결함\n" + expected.joinToString("\n") { "- ${it.line()}" } +
-                "\n",
+            "# 덤프 전수 검사\n\n- 사용자 ${users.size}명, 문제 ${problems.size}건\n\n## 문제\n" +
+                problems.joinToString("\n") { "- ${it.line()}" } + "\n",
         )
-        assertEquals(emptyList<String>(), unexpected.take(50).map { it.line() }, "새 문제 ${unexpected.size}건, $out")
+        assertEquals(emptyList<String>(), problems.take(50).map { it.line() }, "문제 ${problems.size}건, $out")
     }
 }

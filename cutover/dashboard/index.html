@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SNUTT v2 전환 테스트</title>
 <style>
-  /* 색: 바탕은 무채색, 상태색(PASS, FAIL, KNOWN ISSUE, 진행 중)만 의미를 가진다. 파랑은 진행 중과 선택에만 쓴다. */
+  /* 색: 바탕은 무채색, 상태색(PASS, FAIL, KNOWN ISSUE, 이슈 아님, 진행 중)만 의미를 가진다. 파랑은 진행 중과 선택에만 쓴다. */
   :root {
     --bg: #f5f6f8; --panel: #fff; --line: #e2e5ea; --line-strong: #c9ced6; --text: #1b2230; --muted: #5f6b7d;
     --pass: #1d7f47; --pass-bg: #e3f2e9; --fail: #c0262d; --fail-bg: #fde8e8;
@@ -49,6 +49,12 @@
   .s-passed { color: var(--pass); background: var(--pass-bg); }
   .s-failed { color: var(--fail); background: var(--fail-bg); }
   .s-known { color: var(--known); background: var(--known-bg); }
+  .s-accepted { color: #3f5a4a; background: #e3ece6; }
+  .sev { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .sev-상 { color: var(--fail); border-color: currentColor; } .sev-중 { color: var(--known); border-color: currentColor; } .sev-하 { color: var(--idle); }
+  .claude { font-size: 12px; font-weight: 400; color: var(--idle); margin-left: 6px; }
+  .cause { white-space: pre-line; }
+  .triage { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .s-observed, .s-notrun, .s-skipped, .s-off { color: var(--idle); background: var(--idle-bg); }
   .s-running { color: var(--run); background: var(--run-bg); }
   .tag { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); white-space: nowrap; }
@@ -56,7 +62,7 @@
   /* 결과 막대 */
   .bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--idle-bg); min-width: 100px; }
   .bar span { display: block; height: 100%; }
-  .bar .b-passed { background: var(--pass); } .bar .b-known { background: #d79a2b; } .bar .b-failed { background: var(--fail); } .bar .b-observed, .bar .b-skipped { background: #a8afba; } .bar .b-notrun { background: #d6dae0; }
+  .bar .b-passed { background: var(--pass); } .bar .b-known { background: #d79a2b; } .bar .b-accepted { background: #8fae9b; } .bar .b-failed { background: var(--fail); } .bar .b-observed, .bar .b-skipped { background: #a8afba; } .bar .b-notrun { background: #d6dae0; }
   .bar-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; }
   .bar-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
 
@@ -112,7 +118,6 @@
   .blk { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; padding: 2px 6px; font-size: 12px; line-height: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid; min-width: 6px; }
   .blk.passed { border-color: var(--pass); background: var(--pass-bg); color: var(--pass); }
   .blk.failed { border-color: var(--fail); background: var(--fail-bg); color: var(--fail); }
-  .blk.known { border-color: #d79a2b; background: var(--known-bg); color: var(--known); }
   .blk.running { border: 2px solid var(--run); background: var(--run-bg); color: var(--run); }
   .blk.pending { border-style: dashed; border-color: var(--line-strong); color: var(--muted); background: #fff; }
   .axis { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
@@ -125,7 +130,7 @@
   .screen.web .empty { color: var(--muted); }
   .tail { font: 12px/1.4 ui-monospace, Menlo, monospace; background: #f3f4f6; padding: 8px 10px; border-radius: var(--r); max-height: 200px; overflow: auto; white-space: pre-wrap; }
 
-  /* 시나리오 보드 */
+  /* test case 보드 */
   .filters { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
   .chips .lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
@@ -174,11 +179,6 @@
   .thumbs figure { margin: 0; font-size: 11px; color: var(--muted); max-width: 180px; }
   .thumbs figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* 결함 */
-  .defect { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
-  .defect .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
-  .defect .id { font-weight: 700; }
-  .defect .hits { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .pair { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 8px 0; }
   .pair figure { margin: 0; font-size: 12px; color: var(--muted); }
   .pair img { width: 100%; border: 1px solid var(--line); border-radius: 4px; }
@@ -190,15 +190,14 @@
   <nav role="tablist" aria-label="보기">
     <button role="tab" data-tab="overview">개요</button>
     <button role="tab" data-tab="run">시험 1회 흐름</button>
-    <button role="tab" data-tab="scenarios">시나리오</button>
-    <button role="tab" data-tab="defects">결함</button>
+    <button role="tab" data-tab="scenarios">test case</button>
   </nav>
   <span class="spacer"></span>
   <label class="hdr-item">볼 시험 회차 <select id="run-sel" aria-label="결과를 볼 시험 회차"></select></label>
   <span class="hdr-item" id="hdr-lab">랩 확인 중</span>
 </header>
 <main id="main"><p class="muted">결과를 불러오는 중</p></main>
-<aside class="drawer" id="drawer" hidden aria-label="시나리오 상세"></aside>
+<aside class="drawer" id="drawer" hidden aria-label="test case 상세"></aside>
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
@@ -208,27 +207,29 @@ const fmtMs = (ms) => (ms == null || isNaN(ms) ? '' : ms < 1000 ? `${Math.round(
 const fmtTime = (t) => (t ? new Date(t).toLocaleString('ko-KR', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '기록 없음');
 const runLabel = (id) => (id ?? '').replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/, '$2/$3 $4:$5');
 
-const ST = { passed: 'PASS', failed: 'FAIL', known: 'KNOWN ISSUE', observed: '기록용', skipped: '건너뜀', notrun: '미실행', running: '진행 중', off: '꺼짐' };
+const ST = { passed: 'PASS', failed: 'FAIL', known: 'KNOWN ISSUE', accepted: '이슈 아님', observed: '기록용', skipped: '건너뜀', notrun: '미실행', running: '진행 중', off: '꺼짐' };
 const st = (s, text) => `<span class="st s-${esc(s)}">${esc(text ?? ST[s] ?? s)}</span>`;
 const CLIENT = { android: 'Android', ios: 'iOS', webclient: 'PC 웹', 'ev-web': '강의평 웹뷰', 'theme-market': '테마 마켓 웹뷰', all: '공통(모든 앱)', web: '웹' };
 const CLIENT_ORDER = ['all', 'android', 'ios', 'webclient', 'ev-web', 'theme-market'];
-const STATUS_ORDER = ['failed', 'known', 'passed', 'observed', 'skipped', 'notrun'];
+const STATUS_ORDER = ['failed', 'known', 'accepted', 'passed', 'observed', 'skipped', 'notrun'];
+const SEV_ORDER = ['상', '중', '하'];
+const TRIAGE_OPTIONS = ['KNOWN ISSUE', '이슈 아님'];
 /** 결과 기록의 이름표: 웹은 브라우저 설정, Android 는 묶음/사용자 경로 그대로 */
 const INSTANCE = { webclient: 'PC 브라우저', 'ev-android': 'Android 앱 웹뷰', 'ev-ios': 'iOS 앱 웹뷰', 'tm-android': 'Android 앱 웹뷰', 'tm-ios': 'iOS 앱 웹뷰', 'ev-web': '강의평 웹뷰 트래픽', 'theme-market': '테마 마켓 웹뷰 트래픽', cutoverTest: 'cutoverTest', cutoverKnownFailureTest: 'cutoverKnownFailureTest' };
 const LAYER = { 1: '1단계 API 응답 비교', 2: '2단계 실제 앱', 3: '3단계 AI agent 자유 사용 시험' };
-const emptyFilter = () => ({ layer: new Set(), client: new Set(), status: new Set(), stage: '', q: '' });
+const emptyFilter = () => ({ layer: new Set(), client: new Set(), status: new Set(), sev: new Set(), stage: '', q: '' });
 
-const state = { tab: 'overview', run: null, model: null, live: null, sel: null, f: emptyFilter(), focusDefect: null };
+const state = { tab: 'overview', run: null, model: null, live: null, sel: null, f: emptyFilter() };
 let tabTimers = [];
 
 // 주소(#탭?run=…&id=…)에 상태를 남겨 링크로 공유할 수 있게 한다
 function readHash() {
   const [tab, qs] = location.hash.slice(1).split('?');
   const q = new URLSearchParams(qs ?? '');
-  state.tab = ['overview', 'run', 'scenarios', 'defects'].includes(tab) ? tab : 'overview';
+  state.tab = ['overview', 'run', 'scenarios'].includes(tab) ? tab : 'overview';
   state.sel = q.get('id');
   if (q.get('run')) state.run = q.get('run');
-  for (const k of ['layer', 'client', 'status']) state.f[k] = new Set((q.get(k) ?? '').split(',').filter(Boolean));
+  for (const k of ['layer', 'client', 'status', 'sev']) state.f[k] = new Set((q.get(k) ?? '').split(',').filter(Boolean));
   state.f.stage = q.get('stage') ?? '';
 }
 function writeHash() {
@@ -236,7 +237,7 @@ function writeHash() {
   if (state.run) q.set('run', state.run);
   if (state.tab === 'scenarios') {
     if (state.sel) q.set('id', state.sel);
-    for (const k of ['layer', 'client', 'status']) if (state.f[k].size) q.set(k, [...state.f[k]].join(','));
+    for (const k of ['layer', 'client', 'status', 'sev']) if (state.f[k].size) q.set(k, [...state.f[k]].join(','));
     if (state.f.stage) q.set('stage', state.f.stage);
   }
   history.replaceState(null, '', `#${state.tab}${q.toString() ? '?' + q : ''}`);
@@ -248,7 +249,7 @@ async function load() {
   state.run = state.model.run?.id ?? null;
   $('#run-sel').innerHTML = state.model.runs.length
     ? state.model.runs
-        .map((r) => `<option value="${esc(r.id)}" ${r.id === state.run ? 'selected' : ''}>${esc(runLabel(r.id))}${r.running ? ' 진행 중' : ''}${r.newFailures != null ? `, FAIL ${r.newFailures}` : ''}${r.steps.length < 6 && !r.running ? ', 일부 클라이언트' : ''}</option>`)
+        .map((r) => `<option value="${esc(r.id)}" ${r.id === state.run ? 'selected' : ''}>${esc(runLabel(r.id))}${r.running ? ' 진행 중' : ''}${r.steps.length < 6 && !r.running ? ', 일부 클라이언트' : ''}</option>`)
         .join('')
     : '<option>시험 기록 없음</option>';
 }
@@ -284,7 +285,7 @@ function render() {
     $('#main').innerHTML = '<div class="panel"><p>대시보드 서버에서 결과를 읽지 못했다. <code>node cutover/dashboard/server.mjs</code> 가 떠 있는지 본다.</p></div>';
     return;
   }
-  ({ overview: renderOverview, run: renderRun, scenarios: renderScenarios, defects: renderDefects })[state.tab]();
+  ({ overview: renderOverview, run: renderRun, scenarios: renderScenarios })[state.tab]();
   renderDrawer();
   writeHash();
 }
@@ -311,23 +312,23 @@ function renderOverview() {
   const S = m.scenarios;
   const run = m.run;
   const ran = S.filter((s) => s.status !== 'notrun');
-  const newFail = S.filter((s) => s.status === 'failed').length;
-  const knownScen = S.filter((s) => s.status === 'known').length;
-  const open = m.defects.filter((d) => !d.accepted);
+  const failed = S.filter((s) => s.result === 'failed');
+  const open = failed.filter((s) => !s.상태);
+  const sev = (xs) => SEV_ORDER.map((v) => [v, xs.filter((s) => s.중요도 === v).length]).filter(([, n]) => n).map(([v, n]) => `${v} ${n}개`).join(', ');
   const phase = state.live?.lab?.phase;
 
   $('#main').innerHTML = `
   <section class="panel">
     <p class="purpose">${esc(g.PURPOSE)}</p>
     <div class="verdict">
-      <div class="big ${newFail ? 'bad' : 'ok'}">${newFail}<small>FAIL</small></div>
+      <div class="big ${open.length ? 'bad' : 'ok'}">${open.length}<small>상태를 정하지 않은 FAIL</small></div>
       <div>
-        <p><b>${newFail ? 'KNOWN ISSUE로 설명되지 않는 FAIL이 있다. 출시 전에 원인을 찾아야 한다.' : 'FAIL 0건.'}</b>
-        시나리오 ${S.length}개 중 ${ran.length}개를 돌렸고, 실패한 ${knownScen}개는 모두 KNOWN ISSUE다(v2 결함 ${open.length}개, 이슈 아님 ${m.defects.length - open.length}개).
+        <p><b>test case ${S.length}개 중 ${ran.length}개를 돌렸고 ${failed.length}개가 FAIL이다.</b>
+        ${failed.length - open.length ? `그중 ${failed.length - open.length}개는 사람이 KNOWN ISSUE 또는 이슈 아님으로 정했다. ` : ''}${open.length ? `나머지 ${open.length}개는 아직 아무도 상태를 정하지 않았다${sev(open) ? `(agent가 제안한 중요도: ${esc(sev(open))})` : ''}. test case를 열어 원인을 보고 상태를 정한다.` : ''}
         돌리지 않은 ${S.length - ran.length}개는 대부분 iOS다(맥 필요).</p>
         <div style="max-width:560px">${bar(S)}</div>
         <p class="muted small" style="margin-top:6px">기준: 2단계 시험 회차 ${esc(runLabel(run?.id))}${run?.appVersion ? ` (Android ${esc(run.appVersion)})` : ''}, 1단계 ${esc(fmtTime(m.layer1.ranAt))}. 회차는 오른쪽 위 '볼 시험 회차'에서 바꾼다.
-        <button class="link" id="go-defects">결함 ${open.length}개 보기</button></p>
+        ${open.length ? `<button class="link" id="go-open">상태를 정하지 않은 FAIL ${open.length}개 보기</button>` : ''}</p>
       </div>
     </div>
   </section>
@@ -349,25 +350,25 @@ function renderOverview() {
   </section>
 
   <section class="panel">
-    <div class="section-head"><h2>흐름</h2><p class="muted">시험 1회는 네 구간을 차례로 지난다. 구간마다 시나리오가 있다.</p></div>
+    <div class="section-head"><h2>흐름</h2><p class="muted">시험 1회는 네 구간을 차례로 지난다. 구간마다 test case가 있다.</p></div>
     <div class="flow">
       ${g.STAGES.map((s, i) => {
         const list = S.filter((x) => x.stage === s.id);
         const now = state.live?.run && ((phase === 'v1' && s.id === 'pre') || (phase === 'down' && s.id === 'down') || (phase === 'v2' && s.id === 'post'));
         return `<div class="stage ${now ? 'is-now' : ''}"><div class="num">구간 ${i + 1}, 서버 ${esc(s.backend)}${now ? ', 지금 여기' : ''}</div><div class="n">${esc(s.name)}</div>
           <p>${esc(s.what)}</p><p class="chk"><b>확인</b> ${esc(s.check)}</p>
-          <div style="margin:8px 0">${list.length ? bar(list) : '<span class="muted small">시나리오 없음</span>'}</div>
-          <div><button class="btn" data-stage="${s.id}">시나리오 ${list.length}개 보기</button></div></div>`;
+          <div style="margin:8px 0">${list.length ? bar(list) : '<span class="muted small">test case 없음</span>'}</div>
+          <div><button class="btn" data-stage="${s.id}">test case ${list.length}개 보기</button></div></div>`;
       }).join('')}
     </div>
   </section>
 
   <section class="panel">
-    <div class="section-head"><h2>세 가지 시험 방법</h2><p class="muted">넓고 빠르게(1단계), 실제 앱으로 깊게(2단계), AI agent가 자유롭게(3단계). 줄을 누르면 그 시나리오만 본다.</p></div>
+    <div class="section-head"><h2>세 가지 시험 방법</h2><p class="muted">넓고 빠르게(1단계), 실제 앱으로 깊게(2단계), AI agent가 자유롭게(3단계). 줄을 누르면 그 test case만 본다.</p></div>
     <table class="layers"><thead><tr><th>방법</th><th>하는 일</th><th>판정</th><th>범위</th><th style="width:220px">결과</th></tr></thead><tbody>
       ${g.LAYERS.map((l) => {
         const list = S.filter((s) => s.layer === l.id);
-        return `<tr class="clickable" data-layer="${l.id}" tabindex="0"><td>${esc(l.name)}<div class="small muted" style="font-weight:400">시나리오 ${list.length}개</div></td><td>${esc(l.what)}<div class="small" style="margin-top:4px"><code>${esc(l.run)}</code></div></td><td>${esc(l.judge)}</td><td>${esc(l.covers)}</td><td>${bar(list)}</td></tr>`;
+        return `<tr class="clickable" data-layer="${l.id}" tabindex="0"><td>${esc(l.name)}<div class="small muted" style="font-weight:400">test case ${list.length}개</div></td><td>${esc(l.what)}<div class="small" style="margin-top:4px"><code>${esc(l.run)}</code></div></td><td>${esc(l.judge)}</td><td>${esc(l.covers)}</td><td>${bar(list)}</td></tr>`;
       }).join('')}
     </tbody></table>
   </section>
@@ -384,7 +385,7 @@ function renderOverview() {
     <table><tbody>${g.STATUSES.map((s) => `<tr><td style="width:140px">${st(s.id)}</td><td>${esc(s.meaning)}</td></tr>`).join('')}</tbody></table>
   </section>`;
 
-  $('#go-defects').addEventListener('click', () => setTab('defects'));
+  $('#go-open')?.addEventListener('click', () => goScenarios({ status: new Set(['failed']) }));
   document.querySelectorAll('[data-stage]').forEach((b) => b.addEventListener('click', () => goScenarios({ stage: b.dataset.stage })));
   document.querySelectorAll('tr[data-layer]').forEach((tr) => {
     const go = () => goScenarios({ layer: new Set([tr.dataset.layer]) });
@@ -414,8 +415,8 @@ function lanes(run) {
       label = `이관 ${run.migration ? fmtMs(run.migration.totalMs) : ''}`;
     } else if (s) {
       secs = s.secs;
-      cls = s.exit === 0 ? 'passed' : run.finished && run.newFailures === 0 ? 'known' : 'failed';
-      label = `${stg} ${fmtMs(s.secs * 1000)}${cls === 'known' ? ' (KNOWN ISSUE)' : ''}`;
+      cls = s.exit === 0 ? 'passed' : 'failed';
+      label = `${stg} ${fmtMs(s.secs * 1000)}`;
     } else if (cur) {
       secs = est[stg];
       cls = 'running';
@@ -434,12 +435,12 @@ function lanes(run) {
   const lane = (c) => blocks.filter((b) => b.c === c).map((b) => `<div class="blk ${b.cls}" style="left:${(b.start / total) * 100}%;width:${(b.secs / total) * 100}%" title="${esc(b.label)}">${esc(b.label)}</div>`).join('');
   return `<div class="lanes">${['web', 'android', 'lab'].filter((c) => blocks.some((b) => b.c === c)).map((c) => `<div class="lane-name">${names[c]}</div><div class="lane">${lane(c)}</div>`).join('')}
     <div class="axis"><span>시작</span><span>${run.finished ? `끝, 약 ${fmtMs(total * 1000)}` : '진행 중(대기 칸 길이는 어림값)'}</span></div></div>
-    <p class="muted small" style="margin-top:8px">클라이언트는 같은 사용자를 동시에 바꾸지 않게 번갈아 돈다. 노란 칸은 KNOWN ISSUE만 남아 종료 코드 1로 끝난 구간이다.</p>
-    <table style="margin-top:6px"><thead><tr><th style="width:40px">순서</th><th>클라이언트</th><th>구간</th><th>결과</th><th class="num">시간</th><th>시나리오</th></tr></thead><tbody>${blocks
+    <p class="muted small" style="margin-top:8px">클라이언트는 같은 사용자를 동시에 바꾸지 않게 번갈아 돈다. 빨간 칸은 FAIL이 하나라도 있어 종료 코드가 0이 아닌 구간이다.</p>
+    <table style="margin-top:6px"><thead><tr><th style="width:40px">순서</th><th>클라이언트</th><th>구간</th><th>결과</th><th class="num">시간</th><th>test case</th></tr></thead><tbody>${blocks
       .map((b, i) => {
         const stg = b.c === 'lab' ? 'cutover' : b.label.split(' ')[0];
         const list = state.model.scenarios.filter((x) => x.layer === 2 && x.stage === stg && (b.c === 'lab' ? false : b.c === 'android' ? x.client === 'android' : ['webclient', 'ev-web', 'theme-market'].includes(x.client)) && x.status !== 'notrun');
-        const res = { passed: st('passed'), known: st('known', 'KNOWN ISSUE만'), failed: st('failed', 'FAIL'), running: st('running'), pending: st('notrun', '대기') }[b.cls];
+        const res = { passed: st('passed'), failed: st('failed', 'FAIL'), running: st('running'), pending: st('notrun', '대기') }[b.cls];
         return `<tr><td class="num">${i + 1}</td><td>${names[b.c]}</td><td>${esc(b.c === 'lab' ? '컷오버(이관)' : stg)}</td><td>${res}</td><td class="num">${b.cls === 'pending' || b.cls === 'running' ? '' : fmtMs(b.secs * 1000)}</td><td style="width:240px">${list.length ? bar(list, { legend: false }) + `<span class="small muted">${list.length}개</span>` : ''}</td></tr>`;
       })
       .join('')}</tbody></table>`;
@@ -461,7 +462,7 @@ function renderRun() {
   $('#main').innerHTML = `
   <section class="panel">
     <div class="section-head"><h2>시험 회차 ${esc(runLabel(run?.id))}</h2>
-      <div class="meta-line muted">${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.newFailures}건` : '끝나지 않음'}</span>
+      <div class="meta-line muted">${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.failures}건` : '끝나지 않음'}</span>
       ${run?.summaryUrl ? `<a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
       ${(run?.reports ?? []).length ? `<span>웹 리포트 ${run.reports.map((r) => `<a href="${r.url}" target="_blank">${esc(r.app)} ${esc(r.stage)}</a>`).join(' ')}</span>` : ''}</div></div>
     ${run?.infraErrors ? `<p>${st('failed', '인프라 오류')} ${esc(run.infraErrors)}</p>` : ''}
@@ -528,7 +529,7 @@ function renderRun() {
   tabTimers.push(setInterval(tick, 1500));
 }
 
-// ================= 시나리오 =================
+// ================= test case =================
 function filtered() {
   const f = state.f;
   const q = f.q.trim().toLowerCase();
@@ -537,8 +538,9 @@ function filtered() {
       (!f.layer.size || f.layer.has(String(s.layer))) &&
       (!f.client.size || f.client.has(s.client)) &&
       (!f.status.size || f.status.has(s.status)) &&
+      (!f.sev.size || f.sev.has(s.중요도 ?? '')) &&
       (!f.stage || s.stage === f.stage) &&
-      (!q || `${s.title} ${s.name ?? ''} ${s.description} ${s.known.join(' ')}`.toLowerCase().includes(q)),
+      (!q || `${s.title} ${s.name ?? ''} ${s.description} ${s.원인 ?? ''}`.toLowerCase().includes(q)),
   );
 }
 
@@ -554,12 +556,13 @@ function renderScenarios() {
   const stageName = state.model.guide.STAGES.find((s) => s.id === state.f.stage)?.name;
   $('#main').innerHTML = `
   <section class="panel">
-    <div class="section-head"><h2>시나리오 ${S.length}개</h2><p class="muted">구간 순서(왼쪽에서 오른쪽)대로 놓았다. 카드를 누르면 무엇을 하고 어떻게 판정하는지, 결과 기록과 화면이 열린다.</p></div>
+    <div class="section-head"><h2>test case ${S.length}개</h2><p class="muted">구간 순서(왼쪽에서 오른쪽)대로 놓았다. 카드를 누르면 Given, When, 기대결과, 실제결과와 원인이 열린다. 상태(KNOWN ISSUE, 이슈 아님)는 사람이 상세에서 정한다.</p></div>
     <div class="filters">
       ${chipGroup('방법', 'layer', [1, 2, 3].map((l) => [String(l), `${l}단계`, by('layer', l)]))}
       ${chipGroup('클라이언트', 'client', CLIENT_ORDER.filter((c) => by('client', c)).map((c) => [c, CLIENT[c], by('client', c)]))}
-      ${chipGroup('결과', 'status', STATUS_ORDER.filter((s) => by('status', s)).map((s) => [s, ST[s], by('status', s)]))}
-      <input type="search" id="q" placeholder="이름, 설명, 결함 id" aria-label="시나리오 검색" value="${esc(state.f.q)}">
+      ${chipGroup('상태', 'status', STATUS_ORDER.filter((s) => by('status', s)).map((s) => [s, ST[s], by('status', s)]))}
+      ${chipGroup('중요도', 'sev', SEV_ORDER.filter((v) => by('중요도', v)).map((v) => [v, v, by('중요도', v)]))}
+      <input type="search" id="q" placeholder="이름, 설명, 원인" aria-label="test case 검색" value="${esc(state.f.q)}">
       ${stageName ? `<span class="tag" style="font-size:13px;padding:2px 8px">구간: ${esc(stageName)} <button class="link" id="clear-stage">전체 보기</button></span>` : ''}
       <span class="muted small" id="shown"></span>
     </div>
@@ -590,22 +593,24 @@ function drawBoard() {
       return `<div class="bcol ${s.id === 'post' || state.f.stage ? 'wide' : ''}"><div class="h"><div class="n">${esc(s.name)}</div><div class="be">서버 ${esc(s.backend)}, ${col.length}개</div>${col.length ? bar(col, { legend: false }) : ''}</div>
         ${groups.length
           ? groups.map(([c, xs]) => `<div class="bgroup"><div class="gh"><span>${esc(CLIENT[c])}</span><span>${xs.length}</span></div><div class="cards">${xs
-              .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.layer - b.layer)
+              .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || sevRank(a) - sevRank(b) || a.layer - b.layer)
               .map(card)
               .join('')}</div></div>`).join('')
-          : '<div class="empty-col">조건에 맞는 시나리오가 없다. 위 필터를 풀어 본다.</div>'}
+          : '<div class="empty-col">조건에 맞는 test case가 없다. 위 필터를 풀어 본다.</div>'}
       </div>`;
     })
     .join('')}</div>`;
   document.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => openDrawer(b.dataset.id)));
 }
 
+const sevRank = (s) => (s.중요도 ? SEV_ORDER.indexOf(s.중요도) : 9);
+const sevTag = (v) => (v ? `<span class="sev sev-${esc(v)}" title="중요도(agent 제안)">중요도 ${esc(v)}</span>` : '');
 function card(s) {
   const n = s.instances.length;
   const unit = s.kind?.startsWith('web') ? '브라우저 설정' : s.layer === 3 ? '동작' : '페르소나별 결과';
   return `<button class="card ${s.status === 'notrun' ? 'notrun' : ''}" data-id="${esc(s.id)}" aria-current="${state.sel === s.id}">
     <span class="t">${esc(s.title)}</span>
-    <span class="m">${st(s.status)}<span class="tag">${s.layer}단계</span>${n > 1 ? `<span>${unit} ${n}개</span>` : ''}${s.known.length ? `<span>결함 ${s.known.length}</span>` : ''}</span></button>`;
+    <span class="m">${st(s.status)}<span class="tag">${s.layer}단계</span>${sevTag(s.중요도)}${n > 1 ? `<span>${unit} ${n}개</span>` : ''}</span></button>`;
 }
 
 function openDrawer(id) {
@@ -629,13 +634,12 @@ function renderDrawer() {
   const s = state.sel && state.model?.scenarios.find((x) => x.id === state.sel);
   if (!s) return (d.hidden = true);
   const stage = state.model.guide.STAGES.find((x) => x.id === s.stage);
-  const defects = s.known.map((k) => state.model.defects.find((x) => x.id === k) ?? { id: k });
   const shots = (xs) => (xs?.length ? `<div class="thumbs">${xs.map((x) => `<figure><a href="${x.url}" target="_blank"><img loading="lazy" src="${x.url}" alt="${esc(x.name)}"></a><figcaption>${esc(x.name)}</figcaption></figure>`).join('')}</div>` : '');
   const list = (xs, ordered) => (xs?.length ? `<${ordered ? 'ol' : 'ul'}>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>` : '<p class="muted">없음</p>');
   const c = count(s.instances);
   const summary = s.instances.length ? `${s.instances.length}번 중 ${STATUS_ORDER.filter((k) => c[k]).map((k) => `${ST[k]} ${c[k]}`).join(', ')}` : '';
   const actual = s.instances.length
-    ? `<p>${st(s.status)} <span class="muted">${esc(summary)}</span></p>` +
+    ? `<p>${st(s.result)} <span class="muted">${esc(summary)}</span></p>` +
       s.instances
         .map((i) => {
           const msg = i.error
@@ -645,7 +649,7 @@ function renderDrawer() {
             : i.status === 'passed'
               ? '<p class="small muted" style="margin:6px 0 0">기대결과대로 동작했다</p>'
               : '';
-          return `<div class="inst"><div class="top">${st(i.status)}<b>${esc(INSTANCE[i.label] ?? i.label)}</b><span class="muted small">${fmtMs(i.ms)}</span>${i.known ? `<span class="tag">${esc(i.known)}</span>` : ''}</div>${msg}${shots(i.shots)}</div>`;
+          return `<div class="inst"><div class="top">${st(i.status)}<b>${esc(INSTANCE[i.label] ?? i.label)}</b><span class="muted small">${fmtMs(i.ms)}</span></div>${msg}${shots(i.shots)}</div>`;
         })
         .join('')
     : `<p>${st('notrun')} <span class="muted">${s.client === 'ios' ? 'iOS 는 맥이 필요해 아직 돌리지 않았다(cutover/ios/README.md).' : '이 시험 회차에서 돌지 않았다. 오른쪽 위에서 다른 회차를 고르거나 run-all.sh 로 돌린다.'}</span></p>`;
@@ -658,53 +662,31 @@ function renderDrawer() {
     <section class="gwt"><h3>When</h3>${list(s.when, s.when?.length > 2)}</section>
     <section class="gwt"><h3>기대결과</h3>${list(s.expected)}</section>
     <section class="gwt"><h3>실제결과</h3>${actual}</section>
+    <section class="gwt"><h3>상태</h3>
+      <div class="triage">${st(s.status)}
+        ${s.result === 'failed' || s.상태
+          ? `<label>사람이 정하는 상태 <select id="triage" aria-label="상태 정하기"><option value="">정하지 않음(FAIL)</option>${TRIAGE_OPTIONS.map((v) => `<option ${s.상태 === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label><span class="muted small" id="triage-msg"></span>`
+          : '<span class="muted small">테스트 결과 그대로다. KNOWN ISSUE, 이슈 아님은 FAIL인 test case에만 정한다.</span>'}
+      </div>
+      ${s.풀린상태 ? `<p class="small" style="margin-top:8px">${st('failed', '상태 풀림')} 예전에 ${esc(s.풀린상태.상태)}로 정했지만${s.풀린상태.회차 ? `(${esc(runLabel(s.풀린상태.회차))} 회차)` : ''} 실패 내용이 그때와 달라 다시 FAIL로 보인다. 정할 때의 실패 내용:</p><pre>${esc(s.풀린상태.실패내용)}</pre>` : ''}
+      ${s.상태 ? '<p class="muted small" style="margin-top:8px">지금 실패 내용이 상태를 정할 때와 같다. 실패 내용이 바뀌면 상태가 풀린다.</p>' : ''}</section>
+    <section class="gwt"><h3>중요도<span class="claude">agent 제안</span></h3>${s.중요도 ? sevTag(s.중요도) : `<p class="muted">${s.result === 'failed' ? '비어 있음. agent가 /cutover-triage로 채운다' : '없음'}</p>`}</section>
+    <section class="gwt"><h3>원인<span class="claude">agent가 찾아본 내용</span></h3>${s.원인 ? `<p class="cause">${esc(s.원인)}</p>` : `<p class="muted">${s.result === 'failed' ? '비어 있음. 실패 내용이 바뀌면 다시 비워진다' : '없음'}</p>`}</section>
     <section class="gwt extra"><h3>참고</h3><dl>
-      ${defects.length ? `<dt>걸린 결함</dt><dd>${defects.map((k) => `<div style="margin-bottom:6px"><button class="link" data-defect="${esc(k.id)}">${esc(k.id)}</button> <span class="tag">${k.accepted ? '이슈 아님' : 'v2 결함'}</span><div class="muted small">${esc(k.reason ?? '')}</div></div>`).join('')}</dd>` : ''}
       <dt>판정 방식</dt><dd>${esc(s.judge)}</dd>
       <dt>정의</dt><dd><code>${esc(s.source)}</code>${s.name ? ` <span class="muted small">${esc(s.name)}</span>` : ''}</dd>
     </dl>
     ${s.endpoints?.length ? `<details style="margin-top:10px"><summary><b>비교하는 API ${s.endpoints.length}개</b></summary><table><thead><tr><th>메서드</th><th>경로</th><th>인증</th></tr></thead><tbody>${s.endpoints.map((e) => `<tr><td>${esc(e.method)}</td><td><code>${esc(e.path)}</code></td><td>${esc(e.auth ?? '')}</td></tr>`).join('')}</tbody></table></details>` : ''}</section>`;
   $('#drawer-close').addEventListener('click', closeDrawer);
-  d.querySelectorAll('[data-defect]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state.focusDefect = b.dataset.defect;
-      state.sel = null;
-      setTab('defects');
-    }),
-  );
-}
-
-// ================= 결함 =================
-function renderDefects() {
-  const m = state.model;
-  const byId = new Map(m.scenarios.map((s) => [s.id, s]));
-  const section = (title, intro, list) => `<section class="panel"><div class="section-head"><h2>${title} ${list.length}개</h2><p class="muted">${intro}</p></div>${list
-    .map((d) => {
-      const scen = d.scenarios.map((id) => byId.get(id)).filter(Boolean);
-      return `<div class="defect" id="defect-${esc(d.id)}"><div class="top"><span class="id">${esc(d.id)}</span>
-          ${!d.accepted && d.reproStatus ? st(d.reproStatus === 'known' ? 'known' : 'passed', d.reproStatus === 'known' ? '아직 있음' : '재현 테스트 PASS') : ''}
-          ${d.pr ? `<a href="https://github.com/wafflestudio/snutt-v2/pull/${d.pr}" target="_blank">수정 PR #${d.pr}</a>` : !d.accepted ? '<span class="muted small">수정 PR 없음</span>' : ''}
-          <span class="muted small">1단계 차이 ${d.replayHits}건</span><span class="muted small">걸린 시나리오 ${scen.length}개</span></div>
-        <p>${esc(d.reason ?? '')}</p>${d.note ? `<p class="muted small">${esc(d.note)}</p>` : ''}
-        ${scen.length ? `<div class="hits">${scen.map((s) => `<button class="chip" data-open="${esc(s.id)}">${esc(CLIENT[s.client] ?? s.client)}: ${esc(s.title)}</button>`).join('')}</div>` : ''}</div>`;
-    })
-    .join('')}</section>`;
-  $('#main').innerHTML =
-    section('v2 결함', '서버(v2)를 고쳐야 하는 것. 결함마다 1단계에 재현 테스트가 있어, 고치면 그 테스트가 PASS로 바뀐다. 아래 칩을 누르면 그 시나리오가 열린다.', m.defects.filter((d) => !d.accepted)) +
-    section('이슈 아님', 'v1과 다르지만 앱 동작에 문제가 없어 받아들인 것(정렬 순서 등).', m.defects.filter((d) => d.accepted));
-  document.querySelectorAll('[data-open]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state.tab = 'scenarios';
-      state.f = emptyFilter();
-      state.sel = b.dataset.open;
-      render();
-      document.querySelector(`.card[data-id="${CSS.escape(b.dataset.open)}"]`)?.scrollIntoView({ block: 'center' });
-    }),
-  );
-  if (state.focusDefect) {
-    document.getElementById(`defect-${state.focusDefect}`)?.scrollIntoView({ block: 'start' });
-    state.focusDefect = null;
-  }
+  $('#triage')?.addEventListener('change', async (e) => {
+    const value = e.target.value || null;
+    const r = await fetch(`/api/test-cases/${encodeURIComponent(s.id)}`, { method: 'POST', body: JSON.stringify({ 상태: value, run: state.run }) }).catch(() => null);
+    if (!r?.ok) return ($('#triage-msg').textContent = `저장하지 못했다: ${(await r?.json().catch(() => null))?.error ?? '대시보드 서버가 응답하지 않는다'}`);
+    await load();
+    render();
+    $('#triage')?.focus();
+    $('#triage-msg').textContent = 'test-cases.json 에 저장했다';
+  });
 }
 
 (async () => {

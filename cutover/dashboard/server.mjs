@@ -103,10 +103,8 @@ function layer1() {
     const cases = files.flatMap((f) =>
       parseJunit(f).map((c) => {
         const cls = c.classname?.split('.').pop();
-        const known = s.expectFail ? c.name.split(' - ')[0] : undefined;
-        // 알려진 결함 재현 테스트는 실패해야 정상(결함이 아직 있다). 통과하면 고쳐진 것.
-        const verdict = s.expectFail ? (c.status === 'failed' ? 'known' : c.status === 'passed' ? 'fixed' : c.status) : c.status;
-        return { ...c, cls, known, verdict };
+        const reproOf = s.expectFail ? c.name.split(' - ')[0] : undefined;
+        return { ...c, cls, reproOf };
       }),
     );
     return { task: s.task, ranAt: Math.max(0, ...files.map(mtime)) || null, cases };
@@ -120,11 +118,6 @@ function layer1() {
   let findings = null;
   if (latest) {
     const list = readJson(path.join(OUT, latest, 'findings.json')) ?? [];
-    const byKnown = {};
-    for (const f of list) {
-      const k = f.knownFailure ?? '(NEW)';
-      byKnown[k] = (byKnown[k] ?? 0) + 1;
-    }
     const byClient = {};
     for (const f of list) {
       const c = f.finding?.client ?? '?';
@@ -133,9 +126,7 @@ function layer1() {
     findings = {
       run: latest,
       total: list.length,
-      byKnown,
       byClient,
-      newOnes: list.filter((f) => !f.knownFailure).slice(0, 50).map((f) => f.finding),
       report: fileUrl(path.join(OUT, latest, 'findings.md')),
       downReport: fileUrl(path.join(OUT, latest, 'down-phase.md')),
     };
@@ -156,38 +147,7 @@ function layer1() {
       }
       return { name: path.basename(p).replace(/\.ya?ml$/, ''), label, ref, endpoints };
     });
-  const known = parseKnownFailures();
-  return { suites, findings, replays: replays.slice(0, 10), manifests, known };
-}
-
-function parseKnownFailures() {
-  const text = read(path.join(ROOT, 'parity/src/test/resources/cutover/known-failures.yml')) ?? '';
-  const items = [];
-  let cur = null;
-  let block = null;
-  for (const line of text.split('\n')) {
-    const id = line.match(/^- id:\s*(.+)$/);
-    if (id) {
-      cur = { id: id[1].trim().replace(/^["']|["']$/g, ''), accepted: false };
-      items.push(cur);
-      block = null;
-      continue;
-    }
-    if (!cur) continue;
-    if (block && /^    \S/.test(line)) {
-      cur[block] = (cur[block] ? cur[block] + ' ' : '') + line.trim();
-      continue;
-    }
-    block = null;
-    const kv = line.match(/^  (\w+):\s*(.*)$/);
-    if (!kv) continue;
-    const v = kv[2].trim();
-    if (/^[>|]-?$/.test(v)) {
-      block = kv[1];
-      cur[block] = '';
-    } else cur[kv[1]] = kv[1] === 'accepted' ? v === 'true' : v.replace(/^["']|["']$/g, '');
-  }
-  return items;
+  return { suites, findings, replays: replays.slice(0, 10), manifests };
 }
 
 // ---------- 2단계: 실제 클라이언트 E2E ----------
@@ -207,7 +167,7 @@ function runHeader(id) {
   const log = read(path.join(dir, 'run.log')) ?? '';
   const lastWrite = Math.max(mtime(path.join(dir, 'run.log')), mtime(path.join(dir, 'steps.tsv')));
   const running = !summary && !exists(path.join(dir, 'infra-errors.txt')) && Date.now() - lastWrite < 30 * 60 * 1000 && labUp.value;
-  const head = summary?.match(/결과: 실패 (\d+)건 중 NEW (\d+)건/);
+  const head = summary?.match(/결과: 실패 (\d+)건/);
   const current = currentStep(log);
   return {
     id,
@@ -215,7 +175,6 @@ function runHeader(id) {
     finished: !!summary,
     infraErrors: read(path.join(dir, 'infra-errors.txt'))?.trim() || null,
     failures: head ? Number(head[1]) : null,
-    newFailures: head ? Number(head[2]) : null,
     steps,
     current: running ? current : null,
     appVersion: read(path.join(dir, 'android/state.env'))?.match(/^APP_VERSION=(.+)$/m)?.[1] ?? null,
@@ -245,26 +204,7 @@ function currentStep(log) {
   return cur;
 }
 
-/** summary.md 의 "실패와 알려진 결함" 표: [{client, stage, failure, known}] */
-function parseSummaryFailures(dir) {
-  const md = read(path.join(dir, 'summary.md'));
-  if (!md) return [];
-  const sec = md.split('## 실패와 알려진 결함')[1]?.split('\n## ')[0] ?? '';
-  return sec
-    .split('\n')
-    .filter((l) => l.startsWith('| ') && !l.startsWith('| 클라이언트') && !l.startsWith('|---'))
-    .map((l) => {
-      const cells = l.slice(2, -2).split(' | ');
-      return { client: cells[0], stage: cells[1], failure: cells.slice(2, -1).join(' | '), known: cells.at(-1) };
-    });
-}
-
-function knownFor(fails, client, text) {
-  const hit = fails.find((f) => f.client === client && (f.failure === text || f.failure.startsWith(text) || text.startsWith(f.failure)));
-  return hit?.known ?? null;
-}
-
-function webResults(dir, fails) {
+function webResults(dir) {
   const out = [];
   for (const stage of ['pre', 'down', 'post']) {
     for (const app of ['webclient', 'ev-web', 'theme-market']) {
@@ -297,7 +237,6 @@ function webResults(dir, fails) {
                 ms: r.duration,
                 error: r.errors?.length ? stripAnsi(r.errors.map((e) => e.message).join('\n')).slice(0, 3000) : null,
                 shots,
-                known: status === 'failed' ? knownFor(fails.filter((f) => f.stage === stage), 'web', title) : null,
               });
             }
           }
@@ -312,7 +251,7 @@ function webResults(dir, fails) {
   return out;
 }
 
-function androidResults(dir, fails) {
+function androidResults(dir) {
   const base = path.join(dir, 'android');
   const failures = (read(path.join(base, 'failures.txt')) ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
   const out = [];
@@ -350,14 +289,13 @@ function androidResults(dir, fails) {
       ms: Math.round((c.time ?? 0) * 1000),
       error: [c.message, failLine && `failures.txt: ${failLine}`].filter(Boolean).join('\n') || null,
       shots,
-      known: status === 'failed' ? knownFor(fails, 'android', failLine ?? `${key}/${flow}`) : null,
     });
   }
   // JUnit 이 없는 판정(화면 비교, 링크, 메일 등). 트래픽은 아래 요약에서 따로 본다.
   for (const line of failures) {
     if (used.has(line) || line.startsWith('traffic/')) continue;
     const stage = line.split('/')[0];
-    out.push({ layer: 2, client: 'android', stage, group: 'checks', seq: 9999, title: line, flow: line, status: 'failed', error: null, shots: [], known: knownFor(fails, 'android', line) });
+    out.push({ layer: 2, client: 'android', stage, group: 'checks', seq: 9999, title: line, flow: line, status: 'failed', error: null, shots: [] });
   }
   // 트래픽 판정 요약
   for (const s of walk(path.join(base, 'traffic'), (p) => p.endsWith('.summary.json'))) {
@@ -377,8 +315,6 @@ function androidResults(dir, fails) {
       status: failed ? 'failed' : 'passed',
       error: bad.length ? bad.map((b) => `${b.what} ×${b.count}`).join('\n') : null,
       shots: [],
-      // summary.md 는 트래픽 항목을 "traffic <이름>" 단계 줄로 나눠 적는다
-      known: failed ? [...new Set(fails.filter((f) => f.client === 'android' && f.stage === `traffic ${name}` && !f.known.startsWith('(')).map((f) => f.known))].join(', ') || null : null,
     });
   }
   // 스크린샷 비교에 쓰는 화면들
@@ -399,13 +335,11 @@ function androidResults(dir, fails) {
 function runDetail(id) {
   const dir = path.join(RUNS, id);
   if (!exists(dir) || id.includes('..')) return null;
-  const fails = parseSummaryFailures(dir);
-  const android = androidResults(dir, fails);
+  const android = androidResults(dir);
   return {
     ...runHeader(id),
     migration: readJson(path.join(dir, 'migration-report.json')),
-    summaryFailures: fails,
-    web: webResults(dir, fails),
+    web: webResults(dir),
     android: android.results,
     gallery: android.gallery,
     logs: ls(dir)
@@ -432,30 +366,18 @@ function catalog() {
     android: flows(path.join(CUT, 'android', 'maestro')).filter((f) => f.group !== 'common'),
     ios: flows(path.join(CUT, 'ios', 'maestro')).filter((f) => f.group !== 'common'),
     web: webSpecs,
-    exploration: exploration(),
+    exploration: exploreSessions(),
   };
 }
 
-/** 3단계: docs/cutover-e2e.md 의 탐색 기록 표 */
-function exploration() {
-  const md = read(path.join(ROOT, 'docs', 'cutover-e2e.md')) ?? '';
-  const sections = [];
-  const re = /^## (.*탐색.*)$/gm;
-  let m;
-  while ((m = re.exec(md))) {
-    const body = md.slice(m.index + m[0].length).split(/\n## /)[0];
-    const rows = body
-      .split('\n')
-      .filter((l) => l.startsWith('| ') && !/^\|\s*-/.test(l))
-      .map((l) => l.slice(2, -2).split(' | '));
-    const header = rows.shift() ?? [];
-    const notes = body
-      .split('\n')
-      .filter((l) => l.trim() && !l.startsWith('|'))
-      .join('\n');
-    sections.push({ title: m[1], header, rows, notes });
-  }
-  return sections;
+/** 3단계: cutover/explore/explore.sh 가 남긴 기록(cutover/out/explore/<시각>/result.json). 최신이 앞. 판정을 마친 것만 */
+const EXPLORE = path.join(OUT, 'explore');
+function exploreSessions() {
+  return ls(EXPLORE)
+    .filter((e) => e.isDirectory())
+    .map((e) => ({ dir: path.join(EXPLORE, e.name), r: readJson(path.join(EXPLORE, e.name, 'result.json')) }))
+    .filter((x) => x.r && (x.r.status === 'passed' || x.r.status === 'failed'))
+    .sort((a, b) => b.r.id.localeCompare(a.r.id));
 }
 
 // ---------- 실시간 ----------
@@ -566,12 +488,13 @@ async function live() {
 }
 
 // ---------- 시나리오 모델(개편된 화면이 쓰는 하나의 형태) ----------
-// scenario = { id, layer, client, stage, kind, title, description, judge, source, status, known[], instances[] }
-// instance = { label, status, ms, error, shots[], known }
+// test case = { id, layer, client, stage, kind, title, description, judge, source, result, status, 상태, 중요도, 원인, instances[] }
+// instance = { label, status, ms, error, shots[] }
+// result 는 테스트가 낸 결과 그대로(PASS/FAIL/기록용/건너뜀/미실행)다. KNOWN ISSUE, 이슈 아님은 사람이 test-cases.json 의 "상태"로 정한다.
 
-const RANK = { failed: 5, known: 4, observed: 3, passed: 2, skipped: 1, notrun: 0 };
+const RANK = { failed: 5, observed: 3, passed: 2, skipped: 1, notrun: 0 };
 const worst = (xs) => xs.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'notrun');
-const effStatus = (status, known) => (status === 'failed' && known ? 'known' : status === 'flaky' ? 'passed' : status);
+const effStatus = (status) => (status === 'flaky' ? 'passed' : status);
 
 /** Kotlin/TS 소스에서 테스트 바로 위의 /** *\/ 주석 */
 function docComments(file, nameRe) {
@@ -620,12 +543,14 @@ function layer1Scenarios(l1) {
   const src = path.join(ROOT, 'parity/src/test/kotlin/com/wafflestudio/snutt/parity/cutover/replay');
   const docs = new Map([...docComments(path.join(src, 'CutoverReplayTest.kt'), /fun `(.+?)`/), ...docComments(path.join(src, 'CutoverKnownFailureTest.kt'), /fun `(.+?)`/), ...docComments(path.join(src, 'CutoverSnapshotTest.kt'), /fun `(.+?)`/)]);
   const manifests = new Map(l1.manifests.map((m) => [m.name, m]));
-  const knownById = new Map(l1.known.map((k) => [k.id, k]));
-  const byClientKnown = {};
+  // 클라이언트별 차이: 건수와, 같은 검사와 요청(숫자는 #)으로 묶은 목록
+  const diffs = {};
   for (const f of l1.findingsList ?? []) {
-    const c = f.finding?.client;
-    if (!c) continue;
-    (byClientKnown[c] ??= {})[f.knownFailure ?? '(NEW)'] = ((byClientKnown[c] ?? {})[f.knownFailure ?? '(NEW)'] ?? 0) + 1;
+    const x = f.finding;
+    if (!x?.client) continue;
+    const d = (diffs[x.client] ??= { n: 0, kinds: new Set() });
+    d.n++;
+    d.kinds.add(`[${x.check}] ${x.request}`.replace(/\d+/g, '#'));
   }
   const out = [];
   const [replay, repro] = l1.suites;
@@ -633,14 +558,10 @@ function layer1Scenarios(l1) {
     const name = c.name.replace(/\(\)$/, '');
     const m = manifests.get(name);
     let status = c.status;
-    let known = [];
     let description = docs.get(name) ?? '';
     if (m) {
-      // 클라이언트별 재생: 알려진 차이는 테스트를 실패시키지 않으니, 그 클라이언트에 걸린 결함을 따로 보여 준다
-      const hits = byClientKnown[name] ?? {};
-      known = Object.keys(hits).filter((id) => id !== '(NEW)');
-      if (hits['(NEW)']) status = 'failed';
-      else if (status === 'passed' && known.some((id) => !knownById.get(id)?.accepted)) status = 'known';
+      // 클라이언트별 재생: findings.json 에 이 클라이언트의 차이가 하나라도 있으면 FAIL
+      if (diffs[name]) status = 'failed';
       description = `${m.label ?? name}(${m.ref ?? ''}) 소스에서 옮긴 엔드포인트 ${m.endpoints.length}개를 컷오버 전 토큰으로 모든 페르소나에 보낸다. 응답이 이 앱의 디코더 규칙을 만족하고 v1과 같아야 한다.`;
     }
     out.push({
@@ -651,16 +572,15 @@ function layer1Scenarios(l1) {
       kind: m ? 'replay-client' : 'replay',
       title: m ? `${m.label ?? name} 앱의 API 응답 비교` : name.replace('매니페스트의 요청', '앱별 API 목록의 API'),
       description,
-      judge: m ? '앱별 API 목록의 디코더 규칙 + v1 응답과 비교. 차이는 known-failures.yml 에 있으면 실패로 치지 않는다.' : '테스트 안의 단언',
+      judge: m ? '앱별 API 목록의 디코더 규칙 + v1 응답과 비교. v1과 다른 곳이 하나라도 있으면 FAIL.' : '테스트 안의 단언',
       source: 'parity/src/test/kotlin/.../cutover/replay/CutoverReplayTest.kt',
       status,
-      known,
       instances: [
         {
           label: 'cutoverTest',
           status,
           ms: Math.round(c.time * 1000),
-          error: c.message ?? (known.length ? Object.entries(byClientKnown[name] ?? {}).map(([k, n]) => `${k}: 차이 ${n}건`).join('\n') : null),
+          error: c.message ?? (diffs[name] ? `v1과 다른 곳 ${diffs[name].n}건. 전체 목록은 1단계 리포트(findings.md)에 있다.\n${[...diffs[name].kinds].sort().join('\n')}` : null),
           shots: [],
         },
       ],
@@ -669,21 +589,21 @@ function layer1Scenarios(l1) {
   }
   for (const c of repro.cases) {
     const name = c.name.replace(/\(\)$/, '');
-    const id = c.known?.replaceAll('_', '.');
-    const k = knownById.get(id) ?? knownById.get(c.known);
-    const status = c.verdict === 'known' ? 'known' : c.verdict === 'fixed' ? 'passed' : c.status;
+    const reproOf = c.reproOf?.replaceAll('_', '.');
+    // 재현 테스트는 차이가 남아 있으면 실패한다. 통과하면 고쳐진 것.
+    const status = c.status;
     out.push({
       id: `l1:repro:${name}`,
       layer: 1,
-      client: clientOfL1(name.split(' - ')[1] ?? name) === 'all' ? clientOfL1(id ?? '') : clientOfL1(name.split(' - ')[1] ?? name),
+      client: clientOfL1(name.split(' - ')[1] ?? name) === 'all' ? clientOfL1(reproOf ?? '') : clientOfL1(name.split(' - ')[1] ?? name),
       stage: 'post',
       kind: 'repro',
-      title: `결함 재현: ${name.split(' - ').slice(1).join(' - ') || name}`,
-      description: docs.get(name) || k?.reason || '',
-      judge: '결함이 있으면 실패하도록 쓴 테스트. FAIL = 아직 안 고쳐짐, PASS = 고쳐졌으니 known-failures.yml 에서 지울 차례.',
+      title: `재현: ${name.split(' - ').slice(1).join(' - ') || name}`,
+      description: docs.get(name) || '',
+      judge: '시험에서 본 v1과의 차이를 따로 떼어 재현하는 테스트. 기대결과는 v1과 같게 동작하는 것이라, 차이가 남아 있으면 FAIL이다.',
       source: 'parity/src/test/kotlin/.../cutover/replay/CutoverKnownFailureTest.kt',
       status,
-      known: k ? [k.id] : [],
+      reproOf,
       instances: [{ label: 'cutoverKnownFailureTest', status, ms: Math.round(c.time * 1000), error: c.message, shots: [] }],
     });
   }
@@ -745,7 +665,7 @@ function webScenarios(run) {
     }
     const g = groups.get(id);
     if (g.client === 'web') g.client = r.app;
-    g.instances.push({ label: r.kind === 'traffic' ? r.app : project, status: effStatus(r.status, r.known), ms: r.ms, error: r.error, shots: r.shots ?? [], known: r.known });
+    g.instances.push({ label: r.kind === 'traffic' ? r.app : project, status: effStatus(r.status), ms: r.ms, error: r.error, shots: r.shots ?? [] });
   }
   for (const g of groups.values()) {
     g.judge =
@@ -807,7 +727,7 @@ function mobileScenarios(run) {
         instances: [],
       });
     }
-    out.get(id).instances.push({ label: r.group, status: effStatus(r.status, r.known), ms: r.ms, error: r.error, shots: r.shots ?? [], known: r.known });
+    out.get(id).instances.push({ label: r.group, status: effStatus(r.status), ms: r.ms, error: r.error, shots: r.shots ?? [] });
   }
   // 이 실행에서 안 돈 Android 흐름, iOS 흐름 전부
   const ranFlows = new Set((run?.android ?? []).map((r) => r.flow));
@@ -836,18 +756,36 @@ function mobileScenarios(run) {
 }
 
 function layer3Scenarios() {
-  return exploration().map((s, i) => ({
-    id: `l3:${i}`,
-    layer: 3,
-    client: /iOS/.test(s.title) ? 'ios' : 'android',
-    stage: 'post',
-    kind: 'explore',
-    title: `${/iOS/.test(s.title) ? 'iOS' : 'Android'} AI agent 자유 사용 시험${/v2/.test(s.title) ? ' (컷오버 뒤 v2)' : ''}`,
-    description: s.notes.replace(/`/g, ''),
-    judge: '랩 트래픽 로그(시작 표시 이후)의 5xx, 404/405, 인증 오류와 logcat 크래시가 0건',
-    source: 'docs/cutover-e2e.md',
-    instances: s.rows.map((r) => ({ label: r[0].replace(/`/g, ''), status: 'passed', error: (r[1] ?? '').replace(/`/g, ''), shots: [] })),
-  }));
+  // client 마다 test case 하나. 결과는 그 client 의 가장 최근 시험이다.
+  const latest = new Map();
+  for (const x of exploreSessions()) if (!latest.has(x.r.client)) latest.set(x.r.client, x);
+  if (!latest.size) latest.set('android', null);
+  return [...latest].map(([client, x]) => {
+    const r = x?.r;
+    const shot = (a) => (a.shot ? [{ name: a.shot, url: fileUrl(path.join(x.dir, a.shot)) }].filter((v) => v.url) : []);
+    const instances = r
+      ? [
+          ...(r.findings ?? []).filter((f) => !f.allowed).map((f) => ({ label: `트래픽 ${f.kind}`, status: 'failed', error: `${f.what} x${f.count}`, shots: [] })),
+          ...(r.crashes ?? []).map((c) => ({ label: '크래시', status: 'failed', error: c, shots: [] })),
+          ...(r.actions ?? []).map((a) => ({ label: a.did, status: 'observed', error: a.saw, shots: shot(a) })),
+        ]
+      : [];
+    return {
+      id: `l3:${client}`,
+      layer: 3,
+      client,
+      stage: 'post',
+      kind: 'explore',
+      title: `${client === 'ios' ? 'iOS' : 'Android'} AI agent 자유 사용 시험 (컷오버 뒤 v2)`,
+      description: r ? `${r.id} 시험, 앱 ${r.appVersion}, 사용자 ${r.persona}, ${r.minutes}분, 앱 요청 ${r.requests}건, 판정 밖 4xx ${(r.otherClientErrors ?? []).length}종류` : '',
+      judge: '랩 트래픽 로그(시작 표시 이후)의 5xx, 404/405, 인증 오류와 logcat 크래시가 0건(cutover/explore/explore.sh finish)',
+      source: r ? `cutover/out/explore/${r.id}/result.json` : 'cutover/explore/explore.sh',
+      appVersion: r?.appVersion,
+      persona: r?.persona,
+      status: r?.status,
+      instances,
+    };
+  });
 }
 
 function finalize(s) {
@@ -856,9 +794,21 @@ function finalize(s) {
   } else if (!s.status) {
     s.status = worst(s.instances.map((i) => i.status));
   }
-  const ids = new Set(s.known ?? []);
-  for (const i of s.instances) for (const k of String(i.known ?? '').split(/,\s*/)) if (k && !k.startsWith('(')) ids.add(k);
-  s.known = [...ids];
+  s.result = s.status;
+  const note = NOTES[s.id] ?? {};
+  // 중요도와 원인은 agent 가 조사할 때의 실패 내용에만 붙는다. 실패 내용이 바뀌거나 FAIL 이 아니면 비운다.
+  const investigated = s.result === 'failed' && note.원인 && note.조사한실패내용 === failureSignature(s);
+  s.중요도 = investigated ? note.중요도 ?? null : null;
+  s.원인 = investigated ? note.원인 : null;
+  s.상태 = null;
+  s.풀린상태 = null;
+  if (s.result === 'failed' && TRIAGE[note.상태]) {
+    // 상태는 정할 때의 실패 내용에만 붙는다. 실패 내용이 바뀌면 상태를 풀어 다시 FAIL로 보인다.
+    if (note.실패내용 === failureSignature(s)) {
+      s.상태 = note.상태;
+      s.status = TRIAGE[note.상태];
+    } else s.풀린상태 = { 상태: note.상태, 회차: note.회차 ?? null, 실패내용: note.실패내용 ?? '' };
+  }
   return s;
 }
 
@@ -917,15 +867,15 @@ function addGwt(s, run) {
       given.push(`앱: ${s.title.replace(/ 앱의 API 응답 비교$/, '')}의 앱별 API 목록(API ${s.endpoints?.length ?? 0}개)`);
       given.push('사용자: 모든 페르소나와 시드 사용자, 컷오버 전에 v1이 발급한 토큰');
       when.push(`API ${s.endpoints?.length ?? 0}개를 사용자마다 v1과 v2에 똑같이 보낸다`);
-      expected.push('모든 응답이 이 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족한다', 'v2 응답이 v1 응답과 같다(KNOWN ISSUE로 등록한 차이는 따로 센다)');
+      expected.push('모든 응답이 이 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족한다', 'v2 응답이 v1 응답과 같다');
     } else if (s.kind === 'repro') {
-      given.push('앱: 없음(테스트가 결함 조건을 직접 만든다)');
-      const t = s.title.replace(/^결함 재현:\s*/, '');
+      given.push('앱: 없음(테스트가 차이가 나는 조건을 직접 만든다)');
+      const t = s.title.replace(/^재현:\s*/, '');
       const m = t.match(/^(.+?(?:하면|으면|면))\s+(.+)$/);
-      const steps = GUIDE.REPRO_WHEN[s.known[0]];
+      const steps = GUIDE.REPRO_WHEN[s.reproOf];
       if (steps) when.push(...steps);
-      else when.push(m ? m[1].replace(/하면$/, '한다').replace(/으면$/, '는다') : '결함이 나타나는 요청을 v2에 보낸다');
-      expected.push(m ? m[2] : t, '결함이 남아 있으면 이 기대결과가 깨져 KNOWN ISSUE로 보인다. 고치면 PASS가 된다');
+      else when.push(m ? m[1].replace(/하면$/, '한다').replace(/으면$/, '는다') : '차이가 나는 요청을 v2에 보낸다');
+      expected.push(m ? m[2] : t, 'v2가 v1과 다르게 동작하면 이 기대결과가 깨져 FAIL이다. 고치면 PASS가 된다');
     } else {
       given.push('앱: 없음(테스트가 앱 대신 요청한다)');
       const [topic, ...rest] = s.title.split(' - ');
@@ -945,7 +895,7 @@ function addGwt(s, run) {
       }
     }
   } else if (s.layer === 3) {
-    given.push(`앱: Android ${run?.appVersion ?? '3.13.2'}, 사용자 rich로 로그인`);
+    given.push(s.appVersion ? `앱: Android ${s.appVersion}, 사용자 ${s.persona}로 로그인` : '앱: Android, 사용자 rich로 로그인');
     when.push('AI agent가 정해진 순서 없이 앱을 쓴다. 한 일은 아래 실제결과에 있다');
     expected.push(`랩 트래픽 로그(시작 표시 이후)에서 ${NO_ERRORS}`, '앱이 죽지 않는다(logcat 크래시 0건)');
   } else if (s.kind === 'web-ui' || s.kind === 'web-traffic') {
@@ -1023,7 +973,55 @@ function addGwt(s, run) {
   return s;
 }
 
+// ---------- test case 메모(사람이 정하는 상태, agent 가 채우는 중요도와 원인) ----------
+const NOTES_FILE = path.join(HERE, 'test-cases.json');
+const TRIAGE = { 'KNOWN ISSUE': 'known', '이슈 아님': 'accepted' };
+let NOTES = {};
+/** 실패 내용: 실패한 결과마다 이름표와 오류 문구(숫자는 #). 픽셀 수, 시간, 건수처럼 매번 바뀌는 값은 비교하지 않는다. */
+function failureSignature(s) {
+  return s.instances
+    .filter((i) => i.status === 'failed')
+    .map((i) => `${i.label}: ${String(i.error ?? '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim()}`)
+    .sort()
+    .join('\n');
+}
+function loadNotes() {
+  NOTES = readJson(NOTES_FILE) ?? {};
+}
+function setTriage(id, value, runId) {
+  const s = buildModel(runId).scenarios.find((x) => x.id === id);
+  if (!s) throw new Error(`test case 없음: ${id}`);
+  if (value && s.result !== 'failed') throw new Error('FAIL인 test case에만 상태를 정한다');
+  loadNotes();
+  const note = (NOTES[id] ??= {});
+  delete note.상태;
+  delete note.실패내용;
+  delete note.회차;
+  if (value) Object.assign(note, { 상태: value, 실패내용: failureSignature(s), 회차: s.layer === 2 ? runId ?? null : null });
+  if (!Object.keys(note).length) delete NOTES[id];
+  saveNotes();
+}
+
+const SEVERITY = ['상', '중', '하'];
+/** agent(.claude/skills/cutover-triage)가 조사한 중요도와 원인. 그때의 실패 내용을 같이 남겨, 실패 내용이 바뀌면 비어 보이게 한다. */
+function setNote(id, { 중요도, 원인 }, runId) {
+  const s = buildModel(runId).scenarios.find((x) => x.id === id);
+  if (!s) throw new Error(`test case 없음: ${id}`);
+  if (s.result !== 'failed') throw new Error('FAIL인 test case에만 중요도와 원인을 적는다');
+  if (!SEVERITY.includes(중요도)) throw new Error('중요도는 상, 중, 하 중 하나');
+  if (typeof 원인 !== 'string' || !원인.trim()) throw new Error('원인이 비었다');
+  loadNotes();
+  Object.assign((NOTES[id] ??= {}), { 중요도, 원인: 원인.trim(), 조사한실패내용: failureSignature(s), 조사회차: s.layer === 2 ? runId ?? null : null });
+  saveNotes();
+}
+function saveNotes() {
+  const tmp = NOTES_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(NOTES, null, 2) + '\n');
+  fs.renameSync(tmp, NOTES_FILE);
+}
+
 function buildModel(runId) {
+  loadNotes();
   const l1 = layer1();
   const latest = l1.findings?.run;
   l1.findingsList = latest ? readJson(path.join(OUT, latest, 'findings.json')) ?? [] : [];
@@ -1031,24 +1029,12 @@ function buildModel(runId) {
   const id = runId && runs.some((r) => r.id === runId) ? runId : runs.find((r) => r.finished && r.steps.length >= 6)?.id ?? runs[0]?.id;
   const run = id ? runDetail(id) : null;
   const scenarios = [...layer1Scenarios(l1), ...webScenarios(run), ...mobileScenarios(run), ...layer3Scenarios()].map(finalize).map((x) => addGwt(x, run));
-  const defects = l1.known.map((k) => {
-    const hits = scenarios.filter((s) => s.known.includes(k.id)).map((s) => s.id);
-    const repro = scenarios.find((s) => s.kind === 'repro' && s.known.includes(k.id));
-    return {
-      ...k,
-      ...(GUIDE.DEFECT_EXTRA[k.id] ?? {}),
-      replayHits: l1.findings?.byKnown?.[k.id] ?? 0,
-      reproStatus: repro?.status ?? null,
-      scenarios: hits,
-    };
-  });
   return {
     guide: GUIDE,
     runs,
     run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, reports: run.web.filter((r) => r.kind === 'report') },
-    layer1: { ranAt: l1.suites[0].ranAt, reproRanAt: l1.suites[1].ranAt, replay: l1.findings && { run: l1.findings.run, total: l1.findings.total, report: l1.findings.report, downReport: l1.findings.downReport, newCount: l1.findings.byKnown['(NEW)'] ?? 0 } },
+    layer1: { ranAt: l1.suites[0].ranAt, reproRanAt: l1.suites[1].ranAt, replay: l1.findings && { run: l1.findings.run, total: l1.findings.total, report: l1.findings.report, downReport: l1.findings.downReport } },
     scenarios,
-    defects,
   };
 }
 
@@ -1084,6 +1070,20 @@ const server = http.createServer(async (req, res) => {
       await labStatus();
       return send(res, 200, buildModel(url.searchParams.get('run')));
     }
+    if (p.startsWith('/api/test-cases/') && req.method === 'POST') {
+      const id = p.slice('/api/test-cases/'.length);
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const { 상태: value = null, run = null } = JSON.parse(body || '{}');
+      if (value !== null && !TRIAGE[value]) return send(res, 400, { error: '상태는 KNOWN ISSUE, 이슈 아님, null 중 하나' });
+      await labStatus();
+      try {
+        setTriage(id, value, run);
+      } catch (e) {
+        return send(res, 400, { error: e.message });
+      }
+      return send(res, 200, { ok: true });
+    }
     if (p === '/api/layer1') return send(res, 200, layer1());
     if (p === '/api/catalog') return send(res, 200, catalog());
     if (p === '/live/android.png') {
@@ -1097,4 +1097,76 @@ const server = http.createServer(async (req, res) => {
     send(res, 500, { error: String(e?.stack ?? e) });
   }
 });
+// agent 용(.claude/skills/cutover-triage). 랩이나 화면 없이 test-cases.json 만 읽고 쓴다.
+//   node server.mjs --fails [시험 회차]       FAIL인 test case 와 그 실패 내용, 증거 위치를 JSON 으로. 중요도와 원인이 비었으면 needsCause
+//   node server.mjs --note <id> [시험 회차]   표준 입력의 {"중요도": "상|중|하", "원인": "..."} 를 그 test case 에 적는다
+if (process.argv[2] === '--fails') {
+  const m = buildModel(process.argv[3]);
+  const runDir = m.run && path.relative(ROOT, path.join(RUNS, m.run.id));
+  const fails = m.scenarios
+    .filter((s) => s.result === 'failed')
+    .map((s) => ({
+      id: s.id,
+      layer: s.layer,
+      client: s.client,
+      stage: s.stage,
+      title: s.title,
+      source: s.source,
+      given: s.given,
+      when: s.when,
+      expected: s.expected,
+      failures: s.instances.filter((i) => i.status === 'failed').map((i) => ({ label: i.label, error: i.error, shots: (i.shots ?? []).map((x) => x.url && path.join('cutover', decodeURIComponent(x.url.slice('/files/'.length)))) })),
+      상태: s.상태,
+      중요도: s.중요도,
+      원인: s.원인,
+      needsCause: !s.원인,
+    }));
+  // 파이프로 넘길 때 process.exit 가 출력을 자르지 않게 동기로 쓴다
+  fs.writeSync(
+    1,
+    JSON.stringify(
+      {
+        run: m.run?.id ?? null,
+        evidence: {
+          layer1: m.layer1.replay ? path.join('cutover/out', m.layer1.replay.run) : null,
+          layer1Results: 'parity/build/test-results',
+          layer2: runDir,
+          layer3: m.scenarios.filter((s) => s.layer === 3 && s.source.startsWith('cutover/out')).map((s) => path.dirname(s.source)),
+        },
+        fails,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  process.exit(0);
+}
+if (process.argv[2] === '--note') {
+  const [id, runId] = process.argv.slice(3);
+  try {
+    setNote(id, JSON.parse(fs.readFileSync(0, 'utf8')), runId);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+// run-all.sh 가 끝에 부른다: node server.mjs --check <시험 회차>. 그 회차의 2단계 test case 중 사람이 상태를 정하지 않은 FAIL을
+// summary.md 에 붙일 마크다운으로 찍고, 하나라도 있으면 종료 코드 1.
+if (process.argv[2] === '--check') {
+  const runId = process.argv[3];
+  const m = buildModel(runId);
+  if (m.run?.id !== runId) {
+    console.error(`시험 회차를 찾지 못했다: ${runId}`);
+    process.exit(2);
+  }
+  const fails = m.scenarios.filter((s) => s.layer === 2 && s.result === 'failed');
+  const open = fails.filter((s) => !s.상태);
+  console.log(`\n## 상태를 정하지 않은 FAIL ${open.length}건 (FAIL ${fails.length}건 중)\n`);
+  console.log('상태(KNOWN ISSUE, 이슈 아님)는 대시보드에서 사람이 정한다(cutover/dashboard/test-cases.json). 실패 내용이 상태를 정할 때와 다르면 상태가 풀린다.\n');
+  for (const s of open) console.log(`- ${s.id}${s.풀린상태 ? ` (실패 내용이 바뀌어 ${s.풀린상태.상태} 상태가 풀렸다)` : ''}`);
+  for (const s of fails.filter((x) => x.상태)) console.log(`- ${s.상태}: ${s.id}`);
+  process.exit(open.length ? 1 : 0);
+}
+
 server.listen(PORT, HOST, () => console.log(`컷오버 대시보드: http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (랩 ${LAB}, adb ${ADB})`));
