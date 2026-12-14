@@ -1,69 +1,69 @@
 // 대시보드가 처음 보는 사람에게 보여 줄 설명. 근거는 docs/cutover-e2e.md 와 각 클라이언트 README.
-// 값이 바뀌면(버전, 페르소나, 단계) 여기와 문서를 같이 고친다.
+// 값이 바뀌면(버전, 페르소나, 구간) 여기와 문서를 같이 고친다.
 
 export const PURPOSE =
   'snutt(v1)에서 snutt-v2로 서버를 바꿀 때, 이미 배포된 앱과 웹이 다시 로그인하지 않고 그대로 동작하는지 확인한다. 특히 기존 사용자가 앱을 못 쓰게 되는 일(로그아웃, 무한 로딩, 크래시)을 막는 것이 목표다.';
 
 export const CLIENTS = [
   { id: 'android', name: 'Android 앱', versions: '3.13.2(출시), 3.13.3-rc.2(출시 대기)', how: '출시 커밋을 랩 주소로만 바꿔 릴리스 빌드, 에뮬레이터에서 Maestro로 조작', ran: true },
-  { id: 'ios', name: 'iOS 앱', versions: '4.3.3(출시), 4.4.0 베타, 3.11.0(iOS 15·16 사용자)', how: '맥이 없어 스크립트만 있고 한 번도 돌지 않았다. 1단계 API 재생에는 포함', ran: false },
+  { id: 'ios', name: 'iOS 앱', versions: '4.3.3(출시), 4.4.0 베타, 3.11.0(iOS 15, 16 사용자)', how: '맥이 없어 스크립트만 있고 한 번도 돌지 않았다. 1단계 API 재생에는 포함', ran: false },
   { id: 'webclient', name: 'PC 웹', versions: 'snutt-webclient-prod-26.11.28-1', how: '배포 태그를 랩 주소로 빌드, Playwright(Chromium)', ran: true },
   { id: 'ev-web', name: '강의평 웹뷰', versions: 'prod/26.10.15-1', how: '앱이 띄우는 웹뷰. 쿠키로 인증을 넘기는 것까지 흉내 낸다', ran: true },
   { id: 'theme-market', name: '테마 마켓 웹뷰', versions: 'theme-market-prod-26.11.08.1', how: '앱이 띄우는 웹뷰. 내 테마 인식(userId)까지 본다', ran: true },
 ];
 
-/** 실행 순서. 실제 출시 순서(스냅샷 → v1 중지 → 이관 → v2 기동)를 랩에서 그대로 재현한다. */
+/** 실행 구간. 순서대로 돈다. 실제 출시 순서(스냅샷 → v1 중지 → 이관 → v2 기동)를 랩에서 그대로 재현한다. */
 export const STAGES = [
   {
     id: 'pre',
-    name: 'pre · v1',
+    name: 'pre (v1)',
     backend: 'v1',
     what: '지금 운영 중인 v1 서버에 앱을 붙여 로그인하고 데이터를 만든다(시간표, 강의, 테마, 친구, 북마크 등).',
-    check: '기준 화면·글자·스크린샷과 토큰을 저장한다. 여기서 실패하면 서버가 아니라 테스트나 앱 문제다.',
+    check: '기준 화면, 글자, 스크린샷과 토큰을 저장한다. 여기서 실패하면 서버가 아니라 테스트나 앱 문제다.',
   },
   {
     id: 'down',
-    name: 'down · 서버 중단',
+    name: 'down (서버 중단)',
     backend: '없음',
     what: 'v1을 내린 이관 시간(약 30분) 동안의 앱을 본다. 503 응답, 연결 거부, 연결 끊김 세 방식으로 내려 본다.',
     check: '앱이 저장된 로그인을 지우지 않는지, 백그라운드에서 돌아왔을 때 살아 있는지.',
   },
   {
     id: 'cutover',
-    name: '컷오버 · 이관',
+    name: '컷오버 (이관)',
     backend: 'v1 → v2',
     what: '그 순간의 v1 데이터(Mongo, snutt-ev MySQL)를 실제 이관 코드로 v2 MySQL에 옮기고 v2를 띄운다.',
     check: '이관이 실패 없이 끝나는지. 같은 주소에서 백엔드만 v2로 바뀐다.',
   },
   {
     id: 'post',
-    name: 'post · v2',
+    name: 'post (v2)',
     backend: 'v2',
-    what: '앱을 다시 열어 v1 때 만든 세션과 데이터가 그대로인지 보고, 기능을 한 바퀴 쓰고, 새로 가입·로그인도 해 본다.',
-    check: '다시 로그인하지 않아도 되는지, 화면이 컷오버 전과 같은지, 서버가 5xx·404/405·인증 오류를 하나도 내지 않는지.',
+    what: '앱을 다시 열어 v1 때 만든 세션과 데이터가 그대로인지 보고, 기능을 한 바퀴 쓰고, 새로 가입과 로그인도 해 본다.',
+    check: '다시 로그인하지 않아도 되는지, 화면이 컷오버 전과 같은지, 서버가 5xx, 404/405, 인증 오류를 하나도 내지 않는지.',
   },
 ];
 
 export const LAYERS = [
   {
     id: 1,
-    name: '1단계 · API 재생',
+    name: '1단계 API 재생',
     what: '앱 코드를 돌리지 않고, 각 앱 소스에서 옮겨 적은 요청 목록(매니페스트)을 v1과 v2에 똑같이 보낸다.',
     judge: '응답이 그 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족하는지, v1 응답과 같은지. 알려진 결함은 따로 재현 테스트가 있다.',
     covers: '모든 앱(iOS 포함 9개 클라이언트 버전), 모든 페르소나. 빠르고 넓다.',
-    run: './gradlew :parity:cutoverTest  ·  :parity:cutoverKnownFailureTest',
+    run: './gradlew :parity:cutoverTest :parity:cutoverKnownFailureTest',
   },
   {
     id: 2,
-    name: '2단계 · 실제 앱',
+    name: '2단계 실제 앱',
     what: '배포된 앱과 웹을 그대로 빌드해 랩에 붙이고 사람이 쓰듯 조작한다.',
-    judge: '화면 단언, 컷오버 전후 글자·스크린샷 비교, 저장된 토큰, 랩 트래픽 로그(5xx·404/405·인증 오류 0건).',
-    covers: 'Android, PC 웹, 강의평·테마 마켓 웹뷰. iOS는 스크립트만 있다.',
+    judge: '화면 단언, 컷오버 전후 글자와 스크린샷 비교, 저장된 토큰, 랩 트래픽 로그(5xx, 404/405, 인증 오류 0건).',
+    covers: 'Android, PC 웹, 강의평 웹뷰와 테마 마켓 웹뷰. iOS는 스크립트만 있다.',
     run: 'cutover/run-all.sh',
   },
   {
     id: 3,
-    name: '3단계 · 탐색',
+    name: '3단계 탐색',
     what: '스크립트 밖에서 앱을 정해진 시간 동안 자유롭게 써 본다.',
     judge: '사람 판단이 아니라 랩 트래픽 로그와 크래시 로그로만 판정한다.',
     covers: 'Android 3.13.2, 컷오버 뒤 v2.',
@@ -78,8 +78,8 @@ export const PERSONAS = [
   { id: 'newbie', who: '방금 가입해 데이터가 없는 사용자. post에서 탈퇴까지 해 본다', usedBy: 'Android, 웹' },
   { id: 'unverified', who: '이메일을 등록했지만 인증하지 않은 사용자', usedBy: 'Android, 웹' },
   { id: 'multi', who: '로컬 + 카카오 + 구글 로그인을 모두 가진 사용자. post에서 비밀번호를 바꾼다', usedBy: 'Android, 웹' },
-  { id: 'kakao · google · apple · facebook', who: '그 소셜 로그인으로만 가입한 사용자', usedBy: 'Android, 웹' },
-  { id: 'admin', who: '관리자. 랩이 알림·일기장 푸시를 보낼 때 쓴다', usedBy: '랩' },
+  { id: 'kakao, google, apple, facebook', who: '그 소셜 로그인으로만 가입한 사용자', usedBy: 'Android, 웹' },
+  { id: 'admin', who: '관리자. 랩이 알림과 일기장 푸시를 보낼 때 쓴다', usedBy: '랩' },
   { id: 'seed-*', who: '서버 parity 테스트의 시드 사용자. 1단계에서 데이터 모양을 넓게 덮는다', usedBy: '1단계' },
 ];
 
@@ -100,10 +100,10 @@ export const DEFECT_EXTRA = {
 export const ARCH = {
   front: '랩 고정 주소 :18080',
   control: '컨트롤 API :18081',
-  controlWhat: '단계 전환, 메일·푸시·피드백 캡처, 트래픽 로그',
+  controlWhat: '서버 구간 전환, 메일, 푸시, 피드백 캡처, 트래픽 로그',
   backends: [
     { phase: 'v1', name: 'v1', detail: 'snutt(Kotlin + MongoDB) + snutt-ev(MySQL)' },
-    { phase: 'down', name: '중단', detail: '503 · 연결 거부 · 연결 끊김' },
+    { phase: 'down', name: '중단', detail: '503 응답, 연결 거부, 연결 끊김' },
     { phase: 'v2', name: 'v2', detail: 'snutt-v2(MySQL), v1 호환 경로 /v1/**' },
   ],
 };
@@ -113,7 +113,7 @@ export const FLOW_TITLES = {
   pre_login: '새로 설치한 앱에서 로그인하고 볼 시간표 고정',
   pre_state_rich: 'post에서 확인할 데이터를 앱으로 만들기',
   pre_state_primary: 'post에서 확인할 데이터를 앱으로 만들기',
-  snapshots: '읽기 전용 화면 스크린샷(pre·post 픽셀 비교)',
+  snapshots: '읽기 전용 화면 스크린샷(pre와 post 픽셀 비교)',
   snapshots_rich: '읽기 전용 화면 스크린샷(rich 전용 화면)',
   down: '서버가 내려간 동안 앱 사용',
   down_navigate: '서버가 내려간 동안 탭을 옮겨 요청 일으키기',
@@ -126,7 +126,7 @@ export const FLOW_TITLES = {
   account_nickname: '닉네임 바꾸기',
   bookmarks_verify: 'v1에서 담은 관심강좌가 보인다',
   change_password: '비밀번호 바꾸기',
-  custom_lecture: '직접 만든 강의 추가·수정·삭제',
+  custom_lecture: '직접 만든 강의 추가, 수정, 삭제',
   custom_lecture_create: '직접 강의 만들기',
   custom_lecture_delete: '직접 만든 강의 고치고 지우기',
   delete_account: '회원 탈퇴',
@@ -150,9 +150,9 @@ export const FLOW_TITLES = {
   review_from_lecture: '강의 상세에서 강의평 웹뷰 열기',
   reviews_web: '강의평 탭(웹뷰)이 로그인된 상태로 열린다',
   reviews_native: '강의평 네이티브 화면',
-  search_add_remove: '검색·필터 → 강의 추가·삭제',
+  search_add_remove: '검색과 필터 → 강의 추가와 삭제',
   select_timetable: '서랍에서 다른 시간표 고르기',
-  settings_pages: '약관·개인정보·회원 페이지, 시간표 설정, 화면 모드',
+  settings_pages: '약관, 개인정보, 회원 페이지, 시간표 설정, 화면 모드',
   signup: '회원가입',
   signup_verify_start: '가입 뒤 이메일 인증 시작',
   signup_verify_code: '메일 코드로 이메일 인증',
@@ -167,9 +167,9 @@ export const FLOW_TITLES = {
   timetable_create: '시간표 만들기',
   timetable_delete: '시간표 삭제',
   timetable_menu: '시간표 메뉴(이름 변경, 복사, 대표 지정, 삭제)',
-  timetable_primary: '학기 대표 시간표 지정·해제',
+  timetable_primary: '학기 대표 시간표 지정과 해제',
   timetable_rename: '시간표 이름 바꾸기',
   timetable_view: '시간표 보기',
   vacancy_verify: 'v1에서 신청한 빈자리 알림이 보인다',
-  expect: '링크·푸시를 연 뒤 도착 화면 확인',
+  expect: '링크나 푸시를 연 뒤 도착 화면 확인',
 };

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SNUTT v2 전환 테스트</title>
 <style>
-  /* 색: 바탕은 무채색, 상태색(통과·새 실패·알려진 결함·진행 중)만 의미를 가진다. 파랑은 진행 중과 선택에만 쓴다. */
+  /* 색: 바탕은 무채색, 상태색(통과, 새 실패, 알려진 결함, 진행 중)만 의미를 가진다. 파랑은 진행 중과 선택에만 쓴다. */
   :root {
     --bg: #f5f6f8; --panel: #fff; --line: #e2e5ea; --line-strong: #c9ced6; --text: #1b2230; --muted: #5f6b7d;
     --pass: #1d7f47; --pass-bg: #e3f2e9; --fail: #c0262d; --fail-bg: #fde8e8;
@@ -23,6 +23,7 @@
   nav button[aria-selected="true"] { background: var(--run-bg); color: var(--run); font-weight: 600; }
   :focus-visible { outline: 2px solid var(--run); outline-offset: 2px; }
   .spacer { flex: 1; }
+  .meta-line { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: baseline; }
   @media (max-width: 700px) { header { position: static; } }
   .hdr-item { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
   select, input[type="search"] { font: inherit; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r); background: #fff; color: var(--text); }
@@ -239,7 +240,7 @@ async function load() {
   state.run = state.model.run?.id ?? null;
   $('#run-sel').innerHTML = state.model.runs.length
     ? state.model.runs
-        .map((r) => `<option value="${esc(r.id)}" ${r.id === state.run ? 'selected' : ''}>${esc(runLabel(r.id))}${r.running ? ' 진행 중' : ''}${r.newFailures != null ? ` · 새 실패 ${r.newFailures}` : ''}${r.steps.length < 6 && !r.running ? ' · 일부 클라이언트' : ''}</option>`)
+        .map((r) => `<option value="${esc(r.id)}" ${r.id === state.run ? 'selected' : ''}>${esc(runLabel(r.id))}${r.running ? ' 진행 중' : ''}${r.newFailures != null ? `, 새 실패 ${r.newFailures}` : ''}${r.steps.length < 6 && !r.running ? ', 일부 클라이언트' : ''}</option>`)
         .join('')
     : '<option>실행 없음</option>';
 }
@@ -340,12 +341,12 @@ function renderOverview() {
   </section>
 
   <section class="panel">
-    <div class="section-head"><h2>흐름</h2><p class="muted">한 번의 실행은 네 단계를 차례로 지난다.</p></div>
+    <div class="section-head"><h2>흐름</h2><p class="muted">한 번의 실행은 네 구간을 차례로 지난다. 구간마다 시나리오가 있다.</p></div>
     <div class="flow">
       ${g.STAGES.map((s, i) => {
         const list = S.filter((x) => x.stage === s.id);
         const now = state.live?.run && ((phase === 'v1' && s.id === 'pre') || (phase === 'down' && s.id === 'down') || (phase === 'v2' && s.id === 'post'));
-        return `<div class="stage ${now ? 'is-now' : ''}"><div class="num">${i + 1} · 서버 ${esc(s.backend)}${now ? ' · 지금' : ''}</div><div class="n">${esc(s.name)}</div>
+        return `<div class="stage ${now ? 'is-now' : ''}"><div class="num">구간 ${i + 1}, 서버 ${esc(s.backend)}${now ? ', 지금 여기' : ''}</div><div class="n">${esc(s.name)}</div>
           <p>${esc(s.what)}</p><p class="chk"><b>확인</b> ${esc(s.check)}</p>
           <div style="margin:8px 0">${list.length ? bar(list) : '<span class="muted small">시나리오 없음</span>'}</div>
           <div><button class="btn" data-stage="${s.id}">시나리오 ${list.length}개 보기</button></div></div>`;
@@ -406,7 +407,7 @@ function lanes(run) {
     } else if (s) {
       secs = s.secs;
       cls = s.exit === 0 ? 'passed' : run.finished && run.newFailures === 0 ? 'known' : 'failed';
-      label = `${stg} ${fmtMs(s.secs * 1000)}${cls === 'known' ? ' · 알려진 결함' : ''}`;
+      label = `${stg} ${fmtMs(s.secs * 1000)}${cls === 'known' ? ' (알려진 결함)' : ''}`;
     } else if (cur) {
       secs = est[stg];
       cls = 'running';
@@ -424,9 +425,9 @@ function lanes(run) {
   const names = { web: '웹', android: 'Android', lab: '랩' };
   const lane = (c) => blocks.filter((b) => b.c === c).map((b) => `<div class="blk ${b.cls}" style="left:${(b.start / total) * 100}%;width:${(b.secs / total) * 100}%" title="${esc(b.label)}">${esc(b.label)}</div>`).join('');
   return `<div class="lanes">${['web', 'android', 'lab'].filter((c) => blocks.some((b) => b.c === c)).map((c) => `<div class="lane-name">${names[c]}</div><div class="lane">${lane(c)}</div>`).join('')}
-    <div class="axis"><span>시작</span><span>${run.finished ? `끝 · 약 ${fmtMs(total * 1000)}` : '진행 중(대기 칸 길이는 어림값)'}</span></div></div>
-    <p class="muted small" style="margin-top:8px">클라이언트는 같은 사용자를 동시에 바꾸지 않게 번갈아 돈다. 노란 칸은 알려진 결함만 남아 종료 코드 1로 끝난 단계다.</p>
-    <table style="margin-top:6px"><thead><tr><th style="width:40px">순서</th><th>클라이언트</th><th>단계</th><th>결과</th><th class="num">시간</th><th>시나리오</th></tr></thead><tbody>${blocks
+    <div class="axis"><span>시작</span><span>${run.finished ? `끝, 약 ${fmtMs(total * 1000)}` : '진행 중(대기 칸 길이는 어림값)'}</span></div></div>
+    <p class="muted small" style="margin-top:8px">클라이언트는 같은 사용자를 동시에 바꾸지 않게 번갈아 돈다. 노란 칸은 알려진 결함만 남아 종료 코드 1로 끝난 구간이다.</p>
+    <table style="margin-top:6px"><thead><tr><th style="width:40px">순서</th><th>클라이언트</th><th>구간</th><th>결과</th><th class="num">시간</th><th>시나리오</th></tr></thead><tbody>${blocks
       .map((b, i) => {
         const stg = b.c === 'lab' ? 'cutover' : b.label.split(' ')[0];
         const list = state.model.scenarios.filter((x) => x.layer === 2 && x.stage === stg && (b.c === 'lab' ? false : b.c === 'android' ? x.client === 'android' : ['webclient', 'ev-web', 'theme-market'].includes(x.client)) && x.status !== 'notrun');
@@ -437,8 +438,8 @@ function lanes(run) {
 }
 
 function trafficTable(groups) {
-  if (!groups) return '<p class="muted">랩이 꺼져 있어 볼 수 없다. 실행 중에만 보인다.</p>';
-  if (!groups.length) return '<p class="muted">이 서버 단계에 기록된 요청이 아직 없다.</p>';
+  if (!groups) return '<p class="muted">랩이 꺼져 있다. run-all.sh 가 돌 때 보이고, 따로 띄우려면 <code>cutover/android/scripts/lab.sh start</code>.</p>';
+  if (!groups.length) return '<p class="muted">이 서버 구간에 기록된 요청이 아직 없다.</p>';
   const list = (xs) => (xs.length ? xs.map((x) => `<div>${esc(x.what)} <b>×${x.count}</b></div>`).join('') : '<span class="muted">0</span>');
   return `<table><thead><tr><th>서버</th><th>클라이언트</th><th class="num">요청</th><th>5xx</th><th>404/405</th><th>인증 오류</th></tr></thead><tbody>${groups
     .map((g) => `<tr><td>${esc(g.phase)}</td><td>${esc(g.client)}</td><td class="num">${g.requests}</td><td>${list(g.serverErrors)}</td><td>${list(g.notServed)}</td><td>${list(g.authErrors)}</td></tr>`)
@@ -452,12 +453,12 @@ function renderRun() {
   $('#main').innerHTML = `
   <section class="panel">
     <div class="section-head"><h2>실행 ${esc(runLabel(run?.id))}</h2>
-      <p class="muted">${run?.appVersion ? `Android ${esc(run.appVersion)} · ` : ''}${run?.running ? '진행 중' : run?.finished ? `끝남 · 새 실패 ${run.newFailures}건` : '끝나지 않음'}
-      ${run?.summaryUrl ? ` · <a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
-      ${(run?.reports ?? []).length ? ` · 웹 리포트 ${run.reports.map((r) => `<a href="${r.url}" target="_blank">${esc(r.app)} ${esc(r.stage)}</a>`).join(' ')}` : ''}</p></div>
+      <div class="meta-line muted">${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, 새 실패 ${run.newFailures}건` : '끝나지 않음'}</span>
+      ${run?.summaryUrl ? `<a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
+      ${(run?.reports ?? []).length ? `<span>웹 리포트 ${run.reports.map((r) => `<a href="${r.url}" target="_blank">${esc(r.app)} ${esc(r.stage)}</a>`).join(' ')}</span>` : ''}</div></div>
     ${run?.infraErrors ? `<p>${st('failed', '인프라 오류')} ${esc(run.infraErrors)}</p>` : ''}
     <div id="lanes">${lanes(run)}</div>
-    ${(run?.logs ?? []).length ? `<p class="small muted" style="margin-top:8px">로그: ${run.logs.map((l) => `<a href="${l.url}" target="_blank">${esc(l.name)}</a>`).join(' · ')}</p>` : ''}
+    ${(run?.logs ?? []).length ? `<div class="meta-line small muted" style="margin-top:8px"><span>로그</span>${run.logs.map((l) => `<a href="${l.url}" target="_blank">${esc(l.name)}</a>`).join('')}</div>` : ''}
   </section>
   <section class="panel">
     <div class="section-head"><h2>지금 화면</h2><p class="muted" id="live-note"></p></div>
@@ -468,13 +469,13 @@ function renderRun() {
       <div><h3>웹(Playwright)</h3><div id="web-live"></div></div>
     </div>
   </section>
-  <section class="panel"><div class="section-head"><h2>랩 트래픽</h2><p class="muted">지금 서버 단계의 클라이언트별 요청과 이상 응답. v2에서는 5xx·404/405·인증 오류가 없어야 한다.</p></div><div id="traffic"></div></section>
+  <section class="panel"><div class="section-head"><h2>랩 트래픽</h2><p class="muted">지금 서버 구간의 클라이언트별 요청과 이상 응답. v2에서는 5xx, 404/405, 인증 오류가 없어야 한다.</p></div><div id="traffic"></div></section>
   ${personas.length ? `<section class="panel"><div class="section-head"><h2>Android 컷오버 전후 화면</h2><p class="muted">같은 화면을 pre(v1)와 post(v2)에서 찍어 픽셀 비교한다.</p></div>
     ${personas.map((p) => {
       const post = Object.fromEntries((gal[`post/${p}`] ?? []).map((s) => [s.name, s]));
       return `<details><summary><b>${esc(p)}</b> <span class="muted small">${gal[`pre/${p}`].length}장</span></summary><div class="pair">${gal[`pre/${p}`]
-        .map((s) => `<figure><figcaption>${esc(s.name)} · pre</figcaption><a href="${s.url}" target="_blank"><img loading="lazy" src="${s.url}" alt="${esc(p)} ${esc(s.name)} 컷오버 전"></a></figure>${
-          post[s.name] ? `<figure><figcaption>${esc(s.name)} · post</figcaption><a href="${post[s.name].url}" target="_blank"><img loading="lazy" src="${post[s.name].url}" alt="${esc(p)} ${esc(s.name)} 컷오버 뒤"></a></figure>` : `<figure><figcaption>${esc(s.name)} · post 없음</figcaption></figure>`
+        .map((s) => `<figure><figcaption>${esc(s.name)} (pre)</figcaption><a href="${s.url}" target="_blank"><img loading="lazy" src="${s.url}" alt="${esc(p)} ${esc(s.name)} 컷오버 전"></a></figure>${
+          post[s.name] ? `<figure><figcaption>${esc(s.name)} (post)</figcaption><a href="${post[s.name].url}" target="_blank"><img loading="lazy" src="${post[s.name].url}" alt="${esc(p)} ${esc(s.name)} 컷오버 뒤"></a></figure>` : `<figure><figcaption>${esc(s.name)} (post 없음)</figcaption></figure>`
         }`)
         .join('')}</div></details>`;
     }).join('')}</section>` : ''}`;
@@ -483,7 +484,7 @@ function renderRun() {
     const live = await refreshLive();
     if (state.tab !== 'run') return;
     const running = live?.run;
-    $('#live-note').textContent = running ? `실행 중: ${running.current ? `${running.current.client} ${running.current.stage}` : '단계 사이'}` : '지금 도는 실행이 없다. run-all.sh 를 돌리면 테스트가 보는 화면이 여기에 1초마다 뜬다.';
+    $('#live-note').textContent = running ? `실행 중: ${running.current ? `${running.current.client} ${running.current.stage}` : '구간 사이'}` : '지금 도는 실행이 없다. run-all.sh 를 돌리면 테스트가 보는 화면이 여기에 1초마다 뜬다.';
     const scr = $('#and-screen');
     if (live?.android?.serial) {
       $('#and-serial').textContent = live.android.serial;
@@ -494,22 +495,24 @@ function renderRun() {
       next.src = `/live/android.png?t=${Date.now()}`;
     } else {
       $('#and-serial').textContent = '';
-      scr.innerHTML = '<div class="empty">에뮬레이터가 꺼져 있다</div>';
+      scr.innerHTML = '<div class="empty">에뮬레이터가 꺼져 있다. run-all.sh 가 켜고, 따로 켜려면 cutover/android/scripts/emu.sh boot</div>';
     }
     const now = live?.android?.now;
     $('#and-flow-h').textContent = running ? '지금 흐름' : '마지막 실행의 마지막 흐름';
     $('#and-flow').innerHTML = now?.flow ? `${esc(now.flow.replace(/^maestro: /, ''))} ${now.flowDone ? st('passed', '끝') : st('running')}` : '<span class="muted">없음</span>';
     $('#and-tail').textContent = (now?.tail ?? []).join('\n') || '로그 없음';
-    const web = live?.web ?? [];
+    const all = live?.web ?? [];
+    const web = all.filter((w) => w.fresh); // 오래된 화면을 실시간처럼 보이지 않게 한다
+    const stale = all[0] && !all[0].fresh ? all[0] : null;
     $('#web-live').innerHTML = web.length
       ? web
           .map(
             (w) => `<div class="screen web"><img alt="웹 테스트가 보는 현재 화면" src="${esc(w.url)}"></div>
-          <p style="margin-top:6px">${w.fresh && w.status === 'running' ? st('running') : st(w.status === 'passed' ? 'passed' : ['failed', 'timedOut'].includes(w.status) ? 'failed' : 'off', w.fresh ? ST[w.status] ?? w.status : '멈춤')} <b>${esc(w.stage)}</b> · ${esc(w.project)} · ${esc(w.title)}</p>
-          <p class="muted small"><code>${esc(w.pageUrl ?? '')}</code> · ${fmtTime(w.at)}</p>`,
+          <p style="margin-top:6px">${w.status === 'running' ? st('running') : st(w.status === 'passed' ? 'passed' : ['failed', 'timedOut'].includes(w.status) ? 'failed' : 'off', ST[w.status] ?? w.status)} <b>${esc(w.stage)}</b> ${esc(w.project)}: ${esc(w.title)}</p>
+          <div class="meta-line muted small"><code>${esc(w.pageUrl ?? '')}</code><span>${fmtTime(w.at)}</span></div>`,
           )
           .join('')
-      : '<div class="screen web"><div class="empty">웹 테스트가 돌고 있지 않다</div></div>';
+      : `<div class="screen web"><div class="empty">웹 테스트가 돌고 있지 않다. run-all.sh 를 돌리면 테스트가 보는 페이지가 1초마다 뜬다.${stale ? `<br>마지막 화면: ${esc(stale.stage)} ${esc(stale.title)} (${fmtTime(stale.at)})` : ''}</div></div>`;
     $('#traffic').innerHTML = trafficTable(live?.traffic);
     if (running && running.id === state.run) $('#lanes').innerHTML = lanes({ ...state.model.run, ...running });
   };
@@ -543,13 +546,13 @@ function renderScenarios() {
   const stageName = state.model.guide.STAGES.find((s) => s.id === state.f.stage)?.name;
   $('#main').innerHTML = `
   <section class="panel">
-    <div class="section-head"><h2>시나리오 ${S.length}개</h2><p class="muted">실행 순서(왼쪽에서 오른쪽)대로 놓았다. 카드를 누르면 무엇을 하고 어떻게 판정하는지, 실행 기록과 화면이 열린다.</p></div>
+    <div class="section-head"><h2>시나리오 ${S.length}개</h2><p class="muted">실행 구간 순서(왼쪽에서 오른쪽)대로 놓았다. 카드를 누르면 무엇을 하고 어떻게 판정하는지, 실행 기록과 화면이 열린다.</p></div>
     <div class="filters">
       ${chipGroup('방법', 'layer', [1, 2, 3].map((l) => [String(l), `${l}단계`, by('layer', l)]))}
       ${chipGroup('클라이언트', 'client', CLIENT_ORDER.filter((c) => by('client', c)).map((c) => [c, CLIENT[c], by('client', c)]))}
       ${chipGroup('결과', 'status', STATUS_ORDER.filter((s) => by('status', s)).map((s) => [s, ST[s], by('status', s)]))}
       <input type="search" id="q" placeholder="이름, 설명, 결함 id" aria-label="시나리오 검색" value="${esc(state.f.q)}">
-      ${stageName ? `<span class="tag" style="font-size:13px;padding:2px 8px">단계: ${esc(stageName)} <button class="link" id="clear-stage">전체 보기</button></span>` : ''}
+      ${stageName ? `<span class="tag" style="font-size:13px;padding:2px 8px">구간: ${esc(stageName)} <button class="link" id="clear-stage">전체 보기</button></span>` : ''}
       <span class="muted small" id="shown"></span>
     </div>
   </section>
@@ -576,7 +579,7 @@ function drawBoard() {
     .map((s) => {
       const col = list.filter((x) => x.stage === s.id);
       const groups = CLIENT_ORDER.map((c) => [c, col.filter((x) => x.client === c)]).filter(([, xs]) => xs.length);
-      return `<div class="bcol ${s.id === 'post' || state.f.stage ? 'wide' : ''}"><div class="h"><div class="n">${esc(s.name)}</div><div class="be">서버 ${esc(s.backend)} · ${col.length}개</div>${col.length ? bar(col, { legend: false }) : ''}</div>
+      return `<div class="bcol ${s.id === 'post' || state.f.stage ? 'wide' : ''}"><div class="h"><div class="n">${esc(s.name)}</div><div class="be">서버 ${esc(s.backend)}, ${col.length}개</div>${col.length ? bar(col, { legend: false }) : ''}</div>
         ${groups.length
           ? groups.map(([c, xs]) => `<div class="bgroup"><div class="gh"><span>${esc(CLIENT[c])}</span><span>${xs.length}</span></div><div class="cards">${xs
               .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.layer - b.layer)
@@ -591,7 +594,7 @@ function drawBoard() {
 
 function card(s) {
   const n = s.instances.length;
-  const unit = s.kind?.startsWith('web') ? '브라우저 설정' : s.layer === 3 ? '동작' : '페르소나·묶음';
+  const unit = s.kind?.startsWith('web') ? '브라우저 설정' : s.layer === 3 ? '동작' : '페르소나별 실행';
   return `<button class="card ${s.status === 'notrun' ? 'notrun' : ''}" data-id="${esc(s.id)}" aria-current="${state.sel === s.id}">
     <span class="t">${esc(s.title)}</span>
     <span class="m">${st(s.status)}<span class="tag">${s.layer}단계</span>${n > 1 ? `<span>${unit} ${n}개</span>` : ''}${s.known.length ? `<span>결함 ${s.known.length}</span>` : ''}</span></button>`;
@@ -629,7 +632,7 @@ function renderDrawer() {
       ${s.description ? `<dt>무엇을 하나</dt><dd>${esc(s.description)}</dd>` : ''}
       ${s.steps?.length ? `<dt>순서</dt><dd><ol>${s.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></dd>` : ''}
       <dt>판정</dt><dd>${esc(s.judge)}</dd>
-      ${stage ? `<dt>이 단계</dt><dd class="muted">${esc(stage.what)}</dd>` : ''}
+      ${stage ? `<dt>이 구간</dt><dd class="muted">${esc(stage.what)}</dd>` : ''}
       ${defects.length ? `<dt>걸린 결함</dt><dd>${defects.map((k) => `<div style="margin-bottom:6px"><button class="link" data-defect="${esc(k.id)}">${esc(k.id)}</button> <span class="tag">${k.accepted ? '허용한 차이' : 'v2 결함'}</span><div class="muted small">${esc(k.reason ?? '')}</div></div>`).join('')}</dd>` : ''}
       <dt>정의</dt><dd><code>${esc(s.source)}</code>${s.name ? ` <span class="muted small">${esc(s.name)}</span>` : ''}</dd>
     </dl>
@@ -658,9 +661,9 @@ function renderDefects() {
       return `<div class="defect" id="defect-${esc(d.id)}"><div class="top"><span class="id">${esc(d.id)}</span>
           ${!d.accepted && d.reproStatus ? st(d.reproStatus === 'known' ? 'known' : 'passed', d.reproStatus === 'known' ? '아직 있음' : '재현 테스트 통과') : ''}
           ${d.pr ? `<a href="https://github.com/wafflestudio/snutt-v2/pull/${d.pr}" target="_blank">수정 PR #${d.pr}</a>` : !d.accepted ? '<span class="muted small">수정 PR 없음</span>' : ''}
-          <span class="muted small">1단계 차이 ${d.replayHits}건 · 걸린 시나리오 ${scen.length}개</span></div>
+          <span class="muted small">1단계 차이 ${d.replayHits}건</span><span class="muted small">걸린 시나리오 ${scen.length}개</span></div>
         <p>${esc(d.reason ?? '')}</p>${d.note ? `<p class="muted small">${esc(d.note)}</p>` : ''}
-        ${scen.length ? `<div class="hits">${scen.map((s) => `<button class="chip" data-open="${esc(s.id)}">${esc(CLIENT[s.client] ?? s.client)} · ${esc(s.title)}</button>`).join('')}</div>` : ''}</div>`;
+        ${scen.length ? `<div class="hits">${scen.map((s) => `<button class="chip" data-open="${esc(s.id)}">${esc(CLIENT[s.client] ?? s.client)}: ${esc(s.title)}</button>`).join('')}</div>` : ''}</div>`;
     })
     .join('')}</section>`;
   $('#main').innerHTML =

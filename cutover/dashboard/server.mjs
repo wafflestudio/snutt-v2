@@ -737,7 +737,7 @@ function webScenarios(run) {
         stage: r.stage,
         kind: r.kind === 'traffic' ? 'web-traffic' : 'web-ui',
         title: r.kind === 'traffic' ? `${r.app} 트래픽 판정` : title,
-        description: r.kind === 'traffic' ? `${r.stage} 단계 동안 이 앱이 랩에 보낸 요청 전체를 본다. 테스트가 일부러 낸 실패만 뺀다.` : docs.get(title) ?? '',
+        description: r.kind === 'traffic' ? `${r.stage} 구간 동안 이 앱이 랩에 보낸 요청 전체를 본다. 테스트가 일부러 낸 실패만 뺀다.` : docs.get(title) ?? '',
         steps: steps.get(title) ?? [],
         source: `cutover/web/${file}`,
         instances: [],
@@ -752,10 +752,10 @@ function webScenarios(run) {
       g.kind === 'web-traffic'
         ? '랩 트래픽 로그에서 이 앱의 5xx, 404/405, 인증 오류(errcode 8192~8194)가 0건'
         : g.stage === 'pre'
-          ? '화면 단언. 이 단계의 화면 글자·스크린샷을 post 비교 기준으로 저장'
+          ? '화면 단언. 이 구간의 화면 글자와 스크린샷을 post 비교 기준으로 저장'
           : g.stage === 'down'
             ? '서버가 내려간 동안의 화면 단언. 저장된 로그인이 지워지지 않아야 한다'
-            : '화면 단언 + pre 기준 글자·스크린샷과 비교 + 브라우저가 받은 5xx·404/405·인증 오류 0건';
+            : '화면 단언 + pre 기준 글자, 스크린샷과 비교 + 브라우저가 받은 5xx, 404/405, 인증 오류 0건';
   }
   return [...groups.values()];
 }
@@ -844,7 +844,7 @@ function layer3Scenarios() {
     kind: 'explore',
     title: s.title,
     description: s.notes.replace(/`/g, ''),
-    judge: '랩 트래픽 로그(시작 표시 이후)의 5xx·404/405·인증 오류와 logcat 크래시가 0건',
+    judge: '랩 트래픽 로그(시작 표시 이후)의 5xx, 404/405, 인증 오류와 logcat 크래시가 0건',
     source: 'docs/cutover-e2e.md',
     instances: s.rows.map((r) => ({ label: r[0].replace(/`/g, ''), status: 'passed', error: (r[1] ?? '').replace(/`/g, ''), shots: [] })),
   }));
