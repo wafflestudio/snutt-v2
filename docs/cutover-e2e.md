@@ -211,11 +211,17 @@ cutover/explore/explore.sh start dump-heavy 25   # 3단계 자유 사용(그 사
 
 `PERSONAS=`(빈 값)는 로그인 페르소나를 돌리지 않는다는 뜻이다(빈 배열을 다루므로 bash 4.4 이상). `lab.sh start`는 `LAB_ARGS`를 Gradle에 넘기고 `LAB_START_TIMEOUT`초(기본 600)까지 기다린다. iOS 스크립트에는 토큰 주입 경로가 없어 덤프 페르소나를 쓸 수 없다(iOS는 로그인 화면으로 들어간다).
 
+post-survival은 `/status`의 페르소나 `ids.legacyTokenMigrated`가 `false`인 사용자(이관 규칙상 토큰을 옮기지 않는 사용자, 예: `dump-guest`)를 생존 확인 대신 로그아웃 확인(`stages/post_expect_logout.yaml`, 콜드 스타트 뒤 온보딩 화면)으로 본다. 그 사용자가 일으킨 인증 오류는 기대한 것이라 트래픽 판정(`traffic/post-survival`) 뒤에 돌리고 `traffic/expected-logout.txt`에 기록만 한다. 로그인이 유지되면 FAIL이다.
+
+`cutover/run-all.sh`에 `DUMP_DIR`를 주면 위 순서를 한 번에 돈다(아래 "한 번에 돌리기"의 "운영 덤프 모드").
+
 #### 개인정보
 
 운영 덤프에는 실제 토큰과 개인정보가 있다. `/status`(토큰, 이메일, 닉네임, 시간표 제목), 트래픽 기록, `cutover/android/reports`의 스크린샷, logcat, explore 기록에 실명·이메일·시간표 제목이 남는다. 이것들을 공유하지 않고, 이슈·PR·대화에 붙이지 않는다. 분포 리포트는 집계값이지만 운영 분포라 역시 밖에 내지 않는다.
 
-lab이 떠 있는 동안 덤프 전체가 Docker 컨테이너 안에 있다. 쓰지 않으면 lab을 끈다. Mongo·MySQL 이미지는 데이터를 익명 볼륨에 쓰므로, lab 프로세스가 정상 종료되지 않았으면 볼륨이 남는다. 끝나면 `docker volume ls -f dangling=true`로 그날 만든 볼륨이 없는지 보고 지운다.
+lab이 떠 있는 동안 덤프 전체가 Docker 컨테이너 안에 있다. 쓰지 않으면 lab을 끈다. Mongo·MySQL 이미지는 데이터를 익명 볼륨에 쓰므로, lab 프로세스가 정상 종료되지 않았으면 볼륨이 남는다. 끝나면 `docker volume ls -f dangling=true`로 그날 만든 볼륨이 없는지 보고 지운다. `run-all.sh`의 덤프 모드도 같다. 정상 종료와 대시보드 "중지"에서는 lab을 내리지만, 실행이 SIGKILL로 끝났거나 Gradle 데몬이 죽었으면 볼륨이 남을 수 있다.
+
+덤프 경로는 레포 파일에 적지 않는다. `DUMP_DIR` 환경 변수나 대시보드 입력으로 주고, 대시보드 기본값은 대시보드를 띄울 때의 `SNUTT_DUMP_DIR` 환경 변수다. 대시보드가 남기는 `runner.json`에는 덤프 모드였다는 것만 있고 경로는 없다.
 
 ## replay 스위트
 
@@ -322,7 +328,24 @@ node cutover/dashboard/server.mjs       # 또는 대시보드 "시험 1회 흐�
 
 대시보드에서 띄운 실행은 `<시각>/runner.json`(pid, 고른 환경)과 `console.log`를 남긴다. "중지"는 그 프로세스 그룹에 SIGTERM을 보내고, run-all.sh는 정리(에뮬레이터·TLS 프록시·lab 끄기, `KEEP_RUNNING=1`이면 두기) 뒤 종료 코드 2로 끝난다. 실행을 바꾸는 API는 대시보드를 띄운 머신에서 온 요청만 받는다.
 
-종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL이 없다, 1 = 그런 FAIL이 있다(`node cutover/dashboard/server.mjs --check <시각>`이 정한다), 2 = 인프라 오류(lab, 빌드, 서버, 에뮬레이터, 이관). 메모리: lab, 에뮬레이터(2GB), Next 서버 둘, Playwright Chromium으로 약 8GB. lab은 Gradle 데몬 아래에서 돌아 메모리가 모자라면 데몬째 죽는다(그때는 `infra-errors.txt`).
+종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL이 없다, 1 = 그런 FAIL이 있다(`node cutover/dashboard/server.mjs --check <시각>`이 정한다), 2 = 인프라 오류(lab, 빌드, 서버, 에뮬레이터, 이관).
+
+### 운영 덤프 모드
+
+```bash
+DUMP_DIR=/path/to/dump CLIENTS=android cutover/run-all.sh   # <dir>/snutt.archive.gz, <dir>/snutt-ev.sql.gz
+DUMP_PERSONAS="dump-local-android dump-heavy dump-guest"     # 바꿀 때(기본은 아래 8명)
+```
+
+`DUMP_DIR`를 주면 시드 대신 운영 덤프로 lab을 띄워(위 "외부 덤프") 같은 순서를 돈다. 달라지는 것:
+
+- lab: 떠 있는 lab이 시드 lab(rich가 있다)이면 내리고 덤프로 다시 띄운다. 덤프 lab이 떠 있으면 시드 lab과 같은 `FRESH_LAB` 규칙으로 처음 상태로 되돌린다(`/reset`이 덤프를 다시 복원하고 페르소나를 다시 고른다). 떠 있는 덤프 lab이 같은 덤프인지는 보지 않는다. 반대로 덤프 없이 돌리는데 덤프 lab이 떠 있으면 내리고 시드로 띄운다. 기동은 `LAB_START_TIMEOUT`(덤프 모드 기본 1800초), 컷오버는 `LAB_CUTOVER_TIMEOUT`(덤프 모드 기본 3600초)까지 기다린다. 힙 같은 lab 설정은 `LAB_ARGS`에 더 준다(`-Dcutover.heap=…`).
+- 웹·iOS: 시드 페르소나 로그인에 묶여 있어 돌지 않는다. 골라도 `skipped.tsv`에 남기고 summary.md 단계 표에 SKIP으로 적는다(FAIL이 아니다). Android를 고르지 않으면 lab 기동과 컷오버(이관 시간, 해소 건수)만 잰다.
+- Android: `DUMP_PERSONAS`(기본 `dump-local-android dump-kakao-android dump-google-android dump-heavy dump-extreme dump-multi-auth dump-unverified dump-guest`) 중 lab에 있는 페르소나를 토큰 주입으로 띄운다. pre(v1) → 컷오버 → post-survival이고, down(rich 전용)은 SKIP, 기능 워크·링크·새 흐름은 돌리지 않는다. 웹뷰 빌드와 웹뷰 서버도 띄우지 않는다. `ids.legacyTokenMigrated == false`인 페르소나(`dump-guest`)는 로그아웃이 기대값이다(위 "Android 생존 확인").
+- 회차 디렉터리에 `dump-personas.json`(이름, 선정 설명, 기대), `dump-profile.md`(분포 리포트 복사본, 집계값), `migration-report.json`(이관 시간과 `resolutions`)을 남긴다. summary.md에 "운영 덤프" 절(페르소나별 기대, pre, post 결과)과 이관 시간·해소 건수가 붙는다. 토큰·이메일·닉네임·시간표 제목은 회차 디렉터리의 이 파일들에 남기지 않는다(스크린샷, logcat, 트래픽 기록, `android/lab.log`에는 있다).
+- `KEEP_RUNNING=1`이 아니면 끝날 때 lab을 내린다. 이미 떠 있던 덤프 lab을 다시 시드해 썼어도 내린다(덤프가 컨테이너에 남지 않게).
+
+대시보드 "시험 실행"에서 "운영 덤프로 실행"을 고르면 같은 것을 띄운다(아래 "대시보드"). 메모리: lab, 에뮬레이터(2GB), Next 서버 둘, Playwright Chromium으로 약 8GB. lab은 Gradle 데몬 아래에서 돌아 메모리가 모자라면 데몬째 죽는다(그때는 `infra-errors.txt`).
 
 ### 요약 읽기
 
@@ -334,7 +357,7 @@ node cutover/dashboard/server.mjs       # 또는 대시보드 "시험 1회 흐�
 - v1 기준선에서도 같은 앱 동작: Android가 pre(v1)에서 같은 확인을 돌려 v1에서도 실패한 것(서버와 무관).
 - 자세한 증거: 웹 `web/<stage>/<앱>/ui/html/index.html`, Android `android/`(`cutover/android/scripts/summarize.sh`), 트래픽 증거 `android/traffic/<stage>.evidence.jsonl`.
 
-결과는 대시보드(`node cutover/dashboard/server.mjs`, http://localhost:18095)에서도 볼 수 있다. 실행 중에는 에뮬레이터 화면과 웹 테스트가 보는 페이지가 실시간으로 뜬다.
+결과는 대시보드(`node cutover/dashboard/server.mjs`, http://localhost:18095)에서도 볼 수 있다. 실행 중에는 에뮬레이터 화면과 웹 테스트가 보는 페이지가 실시간으로 뜬다. 운영 덤프로 돌리려면 "시험 1회 흐름" 탭의 "시험 실행"에서 데이터를 "운영 덤프로 실행"으로 바꾸고 덤프 디렉터리를 적는다(기본값은 대시보드를 띄울 때의 `SNUTT_DUMP_DIR`). 웹·iOS는 고를 수 없게 된다. 덤프 lab이 떠 있거나 덤프 회차를 고르면 "운영 덤프 lab" 표시, dump 페르소나의 이름·선정 설명·기대, 분포 리포트 링크가 보인다. 토큰·이메일·닉네임·시간표 제목은 대시보드 API가 내지 않는다.
 
 새 실패가 나오면 v1에서도 같은지(fresh lab, pre 단계) 먼저 본다. 원인을 찾았으면 대시보드에서 그 test case의 상태를 정한다. 서버 동작이 v1과 다르면 `BrowserCases`나 `CutoverKnownFailureTest`에 재현을 더한다. 앱 자체 동작이면 그 클라이언트 README에 적는다.
 

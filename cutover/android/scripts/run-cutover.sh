@@ -244,9 +244,10 @@ stage_post_survival() {
     "$APPST" save "post-rich"
   fi
   # 3) 다른 페르소나: pre 보관본(그 사용자의 휴대폰 상태)을 되돌려 콜드 스타트
-  local name
+  local name logout=()
   for name in "${PERSONAS[@]}" "${SOCIAL[@]}"; do
     [[ "$name" == rich ]] && continue
+    if expect_logout "$name"; then logout+=("$name"); continue; fi
     "$APPST" restore "pre-$name"
     run post/survival "$name" stages/post_survival.yaml
     token_check post "$name"
@@ -257,7 +258,17 @@ stage_post_survival() {
   done
   logcat_save post/survival
   "$S/check-traffic.sh" v2 post-survival || FAILURES+=("traffic/post-survival")
+  # 4) 이관 규칙상 v2 로 토큰을 옮기지 않는 사용자(덤프 lab 의 dump-guest 등): 콜드 스타트하면 로그아웃해 온보딩으로 가는 것이 기대값이다.
+  #    그 인증 오류는 기대한 것이므로 위 트래픽 판정 뒤에 돌리고, 이상 응답은 traffic/expected-logout.txt 에 기록만 한다.
+  for name in "${logout[@]+"${logout[@]}"}"; do
+    "$APPST" restore "pre-$name"
+    run post/survival "$name" stages/post_expect_logout.yaml
+  done
+  if (( ${#logout[@]} )); then "$LAB" findings v2 > "$REPORTS_DIR/traffic/expected-logout.txt" || true; fi
 }
+
+# 랩 /status 의 ids.legacyTokenMigrated 가 false 인 페르소나(덤프 lab 이 정한다. 시드 페르소나에는 없다)
+expect_logout() { [[ "$(p "$1" ids | jq -r '.legacyTokenMigrated')" == false ]]; }
 
 stage_post() {
   stage_post_survival

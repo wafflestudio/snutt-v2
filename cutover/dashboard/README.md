@@ -6,7 +6,7 @@
 node cutover/dashboard/server.mjs        # http://localhost:18095
 ```
 
-의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`, `DASHBOARD_ALLOW_REMOTE_RUN`(1 이면 다른 머신의 브라우저도 시험을 띄우고 멈출 수 있다).
+의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`, `DASHBOARD_ALLOW_REMOTE_RUN`(1 이면 다른 머신의 브라우저도 시험을 띄우고 멈출 수 있다), `SNUTT_DUMP_DIR`("운영 덤프로 실행"의 덤프 디렉터리 기본값). 대시보드가 띄운 run-all.sh 는 대시보드의 환경을 물려받으므로 `DUMP_PERSONAS` 같은 run-all.sh 설정도 대시보드를 띄울 때 줄 수 있다.
 
 ## 시험 실행
 
@@ -17,6 +17,8 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 - 한 번에 하나만 돈다(랩 포트가 고정이고 같은 사용자를 바꾼다). 터미널에서 띄운 run-all.sh 가 돌고 있으면 시작을 막고, 그 실행은 대시보드에서 멈출 수 없다.
 - "중지"는 프로세스 그룹에 SIGTERM 을 보낸다. run-all.sh 가 정리하고 끝나며, 3분 안에 끝나지 않으면 SIGKILL 을 보낸다.
 - 시작과 중지는 대시보드를 띄운 머신에서 온 요청만, `x-dashboard: run` 헤더가 있을 때만 받는다(다른 사이트가 보내는 요청을 막는다).
+- 데이터를 "운영 덤프로 실행"으로 바꾸면 덤프 디렉터리(`snutt.archive.gz`, `snutt-ev.sql.gz`가 있는 절대 경로)를 적는다. 서버가 두 파일이 있는지 보고 없으면 400을 준다. `DUMP_DIR=<경로>`로 run-all.sh 를 띄우고(docs/cutover-e2e.md "운영 덤프 모드"), 웹·iOS는 고를 수 없다(run-all.sh 도 SKIP 으로 남긴다). `runner.json`에는 경로 없이 `"dump": true`만 남는다.
+- 덤프 lab이 떠 있으면 머리글에 "운영 덤프 lab"이, "시험 1회 흐름" 탭에 dump 페르소나 목록(이름, 선정 설명, 기대)과 분포 리포트 링크가 보인다. 덤프 회차를 고르면 그 회차의 `dump-personas.json`, `dump-profile.md`, SKIP 한 클라이언트를 보여 준다. 토큰·이메일·닉네임·시간표 제목은 API 가 내지 않는다(`/api/live`의 `lab`, `/api/model`의 `run`). 그래도 회차 디렉터리의 스크린샷과 로그(`/files/…`)에는 실제 사용자 화면이 있으므로 대시보드를 127.0.0.1 밖에 열지 않는다.
 
 ## 화면
 

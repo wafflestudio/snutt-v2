@@ -2,6 +2,7 @@
 // 컷오버 E2E 대시보드: 1~3단계 시나리오 목록, 통과/실패, 돌고 있는 실행의 실제 화면.
 // 의존성 없음. 사용법: node cutover/dashboard/server.mjs  →  http://localhost:18095
 //   DASHBOARD_PORT=18095  LAB_CONTROL_URL=http://127.0.0.1:18081  ADB=~/Android/Sdk/platform-tools/adb  ANDROID_SERIAL=(첫 에뮬레이터)
+//   SNUTT_DUMP_DIR=(운영 덤프 디렉터리, "운영 덤프로 실행"의 기본값)
 // 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: test-cases.json(사람이 정한 상태), 그리고 "시험 실행"(cutover/run-all.sh 를 띄우고 멈춘다).
 // 랩 phase 를 직접 바꾸지 않는다(run-all.sh 가 한다).
 import http from 'node:http';
@@ -185,6 +186,12 @@ function runHeader(id) {
     appVersion: read(path.join(dir, 'android/state.env'))?.match(/^APP_VERSION=(.+)$/m)?.[1] ?? null,
     iosVersion: read(path.join(dir, 'ios/build-info.txt'))?.match(/^marketing_version=(.+)$/m)?.[1] ?? null,
     clients: (read(path.join(dir, 'clients.txt')) ?? '').split('\n').filter(Boolean),
+    // 운영 덤프 모드(run-all.sh DUMP_DIR)와 돌리지 않은 클라이언트·단계(skipped.tsv: client, stage, 이유)
+    dump: !!runner?.dump || exists(path.join(dir, 'dump-personas.json')),
+    skipped: (read(path.join(dir, 'skipped.tsv')) ?? '').split('\n').filter(Boolean).map((l) => {
+      const [client, stage, why] = l.split('\t');
+      return { client, stage, why };
+    }),
     byDashboard: !!runner,
     exitCode: runner?.exitCode ?? null,
   };
@@ -379,6 +386,17 @@ function runDetail(id) {
       .filter((e) => e.isFile() && e.name.endsWith('.log'))
       .map((e) => ({ name: e.name, url: fileUrl(path.join(dir, e.name)) })),
     summaryUrl: fileUrl(path.join(dir, 'summary.md')),
+    ...dumpInfo(dir),
+  };
+}
+
+/** 운영 덤프 회차: 페르소나 이름, 선정 설명, 기대만 낸다(토큰·이메일·닉네임·시간표 제목은 run-all.sh 가 처음부터 남기지 않는다). */
+function dumpInfo(dir) {
+  const list = readJson(path.join(dir, 'dump-personas.json'));
+  const profile = path.join(dir, 'dump-profile.md');
+  return {
+    dumpPersonas: Array.isArray(list) ? list.map((p) => ({ name: String(p.name), description: String(p.description ?? ''), expect: p.expect === 'logout' ? 'logout' : 'survive' })) : null,
+    dumpProfileUrl: exists(profile) ? fileUrl(profile) : null,
   };
 }
 
@@ -426,6 +444,16 @@ async function labStatus() {
     labUp.value = false;
     return null;
   }
+}
+/** 지금 랩이 운영 덤프 랩인가(시드 랩에는 rich 가 있다). 덤프 페르소나는 이름, 선정 설명, 기대만 낸다. 분포 리포트는 cutover/ 아래일 때만 링크한다. */
+function labDump(lab) {
+  const personas = Array.isArray(lab.personas) ? lab.personas : [];
+  if (personas.some((p) => p.name === 'rich')) return { dump: false };
+  return {
+    dump: true,
+    dumpPersonas: personas.filter((p) => String(p.name).startsWith('dump-')).map((p) => ({ name: p.name, description: p.description ?? '', expect: p.ids?.legacyTokenMigrated === false ? 'logout' : 'survive' })),
+    dumpProfileUrl: lab.dumpProfile ? fileUrl(path.resolve(lab.dumpProfile)) : null,
+  };
 }
 async function labTraffic(query) {
   try {
@@ -531,7 +559,7 @@ async function live() {
   const serial = await androidSerial();
   return {
     now: Date.now(),
-    lab: lab && { phase: lab.phase, runId: lab.runId, trafficLog: lab.trafficLog, downMode: lab.downMode, seedWarnings: lab.seedWarnings?.length ?? 0 },
+    lab: lab && { phase: lab.phase, runId: lab.runId, trafficLog: lab.trafficLog, downMode: lab.downMode, seedWarnings: lab.seedWarnings?.length ?? 0, ...labDump(lab) },
     traffic:
       traffic &&
       (traffic.groups ?? []).map((g) => ({
@@ -998,8 +1026,9 @@ function addGwt(s, run) {
     for (const i of s.instances) {
       const segs = String(i.label).split('/');
       const last = segs.at(-1);
-      const who = segs.find((x) => PERSONA_NAMES.has(x)) ?? last;
-      if (PERSONA_NAMES.has(who)) personas.add(s.client === 'ios' ? `ios${who}` : who);
+      const isPersona = (x) => PERSONA_NAMES.has(x) || x.startsWith('dump-');
+      const who = segs.find(isPersona) ?? last;
+      if (isPersona(who)) personas.add(s.client === 'ios' ? `ios${who}` : who);
       const key = androidConditions(String(i.label))
         .map((c) => (s.stage === 'pre' && c.startsWith('pre에서') ? 'v1에서 이 사용자로 로그인해 둔 앱(로그인 흐름 다음)' : c))
         .join(', ');
@@ -1022,7 +1051,8 @@ function addGwt(s, run) {
       const link = [...conds].some((c) => /푸시|링크/.test(c)) || /^(notification_tap|push_tap|expect)$/.test(s.name ?? '');
       // 토큰과 스크린샷 비교는 생존 확인 흐름과 스냅샷 흐름에서만 한다
       const compares = /^(post_survival|post_resume|snapshots|snapshots_rich)$/.test(s.name ?? '');
-      if (link) expected.push('링크가 가리키는 화면(v1 때와 같은 화면)으로 간다', '로그인 화면이나 빈 화면으로 가지 않는다');
+      if (s.name === 'post_expect_logout') expected.push('v2가 저장된 토큰을 받지 않아 앱이 로그아웃하고 온보딩 화면이 나온다(이관 규칙상 이 사용자의 토큰은 옮기지 않는다)');
+      else if (link) expected.push('링크가 가리키는 화면(v1 때와 같은 화면)으로 간다', '로그인 화면이나 빈 화면으로 가지 않는다');
       else if (s.stage === 'pre') expected.push('흐름에 적힌 화면이 모두 나타난다', ...(compares || /^pre_/.test(s.name ?? '') ? ['이 화면과 저장된 토큰을 post 비교 기준으로 남긴다'] : []));
       else if (s.stage === 'down') expected.push('앱이 죽지 않는다', '저장된 로그인이 지워지지 않는다');
       else if (fresh && kept) expected.push('로그인해 둔 앱: 로그인 화면 없이 흐름에 적힌 화면이 모두 나타난다', '새로 설치한 앱: 로그인부터 해서 흐름에 적힌 화면이 모두 나타난다');
@@ -1031,7 +1061,7 @@ function addGwt(s, run) {
         expected.push('로그인 화면 없이 흐름에 적힌 화면이 모두 나타난다');
         if (compares) expected.push('저장된 토큰이 pre와 같다', '읽기 전용 화면이 pre 스크린샷과 픽셀 단위로 같다');
       }
-      if (s.stage === 'post') expected.push(`이 구간 트래픽에서 ${NO_ERRORS}(트래픽 판정 시나리오에서 따로 본다)`);
+      if (s.stage === 'post' && s.name !== 'post_expect_logout') expected.push(`이 구간 트래픽에서 ${NO_ERRORS}(트래픽 판정 시나리오에서 따로 본다)`);
     }
   }
   if (personas.size) given.push(`사용자: ${[...personas].join(', ')}`);
@@ -1102,7 +1132,7 @@ function buildModel(runId) {
   return {
     guide: GUIDE,
     runs,
-    run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, iosGallery: run.iosGallery, reports: run.web.filter((r) => r.kind === 'report') },
+    run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, iosGallery: run.iosGallery, reports: run.web.filter((r) => r.kind === 'report'), dumpPersonas: run.dumpPersonas, dumpProfileUrl: run.dumpProfileUrl },
     layer1: { ranAt: l1.suites[0].ranAt, reproRanAt: l1.suites[1].ranAt, replay: l1.findings && { run: l1.findings.run, total: l1.findings.total, report: l1.findings.report, downReport: l1.findings.downReport } },
     scenarios,
   };
@@ -1238,6 +1268,7 @@ async function environments() {
       env('ios', 'iOS', '출시 태그 빌드를 시뮬레이터에서 Maestro 로(맥만, iOS 전용 사용자 iosrich 등)', ios),
     ],
     androidVersions: ANDROID_VERSIONS,
+    dumpDefault: process.env.SNUTT_DUMP_DIR ?? '',
   };
   envCache = { at: Date.now(), value };
   return value;
@@ -1255,12 +1286,13 @@ async function runnerState() {
   const dir = last && path.join(RUNS, last.id);
   return {
     ...(await environments()),
-    active: active && { id: active.id, byDashboard: active.byDashboard, clients: active.clients, current: active.current, steps: active.steps },
+    active: active && { id: active.id, byDashboard: active.byDashboard, clients: active.clients, current: active.current, steps: active.steps, dump: active.dump },
     last: last && {
       id: last.id,
       running: last.running,
       finished: last.finished,
       clients: last.clients,
+      dump: last.dump,
       exitCode: last.exitCode,
       infraErrors: last.infraErrors,
       runner: readJson(path.join(dir, 'runner.json')),
@@ -1280,9 +1312,16 @@ async function startRun(body) {
   if (bad.length) throw Object.assign(new Error(`모르는 환경: ${bad.join(', ')}`), { code: 400 });
   const androidVersion = body.androidVersion ?? ANDROID_VERSIONS[0];
   if (!ANDROID_VERSIONS.includes(androidVersion)) throw Object.assign(new Error(`Android 버전은 ${ANDROID_VERSIONS.join(', ')} 중 하나`), { code: 400 });
+  // 운영 덤프 모드: 디렉터리에 덤프 두 파일이 있어야 한다. 웹·iOS 는 run-all.sh 가 SKIP 으로 남기므로 준비 검사에서 뺀다.
+  const dumpDir = body.dump ? String(body.dumpDir ?? '').trim() : '';
+  if (body.dump) {
+    if (!dumpDir || !path.isAbsolute(dumpDir) || /\s/.test(dumpDir)) throw Object.assign(new Error('덤프 디렉터리는 공백 없는 절대 경로'), { code: 400 });
+    const missing = ['snutt.archive.gz', 'snutt-ev.sql.gz'].filter((f) => !fs.statSync(path.join(dumpDir, f), { throwIfNoEntry: false })?.isFile());
+    if (missing.length) throw Object.assign(new Error(`덤프 디렉터리에 ${missing.join(', ')} 가 없다`), { code: 400 });
+  }
   envCache.at = 0;
   const envs = await environments();
-  const blocked = envs.envs.filter((e) => clients.includes(e.id) && !e.ok);
+  const blocked = envs.envs.filter((e) => clients.includes(e.id) && !e.ok && !(dumpDir && e.id !== 'android'));
   if (blocked.length) {
     const why = (e) => [...envs.common, ...e.checks].filter((c) => !c.ok).map((c) => c.name).join(', ');
     throw Object.assign(new Error(`이 머신에서 돌릴 수 없다: ${blocked.map((e) => `${e.label}(${why(e)} 없음)`).join('; ')}`), { code: 400 });
@@ -1304,18 +1343,19 @@ async function startRun(body) {
     detached: true,
     stdio: ['ignore', fd, fd],
     // 대시보드가 maestro 를 찾은 곳을 run-all.sh 와 그 아래 스크립트도 보게 한다
-    env: { ...process.env, PATH: [path.join(os.homedir(), '.maestro/bin'), path.join(os.homedir(), '.maestro/maestro/bin'), process.env.PATH].join(path.delimiter), CLIENTS: ordered.join(' '), ANDROID_VERSION: androidVersion, KEEP_RUNNING: body.keepRunning ? '1' : '0', RUN_TS: id, LAB_CONTROL_URL: LAB },
+    env: { ...process.env, PATH: [path.join(os.homedir(), '.maestro/bin'), path.join(os.homedir(), '.maestro/maestro/bin'), process.env.PATH].join(path.delimiter), CLIENTS: ordered.join(' '), ANDROID_VERSION: androidVersion, KEEP_RUNNING: body.keepRunning ? '1' : '0', RUN_TS: id, LAB_CONTROL_URL: LAB, DUMP_DIR: dumpDir },
   });
   fs.closeSync(fd);
   const runnerFile = path.join(dir, 'runner.json');
-  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, startedAt: new Date().toISOString(), exitCode: null };
+  // 덤프 경로는 남기지 않는다(회차 디렉터리를 남에게 보여 줄 때 경로가 따라가지 않게). 덤프 모드였다는 것만.
+  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, dump: !!dumpDir, startedAt: new Date().toISOString(), exitCode: null };
   fs.writeFileSync(runnerFile, JSON.stringify(info, null, 2) + '\n');
   child.on('exit', (code, signal) => {
     const cur = readJson(runnerFile) ?? info;
     fs.writeFileSync(runnerFile, JSON.stringify({ ...cur, exitCode: code, signal, endedAt: new Date().toISOString() }, null, 2) + '\n');
   });
   child.on('error', (e) => fs.appendFileSync(path.join(dir, 'console.log'), `run-all.sh 를 띄우지 못했다: ${e.message}\n`));
-  return { id, pid: child.pid, clients: ordered };
+  return { id, pid: child.pid, clients: ordered, dump: !!dumpDir };
 }
 
 function stopRun(id) {

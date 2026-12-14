@@ -233,7 +233,7 @@ const emptyFilter = () => ({ layer: new Set(), client: new Set(), status: new Se
 
 const state = { tab: 'overview', run: null, model: null, live: null, sel: null, f: emptyFilter() };
 // 시험 실행 패널의 선택(다시 그려도, 새로고침해도 남게 localStorage 에 둔다)
-const pick = JSON.parse(localStorage.getItem('cutover-run-pick') ?? 'null') ?? { clients: ['web', 'android'], androidVersion: '3.13.2', keepRunning: true };
+const pick = { clients: ['web', 'android'], androidVersion: '3.13.2', keepRunning: true, dump: false, dumpDir: '', ...JSON.parse(localStorage.getItem('cutover-run-pick') ?? 'null') };
 const savePick = () => localStorage.setItem('cutover-run-pick', JSON.stringify(pick));
 const runner = { data: null, key: null, msg: '' };
 let tabTimers = [];
@@ -274,7 +274,7 @@ async function refreshLive() {
   state.live = await api('/api/live');
   const lab = state.live?.lab;
   $('#hdr-lab').innerHTML = lab
-    ? `랩 ${st(lab.phase === 'down' ? 'failed' : 'running', lab.phase === 'down' ? '서버 중단' : `서버 ${lab.phase}`)}${state.live.run ? ` ${st('running', '시험 중')}` : ''}`
+    ? `랩 ${st(lab.phase === 'down' ? 'failed' : 'running', lab.phase === 'down' ? '서버 중단' : `서버 ${lab.phase}`)}${lab.dump ? ` ${st('observed', '운영 덤프 lab')}` : ''}${state.live.run ? ` ${st('running', '시험 중')}` : ''}`
     : `랩 ${st('off', '꺼짐')}`;
   return state.live;
 }
@@ -423,6 +423,8 @@ function lanes(run) {
   for (const [c, stg] of plan) {
     const s = done.get(`${c}/${stg}`);
     const cur = run.current && run.current.client === c && run.current.stage === stg;
+    // 운영 덤프 회차: 웹·iOS 는 돌지 않고, Android 는 down(rich 전용)을 건너뛴다(skipped.tsv)
+    if (run.dump && !s && (c === 'web' || c === 'ios' || (c === 'android' && stg === 'down'))) continue;
     let secs, cls, label;
     if (c === 'lab') {
       const after = run.steps.some((x) => x.stage === 'post');
@@ -473,6 +475,17 @@ function trafficTable(groups) {
     .join('')}</tbody></table>`;
 }
 
+const DUMP_WARN = '운영 덤프에는 실제 사용자의 토큰과 개인정보가 있다. 스크린샷, 로그, 트래픽 기록, 분포 리포트를 밖에 공유하지 않는다.';
+/** 운영 덤프 lab 의 페르소나(이름, 선정 설명, 기대)와 분포 리포트 링크. 서버는 토큰·이메일·닉네임·시간표 제목을 내지 않는다. */
+function dumpHtml(d, note) {
+  const list = d.dumpPersonas ?? [];
+  return `<p class="small">${st('observed', '운영 덤프 lab')} ${esc(note)}${d.dumpProfileUrl ? ` · <a href="${esc(d.dumpProfileUrl)}" target="_blank">분포 리포트</a>` : ''}</p>
+    <p class="small run-err">${esc(DUMP_WARN)}</p>
+    ${list.length ? `<details><summary class="small">dump 페르소나 ${list.length}명</summary><table><thead><tr><th>페르소나</th><th>기대</th><th>선정 설명</th></tr></thead><tbody>${list
+      .map((p) => `<tr><td><code>${esc(p.name)}</code></td><td>${p.expect === 'logout' ? '로그아웃(토큰을 옮기지 않는 이관 규칙)' : '로그인 유지'}</td><td class="small">${esc(p.description)}</td></tr>`)
+      .join('')}</tbody></table></details>` : ''}`;
+}
+
 function renderRun() {
   const run = state.model.run;
   const gal = run?.gallery ?? {};
@@ -491,6 +504,7 @@ function renderRun() {
       <div><h3>웹(Playwright)</h3><div id="web-live"></div></div>
     </div>
   </section>
+  <section class="panel" id="lab-dump" hidden></section>
   <section class="panel"><div class="section-head"><h2>랩 트래픽</h2><p class="muted">지금 서버 구간의 클라이언트별 요청과 이상 응답. v2에서는 5xx, 404/405, 인증 오류가 없어야 한다.</p></div><div id="traffic"></div></section>
   <section class="panel">
     <div class="section-head"><h2>시험 회차 ${esc(runLabel(run?.id))}</h2>
@@ -498,6 +512,8 @@ function renderRun() {
       ${run?.summaryUrl ? `<a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
       ${(run?.reports ?? []).length ? `<span>웹 리포트 ${run.reports.map((r) => `<a href="${r.url}" target="_blank">${esc(r.app)} ${esc(r.stage)}</a>`).join(' ')}</span>` : ''}</div></div>
     ${run?.infraErrors ? `<p>${st('failed', '인프라 오류')} ${esc(run.infraErrors)}</p>` : ''}
+    ${run?.dump ? dumpHtml(run, '이 회차는 운영 덤프 lab에서 돌았다') : ''}
+    ${(run?.skipped ?? []).length ? `<p class="small">${run.skipped.map((x) => `${st('skipped', 'SKIP')} ${esc(ENV_NAME[x.client] ?? x.client)} ${esc(x.stage === 'all' ? '전체' : x.stage)}: ${esc(x.why)}`).join('<br>')}</p>` : ''}
     <div id="lanes">${lanes(run)}</div>
     ${(run?.logs ?? []).length ? `<div class="meta-line small muted" style="margin-top:8px"><span>로그</span>${run.logs.map((l) => `<a href="${l.url}" target="_blank">${esc(l.name)}</a>`).join('')}</div>` : ''}
   </section>
@@ -562,6 +578,13 @@ function renderRun() {
           .join('')
       : `<div class="screen web"><div class="empty">웹 테스트가 돌고 있지 않다. run-all.sh 를 돌리면 테스트가 보는 페이지가 1초마다 뜬다.${stale ? `<br>마지막 화면: ${esc(stale.stage)} ${esc(stale.title)} (${fmtTime(stale.at)})` : ''}</div></div>`;
     $('#traffic').innerHTML = trafficTable(live?.traffic);
+    const ld = $('#lab-dump');
+    const dumpKey = live?.lab?.dump ? JSON.stringify([live.lab.runId, live.lab.dumpPersonas?.length]) : '';
+    if (ld.dataset.key !== dumpKey) {
+      ld.dataset.key = dumpKey;
+      ld.hidden = !dumpKey;
+      ld.innerHTML = dumpKey ? `<div class="section-head"><h2>지금 랩: 운영 덤프 lab</h2></div>${dumpHtml(live.lab, `phase ${live.lab.phase}, lab 회차 ${live.lab.runId}`)}` : '';
+    }
     if (running && running.id === state.run) $('#lanes').innerHTML = lanes({ ...state.model.run, ...running });
     // 진행 중이던 회차가 끝나면 결과를 다시 읽는다
     if (!running && state.model.run?.running) { await load(); render(); }
@@ -605,11 +628,11 @@ function drawRunner() {
 const ENV_NAME = { web: '웹', android: 'Android', ios: 'iOS' };
 function statusHtml(d) {
   const a = d.active;
-  if (a) return `${st('running', '시험 중')} <b>${esc(runLabel(a.id))}</b> ${esc((a.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))}${a.current ? ` · 지금 ${esc(ENV_NAME[a.current.client] ?? a.current.client)} ${esc(a.current.stage)}` : ''}`;
+  if (a) return `${st('running', '시험 중')} <b>${esc(runLabel(a.id))}</b>${a.dump ? ` ${st('observed', '운영 덤프')}` : ''} ${esc((a.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))}${a.current ? ` · 지금 ${esc(ENV_NAME[a.current.client] ?? a.current.client)} ${esc(a.current.stage)}` : ''}`;
   const l = d.last;
   if (!l) return '<span class="muted">대시보드에서 띄운 시험이 아직 없다.</span>';
   const res = l.infraErrors ? st('failed', '인프라 오류') : l.exitCode === 0 ? st('passed', '새 FAIL 없음') : l.exitCode === 1 ? st('failed', '상태를 정하지 않은 FAIL 있음') : l.exitCode == null ? st('off', '끝남') : st('failed', `종료 코드 ${l.exitCode}`);
-  return `마지막 실행 <b>${esc(runLabel(l.id))}</b> ${esc((l.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))} ${res}${l.infraErrors ? ` <span class="small">${esc(l.infraErrors)}</span>` : ''}
+  return `마지막 실행 <b>${esc(runLabel(l.id))}</b>${l.dump ? ` ${st('observed', '운영 덤프')}` : ''} ${esc((l.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))} ${res}${l.infraErrors ? ` <span class="small">${esc(l.infraErrors)}</span>` : ''}
     <button class="link" data-goto="${esc(l.id)}">결과 보기</button>`;
 }
 
@@ -618,12 +641,20 @@ function formHtml(d) {
   return `
     <p class="small muted">이 머신: ${esc(d.platform)}${d.commonOk ? '' : ` · ${st('failed', '공통 준비 부족')}`}</p>
     ${d.commonOk ? '' : `<ul class="small">${d.common.filter((c) => !c.ok).map(chk).join('')}</ul>`}
+    <fieldset style="border:0;padding:0;margin:0 0 8px"><legend class="small muted">데이터</legend>
+      <label class="small"><input type="radio" name="run-data" value="seed" ${pick.dump ? '' : 'checked'}> 시드(기본, 시험용 페르소나)</label>
+      <label class="small" style="margin-left:12px"><input type="radio" name="run-data" value="dump" ${pick.dump ? 'checked' : ''}> 운영 덤프로 실행</label>
+      ${pick.dump ? `<div style="margin-top:6px"><label class="small">덤프 디렉터리 <input id="run-dump-dir" size="60" placeholder="snutt.archive.gz 와 snutt-ev.sql.gz 가 있는 절대 경로" value="${esc(pick.dumpDir || d.dumpDefault || '')}"></label>
+        <p class="small muted">웹·iOS는 시드 페르소나 로그인에 묶여 있어 SKIP한다. Android는 dump 페르소나를 토큰 주입으로 띄워 생존만 본다(pre → 컷오버 → post-survival, down과 기능 워크는 하지 않는다). 운영 덤프 기준 랩 기동 약 2분, 컷오버 약 5분. 끝나면 랩을 내린다.</p>
+        <p class="small run-err">${esc(DUMP_WARN)}</p></div>` : ''}
+    </fieldset>
     <fieldset style="border:0;padding:0;margin:0"><legend class="small muted">환경(여러 개 고를 수 있다. 같은 랩에서 차례로 돈다)</legend>
     <div class="envs">${d.envs
       .map((e) => {
-        const on = e.ok && pick.clients.includes(e.id);
+        const dumpOff = pick.dump && e.id !== 'android';
+        const on = e.ok && !dumpOff && pick.clients.includes(e.id);
         const miss = e.checks.filter((c) => !c.ok);
-        return `<label class="env ${e.ok ? '' : 'off'}"><span class="env-head"><input type="checkbox" name="env" value="${e.id}" ${on ? 'checked' : ''} ${e.ok ? '' : 'disabled'}>${esc(e.label)} ${e.ok ? st('passed', '준비됨') : st('off', '이 머신에서 못 돎')}</span>
+        return `<label class="env ${e.ok && !dumpOff ? '' : 'off'}"><span class="env-head"><input type="checkbox" name="env" value="${e.id}" ${on ? 'checked' : ''} ${e.ok && !dumpOff ? '' : 'disabled'}>${esc(e.label)} ${dumpOff ? st('skipped', '덤프 모드에서 SKIP') : e.ok ? st('passed', '준비됨') : st('off', '이 머신에서 못 돎')}</span>
           <span class="small muted">${esc(e.desc)}</span>
           <details ${miss.length ? 'open' : ''}><summary class="small">${miss.length ? `부족한 것 ${miss.length}개` : '확인한 것'}</summary><ul>${e.checks.map(chk).join('')}</ul></details></label>`;
       })
@@ -665,6 +696,15 @@ function bindRunner() {
     }),
   );
   $('#run-android')?.addEventListener('change', (e) => { pick.androidVersion = e.target.value; savePick(); });
+  document.querySelectorAll('#runner input[name="run-data"]').forEach((i) =>
+    i.addEventListener('change', () => {
+      pick.dump = i.value === 'dump' && i.checked;
+      savePick();
+      runner.key = null; // 폼을 다시 그린다(덤프 디렉터리 입력, 웹·iOS 비활성)
+      drawRunner();
+    }),
+  );
+  $('#run-dump-dir')?.addEventListener('input', (e) => { pick.dumpDir = e.target.value.trim(); savePick(); });
   $('#run-keep')?.addEventListener('change', (e) => { pick.keepRunning = e.target.checked; savePick(); });
   const start = $('#run-start');
   if (start) {
@@ -674,12 +714,14 @@ function bindRunner() {
       const clients = sel();
       if (!clients.length) return;
       const names = clients.map((c) => ENV_NAME[c]).join(', ');
-      if (!confirm(`${names} 로 시험 1회를 시작한다. 랩을 처음 상태로 다시 시드하고, 끝까지 수십 분 걸린다.`)) return;
+      const dumpDir = pick.dump ? ($('#run-dump-dir')?.value ?? '').trim() : '';
+      if (pick.dump && !dumpDir) { runner.msg = '덤프 디렉터리를 적는다'; drawRunner(); return; }
+      if (!confirm(pick.dump ? `${names} 로 운영 덤프 시험 1회를 시작한다. 떠 있는 랩을 내리거나 덤프로 다시 띄운다. 실제 사용자 데이터가 lab과 결과 디렉터리에 남는다.` : `${names} 로 시험 1회를 시작한다. 랩을 처음 상태로 다시 시드하고, 끝까지 수십 분 걸린다.`)) return;
       start.disabled = true;
       runner.msg = '시작하는 중';
       drawRunner();
       try {
-        const r = await runnerPost('/api/runner/start', { clients, androidVersion: pick.androidVersion, keepRunning: pick.keepRunning });
+        const r = await runnerPost('/api/runner/start', { clients, androidVersion: pick.androidVersion, keepRunning: pick.keepRunning, dump: pick.dump, dumpDir });
         runner.msg = '';
         state.run = r.id;
         await load();

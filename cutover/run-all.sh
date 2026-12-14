@@ -10,6 +10,9 @@
 #   KEEP_RUNNING=1                                 끝나도 랩·에뮬레이터·TLS 프록시를 둔다(웹뷰 서버는 끈다. 대시보드 "중지"는 에뮬레이터도 끈다)
 #   FRESH_LAB=0                                    이미 떠 있는 랩을 v1 이면 다시 시드하지 않고 그대로 쓴다(기본은 항상 처음 상태로)
 #   LIVE_SHOT=0                                    대시보드용 웹 실시간 화면 캡처를 끈다(node cutover/dashboard/server.mjs)
+#   DUMP_DIR=<dir>                                 운영 덤프 모드: <dir>/snutt.archive.gz, <dir>/snutt-ev.sql.gz 로 랩을 띄운다(docs/cutover-e2e.md "외부 덤프").
+#                                                  웹·iOS 는 시드 페르소나 로그인에 묶여 SKIP, Android 는 dump-* 페르소나 토큰 주입 생존 확인만(pre → 컷오버 → post-survival)
+#   DUMP_PERSONAS="dump-local-android …"           덤프 모드에서 Android 가 돌 페르소나(기본은 아래 DUMP_PERSONAS_DEFAULT)
 # 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL 없음, 1 = 그런 FAIL 이 있음(cutover/dashboard/test-cases.json), 2 = 인프라 오류(랩, 빌드, 에뮬레이터, 서버)
 #
 # 순서와 페르소나: 웹은 webrich·newbie·kakao·multi·friend·unverified·admin, Android 는 rich 와 그 밖의 페르소나,
@@ -24,10 +27,29 @@ WEB="$CUT/web"; AND="$CUT/android"; IOS="$CUT/ios"
 ANDROID_VERSION="${ANDROID_VERSION:-3.13.2}"
 read -r -a CLIENTS <<<"${CLIENTS:-web android}"
 (( ${#CLIENTS[@]} )) || { echo "CLIENTS 가 비었다" >&2; exit 2; }
-has() { [[ " ${CLIENTS[*]} " == *" $1 "* ]]; }
 for c in "${CLIENTS[@]}"; do
   case "$c" in web|android|ios) ;; *) echo "모르는 클라이언트: $c (web android ios)" >&2; exit 2 ;; esac
 done
+# 운영 덤프 모드. 덤프에는 시드 페르소나(rich, webrich, iosrich …)와 그 비밀번호가 없어 웹·iOS 는 돌 수 없다(iOS 는 토큰 주입 경로도 없다).
+# Android 는 기기를 가진 전형과 경계 사용자를 토큰 주입으로 띄워 생존만 본다. dump-guest 는 이관 규칙상 v2 에서 토큰이 통하지 않는 것이 기대값이다.
+DUMP_PERSONAS_DEFAULT="dump-local-android dump-kakao-android dump-google-android dump-heavy dump-extreme dump-multi-auth dump-unverified dump-guest"
+DUMP=0; SKIPPED=()
+if [[ -n "${DUMP_DIR:-}" ]]; then
+  DUMP=1
+  [[ "$DUMP_DIR" != *[[:space:]]* ]] || { echo "DUMP_DIR 에 공백이 있으면 안 된다(Gradle -D 인자로 넘긴다)" >&2; exit 2; }
+  [[ -f "$DUMP_DIR/snutt.archive.gz" && -f "$DUMP_DIR/snutt-ev.sql.gz" ]] || { echo "DUMP_DIR 에 snutt.archive.gz 와 snutt-ev.sql.gz 가 있어야 한다" >&2; exit 2; }
+  DUMP_DIR="$(cd "$DUMP_DIR" && pwd)"
+  export LAB_ARGS="${LAB_ARGS:-} -Dcutover.source.mongo-archive=$DUMP_DIR/snutt.archive.gz -Dcutover.source.ev-dump=$DUMP_DIR/snutt-ev.sql.gz"
+  # 운영 덤프는 복원과 선정에 약 2분, 이관에 약 4분 30초가 걸린다(이 PC). 느린 머신을 생각해 넉넉히 기다린다.
+  export LAB_START_TIMEOUT="${LAB_START_TIMEOUT:-1800}" LAB_CUTOVER_TIMEOUT="${LAB_CUTOVER_TIMEOUT:-3600}"
+  read -r -a DUMP_PERSONAS <<<"${DUMP_PERSONAS:-$DUMP_PERSONAS_DEFAULT}"
+  kept=()
+  for c in "${CLIENTS[@]}"; do
+    if [[ "$c" == android ]]; then kept+=("$c"); else SKIPPED+=("$c"); fi
+  done
+  CLIENTS=("${kept[@]+"${kept[@]}"}")
+fi
+has() { [[ " ${CLIENTS[*]+"${CLIENTS[*]}"} " == *" $1 "* ]]; }
 IS_MAC=0; [[ "$(uname -s)" == Darwin ]] && IS_MAC=1
 TS="${RUN_TS:-$(date +%Y%m%d-%H%M%S)}"  # 대시보드가 띄울 때는 회차 이름을 정해서 준다
 OUT="$CUT/out/run-all/$TS"
@@ -41,9 +63,13 @@ export LIVE_SHOT_DIR="${LIVE_SHOT_DIR:-$CUT/out/live}"
 rm -f "$LIVE_SHOT_DIR"/web-* 2>/dev/null || true
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG" >&2; }
-log "시험 회차 $TS: CLIENTS=${CLIENTS[*]} ANDROID_VERSION=$ANDROID_VERSION ($(uname -s) $(uname -m))"
-printf '%s\n' "${CLIENTS[@]}" > "$OUT/clients.txt"
+log "시험 회차 $TS: CLIENTS=${CLIENTS[*]+"${CLIENTS[*]}"} ANDROID_VERSION=$ANDROID_VERSION ($(uname -s) $(uname -m))$( (( DUMP )) && echo " 운영 덤프 모드")"
+printf '%s\n' "${CLIENTS[@]+"${CLIENTS[@]}"}" > "$OUT/clients.txt"
 STEPS="$OUT/steps.tsv"; : > "$STEPS"
+# 돌리지 않은 클라이언트·단계: "client\tstage\t이유". 실패가 아니다(summary.md 단계 표에 SKIP 으로, 대시보드에 안내로 보인다).
+SKIPS="$OUT/skipped.tsv"; : > "$SKIPS"
+skip() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$SKIPS"; log "== $1 $2 SKIP: $3"; }
+for c in "${SKIPPED[@]+"${SKIPPED[@]}"}"; do skip "$c" all "운영 덤프 모드: 시드 페르소나 로그인에 묶여 있어 돌 수 없다"; done
 # step <client> <stage> <command...>: 결과를 steps.tsv 에 "client\tstage\texit\t초" 로 남긴다.
 step() {
   local client="$1" stage="$2"; shift 2
@@ -102,7 +128,18 @@ if (( ${#missing[@]} )); then infra "필요한 명령이 없다: ${missing[*]}";
 # ---- 1. 랩 ----------------------------------------------------------------
 lab_was_up=0
 [[ "$(curl -fsS -m 3 "$LAB_CONTROL_URL/status" 2>/dev/null | jq -r .phase 2>/dev/null)" =~ ^(v1|down|v2)$ ]] && lab_was_up=1
+# 떠 있는 랩의 종류(시드 랩에는 rich 가 있다)가 이번 모드와 다르면 다시 시드해도 소용없으므로 내리고 다시 띄운다.
+if (( lab_was_up )); then
+  lab_dump=1; curl -fsS "$LAB_CONTROL_URL/status" | jq -e 'any(.personas[]?; .name == "rich")' >/dev/null && lab_dump=0
+  if (( lab_dump != DUMP )); then
+    log "떠 있는 랩이 $( (( lab_dump )) && echo 덤프 || echo 시드) 랩이라 내리고 다시 띄운다"
+    "$AND/scripts/lab.sh" stop >> "$LOG" 2>&1 || true
+    lab_was_up=0
+  fi
+fi
 (( lab_was_up )) || LAB_STARTED=1
+# 덤프 랩은 컨테이너 안에 덤프 전체가 있으므로 이 실행이 쓴 랩이면(다시 시드했어도) 끝에 내린다(KEEP_RUNNING=1 이면 둔다).
+(( DUMP )) && LAB_STARTED=1
 "$AND/scripts/lab.sh" start >> "$LOG" 2>&1 || { infra "랩 기동 실패($OUT/android/lab.log)"; exit 2; }
 if [[ "$(curl -fsS "$LAB_CONTROL_URL/status" | jq -r .phase)" != v1 ]]; then
   log "랩이 v1 이 아니라 다시 시드한다"; "$AND/scripts/lab.sh" reset >> "$LOG" 2>&1 || { infra "랩 reset 실패"; exit 2; }
@@ -112,6 +149,23 @@ elif (( lab_was_up )) && [[ "${FRESH_LAB:-1}" == 1 ]]; then
   "$AND/scripts/lab.sh" reset >> "$LOG" 2>&1 || { infra "랩 reset 실패"; exit 2; }
 fi
 curl -fsS "$LAB_CONTROL_URL/status" | jq '{runId, trafficLog, seedWarnings}' > "$OUT/lab-status.json"
+if (( DUMP )); then
+  # 고른 페르소나 중 랩에 있는 것만 돈다. 이름과 선정 설명, 기대(토큰이 v2 로 옮겨지는지)만 남긴다(토큰·이메일·닉네임·시간표는 남기지 않는다).
+  # 분포 리포트는 집계값만 있는 파일이라 회차 디렉터리에 복사한다(cutover/out, gitignore).
+  curl -fsS "$LAB_CONTROL_URL/status" | jq --arg want "${DUMP_PERSONAS[*]}" '
+    ($want | split(" ") | map(select(. != ""))) as $w
+    | [$w[] as $n | .personas[] | select(.name == $n)
+       | {name, description, expect: (if .ids.legacyTokenMigrated == false then "logout" else "survive" end)}]' > "$OUT/dump-personas.json"
+  read -r -a present <<<"$(jq -r 'map(.name) | join(" ")' "$OUT/dump-personas.json")"
+  for n in "${DUMP_PERSONAS[@]}"; do
+    [[ " ${present[*]+"${present[*]}"} " == *" $n "* ]] || log "덤프 랩에 $n 가 없다(그 셀에 맞는 사용자가 없었다). 건너뛴다"
+  done
+  profile="$(curl -fsS "$LAB_CONTROL_URL/status" | jq -r '.dumpProfile // empty')"
+  [[ -n "$profile" && -f "$profile" ]] && cp "$profile" "$OUT/dump-profile.md"
+  if has android && (( ${#present[@]} == 0 )); then infra "덤프 랩에 고른 페르소나(${DUMP_PERSONAS[*]})가 하나도 없다"; exit 2; fi
+  # run-cutover.sh: 로그인 페르소나 없이 토큰 주입 페르소나만
+  export PERSONAS="" SOCIAL_PERSONAS="${present[*]+"${present[*]}"}"
+fi
 if has ios && [[ -z "$(curl -fsS "$LAB_CONTROL_URL/status" | jq -r '.personas[] | select(.name == "iosrich") | .name')" ]]; then
   infra "랩에 iOS 페르소나(iosrich …)가 없다. 랩을 끄고 다시 띄운다(:parity:cutoverLab 은 기본으로 -Dcutover.ios-personas=true)"; exit 2
 fi
@@ -120,7 +174,8 @@ fi
 # 강의평·테마 마켓 웹뷰는 웹 E2E 와 Android 앱(에뮬레이터 웹뷰)이 같이 쓴다.
 web_apps=()
 has web && web_apps=(webclient ev-web theme-market)
-has android && ! has web && web_apps=(ev-web theme-market)
+# 덤프 모드의 Android 는 생존 확인만 해 웹뷰를 열지 않는다
+has android && ! has web && (( ! DUMP )) && web_apps=(ev-web theme-market)
 if (( ${#web_apps[@]} )); then
   for app in "${web_apps[@]}"; do
     web_build_ok "$app" && continue
@@ -158,7 +213,7 @@ fi
 
 # ---- 3. 웹뷰 서버(강의평 15174, 테마 마켓 15175): 데스크톱 Playwright 와 에뮬레이터 웹뷰가 같이 쓴다 ----
 # iOS 시뮬레이터 웹뷰는 쓰지 않는다: 앱이 https 로 여는 페이지가 http 랩 API 를 부르면 WKWebView 가 막는다(cutover/ios/README.md).
-for app in $( (has web || has android) && echo ev-web theme-market); do
+for app in $( (has web || has android) && (( ! DUMP )) && echo ev-web theme-market); do
   port=15174; [[ "$app" == theme-market ]] && port=15175
   (cd "$WEB" && exec node build/serve.mjs "$app" lab) >> "$OUT/serve-$app.log" 2>&1 &
   PIDS+=($!)
@@ -184,24 +239,28 @@ ios_stage() { ios_env "$IOS/scripts/run-cutover.sh" "$1"; }
 # ---- 4. pre(v1) ----------------------------------------------------------------
 has web && step web pre web_stage pre
 has android && step android pre "$AND/scripts/run-cutover.sh" pre
+(( DUMP )) && ! has android && log "Android 를 고르지 않아 랩 기동과 컷오버(이관)만 잰다"
 has ios && step ios pre ios_stage pre
 
 # ---- 5. down ----------------------------------------------------------------
 curl -fsS -X POST "$LAB_CONTROL_URL/phase/down?mode=503" >/dev/null || infra "down 전환 실패"
 has web && step web down web_stage down
-# Android down 은 모드마다 v1 ↔ down 을 오가고 down(503) 으로 끝난다.
-has android && step android down "$AND/scripts/run-cutover.sh" down
+# Android down 은 모드마다 v1 ↔ down 을 오가고 down(503) 으로 끝난다. rich 로 하므로 덤프 모드에서는 돌지 않는다.
+if has android && (( DUMP )); then skip android down "rich 전용 단계(덤프 랩에는 rich 가 없다)"
+elif has android; then step android down "$AND/scripts/run-cutover.sh" down; fi
 has ios && step ios down ios_stage down
 
 # ---- 6. 컷오버 ----------------------------------------------------------------
 curl -fsS -X POST "$LAB_CONTROL_URL/phase/down?mode=503" >/dev/null || true
-report="$(curl -fsS -m 900 -X POST "$LAB_CONTROL_URL/phase/v2?mode=503")" || { infra "컷오버 호출 실패"; exit 2; }
+report="$(curl -fsS -m "${LAB_CUTOVER_TIMEOUT:-900}" -X POST "$LAB_CONTROL_URL/phase/v2?mode=503")" || { infra "컷오버 호출 실패"; exit 2; }
 printf '%s\n' "$report" > "$OUT/migration-report.json"
 [[ -z "$(jq -r '.failure // empty' <<<"$report")" ]] || { infra "이관 실패: $(jq -r .failure <<<"$report")"; exit 2; }
 log "컷오버 완료: $(jq -c '{totalMs, migrationMs}' <<<"$report")"
 
 # ---- 7. post(v2) ----------------------------------------------------------------
-has android && step android post "$AND/scripts/run-cutover.sh" post
+# 덤프 모드는 생존 확인만 한다(기능 워크, 링크, 새 흐름은 시드 페르소나의 데이터를 전제한다).
+if has android && (( DUMP )); then step android post "$AND/scripts/run-cutover.sh" post-survival
+elif has android; then step android post "$AND/scripts/run-cutover.sh" post; fi
 has ios && step ios post ios_stage post
 has web && step web post web_stage post
 

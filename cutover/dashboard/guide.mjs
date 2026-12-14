@@ -80,6 +80,7 @@ export const PERSONAS = [
   { id: 'multi', who: '로컬 + 카카오 + 구글 로그인을 모두 가진 사용자. post에서 비밀번호를 바꾼다', usedBy: 'Android, 웹' },
   { id: 'kakao, google, apple, facebook', who: '그 소셜 로그인으로만 가입한 사용자', usedBy: 'Android, 웹' },
   { id: 'admin', who: '관리자. 랩이 알림과 일기장 푸시를 보낼 때 쓴다', usedBy: '랩' },
+  { id: 'dump-*', who: '운영 덤프 lab에서만 있다. 분포 분석으로 고른 실제 사용자(로그인 수단·기기·데이터 양의 전형과 경계). 토큰 주입으로 생존만 본다. dump-guest는 이관 규칙상 v2에서 로그아웃이 기대값이다', usedBy: 'Android(덤프 모드)' },
   { id: 'seed-*', who: '서버 parity 테스트의 시드 사용자. 1단계에서 데이터 모양을 넓게 덮는다', usedBy: '1단계' },
 ];
 
@@ -115,6 +116,7 @@ export const FLOW_TITLES = {
   foreground: '백그라운드에서 앱 다시 열기',
   post_resume: '컷오버 전부터 켜 둔 앱을 다시 열어도 로그인 유지',
   post_survival: '앱을 새로 켜도(콜드 스타트) 로그인과 시간표 유지',
+  post_expect_logout: '토큰을 옮기지 않는 사용자는 콜드 스타트하면 로그아웃(운영 덤프의 dump-guest 등)',
   post_relogin: '로그아웃 뒤 다시 로그인',
   post_walk_primary: '컷오버 뒤 주요 화면 한 바퀴',
   post_web: '컷오버 뒤 웹뷰(강의평, 테마 마켓)',
