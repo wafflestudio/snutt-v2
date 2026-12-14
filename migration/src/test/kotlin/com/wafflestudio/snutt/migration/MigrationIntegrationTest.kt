@@ -51,6 +51,9 @@ class MigrationIntegrationTest {
     private val timetableId = ObjectId()
     private val timetableLectureId = ObjectId()
     private val friendId = ObjectId()
+    private val duplicateFriendKept = ObjectId()
+    private val duplicateFriendPending = ObjectId()
+    private val duplicateFriendOlder = ObjectId()
     private val themeOrigin = ObjectId()
     private val themeCopy = ObjectId()
     private val themeTwoColors = ObjectId()
@@ -58,6 +61,8 @@ class MigrationIntegrationTest {
     private val themeDownloadOld = ObjectId()
     private val themeDownloadNew = ObjectId()
     private val timetableWithOldDownload = ObjectId()
+    private val duplicatedEntryId = ObjectId()
+    private val longTitleTimetables = listOf(ObjectId(), ObjectId())
 
     @BeforeAll
     fun setUp() {
@@ -171,7 +176,8 @@ class MigrationIntegrationTest {
         val referenced =
             jdbc.queryForMap(
                 "SELECT idv1, overrides->>'$.courseTitle' AS courseTitle, overrides->>'$.instructor' AS instructor, " +
-                    "overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes, lecture_id FROM timetable_lecture WHERE lecture_id IS NOT NULL",
+                    "overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes, lecture_id FROM timetable_lecture WHERE idv1 = ?",
+                timetableLectureId.toHexString(),
             )
         assertEquals(timetableLectureId.toHexString(), referenced["idv1"])
         assertEquals("내가 바꾼 이름", referenced["courseTitle"])
@@ -232,7 +238,27 @@ class MigrationIntegrationTest {
 
     @Test
     fun `친구 관계의 Mongo ObjectId를 idv1로 보존한다`() {
-        assertEquals(friendId.toHexString(), jdbc.queryForObject("SELECT idv1 FROM friend", String::class.java))
+        assertEquals(
+            friendId.toHexString(),
+            jdbc.queryForObject(
+                "SELECT idv1 FROM friend WHERE from_user_id = ?",
+                String::class.java,
+                context.userIds[userWithBoth.toHexString()],
+            ),
+        )
+    }
+
+    @Test
+    fun `같은 두 사용자의 친구 관계가 여럿이면 수락된 것 중 최근 것만 남긴다`() {
+        assertEquals(
+            listOf(duplicateFriendKept.toHexString()),
+            jdbc.queryForList(
+                "SELECT idv1 FROM friend WHERE from_user_id = ?",
+                String::class.java,
+                context.userIds[userDupNew.toHexString()],
+            ),
+        )
+        assertEquals(2L, context.resolutions[MigrationSupport.ResolutionReasons.FRIEND_DUPLICATE])
     }
 
     @Test
@@ -286,6 +312,30 @@ class MigrationIntegrationTest {
         )
         assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.THEME_DOWNLOAD_DUPLICATE])
         assertNull(context.resolutions[MigrationSupport.ResolutionReasons.THEME_MISSING])
+    }
+
+    @Test
+    fun `한 시간표 안에 같은 강의 항목이 여러 번 있으면 첫 번째만 남긴다`() {
+        val rows =
+            jdbc.queryForList(
+                "SELECT tl.idv1, tl.overrides->>'$.courseTitle' AS courseTitle FROM timetable_lecture tl " +
+                    "JOIN timetable t ON t.id = tl.timetable_id WHERE t.idv1 = ?",
+                timetableWithOldDownload.toHexString(),
+            )
+        assertEquals(1, rows.size)
+        assertEquals(duplicatedEntryId.toHexString(), rows[0]["idv1"])
+        assertEquals("첫 번째 사본", rows[0]["courseTitle"])
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.TIMETABLE_LECTURE_DUPLICATE])
+    }
+
+    @Test
+    fun `255자를 넘는 시간표 제목은 앞 255자만 남기고 중복 번호도 그 안에 붙인다`() {
+        val titles =
+            longTitleTimetables.map {
+                jdbc.queryForObject("SELECT title FROM timetable WHERE idv1 = ?", String::class.java, it.toHexString())
+            }
+        assertEquals(listOf("😀".repeat(255), "😀".repeat(251) + " (2)"), titles)
+        assertEquals(2L, context.resolutions[MigrationSupport.ResolutionReasons.TIMETABLE_TITLE_TOO_LONG])
     }
 
     @Test
@@ -380,6 +430,13 @@ class MigrationIntegrationTest {
                 .append("isAccepted", true)
                 .append("createdAt", Date())
                 .append("updatedAt", Date()),
+        )
+        db.getCollection("friend").insertMany(
+            listOf(
+                duplicateFriend(duplicateFriendKept, accepted = true, updatedAt = 2_000L),
+                duplicateFriend(duplicateFriendPending, accepted = false, updatedAt = 3_000L),
+                duplicateFriend(duplicateFriendOlder, accepted = true, updatedAt = 1_000L),
+            ),
         )
         db.getCollection("lectures").insertOne(lectureDocument(lectureId))
         db.getCollection("timetableTheme").insertMany(
@@ -477,7 +534,29 @@ class MigrationIntegrationTest {
                 .append("themeId", themeDownloadOld.toHexString())
                 .append("is_primary", true)
                 .append("updated_at", Date())
-                .append("lecture_list", emptyList<Document>()),
+                .append(
+                    "lecture_list",
+                    listOf("첫 번째 사본", "두 번째 사본").map { title ->
+                        Document("_id", duplicatedEntryId)
+                            .append("lecture_id", lectureId)
+                            .append("course_title", title)
+                            .append("class_time_json", listOf(classTime(0), classTime(2)))
+                            .append("colorIndex", 1)
+                    },
+                ),
+        )
+        db.getCollection("timetables").insertMany(
+            longTitleTimetables.map { id ->
+                Document("_id", id)
+                    .append("user_id", userDupNew)
+                    .append("year", 2026)
+                    .append("semester", 1)
+                    .append("title", LONG_TITLE)
+                    .append("theme", 0)
+                    .append("is_primary", false)
+                    .append("updated_at", Date())
+                    .append("lecture_list", emptyList<Document>())
+            },
         )
         db.getCollection("notifications").insertMany(
             listOf(
@@ -505,6 +584,17 @@ class MigrationIntegrationTest {
                 .append("lectures", listOf(Document("_id", lectureId))),
         )
     }
+
+    private fun duplicateFriend(
+        id: ObjectId,
+        accepted: Boolean,
+        updatedAt: Long,
+    ) = Document("_id", id)
+        .append("fromUserId", userDupNew)
+        .append("toUserId", userShareA)
+        .append("isAccepted", accepted)
+        .append("createdAt", Date(0))
+        .append("updatedAt", Date(updatedAt))
 
     private fun downloadedOrigin(
         id: ObjectId,
@@ -634,6 +724,7 @@ class MigrationIntegrationTest {
     private fun sha256Hex(value: String) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
 
     companion object {
+        private val LONG_TITLE = "😀".repeat(300)
         private const val EV_LECTURE_ID = 65_000L
         private const val EV_SEMESTER_LECTURE_ID = 216_000L
         private const val EV_EVALUATION_ID = 33_000L

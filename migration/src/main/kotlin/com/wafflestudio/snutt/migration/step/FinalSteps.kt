@@ -173,7 +173,7 @@ class ValidateStep(
             "timetable_lecture",
             timetableLectureEntries(),
             count("timetable_lecture"),
-            tolerated = resolved(ResolutionReasons.TIMETABLE_LECTURE_USER_MISSING),
+            tolerated = resolved(ResolutionReasons.TIMETABLE_LECTURE_USER_MISSING, ResolutionReasons.TIMETABLE_LECTURE_DUPLICATE),
         )
         compare(
             failures,
@@ -229,6 +229,7 @@ class ValidateStep(
                 resolved(
                     ResolutionReasons.FRIEND_USER_MISSING,
                     ResolutionReasons.FRIEND_USER_INACTIVE,
+                    ResolutionReasons.FRIEND_DUPLICATE,
                 ),
         )
         compare(
