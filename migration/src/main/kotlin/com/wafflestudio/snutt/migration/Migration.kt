@@ -172,6 +172,7 @@ object MigrationSupport {
         const val DEVICE_USER_INACTIVE = "탈퇴한 사용자의 기기를 비활성화"
         const val PUSH_PREFERENCE_USER_MISSING = "사용자가 없는 푸시 설정을 제외"
         const val FRIEND_USER_MISSING = "사용자를 찾을 수 없는 친구 관계를 제외"
+        const val FRIEND_DUPLICATE = "같은 두 사용자의 친구 관계가 여럿이라 수락된 것 중 최근 것만 남김"
         const val FRIEND_USER_INACTIVE = "탈퇴한 사용자의 친구 관계를 제외"
         const val NOTIFICATION_USER_MISSING = "사용자가 없는 알림을 제외"
         const val EVALUATION_LIKE_USER_MISSING = "사용자가 없는 강의평 공감을 제외"

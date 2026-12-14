@@ -229,6 +229,7 @@ class ValidateStep(
                 resolved(
                     ResolutionReasons.FRIEND_USER_MISSING,
                     ResolutionReasons.FRIEND_USER_INACTIVE,
+                    ResolutionReasons.FRIEND_DUPLICATE,
                 ),
         )
         compare(

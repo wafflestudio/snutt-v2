@@ -51,6 +51,9 @@ class MigrationIntegrationTest {
     private val timetableId = ObjectId()
     private val timetableLectureId = ObjectId()
     private val friendId = ObjectId()
+    private val duplicateFriendKept = ObjectId()
+    private val duplicateFriendPending = ObjectId()
+    private val duplicateFriendOlder = ObjectId()
     private val themeOrigin = ObjectId()
     private val themeCopy = ObjectId()
     private val themeTwoColors = ObjectId()
@@ -231,7 +234,27 @@ class MigrationIntegrationTest {
 
     @Test
     fun `친구 관계의 Mongo ObjectId를 idv1로 보존한다`() {
-        assertEquals(friendId.toHexString(), jdbc.queryForObject("SELECT idv1 FROM friend", String::class.java))
+        assertEquals(
+            friendId.toHexString(),
+            jdbc.queryForObject(
+                "SELECT idv1 FROM friend WHERE from_user_id = ?",
+                String::class.java,
+                context.userIds[userWithBoth.toHexString()],
+            ),
+        )
+    }
+
+    @Test
+    fun `같은 두 사용자의 친구 관계가 여럿이면 수락된 것 중 최근 것만 남긴다`() {
+        assertEquals(
+            listOf(duplicateFriendKept.toHexString()),
+            jdbc.queryForList(
+                "SELECT idv1 FROM friend WHERE from_user_id = ?",
+                String::class.java,
+                context.userIds[userDupNew.toHexString()],
+            ),
+        )
+        assertEquals(2L, context.resolutions[MigrationSupport.ResolutionReasons.FRIEND_DUPLICATE])
     }
 
     @Test
@@ -404,6 +427,13 @@ class MigrationIntegrationTest {
                 .append("createdAt", Date())
                 .append("updatedAt", Date()),
         )
+        db.getCollection("friend").insertMany(
+            listOf(
+                duplicateFriend(duplicateFriendKept, accepted = true, updatedAt = 2_000L),
+                duplicateFriend(duplicateFriendPending, accepted = false, updatedAt = 3_000L),
+                duplicateFriend(duplicateFriendOlder, accepted = true, updatedAt = 1_000L),
+            ),
+        )
         db.getCollection("lectures").insertOne(lectureDocument(lectureId))
         db.getCollection("timetableTheme").insertMany(
             listOf(
@@ -549,6 +579,17 @@ class MigrationIntegrationTest {
                 .append("lectures", listOf(Document("_id", lectureId))),
         )
     }
+
+    private fun duplicateFriend(
+        id: ObjectId,
+        accepted: Boolean,
+        updatedAt: Long,
+    ) = Document("_id", id)
+        .append("fromUserId", userDupNew)
+        .append("toUserId", userShareA)
+        .append("isAccepted", accepted)
+        .append("createdAt", Date(0))
+        .append("updatedAt", Date(updatedAt))
 
     private fun downloadedOrigin(
         id: ObjectId,
