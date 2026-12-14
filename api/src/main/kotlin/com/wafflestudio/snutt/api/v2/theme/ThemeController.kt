@@ -7,6 +7,7 @@ import com.wafflestudio.snutt.core.domain.theme.dto.TimetableThemeDisplay
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.core.domain.theme.model.ThemeKind
 import com.wafflestudio.snutt.core.domain.theme.service.TimetableThemeService
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -25,8 +26,11 @@ data class ThemeResponse(
     val colors: List<ColorSet>,
     val kind: ThemeKind,
     val builtinCode: String?,
+    @field:Schema(description = "DOWNLOADED 테마의 원본 게시물 id. CUSTOM 테마의 게시 여부는 publication을 본다")
     val publicationId: Long?,
     val isDefault: Boolean,
+    @field:Schema(description = "CUSTOM 테마를 현재 게시 중이면 그 게시물. 게시 취소는 이 게시물 id로 한다")
+    val publication: ThemePublicationResponse?,
 )
 
 data class ThemePublicationResponse(
@@ -38,6 +42,8 @@ data class ThemePublicationResponse(
     val authorAnonymous: Boolean,
     val listed: Boolean,
     val downloadCount: Long,
+    @field:Schema(description = "현재 사용자가 게시한 게시물인지. 익명 게시물은 authorId가 null이므로 이 값으로 판단한다")
+    val isMine: Boolean,
 )
 
 data class ThemeAddRequest(
@@ -55,7 +61,8 @@ data class ThemePublishRequest(
     val authorAnonymous: Boolean,
 )
 
-private fun TimetableThemeDisplay.toResponse() = ThemeResponse(id, name, colors, kind, builtinCode, publicationId, isDefault)
+private fun TimetableThemeDisplay.toResponse() =
+    ThemeResponse(id, name, colors, kind, builtinCode, publicationId, isDefault, publication?.toResponse())
 
 private fun ThemePublicationDisplay.toResponse() =
     ThemePublicationResponse(
@@ -67,6 +74,7 @@ private fun ThemePublicationDisplay.toResponse() =
         authorAnonymous,
         listed,
         downloadCount,
+        isMine,
     )
 
 @RestController
@@ -157,9 +165,10 @@ class ThemePublicationController(
 ) {
     @GetMapping("")
     fun getPublications(
+        @CurrentUserId userId: Long,
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false) query: String?,
-    ): CursorPage<ThemePublicationResponse> = timetableThemeService.getPublications(cursor, query).map { it.toResponse() }
+    ): CursorPage<ThemePublicationResponse> = timetableThemeService.getPublications(userId, cursor, query).map { it.toResponse() }
 
     @GetMapping("/friends")
     fun getFriendsPublications(

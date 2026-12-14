@@ -586,6 +586,35 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `v1 내 테마 목록은 다시 게시한 테마를 PUBLISHED 하나로 보여주고 게시 취소하면 PRIVATE이 된다`() {
+        val created =
+            v1Post("/v1/themes", """{"name":"v1테마","colors":[{"bg":"#ffffff","fg":"#000000"}]}""", legacyToken)
+        assertEquals(200, created.statusCode.value(), "body=${created.body}")
+        val themeId = body(created)["id"].asString()
+
+        fun myTheme() = body(v1Get("/v1/themes", legacyToken)).single { it["id"]?.asString() == themeId }
+
+        assertEquals(
+            200,
+            v1Post("/v1/themes/$themeId/publish", """{"publishName":"첫게시","isAnonymous":false}""", legacyToken).statusCode.value(),
+        )
+        assertEquals(
+            200,
+            v1Post("/v1/themes/$themeId/publish", """{"publishName":"두번째","isAnonymous":true}""", legacyToken).statusCode.value(),
+        )
+        val published = myTheme()
+        assertEquals("PUBLISHED", published["status"].asString())
+        assertEquals("두번째", published["publishInfo"]["publishName"].asString())
+        assertEquals("익명", published["publishInfo"]["authorName"].asString())
+        val best = body(v1Get("/v1/themes/best?page=1", legacyToken))["content"]
+        assertEquals(listOf("두번째"), best.toList().map { it["publishInfo"]["publishName"].asString() })
+
+        val unpublished = v1Send(HttpMethod.DELETE, "/v1/themes/$themeId/publish", null, legacyToken)
+        assertEquals(200, unpublished.statusCode.value(), "body=${unpublished.body}")
+        assertEquals("PRIVATE", myTheme()["status"].asString())
+    }
+
+    @Test
     fun `사용자 테마 시간표에서 colorIndex 를 받으면 v1처럼 색은 두고 번호만 저장하고 팔레트 밖 번호는 거부한다`() {
         val timetableId =
             body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"테마"}""", legacyToken))[0]["_id"].asString()

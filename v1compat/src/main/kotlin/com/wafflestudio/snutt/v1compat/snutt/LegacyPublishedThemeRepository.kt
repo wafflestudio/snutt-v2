@@ -6,13 +6,6 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
 
 interface LegacyPublishedThemeRepository : Repository<PublishedTheme, Long> {
-    fun findByAuthorIdAndListedTrueAndSourceThemeIdIsNotNullOrderById(authorId: Long): List<PublishedTheme>
-
-    fun findByAuthorIdAndSourceThemeIdAndListedTrue(
-        authorId: Long,
-        sourceThemeId: Long,
-    ): List<PublishedTheme>
-
     fun findByListedTrueOrderByDownloadCountDescIdDesc(pageable: Pageable): List<PublishedTheme>
 
     @Query(

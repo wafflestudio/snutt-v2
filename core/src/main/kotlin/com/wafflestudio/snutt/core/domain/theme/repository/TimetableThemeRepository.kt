@@ -32,6 +32,11 @@ interface PublishedThemeRepository : JpaRepository<PublishedTheme, Long> {
 
     fun findByAuthorIdOrderByIdDesc(authorId: Long): List<PublishedTheme>
 
+    fun findByAuthorIdAndSourceThemeIdInAndListedTrue(
+        authorId: Long,
+        sourceThemeIds: Collection<Long>,
+    ): List<PublishedTheme>
+
     @Query(
         "SELECT p FROM PublishedTheme p WHERE p.listed = true " +
             "AND (:query IS NULL OR LOWER(p.name) LIKE CONCAT('%', LOWER(:query), '%')) " +

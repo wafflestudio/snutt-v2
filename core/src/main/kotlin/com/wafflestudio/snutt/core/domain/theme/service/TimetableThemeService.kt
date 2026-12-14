@@ -48,13 +48,14 @@ class TimetableThemeService(
                 timetableThemeRepository.findByUserIdOrderById(userId) +
                     timetableThemeRepository.findByBuiltinCodeIsNotNullOrderById()
             ).sortedBy { it.id }
-        return displays(themes, defaultId).values.toList()
+        return displays(themes, defaultId, viewerId = userId).values.toList()
     }
 
     fun getTheme(
         userId: Long,
         themeId: Long,
-    ): TimetableThemeDisplay = displays(listOf(findThemeAvailableToUser(userId, themeId)), getDefaultThemeId(userId)).getValue(themeId)
+    ): TimetableThemeDisplay =
+        displays(listOf(findThemeAvailableToUser(userId, themeId)), getDefaultThemeId(userId), viewerId = userId).getValue(themeId)
 
     fun getThemesByIds(themeIds: Collection<Long>): Map<Long, TimetableThemeDisplay> =
         displays(timetableThemeRepository.findAllById(themeIds.distinct()))
@@ -95,7 +96,7 @@ class TimetableThemeService(
             }
             theme.colors = palette.toList()
         }
-        return displays(listOf(theme), getDefaultThemeId(userId)).getValue(themeId)
+        return displays(listOf(theme), getDefaultThemeId(userId), viewerId = userId).getValue(themeId)
     }
 
     @Transactional
@@ -140,7 +141,7 @@ class TimetableThemeService(
     ): TimetableThemeDisplay {
         val theme = findThemeAvailableToUser(userId, themeId)
         userPreferenceRepository.save(UserPreference(userId, themeId))
-        return displays(listOf(theme), themeId).getValue(themeId)
+        return displays(listOf(theme), themeId, viewerId = userId).getValue(themeId)
     }
 
     @Transactional
@@ -179,11 +180,14 @@ class TimetableThemeService(
     ): ThemePublicationDisplay {
         val source = editableTheme(userId, themeId)
         validateName(name)
+        publishedThemeRepository
+            .findByAuthorIdAndSourceThemeIdInAndListedTrue(userId, listOf(themeId))
+            .forEach { it.listed = false }
         val publication =
             publishedThemeRepository.save(
                 PublishedTheme(userId, themeId, name, source.colors.toList(), authorAnonymous),
             )
-        return publicationDisplays(listOf(publication)).single()
+        return publicationDisplays(listOf(publication), userId).single()
     }
 
     @Transactional
@@ -195,6 +199,7 @@ class TimetableThemeService(
             publishedThemeRepository
                 .findByIdOrNull(publicationId)
                 ?.takeIf { it.listed } ?: throw SnuttException(ErrorType.NOT_PUBLISHED_THEME)
+        if (publication.authorId == userId) throw SnuttException(ErrorType.CANNOT_DOWNLOAD_OWN_THEME)
         val theme =
             conflictAs(ErrorType.ALREADY_DOWNLOADED_THEME) {
                 timetableThemeRepository.saveAndFlush(
@@ -230,17 +235,18 @@ class TimetableThemeService(
         ) {
             throw SnuttException(ErrorType.NOT_PUBLISHED_THEME)
         }
-        return publicationDisplays(listOf(publication)).single()
+        return publicationDisplays(listOf(publication), userId).single()
     }
 
     fun getPublications(
+        userId: Long,
         cursor: String?,
         query: String? = null,
     ): CursorPage<ThemePublicationDisplay> {
         val after = decodeCursor(cursor)
         return publishedThemeRepository
             .findListed(query, after?.downloadCount, after?.publicationId, Limit.of(PAGE_SIZE + 1))
-            .toPublicationPage()
+            .toPublicationPage(userId)
     }
 
     fun getFriendsPublications(
@@ -252,11 +258,11 @@ class TimetableThemeService(
         val after = decodeCursor(cursor)
         return publishedThemeRepository
             .findListedAuthoredOrDownloadedBy(userIds, after?.downloadCount, after?.publicationId, Limit.of(PAGE_SIZE + 1))
-            .toPublicationPage()
+            .toPublicationPage(userId)
     }
 
     fun getMyPublications(userId: Long): List<ThemePublicationDisplay> =
-        publicationDisplays(publishedThemeRepository.findByAuthorIdOrderByIdDesc(userId))
+        publicationDisplays(publishedThemeRepository.findByAuthorIdOrderByIdDesc(userId), userId)
 
     private fun editableTheme(
         userId: Long,
@@ -266,11 +272,26 @@ class TimetableThemeService(
             if (it.kind != ThemeKind.CUSTOM) throw SnuttException(ErrorType.NOT_CUSTOM_THEME)
         }
 
+    /** [viewerId]가 직접 만든 테마에만 현재 게시 중인 게시물을 붙인다. 남의 테마에는 게시 정보를 노출하지 않는다. */
     private fun displays(
         themes: List<TimetableTheme>,
         defaultId: Long? = null,
-    ): Map<Long, TimetableThemeDisplay> =
-        themes.associate { theme ->
+        viewerId: Long? = null,
+    ): Map<Long, TimetableThemeDisplay> {
+        val ownCustomThemeIds = themes.filter { it.kind == ThemeKind.CUSTOM && it.userId == viewerId }.map { it.id!! }
+        val publications =
+            if (viewerId == null || ownCustomThemeIds.isEmpty()) {
+                emptyMap()
+            } else {
+                val listed =
+                    publishedThemeRepository
+                        .findByAuthorIdAndSourceThemeIdInAndListedTrue(viewerId, ownCustomThemeIds)
+                        .sortedBy { it.id }
+                listed.zip(publicationDisplays(listed, viewerId)).associate { (publication, display) ->
+                    publication.sourceThemeId to display
+                }
+            }
+        return themes.associate { theme ->
             theme.id!! to
                 TimetableThemeDisplay(
                     id = theme.id!!,
@@ -283,10 +304,15 @@ class TimetableThemeService(
                     publicationId = theme.publicationId,
                     isDefault = theme.id == defaultId,
                     updatedAt = theme.updatedAt,
+                    publication = publications[theme.id],
                 )
         }
+    }
 
-    private fun publicationDisplays(publications: List<PublishedTheme>): List<ThemePublicationDisplay> {
+    private fun publicationDisplays(
+        publications: List<PublishedTheme>,
+        viewerId: Long,
+    ): List<ThemePublicationDisplay> {
         val authors = userRepository.findAllById(publications.mapNotNull { it.authorId }.distinct()).associateBy { it.id!! }
         return publications.map {
             ThemePublicationDisplay(
@@ -298,16 +324,17 @@ class TimetableThemeService(
                 authorNickname = if (it.authorAnonymous) null else authors[it.authorId]?.nickname,
                 listed = it.listed,
                 downloadCount = it.downloadCount,
+                isMine = it.authorId == viewerId,
             )
         }
     }
 
-    private fun List<PublishedTheme>.toPublicationPage(): CursorPage<ThemePublicationDisplay> =
+    private fun List<PublishedTheme>.toPublicationPage(viewerId: Long): CursorPage<ThemePublicationDisplay> =
         cursorCodec.pageOf(
             items = this,
             pageSize = PAGE_SIZE,
             cursorOf = { PublishedThemeCursor(it.downloadCount, it.id!!) },
-            transform = ::publicationDisplays,
+            transform = { publicationDisplays(it, viewerId) },
         )
 
     private fun decodeCursor(cursor: String?): PublishedThemeCursor? =
