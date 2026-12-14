@@ -381,6 +381,23 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `이메일 인증 여부가 없던 이관 계정은 v1처럼 ev 경로를 쓸 수 있다`() {
+        val user = userRepository.findByLocalIdAndActiveTrue("v1user")!!
+        user.isEmailVerified = null
+        userRepository.save(user)
+
+        assertEquals(200, v1Get("/v1/ev-service/v1/tags/main", legacyToken).statusCode.value())
+        assertEquals(200, v1Get("/ev-service/v1/tags/main", legacyToken).statusCode.value())
+        assertEquals(200, v1Get("/v1/ev-service/v1/evaluations/users/me", legacyToken).statusCode.value())
+        // v1은 인증 여부 조회에서 필드가 없으면 false로 응답했다
+        assertEquals(false, body(v1Get("/v1/user/email/verification", legacyToken))["is_email_verified"].asBoolean())
+
+        user.isEmailVerified = false
+        userRepository.save(user)
+        assertEquals(403, v1Get("/v1/ev-service/v1/tags/main", legacyToken).statusCode.value())
+    }
+
+    @Test
     fun `ev 경로도 x-language를 따른다`() {
         val user = userRepository.findByLocalIdAndActiveTrue("v1user")!!
         user.isEmailVerified = true

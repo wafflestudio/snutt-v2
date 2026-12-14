@@ -136,6 +136,17 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `이메일 인증 여부가 없던 이관 계정도 v2에서는 미인증으로 본다`() {
+        val user = userRepository.findByLocalIdAndActiveTrue("evaluser2")!!
+        user.isEmailVerified = null
+        userRepository.save(user)
+
+        val response = post("/v2/lectures/$lectureId/evaluations", evalBody(), unverifiedToken)
+        assertEquals(403, response.statusCode.value())
+        assertEquals(false, body(get("/v2/users/me", unverifiedToken))["isEmailVerified"].asBoolean())
+    }
+
+    @Test
     fun `강의평 생성과 course 집계 갱신`() {
         val response = post("/v2/lectures/$lectureId/evaluations", evalBody(rating = 4.5), verifiedToken)
         assertEquals(200, response.statusCode.value())

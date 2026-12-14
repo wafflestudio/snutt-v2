@@ -15,7 +15,8 @@ data class Nickname(
 @Table(name = "`user`")
 class User(
     var email: String? = null,
-    var isEmailVerified: Boolean = false,
+    // null은 v1에서 이관된 계정 중 인증 여부 필드가 없던 계정이다. 인증을 요구하는 곳에서는 미인증으로 본다.
+    var isEmailVerified: Boolean? = false,
     var nickname: String,
     @Column(nullable = false, length = 4)
     var nicknameTag: String,
