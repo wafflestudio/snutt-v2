@@ -11,13 +11,16 @@ data class PushTarget(
     val userId: Long,
     val fcmRegistrationId: String,
     val language: Language,
+    val osType: String? = null,
+    val appVersion: String? = null,
 )
 
 interface UserDeviceRepository : JpaRepository<UserDevice, Long> {
     fun findAllByUserIdInAndIsDeletedFalse(userIds: Collection<Long>): List<UserDevice>
 
     @Query(
-        "SELECT new com.wafflestudio.snutt.core.domain.device.repository.PushTarget(d.user.id, d.fcmRegistrationId, d.language) " +
+        "SELECT new com.wafflestudio.snutt.core.domain.device.repository.PushTarget(" +
+            "d.user.id, d.fcmRegistrationId, d.language, d.osType, d.appVersion) " +
             "FROM UserDevice d WHERE d.user.id IN :userIds AND d.isDeleted = false",
     )
     fun findPushTargets(userIds: Collection<Long>): List<PushTarget>

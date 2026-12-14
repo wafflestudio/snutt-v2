@@ -27,8 +27,11 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRep
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
+import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
+import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -78,6 +81,9 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
 
     @Autowired
     lateinit var userRepository: UserRepository
+
+    @Autowired
+    lateinit var timetableRepository: TimetableRepository
 
     @Autowired
     lateinit var transactionTemplate: TransactionTemplate
@@ -464,6 +470,41 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `v1 알림 목록은 딥링크의 v2 id를 ObjectId로 바꾸고 저장값은 유지한다`() {
+        val owner = userRepository.findByLocalIdAndActiveTrue("v1user")!!.id!!
+        val timetable =
+            timetableRepository.save(
+                Timetable(userId = owner, year = 2026, semester = Semester.AUTUMN, title = "딥링크 시간표", themeId = 2L, isPrimary = false),
+            )
+        val lecture = lectureRepository.findAll().single()
+        val objectIdLink = "snutt-dev://timetable-lecture?timetableId=${timetable.idV1}&lectureId=${lecture.idV1}"
+        val deeplinks =
+            listOf(
+                "snutt-dev://timetable-lecture?timetableId=${timetable.id}&lectureId=${lecture.id}",
+                "snutt-dev://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture.id}",
+                "snutt-dev://diary?lectureId=${lecture.id}&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+                "snutt-dev://diary?lectureId=${lecture.id!! + 1000}&courseTitle=x",
+                objectIdLink,
+                "snutt-dev://friends?openDrawer=true",
+                "https://wafflestudio.com/?lectureId=${lecture.id}",
+            )
+        deeplinks.forEach { notificationRepository.save(Notification(userId = owner, title = "알림", message = "내용", deeplink = it)) }
+
+        val notifications = body(v1Get("/v1/notification?limit=${deeplinks.size}", legacyToken))
+        val received = (0 until notifications.size()).map { notifications[it].get("deeplink")?.asString() }.reversed()
+
+        assertEquals(objectIdLink, received[0])
+        assertEquals("snutt-dev://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture.idV1}", received[1])
+        assertEquals(
+            "snutt-dev://diary?lectureId=${lecture.idV1}&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+            received[2],
+        )
+        assertNull(received[3])
+        assertEquals(deeplinks.drop(4), received.drop(4))
+        assertEquals(deeplinks.toSet(), notificationRepository.findAll().map { it.deeplink }.toSet())
+    }
+
+    @Test
     fun `v1 알림 목록도 요청 언어를 따른다`() {
         notificationRepository.save(
             Notification(
@@ -542,6 +583,35 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         assertEquals(createdAt, LocalDateTime.parse(legacy).toInstant(ZoneOffset.UTC))
         assertEquals(createdAt, Instant.parse(diaryDate("android", "3.13.0")))
         assertEquals(createdAt, Instant.parse(diaryDate("ios", "3.12.4")))
+    }
+
+    @Test
+    fun `v1 내 테마 목록은 다시 게시한 테마를 PUBLISHED 하나로 보여주고 게시 취소하면 PRIVATE이 된다`() {
+        val created =
+            v1Post("/v1/themes", """{"name":"v1테마","colors":[{"bg":"#ffffff","fg":"#000000"}]}""", legacyToken)
+        assertEquals(200, created.statusCode.value(), "body=${created.body}")
+        val themeId = body(created)["id"].asString()
+
+        fun myTheme() = body(v1Get("/v1/themes", legacyToken)).single { it["id"]?.asString() == themeId }
+
+        assertEquals(
+            200,
+            v1Post("/v1/themes/$themeId/publish", """{"publishName":"첫게시","isAnonymous":false}""", legacyToken).statusCode.value(),
+        )
+        assertEquals(
+            200,
+            v1Post("/v1/themes/$themeId/publish", """{"publishName":"두번째","isAnonymous":true}""", legacyToken).statusCode.value(),
+        )
+        val published = myTheme()
+        assertEquals("PUBLISHED", published["status"].asString())
+        assertEquals("두번째", published["publishInfo"]["publishName"].asString())
+        assertEquals("익명", published["publishInfo"]["authorName"].asString())
+        val best = body(v1Get("/v1/themes/best?page=1", legacyToken))["content"]
+        assertEquals(listOf("두번째"), best.toList().map { it["publishInfo"]["publishName"].asString() })
+
+        val unpublished = v1Send(HttpMethod.DELETE, "/v1/themes/$themeId/publish", null, legacyToken)
+        assertEquals(200, unpublished.statusCode.value(), "body=${unpublished.body}")
+        assertEquals("PRIVATE", myTheme()["status"].asString())
     }
 
     @Test
