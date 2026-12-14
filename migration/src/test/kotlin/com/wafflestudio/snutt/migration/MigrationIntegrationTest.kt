@@ -53,6 +53,8 @@ class MigrationIntegrationTest {
     private val friendId = ObjectId()
     private val themeOrigin = ObjectId()
     private val themeCopy = ObjectId()
+    private val themeTwoColors = ObjectId()
+    private val customThemeTimetableId = ObjectId()
 
     @BeforeAll
     fun setUp() {
@@ -176,11 +178,45 @@ class MigrationIntegrationTest {
         val custom =
             jdbc.queryForMap(
                 "SELECT overrides->>'$.courseTitle' AS courseTitle, overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes " +
-                    "FROM timetable_lecture WHERE lecture_id IS NULL",
+                    "FROM timetable_lecture WHERE lecture_id IS NULL AND timetable_id = ?",
+                context.timetableIds.getValue(timetableId.toHexString()),
             )
-        assertEquals(timetableId.toHexString(), jdbc.queryForObject("SELECT idv1 FROM timetable", String::class.java))
+        assertEquals(
+            timetableId.toHexString(),
+            jdbc.queryForObject("SELECT idv1 FROM timetable WHERE title = '나의 시간표'", String::class.java),
+        )
         assertEquals("직접 만든 강의", custom["courseTitle"])
         assertNotNull(custom["classPlaceAndTimes"])
+    }
+
+    @Test
+    fun `사용자 테마 시간표 강의의 v1 colorIndex 와 color 를 함께 보존한다`() {
+        fun row(title: String) =
+            jdbc.queryForMap(
+                "SELECT custom_color->>'$.backgroundColor' AS bg, custom_color->>'$.foregroundColor' AS fg, " +
+                    "palette_index, legacy_color_index " +
+                    "FROM timetable_lecture WHERE timetable_id = ? AND overrides->>'$.courseTitle' = ?",
+                context.timetableIds.getValue(customThemeTimetableId.toHexString()),
+                title,
+            )
+
+        val dataStructure = row("자료구조")
+        assertEquals("#222222", dataStructure["bg"])
+        assertEquals("#EEEEEE", dataStructure["fg"])
+        assertEquals(5, (dataStructure["legacy_color_index"] as Number).toInt())
+        assertEquals(0, (dataStructure["palette_index"] as Number).toInt())
+
+        val writing = row("대학 글쓰기")
+        assertEquals("#444444", writing["bg"])
+        assertEquals("#DDDDDD", writing["fg"])
+        assertEquals(3, (writing["legacy_color_index"] as Number).toInt())
+        assertEquals(0, (writing["palette_index"] as Number).toInt())
+
+        val colorless = row("색 없는 강의")
+        assertNull(colorless["bg"])
+        assertNull(colorless["legacy_color_index"])
+        assertEquals(1, (colorless["palette_index"] as Number).toInt())
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE])
     }
 
     @Test
@@ -322,7 +358,46 @@ class MigrationIntegrationTest {
                     .append("isCustom", true)
                     .append("colors", listOf(Document("bg", "#222222").append("fg", "#000000")))
                     .append("origin", Document("originId", themeOrigin.toHexString()).append("authorId", userWithBoth.toHexString())),
+                Document("_id", themeTwoColors)
+                    .append("userId", userWithBoth)
+                    .append("name", "두 색 테마")
+                    .append("status", "PRIVATE")
+                    .append("isCustom", true)
+                    .append(
+                        "colors",
+                        listOf(Document("bg", "#222222").append("fg", "#EEEEEE"), Document("bg", "#444444").append("fg", "#DDDDDD")),
+                    ),
             ),
+        )
+        db.getCollection("timetables").insertOne(
+            Document("_id", customThemeTimetableId)
+                .append("user_id", userWithBoth)
+                .append("year", 2026)
+                .append("semester", 3)
+                .append("title", "사용자 테마 시간표")
+                .append("theme", 0)
+                .append("themeId", themeTwoColors)
+                .append("is_primary", false)
+                .append("updated_at", Date())
+                .append(
+                    "lecture_list",
+                    listOf(
+                        Document("_id", ObjectId())
+                            .append("course_title", "자료구조")
+                            .append("class_time_json", listOf(classTime(1)))
+                            .append("colorIndex", 5)
+                            .append("color", Document("bg", "#222222").append("fg", "#EEEEEE")),
+                        Document("_id", ObjectId())
+                            .append("course_title", "대학 글쓰기")
+                            .append("class_time_json", listOf(classTime(3)))
+                            .append("colorIndex", 3)
+                            .append("color", Document("bg", "#444444").append("fg", "#DDDDDD")),
+                        Document("_id", ObjectId())
+                            .append("course_title", "색 없는 강의")
+                            .append("class_time_json", listOf(classTime(5)))
+                            .append("colorIndex", 4),
+                    ),
+                ),
         )
         db.getCollection("timetables").insertOne(
             Document("_id", timetableId)

@@ -63,6 +63,7 @@ class TimetableStep(
                     val semester = doc.requireInt("semester")
                     val updatedAt = doc.instant("updated_at").orNow().toSqlTimestamp()
                     val themeId = resolveThemeId(doc)
+                    val userTheme = doc.oid("themeId")?.let(context.themeIds::containsKey) == true
                     val isPrimary = doc.bool("is_primary") && externalId in primaries
                     if (doc.bool("is_primary") && !isPrimary) {
                         context.resolved(MigrationSupport.ResolutionReasons.PRIMARY_TIMETABLE_DUPLICATE)
@@ -87,7 +88,7 @@ class TimetableStep(
                         check(entryIds.add(entryId)) { "시간표 $externalId 안에 강의 ObjectId $entryId 가 중복된다. 원본을 정리한 뒤 다시 이관해야 한다" }
                         val lectureId = lectureIds.next()
                         context.timetableLectureIds[externalId to entryId] = lectureId
-                        lectures.add(*item.toRow(lectureId, id, updatedAt, context.themePalettes.getValue(themeId)))
+                        lectures.add(*item.toRow(lectureId, id, updatedAt, context.themePalettes.getValue(themeId), userTheme))
                     }
                 }
             }
@@ -189,6 +190,7 @@ class TimetableStep(
         timetableId: Long,
         updatedAt: Timestamp,
         palette: List<ColorSet>,
+        userTheme: Boolean,
     ): Array<Any?> {
         val lectureId = oid("lecture_id")?.let(context.lectureIds::get)
         val snapshot = lectureId?.let(context.lectureSnapshots::get)
@@ -226,6 +228,8 @@ class TimetableStep(
             }
         val colorIndex = requireInt("colorIndex")
         val color = if (colorIndex == 0) customColor() else null
+        // v1 은 사용자 테마에서 colorIndex 와 color 를 따로 저장하므로 둘 다 보존한다.
+        val legacyColor = if (userTheme && colorIndex in 1..9) customColor() else null
         val matchedIndex =
             color?.let { old ->
                 palette.indices
@@ -235,7 +239,7 @@ class TimetableStep(
                     }.singleOrNull()
             }
         val oldIndex = (colorIndex - 1).coerceAtLeast(0)
-        if (matchedIndex == null && oldIndex >= palette.size) {
+        if (legacyColor == null && matchedIndex == null && oldIndex >= palette.size) {
             context.resolved(MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE)
         }
         return arrayOf(
@@ -243,8 +247,9 @@ class TimetableStep(
             this.id(),
             timetableId,
             lectureId,
-            color?.takeIf { matchedIndex == null }?.let(jsonMapper::writeValueAsString),
+            (legacyColor ?: color?.takeIf { matchedIndex == null })?.let(jsonMapper::writeValueAsString),
             matchedIndex ?: (oldIndex % palette.size),
+            legacyColor?.let { colorIndex },
             if (overrides.isEmpty()) null else jsonMapper.writeValueAsString(overrides),
             updatedAt,
             updatedAt,
@@ -315,6 +320,7 @@ class TimetableStep(
                 "lecture_id",
                 "custom_color",
                 "palette_index",
+                "legacy_color_index",
                 "overrides",
                 "created_at",
                 "updated_at",

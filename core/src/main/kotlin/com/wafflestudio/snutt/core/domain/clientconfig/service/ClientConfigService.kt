@@ -45,7 +45,18 @@ class ClientConfigService(
     fun getConfigs(
         osType: OsType,
         appVersion: String,
-    ): Map<String, JsonNode> =
+    ): Map<String, JsonNode> = adaptableConfigs(osType, appVersion).associate { it.name to it.value }
+
+    /** v1 처럼 같은 이름이 여럿이면 먼저 만든 설정을 쓴다. */
+    fun getV1Configs(
+        osType: OsType,
+        appVersion: String,
+    ): Map<String, JsonNode> = adaptableConfigs(osType, appVersion).distinctBy { it.name }.associate { it.name to it.value }
+
+    private fun adaptableConfigs(
+        osType: OsType,
+        appVersion: String,
+    ): List<CachedClientConfig> =
         redisCache
             .getOrPut(CACHE_KEY, CACHE_TTL, Array<CachedClientConfig>::class.java) {
                 clientConfigRepository
@@ -53,7 +64,6 @@ class ClientConfigService(
                     .map { CachedClientConfig(it.name, it.osType, it.minVersion, it.maxVersion, it.value) }
                     .toTypedArray()
             }.filter { it.isAdaptable(osType, appVersion) }
-            .associate { it.name to it.value }
 
     fun getConfigsByName(name: String): List<ClientConfig> = clientConfigRepository.findByNameOrderByCreatedAtDesc(name)
 

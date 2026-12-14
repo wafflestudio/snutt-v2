@@ -553,7 +553,7 @@ class V1CompatConfigController(
         @CurrentClient clientInfo: ClientInfo,
     ): Map<String, JsonNode> {
         val appVersion = clientInfo.appVersion ?: return emptyMap()
-        return configService.getConfigs(clientInfo.osType, appVersion)
+        return configService.getV1Configs(clientInfo.osType, appVersion)
     }
 }
 
