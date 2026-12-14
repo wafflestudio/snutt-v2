@@ -259,6 +259,47 @@ class CutoverReplayTest {
             """^/v1/(tables(/\{[^}]+})?|tables/recent|friends|themes|users/me|user/info|bookmarks|notification|vacancy-notifications/lectures)$""",
         )
 
+    /** 이슈 아님으로 정한 id 차이를 비교 전에 걷어 낸다. */
+    private fun withoutAcceptedIdDiffs(
+        path: String,
+        v1: JsonNode,
+        v2: JsonNode,
+    ): Pair<JsonNode, JsonNode> =
+        when (path) {
+            // 친구 순서: v1 순서는 상대 사용자를 _id $in 으로 조회해 ObjectId 오름차순으로 나온 부산물이다. ObjectId는 정리 대상이라
+            // 맞추지 않기로 했다(2026-12-14). 순서는 보지 않고 id만 본다.
+            "/v1/friends" -> sortedBy(v1, "content", "userId") to sortedBy(v2, "content", "userId")
+            // 수강편람에서 사라진 강의(시드 lecture:gone)의 북마크는 v2가 의도적으로 내려주지 않는다.
+            "/v1/bookmarks" -> {
+                val gone = lab.seed.aliases["lecture:gone"]
+                (if (gone == null) v1 else filtered(v1, "lectures") { it.path("_id").asString() != gone }) to v2
+            }
+            else -> v1 to v2
+        }
+
+    private fun sortedBy(
+        node: JsonNode,
+        field: String,
+        key: String,
+    ): JsonNode = replaced(node, field) { items -> items.sortedBy { it.path(key).toString() } }
+
+    private fun filtered(
+        node: JsonNode,
+        field: String,
+        keep: (JsonNode) -> Boolean,
+    ): JsonNode = replaced(node, field) { items -> items.filter(keep) }
+
+    private fun replaced(
+        node: JsonNode,
+        field: String,
+        change: (List<JsonNode>) -> List<JsonNode>,
+    ): JsonNode {
+        if (!node.isObject || !node.path(field).isArray) return node
+        val copy = node.deepCopy() as tools.jackson.databind.node.ObjectNode
+        copy.set(field, labJson.createArrayNode().addAll(change(node.path(field).values().toList())))
+        return copy
+    }
+
     private fun normalize(path: String) = path.replace(Regex("""\[\d+]"""), "[*]")
 
     private fun check(
@@ -362,7 +403,8 @@ class CutoverReplayTest {
                 decoded("openapi") { spec.check(request.endpoint.name, v2.status, it) }
             }
             if (v1Body != null && body != null && cachedIdEndpoints.matches(request.endpoint.path)) {
-                IdContinuity.compare(v1Body, body).forEach { add("id", "${it.path}: ${it.problem}") }
+                val (expected, actual) = withoutAcceptedIdDiffs(request.endpoint.path, v1Body, body)
+                IdContinuity.compare(expected, actual).forEach { add("id", "${it.path}: ${it.problem}") }
             }
         }
         return out
