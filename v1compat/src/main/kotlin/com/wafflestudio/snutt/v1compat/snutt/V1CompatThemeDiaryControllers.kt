@@ -192,7 +192,11 @@ class V1CompatThemeController(
     @GetMapping("")
     fun getThemes(
         @V1CurrentUser user: User,
-    ): List<LegacyThemeDto> = library(user, timetableThemeService.getThemes(user.id!!))
+    ): List<LegacyThemeDto> {
+        // 구 서버는 기본 테마 뒤에 사용자 테마를 updatedAt 내림차순으로 응답했고, 구앱은 이 순서를 캐시한다.
+        val (builtins, customs) = timetableThemeService.getThemes(user.id!!).partition { it.kind == ThemeKind.BUILTIN }
+        return library(user, builtins + customs.sortedWith(compareByDescending<TimetableThemeDisplay> { it.updatedAt }.thenBy { it.id }))
+    }
 
     @GetMapping("/best")
     fun getBestThemes(

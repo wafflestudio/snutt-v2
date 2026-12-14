@@ -14,10 +14,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 internal fun TimetableLectureDisplay.legacyColorIndex(themeKind: ThemeKind): Int =
-    if (themeKind == ThemeKind.BUILTIN && customColor == null) paletteIndex + 1 else 0
+    legacyColorIndex ?: if (themeKind == ThemeKind.BUILTIN && customColor == null) paletteIndex + 1 else 0
 
 internal fun TimetableLectureDisplay.legacyColor(themeKind: ThemeKind): LegacyColorSetDto? =
-    if (themeKind == ThemeKind.BUILTIN && customColor == null) {
+    if (legacyColorIndex == null && themeKind == ThemeKind.BUILTIN && customColor == null) {
         null
     } else {
         LegacyColorSetDto(color.backgroundColor, color.foregroundColor)

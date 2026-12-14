@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Query
 interface BookmarkLectureRepository : JpaRepository<BookmarkLecture, Long> {
     @Query(
         "SELECT l FROM Lecture l JOIN BookmarkLecture b ON b.lectureId = l.id " +
-            "WHERE b.userId = :userId AND l.year = :year AND l.semester = :semester ORDER BY l.id",
+            "WHERE b.userId = :userId AND l.year = :year AND l.semester = :semester ORDER BY b.id",
     )
     fun findLectures(
         userId: Long,

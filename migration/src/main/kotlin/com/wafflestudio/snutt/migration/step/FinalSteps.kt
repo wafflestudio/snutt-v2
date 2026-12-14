@@ -144,7 +144,7 @@ class ValidateStep(
             "timetable_theme",
             mongo.count("timetableTheme", Filters.eq("isCustom", true)),
             count("timetable_theme", "builtin_code IS NULL"),
-            tolerated = resolved(ResolutionReasons.THEME_USER_MISSING),
+            tolerated = resolved(ResolutionReasons.THEME_USER_MISSING, ResolutionReasons.THEME_DOWNLOAD_DUPLICATE),
         )
         compare(
             failures,
