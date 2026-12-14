@@ -4,8 +4,11 @@ import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
 import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
+import com.wafflestudio.snutt.core.common.client.OsType
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigService
+import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigWriteRequest
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.diary.model.DiaryDailyClassType
@@ -35,6 +38,7 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.JsonNode
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -76,6 +80,9 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
 
     @Autowired
     lateinit var redisTemplate: StringRedisTemplate
+
+    @Autowired
+    lateinit var clientConfigService: ClientConfigService
 
     private lateinit var legacyToken: String
     private lateinit var userId: String
@@ -457,5 +464,101 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         assertEquals(createdAt, LocalDateTime.parse(legacy).toInstant(ZoneOffset.UTC))
         assertEquals(createdAt, Instant.parse(diaryDate("android", "3.13.0")))
         assertEquals(createdAt, Instant.parse(diaryDate("ios", "3.12.4")))
+    }
+
+    @Test
+    fun `사용자 테마 시간표에서 colorIndex 를 받으면 v1처럼 색은 두고 번호만 저장하고 팔레트 밖 번호는 거부한다`() {
+        val timetableId =
+            body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"테마"}""", legacyToken))[0]["_id"].asString()
+        val oldPalette = listOf("#222222" to "#EEEEEE", "#444444" to "#DDDDDD")
+        val theme =
+            v1Post(
+                "/v1/themes",
+                """{"name":"두 색","colors":[{"bg":"#222222","fg":"#EEEEEE"},{"bg":"#444444","fg":"#DDDDDD"}]}""",
+                legacyToken,
+            )
+        assertEquals(200, theme.statusCode.value(), "body=${theme.body}")
+        val themeId = body(theme)["id"].asString()
+        val themed = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/theme", """{"themeId":"$themeId"}""", legacyToken)
+        assertEquals(200, themed.statusCode.value(), "body=${themed.body}")
+        val added = v1Post("/v1/tables/$timetableId/lecture/$lectureId", "{}", legacyToken)
+        assertEquals(200, added.statusCode.value(), "body=${added.body}")
+        val entryId = body(added)["lecture_list"][0]["_id"].asString()
+        val before = colorOf(body(added)["lecture_list"][0])
+        val slot = oldPalette.indexOf(before)
+        assertTrue(slot >= 0, "color=$before")
+
+        val overPalette = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":9}""", legacyToken)
+        assertEquals(400, overPalette.statusCode.value(), "body=${overPalette.body}")
+        assertEquals(40002, body(overPalette)["errcode"].asInt())
+
+        val modified = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":2}""", legacyToken)
+        assertEquals(200, modified.statusCode.value(), "body=${modified.body}")
+        for (lecture in listOf(body(modified)["lecture_list"][0], body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0])) {
+            assertEquals(2, lecture["colorIndex"].asInt())
+            assertEquals(before, colorOf(lecture))
+        }
+
+        val newPalette = listOf("#333333" to "#CCCCCC", "#555555" to "#BBBBBB")
+        val recolored =
+            v1Send(
+                HttpMethod.PATCH,
+                "/v1/themes/$themeId",
+                """{"colors":[{"bg":"#333333","fg":"#CCCCCC"},{"bg":"#555555","fg":"#BBBBBB"}]}""",
+                legacyToken,
+            )
+        assertEquals(200, recolored.statusCode.value(), "body=${recolored.body}")
+        val followed = body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0]
+        assertEquals(2, followed["colorIndex"].asInt())
+        assertEquals(newPalette[slot], colorOf(followed))
+
+        val direct =
+            v1Send(
+                HttpMethod.PUT,
+                "/v1/tables/$timetableId/lecture/$entryId",
+                """{"colorIndex":0,"color":{"bg":"#123456","fg":"#FFFFFF"}}""",
+                legacyToken,
+            )
+        assertEquals(200, direct.statusCode.value(), "body=${direct.body}")
+        val cleared = body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0]
+        assertEquals(0, cleared["colorIndex"].asInt())
+        assertEquals("#123456" to "#FFFFFF", colorOf(cleared))
+    }
+
+    private fun colorOf(lecture: JsonNode): Pair<String, String> = lecture["color"]["bg"].asString() to lecture["color"]["fg"].asString()
+
+    @Test
+    fun `같은 이름 설정이 여럿이면 v1 은 먼저 만든 설정을, v2 는 나중 설정을 쓴다`() {
+        clientConfigService.postConfig(
+            "notice",
+            ClientConfigWriteRequest(value = jsonMapper.readTree("""{"visible":false}"""), osType = OsType.IOS),
+        )
+        clientConfigService.postConfig(
+            "notice",
+            ClientConfigWriteRequest(value = jsonMapper.readTree("""{"visible":true}"""), osType = OsType.IOS),
+        )
+
+        val v1 =
+            v1Client()
+                .get()
+                .uri("/v1/configs")
+                .header("x-os-type", "ios")
+                .header("x-app-version", "3.5.0")
+                .retrieve()
+                .toEntity(String::class.java)
+        assertEquals(200, v1.statusCode.value(), "body=${v1.body}")
+        assertEquals(false, body(v1)["notice"]["visible"].asBoolean())
+
+        val v2 =
+            client()
+                .get()
+                .uri("/v2/configs")
+                .header("x-os-type", "ios")
+                .header("x-client-key", "test-ios-key")
+                .header("x-app-version", "3.5.0")
+                .retrieve()
+                .toEntity(String::class.java)
+        assertEquals(200, v2.statusCode.value(), "body=${v2.body}")
+        assertEquals(true, body(v2)["notice"]["visible"].asBoolean())
     }
 }
