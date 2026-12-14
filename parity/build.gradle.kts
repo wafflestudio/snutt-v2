@@ -197,5 +197,7 @@ tasks.register<JavaExec>("cutoverLab") {
     systemProperty("user.timezone", "UTC")
     systemProperty("cutover.out", rootProject.file("cutover/out").absolutePath)
     cutoverPropertyKeys.forEach { key -> providers.systemProperty(key).orNull?.let { systemProperty(key, it) } }
+    // iOS E2E 전용 페르소나(iosrich 등). 끄려면 -Dcutover.ios-personas=false
+    systemProperty("cutover.ios-personas", providers.systemProperty("cutover.ios-personas").orElse("true").get())
     maxHeapSize = providers.systemProperty("cutover.heap").orElse("1536m").get()
 }

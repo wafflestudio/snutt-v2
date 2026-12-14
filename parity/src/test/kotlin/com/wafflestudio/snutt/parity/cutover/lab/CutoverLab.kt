@@ -39,6 +39,11 @@ data class LabConfig(
             .map { it.trim() }
             .filter { it.isNotEmpty() },
     val downMode: DownMode = DownMode.valueOf(System.getProperty("cutover.down-mode", "UNAVAILABLE_503")),
+    /**
+     * iOS E2E 전용 페르소나 묶음(`iosrich` 등)을 더 만든다. `:parity:cutoverLab`은 기본으로 켜고(Android 와 iOS 를 한 lab 에서 돌리게),
+     * replay 스위트는 끈다(요청 수가 늘지 않게).
+     */
+    val iosPersonas: Boolean = System.getProperty("cutover.ios-personas", "false").toBoolean(),
     /** 앱이 이 lab에 붙을 때 쓰는 주소(안내용). Android 에뮬레이터는 호스트를 10.0.2.2로 본다. */
     val publicBaseUrls: List<String> =
         System
@@ -133,7 +138,7 @@ class CutoverLab(
             SocialStubs.clear()
             migration = null
             ParityContainers.startV1Servers()
-            seed = LabSeed(LabSeed.v1Client(ParityContainers.v1SnuttUrl))
+            seed = LabSeed(LabSeed.v1Client(ParityContainers.v1SnuttUrl), iosPersonas = config.iosPersonas)
             val snapshot = config.snapshot
             if (snapshot == null) seed.seed() else seed.seedFromDump(snapshot)
             proxy.switch(Route.Backend("v1", ParityContainers.v1SnuttUrl))

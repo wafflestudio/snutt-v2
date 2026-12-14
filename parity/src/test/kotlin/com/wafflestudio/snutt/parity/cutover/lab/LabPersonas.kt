@@ -74,6 +74,8 @@ class LabLinks {
  */
 class LabSeed(
     private val v1: LabHttp,
+    /** iOS E2E 전용 페르소나 묶음(`iosrich`, `iosfriend`, `iosmulti`, `iosnewbie`, `iosunverified`)도 만든다. [LabConfig.iosPersonas] */
+    private val iosPersonas: Boolean = false,
 ) {
     val personas = linkedMapOf<String, Persona>()
     val links = LabLinks()
@@ -92,7 +94,7 @@ class LabSeed(
         diaryDefinitions()
         admin()
         rich()
-        rich("webrich", "labwebrich")
+        rich("webrich", "labwebrich", withLinks = false)
         friend()
         newbie()
         unverified()
@@ -102,6 +104,15 @@ class LabSeed(
         socialOnly("facebook", "10200000000000001", null)
         multi()
         friendships()
+        if (iosPersonas) {
+            // Android 와 iOS 가 한 lab 에서 돌 때 서로의 사용자를 바꾸지 않게 같은 모양의 묶음을 하나 더 만든다(이름 앞에 ios).
+            rich("iosrich", "labiosrich")
+            friend("ios")
+            newbie("ios")
+            unverified("ios")
+            multi("ios", kakao = "4100000098", google = "110000000000000000098")
+            friendships("ios")
+        }
         refreshNotificationDeeplinks()
     }
 
@@ -454,12 +465,13 @@ class LabSeed(
     }
 
     /**
-     * 데이터가 많은 로컬 사용자. `rich`는 Android·iOS·replay가, 같은 내용의 `webrich`는 웹 E2E가 쓴다(한 lab에서 클라이언트들이
-     * 같은 사용자의 데이터를 서로 바꾸지 않게). 친구 관계와 친구 초대 링크는 `rich`에만 만든다.
+     * 데이터가 많은 로컬 사용자. `rich`는 Android·replay가, 같은 내용의 `webrich`는 웹 E2E가, `iosrich`는 iOS E2E가 쓴다(한 lab에서
+     * 클라이언트들이 같은 사용자의 데이터를 서로 바꾸지 않게). 친구 초대 링크는 [withLinks]일 때만, 친구 관계는 [friendships]가 만든다.
      */
     private fun rich(
         name: String = "rich",
         localId: String = "labrich",
+        withLinks: Boolean = true,
     ) {
         val p =
             localPersona(
@@ -605,26 +617,27 @@ class LabSeed(
             }
             p.ids["evaluatedSemesterLectureIds"] = semesterLectures
         }
-        if (name == "rich") {
+        if (withLinks) {
             step("$name: 친구 초대 링크") {
-                links.friendLinkTokens["rich"] = v1.get("/v1/friends/generate-link", p.token).require2xx("초대 링크").text("requestToken")
+                links.friendLinkTokens[name] = v1.get("/v1/friends/generate-link", p.token).require2xx("초대 링크").text("requestToken")
             }
         }
     }
 
-    private fun friend() {
+    private fun friend(prefix: String = "") {
+        val name = "${prefix}friend"
         val p =
             localPersona(
-                "friend",
-                "rich와 친구인 로컬 사용자(이메일 인증, 대표 시간표, 내 테마)",
-                "labfriend",
+                name,
+                "${prefix}rich와 친구인 로컬 사용자(이메일 인증, 대표 시간표, 내 테마)",
+                "lab$name",
                 "labpass12",
-                "labfriend@snu.ac.kr",
-                "fcm-lab-friend",
+                "lab$name@snu.ac.kr",
+                "fcm-lab-$name",
             )
-        step("friend: 이메일 인증") { verifyEmail(p) }
-        step("friend: 테마") { customTheme(p, "친구 테마") }
-        step("friend: 시간표") {
+        step("$name: 이메일 인증") { verifyEmail(p) }
+        step("$name: 테마") { customTheme(p, "친구 테마") }
+        step("$name: 시간표") {
             val main = createTimetable(p, 2026, 3, "친구 시간표")
             addLecture(p, main, "os")
             addLecture(p, main, "writing")
@@ -633,14 +646,16 @@ class LabSeed(
         refreshTimetables(p)
     }
 
-    private fun newbie() {
-        val p = localPersona("newbie", "방금 가입해 아무 데이터도 없는 로컬 사용자", "labnewbie", "labpass12", null, null)
-        step("newbie: 시간표") { refreshTimetables(p) }
+    private fun newbie(prefix: String = "") {
+        val name = "${prefix}newbie"
+        val p = localPersona(name, "방금 가입해 아무 데이터도 없는 로컬 사용자", "lab$name", "labpass12", null, null)
+        step("$name: 시간표") { refreshTimetables(p) }
     }
 
-    private fun unverified() {
-        val p = localPersona("unverified", "이메일을 등록했지만 인증하지 않은 로컬 사용자", "labunverified", "labpass12", "labunverified@snu.ac.kr", null)
-        step("unverified: 시간표") {
+    private fun unverified(prefix: String = "") {
+        val name = "${prefix}unverified"
+        val p = localPersona(name, "이메일을 등록했지만 인증하지 않은 로컬 사용자", "lab$name", "labpass12", "lab$name@snu.ac.kr", null)
+        step("$name: 시간표") {
             createTimetable(p, 2026, 3, "미인증 시간표")
             refreshTimetables(p)
         }
@@ -685,10 +700,13 @@ class LabSeed(
     }
 
     /** 로컬로 가입한 뒤 카카오·구글을 연결한 사용자. 연결은 제공자를 부르므로 v1 attach 결과와 같은 필드를 Mongo에 더한다. */
-    private fun multi() {
-        val p = localPersona("multi", "로컬 + 카카오 + 구글 로그인을 모두 가진 사용자", "labmulti", "labpass12", "labmulti@snu.ac.kr", null)
-        val kakao = "4100000099"
-        val google = "110000000000000000099"
+    private fun multi(
+        prefix: String = "",
+        kakao: String = "4100000099",
+        google: String = "110000000000000000099",
+    ) {
+        val name = "${prefix}multi"
+        val p = localPersona(name, "로컬 + 카카오 + 구글 로그인을 모두 가진 사용자", "lab$name", "labpass12", "lab$name@snu.ac.kr", null)
         mongo.getCollection("users").updateOne(
             Document("_id", ObjectId(p.userId)),
             Document(
@@ -696,9 +714,9 @@ class LabSeed(
                 Document(
                     mapOf(
                         "credential.kakaoSub" to kakao,
-                        "credential.kakaoEmail" to "labmulti@kakao.com",
+                        "credential.kakaoEmail" to "lab$name@kakao.com",
                         "credential.googleSub" to google,
-                        "credential.googleEmail" to "labmulti@gmail.com",
+                        "credential.googleEmail" to "lab$name@gmail.com",
                     ),
                 ),
             ),
@@ -719,28 +737,28 @@ class LabSeed(
                     ),
             )
         withSocial.nickname = p.nickname
-        withSocial.socialLoginTokens["kakao"] = SocialStubs.register("kakao", kakao, "labmulti@kakao.com")
-        withSocial.socialLoginTokens["google"] = SocialStubs.register("google", google, "labmulti@gmail.com")
-        personas["multi"] = withSocial
-        step("multi: 테마") { customTheme(withSocial, "멀티 테마") }
-        step("multi: 시간표") {
+        withSocial.socialLoginTokens["kakao"] = SocialStubs.register("kakao", kakao, "lab$name@kakao.com")
+        withSocial.socialLoginTokens["google"] = SocialStubs.register("google", google, "lab$name@gmail.com")
+        personas[name] = withSocial
+        step("$name: 테마") { customTheme(withSocial, "멀티 테마") }
+        step("$name: 시간표") {
             createTimetable(withSocial, 2026, 3, "멀티 시간표")
             refreshTimetables(withSocial)
         }
     }
 
-    private fun friendships() {
-        val rich = personas.getValue("rich")
-        val friend = personas.getValue("friend")
-        val multi = personas.getValue("multi")
-        step("친구: rich ↔ friend") {
+    private fun friendships(prefix: String = "") {
+        val rich = personas.getValue("${prefix}rich")
+        val friend = personas.getValue("${prefix}friend")
+        val multi = personas.getValue("${prefix}multi")
+        step("친구: ${rich.name} ↔ ${friend.name}") {
             v1.post("/v1/friends", mapOf("nickname" to friend.nickname), rich.token).require2xx("친구 요청")
             val requested = pendingRequestFrom(friend, rich)
             v1.post("/v1/friends/$requested/accept", null, friend.token).require2xx("친구 수락")
             rich.ids["friendId:friend"] = requested
             friend.ids["friendId:rich"] = requested
         }
-        step("친구: multi → rich 요청(대기)") {
+        step("친구: ${multi.name} → ${rich.name} 요청(대기)") {
             v1.post("/v1/friends", mapOf("nickname" to rich.nickname), multi.token).require2xx("친구 요청")
             rich.ids["pendingFriendId:multi"] = pendingRequestFrom(rich, multi)
         }
