@@ -22,7 +22,7 @@ STATE_DIR="$BUILD_DIR/state"
 DATA="/data/data/$APP_ID"
 PREFS="$DATA/shared_prefs/com.wafflestudio.snutt2.live_preferences.xml"   # SNUTTStorage.DOMAIN_SCOPE_LOGIN
 
-hash12() { printf '%s' "$1" | sha256sum | cut -c1-12; }
+hash12() { printf '%s' "$1" | sha256 | cut -c1-12; }
 
 stored_token() {
   local xml

@@ -35,8 +35,8 @@ post() { curl -fsS --max-time "${2:-60}" -X POST "$LAB_CONTROL_URL$1"; }
 urlenc() { jq -rn --arg v "$1" '$v|@uri'; }
 JQ_PERSONA='.personas[] | select(.name == $name)'
 
-lab_java_pids() { pgrep -f "CutoverLabMain" | while read -r p; do
-  tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "cutover.control-port=${LAB_CONTROL_PORT}" && echo "$p"; done; }
+# 이 포트로 뜬 랩 JVM(리눅스·맥 공통으로 ps 로 찾는다)
+lab_java_pids() { ps -axww -o pid= -o command= | awk -v port="cutover.control-port=${LAB_CONTROL_PORT}" '($2 ~ /(^|\/)java$/ || index($0, "/bin/java ")) && index($0, "CutoverLabMain") && index($0, port) { print $1 }'; }
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
@@ -50,7 +50,7 @@ case "$cmd" in
     log "랩 기동: ${LAB_DIR:-repo} (front $LAB_FRONT_PORT, control $LAB_CONTROL_PORT) log=$llog"
     (
       cd "${LAB_DIR:-$(cd "$AND_E2E_DIR/../.." && pwd)}"
-      setsid nohup ./gradlew :parity:cutoverLab \
+      detach nohup ./gradlew :parity:cutoverLab \
         -Dcutover.front-port="$LAB_FRONT_PORT" -Dcutover.control-port="$LAB_CONTROL_PORT" \
         -Dcutover.public-base-urls="http://10.0.2.2:$LAB_FRONT_PORT,http://localhost:$LAB_FRONT_PORT" \
         > "$llog" 2>&1 &

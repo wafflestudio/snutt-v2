@@ -16,14 +16,15 @@
 # 앱 데이터 확인(토큰)은 run-as 대신 root 가 되는 google_apis 에뮬레이터 이미지로 한다(emu.sh).
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
-require git python3 curl jq sha256sum
+require git python3 curl jq perl
 
 REF="${1:-${APP_REF:?APP_REF}}"
 SRC="$BUILD_DIR/src"
 APK_DIR="$BUILD_DIR/apk"
 mkdir -p "$APK_DIR"
 
-[[ -d "${APP_CONFIG_SRC:?APP_CONFIG_SRC}/res/values" && -f "$APP_CONFIG_SRC/google-services.json" ]] \
+[[ -n "${JAVA_HOME_ANDROID:-}" ]] || die "JDK 를 찾지 못했다. JAVA_HOME_ANDROID(17 이상)를 준다"
+[[ -d "${APP_CONFIG_SRC:?APP_CONFIG_SRC 가 필요하다(snutt-android 의 app/src/live: google-services.json, res/values/strings.xml)}/res/values" && -f "$APP_CONFIG_SRC/google-services.json" ]] \
   || die "APP_CONFIG_SRC 에 google-services.json, res/values/strings.xml 이 없다: $APP_CONFIG_SRC"
 
 if [[ ! -d "$SRC/.git" ]]; then
@@ -112,12 +113,12 @@ info="$APK_DIR/snutt-$VERSION.build-info.txt"
   echo "commit=$COMMIT"
   echo "variant=liveRelease"
   echo "applicationId=com.wafflestudio.snutt2.live"
-  echo "apk_sha256=$(sha256sum "$apk" | cut -d' ' -f1)"
-  echo "built_at=$(date -Iseconds)"
+  echo "apk_sha256=$(sha256 "$apk" | cut -d' ' -f1)"
+  echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "api_server=$APP_API_SERVER"
   echo "review_base_url=$APP_REVIEW_BASE_URL"
   echo "theme_market_base_url=$APP_THEME_MARKET_BASE_URL"
-  echo "api_key_sha256_12=$(printf '%s' "$API_KEY" | sha256sum | cut -c1-12)"
+  echo "api_key_sha256_12=$(printf '%s' "$API_KEY" | sha256 | cut -c1-12)"
   echo "differences_from_store_build:"
   echo "  - same build type as store (liveRelease: R8 + resource shrink, not debuggable, BuildConfig.DEBUG=false); signed with a test key (.build/signing), not the store key"
   echo "  - app/src/live strings: api_server, api_key, review_base_url, theme_market_base_url replaced with lab values; other keys as in APP_CONFIG_SRC"

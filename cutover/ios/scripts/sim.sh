@@ -8,13 +8,14 @@
 #   sim.sh boot <persona>       부팅하고 상태 바 고정
 #   sim.sh shutdown <persona>   종료(데이터는 남는다)
 #   sim.sh udid <persona>
+#   sim.sh shutdown-all         이 스크립트가 만든 시뮬레이터(snutt-cutover-*)를 모두 끈다(run-all.sh 정리)
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 require_macos
-require xcrun
+require xcrun jq
 
 APP_ID="${PRODUCT_BUNDLE_IDENTIFIER:-com.wafflestudio.snutt}"
-APP_PATH="${APP_PATH:-$OUT_DIR/build/SNUTT.app}"
+APP_PATH="${APP_PATH:-$IOS_BUILD_DIR/SNUTT.app}"
 
 sim_name() { echo "snutt-cutover-$1"; }
 key() { echo "SIM_${1//-/_}"; }
@@ -40,6 +41,13 @@ case "$cmd" in
     [[ -n "$persona" ]] || die "persona?"
     u="$(state_get "$(key "$persona")")"
     if [[ -z "$u" ]] || ! xcrun simctl list devices | grep -q "$u"; then
+      # 이 실행의 상태 파일에 없는 같은 이름의 시뮬레이터는 앞 실행이 남긴 것이다. 앱을 처음 설치하는 상태에서 시작하려고 지운다.
+      xcrun simctl list devices -j | jq -r --arg n "$(sim_name "$persona")" '.devices[][] | select(.name == $n) | .udid' \
+        | while read -r old; do
+            xcrun simctl shutdown "$old" >/dev/null 2>&1 || true
+            xcrun simctl delete "$old" || die "앞 실행의 시뮬레이터를 지우지 못했다: $old"
+            log "앞 실행의 시뮬레이터 삭제: $old"
+          done
       runtime="com.apple.CoreSimulator.SimRuntime.${SIM_RUNTIME:-iOS-26-2}"
       dtype="${SIM_DEVICE_TYPE:-iPhone 16}"
       u="$(xcrun simctl create "$(sim_name "$persona")" "$dtype" "$runtime")"
@@ -73,5 +81,8 @@ case "$cmd" in
   boot) boot "$(udid_of "$persona")" ;;
   shutdown) xcrun simctl shutdown "$(udid_of "$persona")" || true ;;
   udid) udid_of "$persona" ;;
+  shutdown-all)
+    xcrun simctl list devices booted -j | jq -r '.devices[][] | select(.name | startswith("snutt-cutover-")) | .udid' \
+      | while read -r u; do xcrun simctl shutdown "$u" || true; done ;;
   *) sed -n '2,11p' "$0"; exit 2 ;;
 esac

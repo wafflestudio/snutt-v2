@@ -18,14 +18,35 @@ load_config() {
   done < "$f"
   : "${REPORTS_DIR:=$AND_E2E_DIR/reports}"
   : "${LAB_CONTROL_URL:=http://127.0.0.1:${LAB_CONTROL_PORT:-38081}}"
-  : "${ANDROID_SDK:=$HOME/Android/Sdk}"
+  # 리눅스와 맥에서 SDK·JDK 기본 위치가 다르다. config 에 비워 두면 아래에서 고른다.
+  if [[ -z "${ANDROID_SDK:-}" ]]; then
+    if [[ -n "${ANDROID_HOME:-}" ]]; then ANDROID_SDK="$ANDROID_HOME"
+    elif is_macos; then ANDROID_SDK="$HOME/Library/Android/sdk"
+    else ANDROID_SDK="$HOME/Android/Sdk"; fi
+  fi
+  # Android 빌드(Gradle, keytool)와 Maestro 에 쓰는 JDK(17 이상).
+  if [[ -z "${JAVA_HOME_ANDROID:-}" ]]; then
+    if [[ -d "$HOME/.jdks/graalvm-jdk-21.0.7" ]]; then JAVA_HOME_ANDROID="$HOME/.jdks/graalvm-jdk-21.0.7"
+    elif is_macos && /usr/libexec/java_home -v 17+ >/dev/null 2>&1; then JAVA_HOME_ANDROID="$(/usr/libexec/java_home -v 17+)"
+    else JAVA_HOME_ANDROID="${JAVA_HOME:-}"; fi
+  fi
+  export JAVA_HOME_ANDROID
   export REPORTS_DIR LAB_CONTROL_URL ANDROID_SDK
   export ANDROID_HOME="$ANDROID_SDK" ANDROID_SDK_ROOT="$ANDROID_SDK"
   export ANDROID_AVD_HOME="$BUILD_DIR/avd"
-  export PATH="$ANDROID_SDK/platform-tools:$ANDROID_SDK/emulator:$HOME/.maestro/maestro/bin:$PATH"
+  export PATH="$ANDROID_SDK/platform-tools:$ANDROID_SDK/emulator:$HOME/.maestro/maestro/bin:$HOME/.maestro/bin:$PATH"
   export SERIAL="emulator-${EMU_PORT:-5584}"
   export APP_ID="${APP_ID:-com.wafflestudio.snutt2.live}"
   mkdir -p "$REPORTS_DIR"
+}
+
+is_macos() { [[ "$(uname -s)" == Darwin ]]; }
+# sha256sum 은 맥에 없다(shasum 은 둘 다 있다). 출력 모양은 같다: "<hash>  <file>".
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+# 프로세스를 새 세션(프로세스 그룹)으로 띄운다. 그룹째 끌 수 있게. 맥에는 setsid 명령이 없어 perl 로 같은 일을 한다.
+detach() {
+  if command -v setsid >/dev/null 2>&1; then setsid "$@"
+  else perl -MPOSIX -e 'POSIX::setsid() or die "setsid: $!\n"; exec @ARGV or die "exec: $!\n"' "$@"; fi
 }
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
@@ -46,6 +67,8 @@ state_set() {
 mem_avail_gb() { awk '/MemAvailable/ {printf "%d", $2/1024/1024}' /proc/meminfo; }
 need_mem() {
   local want="$1" what="$2" i
+  # 맥은 메모리를 압축·캐시로 쓰고 있어 "여유" 수치가 실제보다 작게 나온다. 기다리지 않는다.
+  is_macos && return 0
   for i in $(seq 1 30); do
     (( $(mem_avail_gb) >= want )) && return 0
     log "메모리 여유 $(mem_avail_gb)GB < ${want}GB ($what). 20초 기다린다"; sleep 20
@@ -66,7 +89,7 @@ maestro_run() {
   local rc=0
   (
     cd "$outdir"
-    JAVA_HOME="${JAVA_HOME_ANDROID:-$HOME/.jdks/graalvm-jdk-21.0.7}" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
+    JAVA_HOME="$JAVA_HOME_ANDROID" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
     maestro --device "$SERIAL" test \
       --format junit --output "$outdir/$tag-junit.xml" \
       --test-output-dir "$outdir/out-$tag" --debug-output "$outdir/debug-$tag" --flatten-debug-output \

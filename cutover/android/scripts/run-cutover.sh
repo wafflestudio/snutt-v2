@@ -111,7 +111,7 @@ stage_pre() {
   # 새로 설치(유일한 설치). 이후 단계는 이 설치를 그대로 쓴다.
   adbs uninstall "$APP_ID" >/dev/null 2>&1 || true
   "$S/emu.sh" install "$APK"
-  state_set APK_SHA256 "$(sha256sum "$APK" | cut -d' ' -f1)"
+  state_set APK_SHA256 "$(sha256 "$APK" | cut -d' ' -f1)"
   cp "$BUILD_DIR/apk/snutt-$APP_VERSION.build-info.txt" "$REPORTS_DIR/" 2>/dev/null || true
 
   # rich 를 마지막에 둬서 pre 가 끝났을 때 rich 가 로그인돼 있다.

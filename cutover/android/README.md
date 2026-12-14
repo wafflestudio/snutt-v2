@@ -26,8 +26,10 @@ v1 → down → v2(실제 이관)로 바꾸는 동안 세 단계를 돈다. 기�
 
 ## 준비
 
-- JDK 21(`JAVA_HOME_ANDROID`), Android SDK(emulator, platform-tools, build-tools 36.1.0), `/dev/kvm`
-- Maestro 2.13.0(`~/.maestro/maestro/bin`), `jq`, `magick`, `curl`, `python3`
+- JDK 21(`JAVA_HOME_ANDROID`), Android SDK(emulator, platform-tools, build-tools 36.1.0), 리눅스는 `/dev/kvm`
+- Maestro 2.13.0(`~/.maestro/maestro/bin`), `jq`, `magick`, `curl`, `python3`, `perl`
+- 리눅스와 맥(Apple Silicon)에서 돈다. 에뮬레이터 이미지는 호스트에 맞춰 x86_64 또는 arm64-v8a 를 받는다(`EMU_ABI`). 비워 둔 SDK·JDK 경로는
+  리눅스 `~/Android/Sdk`, 맥 `~/Library/Android/sdk`, JDK 는 `~/.jdks/graalvm-jdk-21.0.7` → 맥 `java_home -v 17+` → `JAVA_HOME` 순서로 고른다.
 - `config.example.env` 를 `config.env` 로 복사해 경로를 고친다. `APP_CONFIG_SRC` 는 운영 설정(`app/src/live/` 의
   `google-services.json`, `res/values/strings.xml`)이 있는 디렉터리다. 빌드 복사본에서 `api_server`, `api_key`,
   `review_base_url`, `theme_market_base_url` 만 바꾼다. 값은 출력하지 않는다.

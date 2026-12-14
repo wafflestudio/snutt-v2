@@ -31,7 +31,7 @@
 - macOS, Xcode 26.2(4.3.3 배포 워크플로의 `XCODE_VERSION`), iOS 26.2 시뮬레이터 런타임
 - Homebrew: `brew install bash jq caddy imagemagick mint mise` (스크립트는 bash 4 이상이 필요하다. macOS 기본 bash 는 3.2)
 - Maestro 2.13.0: `curl -fsSL https://get.maestro.mobile.dev | bash`
-- 랩: 리눅스 호스트에서 `./gradlew :parity:cutoverLab`. Android E2E 와 같은 페르소나(rich 등)를 바꾸므로 같은 랩에서 동시에 돌리지 않는다(웹 E2E 는 webrich 를 쓴다). 맥에서 앞단(18080)과 제어 API(18081)에 닿아야 한다. 제어 API 는 기본으로 127.0.0.1 에 바인드되고 인증이 없으니 사설망이나 SSH 터널로만 연다(예: `ssh -N -L 18080:127.0.0.1:18080 -L 18081:127.0.0.1:18081 <lab-host>`).
+- 랩: 같은 맥(Docker 필요)이나 리눅스 호스트에서 `./gradlew :parity:cutoverLab`. iOS 는 랩의 iOS 전용 묶음(`iosrich`, `iosfriend`, `iosmulti`, `iosnewbie`, `iosunverified`)을 쓰므로 Android E2E(rich 등), 웹 E2E(webrich 등)와 한 랩을 같이 써도 된다. 스크립트는 역할 이름(rich …)을 쓰고 `lab.sh` 가 `PERSONA_PREFIX`(기본 `ios`)를 붙여 찾는다. 맥에서 앞단(18080)과 제어 API(18081)에 닿아야 한다. 제어 API 는 기본으로 127.0.0.1 에 바인드되고 인증이 없으니 사설망이나 SSH 터널로만 연다(예: `ssh -N -L 18080:127.0.0.1:18080 -L 18081:127.0.0.1:18081 <lab-host>`).
 - 비밀값은 필요 없다. API 키는 랩 `/status` 의 테스트 키를 쓰고 소셜 키와 Firebase 는 더미다.
 
 ## 입력
@@ -55,6 +55,10 @@ cp cutover/ios/config.example.env cutover/ios/config.env   # 값 수정
 cutover/ios/scripts/build-app.sh                           # 한 번
 cutover/ios/scripts/run-cutover.sh all                      # 또는 pre / down / post 를 따로
 ```
+
+맥에서 랩까지 한 번에: `CLIENTS="ios" cutover/run-all.sh`(웹·Android 와 같이: `CLIENTS="web android ios"`), 또는 대시보드(`node cutover/dashboard/server.mjs`)의 "시험 실행"에서 iOS 를 고른다. 이때 결과는 `cutover/out/run-all/<시각>/ios/`, 빌드와 테스트 CA 는 `cutover/ios/.build/`(`IOS_BUILD_DIR`)에 두고 회차마다 재사용한다. 시뮬레이터는 회차마다 새로 만든다(앞 회차의 같은 이름 시뮬레이터는 지운다).
+
+플로 하나가 실패해도 멈추지 않고 `failures.txt` 에 남긴 뒤 다음 확인으로 간다(Android 와 같은 모양: `<단계>/<페르소나>/<플로>`, `traffic/<이름>`). 시뮬레이터, 프록시, 랩 오류는 그대로 멈춘다. 실패가 하나라도 있으면 종료 코드 1.
 
 결과는 `cutover/ios/out/` 에 남는다: 단계·페르소나별 JUnit 과 Maestro 디버그 출력, `pre|down|post/shots/<persona>/*.png` 와 `diff/`, `traffic/*.tsv`, `migration-report.json`, `state.env`(RUN_TAG, UDID, 설치 여부).
 

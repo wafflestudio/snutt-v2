@@ -9,7 +9,7 @@
 #   5. mise 로 태그가 고정한 Tuist 를 써서 install/generate
 #   6. xcodebuild 로 iphonesimulator 빌드 (인증서 없이 ad-hoc "-" 서명)
 #
-# 출력: $OUT_DIR/build/SNUTT.app, $OUT_DIR/build/build-info.txt
+# 출력: $IOS_BUILD_DIR/SNUTT.app, $IOS_BUILD_DIR/build-info.txt (IOS_BUILD_DIR 기본 $OUT_DIR/build)
 #
 # 맥에서 실행해 보지 못했다. README 의 "맥에서 먼저 확인할 것"을 볼 것.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -25,9 +25,9 @@ case "$BUILD_CONFIGURATION" in
   *) die "BUILD_CONFIGURATION 은 Prod 또는 Dev" ;;
 esac
 
-WORK="$OUT_DIR/build/src"
-DERIVED="$OUT_DIR/build/DerivedData"
-mkdir -p "$OUT_DIR/build"
+WORK="$IOS_BUILD_DIR/src"
+DERIVED="$IOS_BUILD_DIR/DerivedData"
+mkdir -p "$IOS_BUILD_DIR"
 
 # ---- 1. 체크아웃 ----
 if [[ -d "$WORK/.git" ]]; then
@@ -174,23 +174,23 @@ xcodebuild \
   -derivedDataPath "$DERIVED" \
   ARCHS="${SIM_ARCHS:-arm64}" ONLY_ACTIVE_ARCH=NO \
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
-  build > "$OUT_DIR/build/xcodebuild.log" 2>&1 || rc=$?
-grep -E '^(\*\*|.*error:)' "$OUT_DIR/build/xcodebuild.log" | tail -20 >&2 || true
-[[ "$rc" == 0 ]] || die "xcodebuild 실패 (로그: $OUT_DIR/build/xcodebuild.log)"
+  build > "$IOS_BUILD_DIR/xcodebuild.log" 2>&1 || rc=$?
+grep -E '^(\*\*|.*error:)' "$IOS_BUILD_DIR/xcodebuild.log" | tail -20 >&2 || true
+[[ "$rc" == 0 ]] || die "xcodebuild 실패 (로그: $IOS_BUILD_DIR/xcodebuild.log)"
 
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'SNUTT.app' -path "*${BUILD_CONFIGURATION}-iphonesimulator*" | head -1)"
 [[ -n "$APP" ]] || die "SNUTT.app 을 찾지 못했다"
-rm -rf "$OUT_DIR/build/SNUTT.app"
-cp -R "$APP" "$OUT_DIR/build/SNUTT.app"
+rm -rf "$IOS_BUILD_DIR/SNUTT.app"
+cp -R "$APP" "$IOS_BUILD_DIR/SNUTT.app"
 
 # 빌드 결과가 의도대로인지 Info.plist 로 확인한다.
-INFO="$OUT_DIR/build/SNUTT.app/Info.plist"
+INFO="$IOS_BUILD_DIR/SNUTT.app/Info.plist"
 for k in CFBundleIdentifier CFBundleShortVersionString API_SERVER_URL SNUEV_WEB_URL THEME_WEB_URL; do
   log "Info.plist $k = $(/usr/libexec/PlistBuddy -c "Print :$k" "$INFO")"
 done
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :API_SERVER_URL' "$INFO")" == "https://$API_HOST" ]] || die "API_SERVER_URL 이 예상과 다르다"
 
-cat > "$OUT_DIR/build/build-info.txt" <<EOF
+cat > "$IOS_BUILD_DIR/build-info.txt" <<EOF
 tag=$IOS_TAG
 commit=$COMMIT
 configuration=$BUILD_CONFIGURATION
@@ -200,5 +200,6 @@ tuist=$TUIST_VERSION
 openapi_generator=$GEN_VERSION
 openapi_spec_sha256_16=$SPEC_SHA_BEFORE
 api_server_url=https://$API_HOST
+api_key_sha256_12=$(printf '%s' "$API_KEY" | shasum -a 256 | cut -c1-12)
 EOF
-log "built $OUT_DIR/build/SNUTT.app"
+log "built $IOS_BUILD_DIR/SNUTT.app"

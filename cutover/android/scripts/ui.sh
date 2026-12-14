@@ -5,7 +5,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 mode="${1:?center|row-y}"; re="${2:?regex}"
-JAVA_HOME="${JAVA_HOME_ANDROID:-$HOME/.jdks/graalvm-jdk-21.0.7}" maestro --device "$SERIAL" hierarchy --compact 2>/dev/null \
+JAVA_HOME="$JAVA_HOME_ANDROID" maestro --device "$SERIAL" hierarchy --compact 2>/dev/null \
   | RE="$re" MODE="$mode" python3 -I -c '
 import os, re, sys
 pat = re.compile(os.environ["RE"])

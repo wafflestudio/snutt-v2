@@ -9,7 +9,7 @@ load_config
 out="${1:?out-dir}"; label="${2:?label}"
 mkdir -p "$out"
 adbs exec-out screencap -p > "$out/$label.png"
-JAVA_HOME="${JAVA_HOME_ANDROID:-$HOME/.jdks/graalvm-jdk-21.0.7}" maestro --device "$SERIAL" hierarchy --compact 2>/dev/null \
+JAVA_HOME="$JAVA_HOME_ANDROID" maestro --device "$SERIAL" hierarchy --compact 2>/dev/null \
   | grep -v -E 'systemui|inputmethod' > "$out/$label.hierarchy.txt" || true
 texts="$(grep -oE '(text|accessibilityText)=[^;"]+' "$out/$label.hierarchy.txt" | cut -d= -f2- | head -12 | paste -sd'|' -)"
 if grep -q 'accessibilityText=서랍 메뉴' "$out/$label.hierarchy.txt"; then screen=home

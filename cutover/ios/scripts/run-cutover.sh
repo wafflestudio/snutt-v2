@@ -59,15 +59,31 @@ persona_env() {
 }
 
 udid() { "$S/sim.sh" udid "$1"; }
+
+# 판정 실패(플로, 스크린샷 비교, 트래픽, 링크, 메일)는 $OUT_DIR/failures.txt 에 한 줄씩 남기고 다음 확인으로 넘어간다.
+# 한 플로가 실패해도 뒤의 확인을 보려는 것이다. 시뮬레이터·프록시·랩 같은 환경 오류는 그대로 멈춘다.
+# 줄 모양은 Android(cutover/android/scripts/run-cutover.sh)와 같다: <단계 디렉터리>/<페르소나>/<플로> | traffic/<이름> | <단계>/<페르소나>/<확인>
+FAILED=0
+fail() { log "FAILED: $1"; printf '%s\n' "$1" >> "$OUT_DIR/failures.txt"; FAILED=$((FAILED + 1)); }
+
 # run <stage-dir> <persona> <flow> [extra -e ...]
 run() {
   local stage="$1" name="$2" flow="$3"; shift 3
   persona_env "$name"
-  maestro_run "$(udid "$name")" "$OUT_DIR/$stage/$name" "$MAESTRO_DIR/$flow" "${ENV_ARGS[@]}" "$@"
+  local u
+  u="$(udid "$name")"  # 시뮬레이터가 없으면 플로 실패가 아니라 환경 오류로 멈춘다
+  maestro_run "$u" "$OUT_DIR/$stage/$name" "$MAESTRO_DIR/$flow" "${ENV_ARGS[@]}" "$@" \
+    || fail "$stage/$name/$(basename "$flow" .yaml)"
 }
+compare() {  # compare <단계> <페르소나> [SOFT_SHOTS]
+  SOFT_SHOTS="${3:-}" "$S/compare-screenshots.sh" "$OUT_DIR/pre/shots/$2" "$OUT_DIR/$1/shots/$2" || fail "$1/$2/screenshots"
+}
+traffic() { "$S/check-traffic.sh" "$1" "$2" || fail "traffic/$2"; }
 
 stage_pre() {
   [[ "$("$LAB" phase)" == v1 ]] || die "pre 는 랩이 v1 일 때 돌린다 (지금 $("$LAB" phase))"
+  # 같은 OUT_DIR 로 다시 돌 때 앞 실행의 결과(JUnit, 스크린샷, 판정)가 섞이지 않게 지운다. 상태(state.env)는 둔다.
+  rm -rf "$OUT_DIR/pre" "$OUT_DIR/down" "$OUT_DIR/post" "$OUT_DIR/traffic" "$OUT_DIR/failures.txt" "$OUT_DIR/.seq"
   "$S/tls-proxy.sh" start
   "$S/tls-proxy.sh" check
   state_set RUN_START_MARK "ios pre start $RUN_TAG"
@@ -84,7 +100,7 @@ stage_pre() {
     run pre/shots "$name" stages/snapshots.yaml
     "$S/sim.sh" shutdown "$name"
   done
-  "$S/check-traffic.sh" v1 pre
+  traffic v1 pre
 }
 
 stage_down() {
@@ -93,10 +109,10 @@ stage_down() {
     "$S/sim.sh" boot "$name"
     run down/shots "$name" stages/down.yaml
     # 캐시된 시간표 화면은 pre 와 같아야 한다(down 은 timetable.png 하나만 찍는다).
-    "$S/compare-screenshots.sh" "$OUT_DIR/pre/shots/$name" "$OUT_DIR/down/shots/$name"
+    compare down "$name"
     "$S/sim.sh" shutdown "$name"
   done
-  "$S/check-traffic.sh" down down
+  traffic down down
 }
 
 stage_post() {
@@ -111,10 +127,10 @@ stage_post() {
     run post "$name" stages/post_survival.yaml
     run post/shots "$name" stages/snapshots.yaml
     # 알림함은 v2 가 이관 뒤 새 알림을 만들 수 있어 경고만 한다.
-    SOFT_SHOTS="notifications" "$S/compare-screenshots.sh" "$OUT_DIR/pre/shots/$name" "$OUT_DIR/post/shots/$name"
+    compare post "$name" notifications
     "$S/sim.sh" shutdown "$name"
   done
-  "$S/check-traffic.sh" v2 post-survival
+  traffic v2 post-survival
 
   # 2) 컷오버를 넘긴 친구 관계와 요청
   if has unverified && has rich; then
@@ -147,7 +163,7 @@ stage_post() {
     else
       log "웹 업스트림이 없어 웹뷰 플로를 건너뛴다(강의평 탭, 테마 마켓)"
     fi
-    "$S/links.sh" deeplinks rich
+    "$S/links.sh" deeplinks rich || fail "post/rich/links"
     run post rich stages/post_relogin.yaml
     "$S/sim.sh" shutdown rich
   fi
@@ -156,14 +172,14 @@ stage_post() {
     run post multi features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"
     "$S/sim.sh" shutdown multi
   fi
-  "$S/check-traffic.sh" v2 post-walk
+  traffic v2 post-walk
 
   # 4) newbie: v1 카카오 초대 링크 → 비밀번호 변경 → 재로그인 → 계정 삭제 → 새 가입
   if has newbie; then
     local pw1 pw2
     pw1="$(p newbie password)"; pw2="E2e${RUN_TAG}pw2"
     "$S/sim.sh" boot newbie
-    has rich && "$S/links.sh" kakao newbie rich
+    if has rich; then "$S/links.sh" kakao newbie rich || fail "post/newbie/kakao-link"; fi
     run post newbie features/change_password.yaml -e "USER_PW=$pw1" -e "NEW_PW=$pw2"
     run post newbie common/logout.yaml
     run post newbie common/login_local.yaml -e "USER_PW=$pw2"
@@ -181,18 +197,18 @@ stage_post() {
     run post friend common/logout.yaml
     run post friend features/find_id.yaml
     sleep 5
-    "$LAB" mail-contains "$email" "$id" || die "아이디 찾기 메일에 아이디가 없다 ($email)"
+    "$LAB" mail-contains "$email" "$id" || fail "post/friend/find-id-mail"
     run post friend features/reset_password_request.yaml
     sleep 5
     code="$(CODE_LENGTH=8 "$LAB" mail-code "$email")"
-    [[ -n "$code" ]] || die "재설정 코드를 랩 메일에서 찾지 못했다 ($email)"
+    [[ -n "$code" ]] || fail "post/friend/reset-code-mail"
     # 앱은 1단계 화면(코드 입력)에 그대로 있어야 한다. reset_password_complete 는 launchApp 하지 않는다.
     run post friend features/reset_password_complete.yaml -e "CODE=$code" -e "NEW_PW=$pw3"
     run post friend common/launch.yaml
     run post friend common/login_local.yaml -e "USER_PW=$pw3"
     "$S/sim.sh" shutdown friend
   fi
-  "$S/check-traffic.sh" v2 post-fresh
+  traffic v2 post-fresh
 }
 
 case "${1:-all}" in
@@ -202,4 +218,8 @@ case "${1:-all}" in
   all) stage_pre; stage_down; stage_post ;;
   *) sed -n '2,20p' "$0"; exit 2 ;;
 esac
+if (( FAILED )); then
+  log "done: ${1:-all}, 실패 $FAILED 건 ($OUT_DIR/failures.txt)"
+  exit 1
+fi
 log "done: ${1:-all}"

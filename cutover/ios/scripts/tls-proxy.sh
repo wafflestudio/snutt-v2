@@ -21,7 +21,8 @@ load_config
 require_macos
 require openssl curl
 
-TLS_DIR="$OUT_DIR/tls"
+# 실행마다 OUT_DIR 이 바뀌어도 CA 와 떠 있는 Caddy 가 같도록 빌드 디렉터리 쪽에 둔다.
+TLS_DIR="$IOS_BUILD_DIR/tls"
 TLS_HOST="${TLS_HOST:-localhost}"
 API_TLS_PORT="${API_TLS_PORT:-18443}"
 SNUEV_TLS_PORT="${SNUEV_TLS_PORT:-18444}"

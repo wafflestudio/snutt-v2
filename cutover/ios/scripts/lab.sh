@@ -34,6 +34,12 @@ urlenc() { jq -rn --arg v "$1" '$v|@uri'; }
 
 JQ_PERSONA='.personas[] | select(.name == $name)'
 
+# 스크립트는 역할 이름(rich, friend, multi, newbie, unverified)을 쓰고, 랩에서는 PERSONA_PREFIX 를 붙인 이름(iosrich …)을 찾는다.
+# 랩이 iOS 전용 묶음을 만들어 Android 와 한 랩에서 돌아도 서로의 사용자를 바꾸지 않는다(LabPersonas.kt, -Dcutover.ios-personas).
+# 프리픽스 없는 원래 페르소나를 쓰려면 PERSONA_PREFIX= (빈 값)으로 준다.
+PERSONA_PREFIX="${PERSONA_PREFIX-ios}"
+lab_name() { if [[ -n "$PERSONA_PREFIX" && "$1" != "$PERSONA_PREFIX"* ]]; then echo "$PERSONA_PREFIX$1"; else echo "$1"; fi; }
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
   status) get /status ;;
@@ -56,15 +62,15 @@ case "$cmd" in
     ;;
   api-key) get /status | jq -r '.apiKeys.ios' ;;
   persona)
-    get /status | jq -r --arg name "${1:?name}" --arg field "${2:?field}" "$JQ_PERSONA | .[\$field] // empty | if type == \"string\" then . else tojson end" ;;
+    get /status | jq -r --arg name "$(lab_name "${1:?name}")" --arg field "${2:?field}" "$JQ_PERSONA | .[\$field] // empty | if type == \"string\" then . else tojson end" ;;
   expected-timetable)
-    get /status | jq -r --arg name "${1:?name}" "$JQ_PERSONA"' | .timetables
+    get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables
       | ((map(select(.primary == true)) + .)[0]) // empty
       | [.title, ((.lectures // [])[0].courseTitle // "")] | @tsv' ;;
   search-lecture)
     # 검색해서 추가/제거할 강의: 기대 시간표와 같은 학기의 다른 시간표에 있고 기대 시간표에는 없는 강의명.
     # 시간 충돌 여부는 status 에 없어 확인하지 못한다(충돌하면 플로가 명시적으로 실패한다).
-    get /status | jq -r --arg name "${1:?name}" "$JQ_PERSONA"' | .timetables as $t
+    get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables as $t
       | (($t | map(select(.primary == true))) + $t)[0] as $e
       | ($e.lectures // [] | map(.courseTitle)) as $have
       | [$t[] | select(.id != $e.id and .year == $e.year and .semester == $e.semester) | .lectures[]?.courseTitle
@@ -82,15 +88,20 @@ case "$cmd" in
   mail-contains)
     get "/mail?to=$(urlenc "${1:?email}")" | jq -r '.[] | (.subject + "\n" + .html)' | grep -qF -- "${2:?text}" ;;
   friend-token)
-    get /status | jq -r --arg issuer "${1:?issuer}" '.links.friendLinkTokens[$issuer] // empty' ;;
+    get /status | jq -r --arg issuer "$(lab_name "${1:?issuer}")" '.links.friendLinkTokens[$issuer] // empty' ;;
   notification-links)
-    get /status | jq -r --arg name "${1:?name}" '.links.notificationDeeplinks[$name][]?' ;;
+    get /status | jq -r --arg name "$(lab_name "${1:?name}")" '.links.notificationDeeplinks[$name][]?' ;;
   trigger)
     path="${1:?path}"; shift
-    qs=""; for kv in "$@"; do qs+="${qs:+&}${kv%%=*}=$(urlenc "${kv#*=}")"; done
+    qs=""
+    for kv in "$@"; do
+      k="${kv%%=*}"; v="${kv#*=}"
+      case "$k" in persona|from|to) v="$(lab_name "$v")" ;; esac
+      qs+="${qs:+&}$k=$(urlenc "$v")"
+    done
     post "/trigger/$path${qs:+?$qs}" ;;
   push-apns)
-    q="persona=$(urlenc "${1:?name}")"; [[ -n "${2:-}" ]] && q+="&server=$(urlenc "$2")"
+    q="persona=$(urlenc "$(lab_name "${1:?name}")")"; [[ -n "${2:-}" ]] && q+="&server=$(urlenc "$2")"
     get "/push?$q" | jq -c '.[] | select(.urlScheme != null or .title != null)
       | { aps: { alert: { title: (.title // ""), body: (.body // "") }, sound: "default" } }
         + (.data // {}) + (if .urlScheme then { url_scheme: .urlScheme } else {} end)' ;;

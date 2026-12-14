@@ -17,6 +17,8 @@ MAESTRO_DIR="$IOS_E2E_DIR/maestro"
 # config.env 가 있으면 읽는다. 이미 설정된 환경 변수가 우선한다.
 load_config() {
   local f="${IOS_E2E_CONFIG:-$IOS_E2E_DIR/config.env}"
+  # config.env 가 없으면 예시 값(기본값)으로 돈다. 비밀값이 없어 그대로 쓸 수 있다.
+  [[ -f "$f" ]] || f="$IOS_E2E_DIR/config.example.env"
   if [[ -f "$f" ]]; then
     while IFS= read -r line || [[ -n "$line" ]]; do
       [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
@@ -28,6 +30,10 @@ load_config() {
   : "${OUT_DIR:=$IOS_E2E_DIR/out}"
   case "$OUT_DIR" in /*) ;; *) OUT_DIR="$REPO_ROOT/${OUT_DIR#./}" ;; esac
   export OUT_DIR
+  # 빌드(SNUTT.app)와 테스트 CA 는 실행 결과(OUT_DIR)와 따로 둘 수 있다. run-all.sh 는 실행마다 OUT_DIR 을 새로 잡고 이것은 재사용한다.
+  : "${IOS_BUILD_DIR:=$OUT_DIR/build}"
+  case "$IOS_BUILD_DIR" in /*) ;; *) IOS_BUILD_DIR="$REPO_ROOT/${IOS_BUILD_DIR#./}" ;; esac
+  export IOS_BUILD_DIR
   mkdir -p "$OUT_DIR"
 }
 
@@ -61,22 +67,33 @@ state_set() {
 
 # maestro 실행. 인자: <udid> <out-subdir> <flow.yaml> [-e K=V ...]
 # 스크린샷은 작업 디렉터리에 떨어지므로 out-subdir 로 cd 한 뒤 실행한다.
+# 같은 디렉터리에서 같은 플로를 여러 번 돌려도 결과가 덮이지 않게 실행 순번을 붙인다(<순번>-<플로>-junit.xml, debug-<순번>-<플로>).
+# 대시보드(cutover/dashboard/server.mjs)가 이 이름으로 결과를 읽는다.
 maestro_run() {
   local udid="$1" outdir="$2" flow="$3"; shift 3
   mkdir -p "$outdir"
   local app_id; app_id="${PRODUCT_BUNDLE_IDENTIFIER:-com.wafflestudio.snutt}"
-  log "maestro: $(basename "$flow") on $udid -> $outdir"
+  local name n tag rc=0
+  name="$(basename "$flow" .yaml)"
+  n="$(( $(cat "$OUT_DIR/.seq" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$OUT_DIR/.seq"
+  tag="$(printf '%03d' "$n")-$name"
+  log "maestro: $name on $udid -> ${outdir#$OUT_DIR/} ($tag)"
   (
     cd "$outdir"
-    maestro test --device "$udid" \
-      --format junit --output "$outdir/$(basename "$flow" .yaml)-junit.xml" \
-      --debug-output "$outdir/debug" \
+    MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
+    maestro --device "$udid" test \
+      --format junit --output "$outdir/$tag-junit.xml" \
+      --test-output-dir "$outdir/out-$tag" --debug-output "$outdir/debug-$tag" --flatten-debug-output \
       -e APP_ID="$app_id" \
       -e URL_SCHEME="${URL_SCHEME:-snutt}" \
       -e RUN_TAG="$(state_get RUN_TAG)" \
       "$@" \
       "$flow" < /dev/null
-  )
+  ) || rc=$?
+  # takeScreenshot 이 작업 디렉터리가 아니라 디버그·테스트 출력 아래에 떨어지는 Maestro 버전도 있다. 비교하기 쉽게 out-subdir 로 모은다.
+  find "$outdir/debug-$tag" "$outdir/out-$tag" -path '*takeScreenshot*' -name '*.png' -exec cp {} "$outdir/" \; 2>/dev/null || true
+  (( rc == 0 )) || log "  FAILED $tag"
+  return $rc
 }
 
 # Maestro 텍스트 선택자는 정규식이다. 랩에서 받은 문자열(시간표 제목, 닉네임 등)을 그대로 넣을 수 있게 이스케이프한다.

@@ -3,7 +3,7 @@
 set -euo pipefail
 d="${1:?reports 디렉터리}"
 echo "# $(basename "$d")"
-[[ -f "$d/state.env" ]] && sed -n 's/^\(RUN_TAG\|APP_VERSION\|APK_SHA256\|RUN_START_MARK\)=/- \1=/p' "$d/state.env"
+[[ -f "$d/state.env" ]] && grep -E '^(RUN_TAG|APP_VERSION|APK_SHA256|RUN_START_MARK)=' "$d/state.env" | sed 's/^/- /'
 [[ -f "$d/migration-report.json" ]] && echo "- migration: $(jq -c '{totalMs, migrationMs, v2StartMs, failure}' "$d/migration-report.json")"
 echo; echo "## 실패(failures.txt)"; cat "$d/failures.txt" 2>/dev/null || echo "(없음)"
 echo; echo "## v1 기준선에서도 실패한 앱 동작(app-findings.txt)"; cat "$d/app-findings.txt" 2>/dev/null || echo "(없음)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 테스트 전용 에뮬레이터. AVD 는 .build/avd 에 만들고(ANDROID_AVD_HOME) 사용자의 AVD 는 건드리지 않는다.
-# avdmanager 없이 config.ini 를 직접 쓴다. 시스템 이미지는 android-36.1 google_apis x86_64(Google Play 이미지가 아니라
+# avdmanager 없이 config.ini 를 직접 쓴다. 시스템 이미지는 android-36.1 google_apis x86_64 또는 arm64-v8a(Google Play 이미지가 아니라
 # adb root 가 된다. 출시 빌드는 debuggable 이 아니라 run-as 가 안 되므로 앱 데이터 확인·보관을 root 로 한다).
 # 이미지는 SDK 를 건드리지 않게 .build/sysimg 에 받아(dl.google.com, sdkmanager 없이) -sysdir 로 쓴다.
 #
@@ -19,8 +19,13 @@ require adb emulator
 
 AVD="${AVD_NAME:-SnuttCutoverE2E}"
 AVD_DIR="$ANDROID_AVD_HOME/$AVD.avd"
-SYSIMG_ZIP_URL="https://dl.google.com/android/repository/sys-img/google_apis/x86_64-36.1_r04.zip"
-SYSIMG_DIR="$BUILD_DIR/sysimg/x86_64"
+# Apple Silicon 맥과 ARM 리눅스는 arm64-v8a, 그 밖에는 x86_64 이미지(호스트와 같은 아키텍처여야 하드웨어 가속이 된다).
+case "${EMU_ABI:-$(uname -m)}" in
+  arm64|aarch64|arm64-v8a) ABI=arm64-v8a; CPU_ARCH=arm64 ;;
+  *) ABI=x86_64; CPU_ARCH=x86_64 ;;
+esac
+SYSIMG_ZIP_URL="https://dl.google.com/android/repository/sys-img/google_apis/$ABI-36.1_r04.zip"
+SYSIMG_DIR="$BUILD_DIR/sysimg/$ABI"
 
 running() { adb devices | grep -q "^$SERIAL[[:space:]]*device"; }
 
@@ -28,6 +33,7 @@ create() {
   if [[ ! -f "$SYSIMG_DIR/system.img" ]]; then
     local zip="$BUILD_DIR/sysimg/$(basename "$SYSIMG_ZIP_URL")"
     [[ -f "$zip" ]] || { log "시스템 이미지 받기: $SYSIMG_ZIP_URL"; curl -fsS -o "$zip" "$SYSIMG_ZIP_URL"; }
+    # zip 안의 최상위 디렉터리가 ABI 이름이다(x86_64/, arm64-v8a/).
     (cd "$BUILD_DIR/sysimg" && unzip -q -o "$zip")
   fi
   [[ -f "$AVD_DIR/config.ini" ]] && return 0
@@ -43,9 +49,9 @@ AvdId=$AVD
 avd.ini.displayname=$AVD
 avd.ini.encoding=UTF-8
 PlayStore.enabled=false
-abi.type=x86_64
+abi.type=$ABI
 disk.dataPartition.size=4G
-hw.cpu.arch=x86_64
+hw.cpu.arch=$CPU_ARCH
 hw.cpu.ncore=${AVD_CORES:-4}
 hw.ramSize=${AVD_RAM_MB:-2048}
 vm.heapSize=256

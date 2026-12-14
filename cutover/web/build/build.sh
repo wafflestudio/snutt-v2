@@ -23,6 +23,8 @@ YARN1="yarn@1.22.22"
 [[ "$VARIANT" == lab || "$VARIANT" == mock ]] || { echo "variant: lab|mock" >&2; exit 2; }
 mkdir -p "$BUILD/out"
 
+# 맥에는 sha256sum 이 없다.
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 with_node() { local v="$1"; shift; fnm exec --using="$v" -- "$@"; }
 
 # lab 빌드에 넣을 API 키. 주지 않으면 랩 컨트롤 API(/status)에서 읽는다.
@@ -43,7 +45,7 @@ write_info() { # <app> <srcdir> <ref> <node major> <api url> [빌드에 넣은 a
   local app="$1" src="$2" ref="$3" nodev="$4" api="$5" key="${6:-}"
   # 키 자체는 남기지 않고 앞 12자리 해시만 남긴다. stage.mjs 가 랩의 키와 같은지 확인한다.
   local keysha=""
-  [[ -n "$key" ]] && keysha="$(printf %s "$key" | sha256sum | cut -c1-12)"
+  [[ -n "$key" ]] && keysha="$(printf %s "$key" | sha256 | cut -c1-12)"
   cat > "$BUILD/out/$app-$VARIANT.json" <<JSON
 {
   "app": "$app",
@@ -53,7 +55,7 @@ write_info() { # <app> <srcdir> <ref> <node major> <api url> [빌드에 넣은 a
   "node": "$(with_node "$nodev" node -v)",
   "apiUrl": "$api",
   "apiKeySha": "$keysha",
-  "builtAt": "$(date -Iseconds)"
+  "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 JSON
 }
