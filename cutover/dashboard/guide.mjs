@@ -6,13 +6,13 @@ export const PURPOSE =
 
 export const CLIENTS = [
   { id: 'android', name: 'Android 앱', versions: '3.13.2(출시), 3.13.3-rc.2(출시 대기)', how: '출시 커밋을 랩 주소로만 바꿔 릴리스 빌드, 에뮬레이터에서 Maestro로 조작', ran: true },
-  { id: 'ios', name: 'iOS 앱', versions: '4.3.3(출시), 4.4.0 베타, 3.11.0(iOS 15, 16 사용자)', how: '맥이 없어 스크립트만 있고 한 번도 돌지 않았다. 1단계 API 재생에는 포함', ran: false },
+  { id: 'ios', name: 'iOS 앱', versions: '4.3.3(출시), 4.4.0 베타, 3.11.0(iOS 15, 16 사용자)', how: '맥이 없어 스크립트만 있고 한 번도 돌지 않았다. 1단계 API 응답 비교에는 포함', ran: false },
   { id: 'webclient', name: 'PC 웹', versions: 'snutt-webclient-prod-26.11.28-1', how: '배포 태그를 랩 주소로 빌드, Playwright(Chromium)', ran: true },
   { id: 'ev-web', name: '강의평 웹뷰', versions: 'prod/26.10.15-1', how: '앱이 띄우는 웹뷰. 쿠키로 인증을 넘기는 것까지 흉내 낸다', ran: true },
   { id: 'theme-market', name: '테마 마켓 웹뷰', versions: 'theme-market-prod-26.11.08.1', how: '앱이 띄우는 웹뷰. 내 테마 인식(userId)까지 본다', ran: true },
 ];
 
-/** 실행 구간. 순서대로 돈다. 실제 출시 순서(스냅샷 → v1 중지 → 이관 → v2 기동)를 랩에서 그대로 재현한다. */
+/** 시험 1회가 지나는 구간. 순서대로 돈다. 실제 출시 순서(스냅샷 → v1 중지 → 이관 → v2 기동)를 랩에서 그대로 재현한다. */
 export const STAGES = [
   {
     id: 'pre',
@@ -47,9 +47,9 @@ export const STAGES = [
 export const LAYERS = [
   {
     id: 1,
-    name: '1단계 API 재생',
-    what: '앱 코드를 돌리지 않고, 각 앱 소스에서 옮겨 적은 요청 목록(매니페스트)을 v1과 v2에 똑같이 보낸다.',
-    judge: '응답이 그 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족하는지, v1 응답과 같은지. 알려진 결함은 따로 재현 테스트가 있다.',
+    name: '1단계 API 응답 비교',
+    what: '앱 코드를 돌리지 않고, 앱별 API 목록(각 앱 소스에서 옮겨 적은 호출 목록)을 v1과 v2에 똑같이 보내 응답을 비교한다.',
+    judge: '응답이 그 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족하는지, v1 응답과 같은지. KNOWN ISSUE는 따로 재현 테스트가 있다.',
     covers: '모든 앱(iOS 포함 9개 클라이언트 버전), 모든 페르소나. 빠르고 넓다.',
     run: './gradlew :parity:cutoverTest :parity:cutoverKnownFailureTest',
   },
@@ -63,9 +63,9 @@ export const LAYERS = [
   },
   {
     id: 3,
-    name: '3단계 탐색',
-    what: '스크립트 밖에서 앱을 정해진 시간 동안 자유롭게 써 본다.',
-    judge: '사람 판단이 아니라 랩 트래픽 로그와 크래시 로그로만 판정한다.',
+    name: '3단계 AI agent 자유 사용 시험',
+    what: 'AI 에이전트가 정해진 순서 없이 정해진 시간 동안 앱을 자유롭게 써 본다.',
+    judge: 'AI의 판단이 아니라 랩 트래픽 로그와 크래시 로그로만 판정한다.',
     covers: 'Android 3.13.2, 컷오버 뒤 v2.',
     run: '랩에 POST /traffic/mark 로 시작 표시 → 앱 사용 → GET /traffic/summary',
   },
@@ -84,11 +84,11 @@ export const PERSONAS = [
 ];
 
 export const STATUSES = [
-  { id: 'passed', name: '통과', meaning: '기대대로 동작했다' },
-  { id: 'failed', name: '새 실패', meaning: '알려지지 않은 실패(NEW). 출시 전에 원인을 찾아야 한다' },
-  { id: 'known', name: '알려진 결함', meaning: '이미 찾아 known-failures.yml 에 적어 둔 v2 결함이나 허용한 차이 때문에 실패했다' },
-  { id: 'observed', name: '관찰', meaning: '판정하지 않고 기록만 하는 흐름(예: v1에서도 실패하는 동작을 비교용으로 남김)' },
-  { id: 'notrun', name: '미실행', meaning: '정의됐지만 이 실행에서 돌지 않았다(iOS 전부, 일부만 돌린 실행)' },
+  { id: 'passed', name: 'PASS', meaning: '기대대로 동작했다' },
+  { id: 'failed', name: 'FAIL', meaning: 'KNOWN ISSUE로 설명되지 않는 실패. 출시 전에 원인을 찾아야 한다' },
+  { id: 'known', name: 'KNOWN ISSUE', meaning: '이미 찾아 known-failures.yml 에 적어 둔 문제(v2 결함, 또는 이슈 아님으로 분류한 차이) 때문에 실패했다' },
+  { id: 'observed', name: '기록용', meaning: '판정하지 않고 기록만 하는 흐름(예: v1에서도 실패하는 동작을 비교용으로 남김)' },
+  { id: 'notrun', name: '미실행', meaning: '정의됐지만 이 시험 회차에서 돌지 않았다(iOS 전부, 일부 클라이언트만 돌린 회차)' },
 ];
 
 /** known-failures.yml 에는 없는 보충 정보 */
@@ -99,7 +99,7 @@ export const DEFECT_EXTRA = {
 
 export const ARCH = {
   front: '랩 고정 주소 :18080',
-  control: '컨트롤 API :18081',
+  control: '랩 조작 API :18081',
   controlWhat: '서버 구간 전환, 메일, 푸시, 피드백 캡처, 트래픽 로그',
   backends: [
     { phase: 'v1', name: 'v1', detail: 'snutt(Kotlin + MongoDB) + snutt-ev(MySQL)' },
