@@ -31,7 +31,8 @@ LAB="$S/lab.sh"; APPST="$S/appstate.sh"
 # post 기능 워크·링크·새 흐름 함수(정의만 한다)
 source "$S/run-post-features.sh"
 APK="$BUILD_DIR/apk/snutt-$APP_VERSION.apk"
-read -r -a PERSONAS <<<"${PERSONAS:-rich friend multi newbie unverified}"
+# 빈 값이면 로그인 페르소나 없이 SOCIAL_PERSONAS 만 돈다(외부 덤프 lab 의 dump-* 페르소나: docs/cutover-e2e.md "외부 덤프").
+read -r -a PERSONAS <<<"${PERSONAS-rich friend multi newbie unverified}"
 # 소셜 전용 사용자. 로컬 로그인이 없어 UI 로 로그인할 수 없으므로 pre 에서 v1 토큰을 앱 저장소에 넣어 "로그인해 둔 휴대폰"을 만든다
 # (appstate.sh inject-token). 생존 확인만 한다.
 read -r -a SOCIAL <<<"${SOCIAL_PERSONAS-kakao google apple facebook}"

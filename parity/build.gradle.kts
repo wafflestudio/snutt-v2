@@ -132,8 +132,18 @@ val cutoverPropertyKeys =
         "cutover.source.mongo-archive",
         "cutover.source.ev-dump",
         "cutover.source.mongo-database",
+        "cutover.source.personas",
+        "cutover.source.persona-pins",
+        "cutover.mysql-buffer-pool",
         "cutover.snapshot.max-users",
     )
+
+// 외부 덤프(운영 크기)를 이관하는 lab JVM은 힙이 더 든다(migration 리허설과 같은 6g). docs/cutover-e2e.md "외부 덤프".
+val cutoverHeap =
+    providers
+        .systemProperty("cutover.heap")
+        .orElse(providers.systemProperty("cutover.source.mongo-archive").map { "6g" })
+        .orElse("1536m")
 
 listOf("parityTest", "parityKnownFailureTest", "paritySnapshotTest", "cutoverTest", "cutoverKnownFailureTest").forEach { name ->
     tasks.named<Test>(name) {
@@ -179,7 +189,7 @@ listOf("cutoverTest", "cutoverKnownFailureTest").forEach { name ->
         systemProperty("cutover.control-port", "18181")
         cutoverPropertyKeys.forEach { key -> providers.systemProperty(key).orNull?.let { systemProperty(key, it) } }
         outputs.upToDateWhen { false }
-        maxHeapSize = providers.systemProperty("cutover.heap").orElse("1536m").get()
+        maxHeapSize = cutoverHeap.get()
     }
 }
 
@@ -199,5 +209,5 @@ tasks.register<JavaExec>("cutoverLab") {
     cutoverPropertyKeys.forEach { key -> providers.systemProperty(key).orNull?.let { systemProperty(key, it) } }
     // iOS E2E 전용 페르소나(iosrich 등). 끄려면 -Dcutover.ios-personas=false
     systemProperty("cutover.ios-personas", providers.systemProperty("cutover.ios-personas").orElse("true").get())
-    maxHeapSize = providers.systemProperty("cutover.heap").orElse("1536m").get()
+    maxHeapSize = cutoverHeap.get()
 }

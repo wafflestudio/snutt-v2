@@ -5,6 +5,7 @@
 #
 # 사용법:
 #   lab.sh start                         랩을 띄운다(이미 떠 있으면 그대로). LAB_DIR 에서 :parity:cutoverLab, 포트 LAB_FRONT_PORT/LAB_CONTROL_PORT
+#                                        LAB_ARGS 의 -D 인자를 더 넘긴다(외부 덤프: docs/cutover-e2e.md "외부 덤프"). 기동은 LAB_START_TIMEOUT 초(기본 600)까지 기다린다
 #   lab.sh stop                          이 스크립트가 띄운 랩을 내린다(컨테이너도 랩의 shutdown hook 이 내린다)
 #   lab.sh status                        원본 /status JSON
 #   lab.sh phase                         starting | v1 | down | v2
@@ -42,6 +43,10 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
   start)
     if [[ "$(get /status 2>/dev/null | jq -r '.phase' 2>/dev/null)" =~ ^(v1|down|v2)$ ]]; then
+      # 덤프를 달라고 했는데 시드 랩(rich 가 있는 랩)이 떠 있으면 dump-* 페르소나가 없어 뒤 단계가 엉뚱하게 실패한다
+      if [[ "${LAB_ARGS:-}" == *cutover.source.mongo-archive* ]] && get /status | jq -e 'any(.personas[]; .name == "rich")' >/dev/null; then
+        die "LAB_ARGS 로 덤프를 줬지만 시드 랩이 떠 있다. 'lab.sh stop' 뒤 다시 start"
+      fi
       log "랩이 이미 떠 있다 ($LAB_CONTROL_URL, phase $(get /status | jq -r .phase))"; exit 0
     fi
     need_mem 4 "cutover lab"
@@ -53,10 +58,10 @@ case "$cmd" in
       detach nohup ./gradlew :parity:cutoverLab \
         -Dcutover.front-port="$LAB_FRONT_PORT" -Dcutover.control-port="$LAB_CONTROL_PORT" \
         -Dcutover.public-base-urls="http://10.0.2.2:$LAB_FRONT_PORT,http://localhost:$LAB_FRONT_PORT" \
-        > "$llog" 2>&1 &
+        ${LAB_ARGS:-} > "$llog" 2>&1 &
       echo $! > "$PIDFILE"
     )
-    for i in $(seq 1 120); do
+    for i in $(seq 1 $(( ${LAB_START_TIMEOUT:-600} / 5 ))); do
       grep -q "cutover lab 준비됨" "$llog" 2>/dev/null && break
       if ! kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
         tail -20 "$llog" >&2; die "랩 프로세스가 끝났다(Gradle 잠금이면 잠시 뒤 다시)"
@@ -83,7 +88,8 @@ case "$cmd" in
       v1) post /phase/v1 >/dev/null ;;
       down) post "/phase/down?mode=$mode" >/dev/null ;;
       v2)
-        report="$(post "/phase/v2?mode=$mode" 600)"
+        # 외부 덤프의 이관은 10분을 넘을 수 있다(LAB_CUTOVER_TIMEOUT 초)
+        report="$(post "/phase/v2?mode=$mode" "${LAB_CUTOVER_TIMEOUT:-600}")"
         printf '%s\n' "$report" > "$REPORTS_DIR/migration-report.json"
         failure="$(jq -r '.failure // empty' <<<"$report")"
         [[ -z "$failure" ]] || die "이관 실패: $failure"

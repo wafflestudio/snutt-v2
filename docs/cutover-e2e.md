@@ -35,8 +35,10 @@ lab과 replay는 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드
 | `cutover.cors-origins` | `http://localhost:*,http://127.0.0.1:*` | CORS를 허용할 Origin. `*` 하나는 아무 문자열 |
 | `cutover.public-base-urls` | `http://10.0.2.2:18080,http://localhost:18080` | `/status`에 안내로만 나오는 주소 |
 | `cutover.out` | `cutover/out` | 트래픽 기록, 로그, 리포트 위치(gitignore) |
-| `cutover.heap` | `1536m` | lab JVM 힙(v2가 같은 JVM에서 뜬다) |
+| `cutover.heap` | `1536m`(외부 덤프면 `6g`) | lab JVM 힙(v2가 같은 JVM에서 뜬다) |
 | `cutover.source.mongo-archive`, `cutover.source.ev-dump`, `cutover.source.mongo-database` | 없음 | 시드 대신 외부 덤프를 넣는다(아래 "외부 덤프") |
+| `cutover.source.personas`, `cutover.source.persona-pins` | `true` / 없음 | 외부 덤프에서 `dump-*` 페르소나를 고를지, 고정할 사용자 YAML(아래 "외부 덤프") |
+| `cutover.mysql-buffer-pool` | 외부 덤프면 `2G`, 아니면 MySQL 기본값 | v2 MySQL(EV 원본 DB와 같은 서버) InnoDB 버퍼 풀. 기동 뒤 `SET GLOBAL`로 바꾼다 |
 
 메모리: v1 단계에는 v1 컨테이너 둘(각 `-Xmx384m`), Mongo, MySQL, Valkey 둘, lab JVM이 뜬다. 컷오버 때 v1 컨테이너를 먼저 내리고 v2를 띄운다. Mongo와 v1 Valkey는 이관 원본이라 남는다.
 
@@ -148,7 +150,72 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 ./gradlew :parity:cutoverLab -Dcutover.source.mongo-archive=/path/snutt.archive.gz -Dcutover.source.ev-dump=/path/snutt-ev.sql
 ```
 
-덤프 형식은 [parity.md](parity.md) "외부 데이터로 돌리기"와 같다. 이때는 parity 시드와 lab 페르소나를 넣지 않는다(토큰은 덤프의 credentialHash). 운영 덤프에는 실제 토큰과 개인정보가 있으므로 `cutover/out`을 공유하지 않는다.
+덤프 형식은 [parity.md](parity.md) "외부 데이터로 돌리기"와 같다. 이때는 parity 시드와 lab 페르소나를 넣지 않는다. 대신 덤프의 실제 사용자를 골라 `dump-*` 페르소나와 `admin`으로 둔다([`DumpPersonas`](../parity/src/test/kotlin/com/wafflestudio/snutt/parity/cutover/lab/DumpPersonas.kt)). 덤프는 한 글자도 고치지 않는다. 페르소나의 토큰은 덤프의 credentialHash이고 `localId`·`password`는 없다(로그인 화면 대신 토큰 주입만 쓴다). `-Dcutover.source.personas=false`면 고르지 않는다.
+
+#### 덤프 페르소나 선정
+
+덤프 복원 뒤 lab Mongo와 EV MySQL을 사용자별로 집계해 고른다. 큰 컬렉션(시간표, 알림 등)을 사용자별 `$group`으로 먼저 줄이고 합친다. 운영 덤프(사용자 22만, 시간표 75만, 알림 227만)에서 집계가 10초 안팎이다. 기준 시각은 현재 시계가 아니라 덤프 안 최대 활동 시각이라 같은 덤프면 같은 사용자를 고른다.
+
+- 활동 시각: `max(users.lastLoginTimestamp, 그 사용자 시간표 updated_at 최대, 삭제 안 된 userDevice updatedAt 최대)`.
+- 로그인 수단: `credential.{localId, kakaoSub, googleSub, appleSub, fbId}` 중 비어 있지 않은 문자열인 것. 하나도 없으면 guest(`credential.tempSeed`만 있는 임시 계정).
+- 후보: 활성, 관리자 아님, 로그인 수단 있음, credentialHash를 다른 사용자(비활성 포함)와 공유하지 않음.
+- 셀 안에서 고르는 법(중앙값은 앞선 페르소나가 가져간 사용자를 뺀 셀에서 계산한다): 시간표 수, 시간표 강의 총합, 직접 만든 강의 수(`lecture_id` 없는 시간표 강의), 북마크 강의 수, 개인 알림 수, 수락 친구 수마다 셀 중앙값과의 `log1p` 차이를 더한 거리가 가장 작은 사용자. 동률은 `_id` 순. 한 사용자는 페르소나 하나만 맡는다(먼저 나온 셀이 가져간다).
+- 조건에 맞는 사용자가 없으면 그 페르소나는 건너뛰고 `seedWarnings`에 남긴다.
+
+| 이름 | 모집단 | 셀 |
+|---|---|---|
+| `dump-local-ios`, `dump-local-android`, `dump-kakao-ios`, `dump-kakao-android`, `dump-google-android`, `dump-apple-ios` | 후보, 최근 90일 활동 | 로그인 수단 하나 + 삭제 안 된 기기 osType 하나 |
+| `dump-light` | 〃 | 덤프 기준 연도에 가입, 시간표 1개, 친구·내 테마·북마크 없음 |
+| `dump-heavy` | 〃 | 시간표 수와 강의 총합이 모두 p90 이상, 직접 만든 강의·북마크 있음 |
+| `dump-social` | 〃 | 수락 친구 3명 이상 + 내 테마(`timetableTheme.isCustom`) 있음 |
+| `dump-multi-auth` | 후보, 최근 365일 활동 | 로컬 + 소셜 |
+| `dump-apple-transfer` | 〃 | `credential.appleTransferSub` 있음 |
+| `dump-ev-missing` | 〃 | 이메일 있고 `isEmailVerified` 필드 없음 |
+| `dump-no-email` | 〃 | 이메일 없음 |
+| `dump-unverified` | 〃 | 이메일 있고 `isEmailVerified=false` |
+| `dump-facebook` | 〃 | 페이스북 단독 |
+| `dump-extreme` | 〃 | 시간표 수 p99~p99.9이고 최댓값보다 작은 사용자 중 강의 총합 최대 |
+| `dump-features` | 〃 | 빈자리 알림·리마인더·일기장·푸시 설정 중 둘 이상 |
+| `dump-evaluator` | 〃 | EV 강의평 작성 + 강의평 공감 |
+| `dump-no-device` | 〃 | 삭제 안 된 userDevice 없음 |
+| `dump-shared-token` | 활성, 관리자 아님, 로그인 수단 있음, 최근 365일 활동(토큰 공유 포함) | credentialHash를 다른 활성 사용자와 공유. 이관은 같은 토큰의 활성 사용자가 여럿이면 `LEGACY_TOKEN_AMBIGUOUS`로 토큰을 옮기지 않으므로 v2에서 이 토큰은 통하지 않는 것이 기대값이다. 그런 사용자가 없으면 비활성 사용자와만 공유하는 사용자로 대신한다(이관은 활성 사용자의 토큰만 보므로 이 사용자에게 옮긴다). 2026-12-14 운영 덤프는 활성 사용자끼리 공유하는 토큰이 없어 대신한 쪽이다 |
+| `dump-guest` | 활성, 관리자 아님(최근성 조건 없음) | guest이고 이관 규칙상 토큰이 옮겨지지 않으며(빈 문자열 로그인 키도 없음) 토큰을 혼자 가진 사용자. 이관은 로그인 수단이 없는 사용자의 토큰을 옮기지 않으므로 v2에서 이 토큰은 통하지 않는 것이 기대값이다 |
+| `admin` | 활성 | `isAdmin`, 토큰 단독인 사용자 중 가장 최근에 활동한 사람. 트리거가 v1 관리자 API에 쓴다 |
+
+`description`에는 고른 셀, 셀 크기와 모집단 비율, 핵심 수치, 이관 뒤 토큰 기대값이 있다(개인정보 없음). `ids.legacyTokenMigrated`는 이관이 그 토큰을 옮기는지, `ids.timetableCount`는 전체 시간표 수다. `timetables`는 최근 학기 순 6개까지만 담는다. `social`은 제공자 이름만 담고 값은 빈 문자열이다.
+
+특정 사용자를 고정하려면 `-Dcutover.source.persona-pins=/path/pins.yml`(`dump-heavy: "<users._id>"`처럼 이름 → `_id`)을 준다. 고정한 사용자는 셀 규칙을 거치지 않는다.
+
+#### 분포 리포트
+
+선정에 쓴 모집단 분포(로그인 수단, 플랫폼, 이메일 상태, 최근성, 가입 연도, 친구·테마·기능 사용, 시간표 수 등의 분위)와 페르소나별 셀 비율을 `cutover/out/dump-profile-<runId>.md`에 쓴다(`/status`의 `dumpProfile`). 집계값만 있고 고른 사용자 한 사람의 수치는 넣지 않는다(작은 셀에서 준식별자가 된다. 그 수치는 `/status`의 `description`에만 있다). 그래도 운영 분포이므로 밖에 공유하지 않는다.
+
+#### 규모 설정
+
+외부 덤프를 주면 lab JVM 힙 기본값은 `6g`(migration 리허설과 같다), v2 MySQL 버퍼 풀 기본값은 `2G`다. 운영 덤프 기준 복원과 선정까지 약 2분이 걸린다. 메모리가 넉넉하면 `-Dcutover.mysql-buffer-pool=4G`로 키운다(migration-rehearsal.md는 `-Drehearsal.heap=6g -Drehearsal.mysql-buffer-pool=4G`를 권한다). 운영 덤프 Mongo 데이터는 풀린 크기 약 2.9GB이고 Mongo 컨테이너 캐시가 그만큼 더 쓴다. 2026-12-14 운영 덤프를 이 기본값으로 이 PC(i7-12700F, NVMe)에서 돌리면 컷오버가 약 4분 30초다(v1 내리기 0.5초, 이관 4분 21초, v2 기동 5초). 이 시간은 운영 다운타임이 아니다. lab은 Mongo·MySQL·이관 JVM이 한 머신에 있어 네트워크가 없고 자원 제한도 없다. 운영은 Mongo pod(메모리 1Gi), 다른 서비스와 함께 쓰는 OCI MySQL, ARM 노드, v2 배포 기동에 좌우되므로 클러스터 안 리허설로 따로 잰다. 페르소나 결과는 `dump-guest`(v2 403, 기대값)를 빼고 모두 v1·v2에서 `GET /v1/user/info` 200이었다.
+
+#### Android 생존 확인
+
+덤프 lab은 로그인 페르소나가 없으므로 `run-cutover.sh`를 소셜 전용 사용자 경로로만 돌린다. pre에서 토큰을 주입하고(`appstate.sh inject-token`) 홈·기본 스크린샷·토큰을 확인하고, post-survival에서 그 보관본을 되돌려 콜드 스타트 생존을 본다. down 단계(rich 전용)와 post 기능 워크는 돌리지 않는다.
+
+```bash
+D=/path/to/dump
+export LAB_ARGS="-Dcutover.source.mongo-archive=$D/snutt.archive.gz -Dcutover.source.ev-dump=$D/snutt-ev.sql.gz"
+export PERSONAS= SOCIAL_PERSONAS="dump-local-android dump-kakao-android dump-google-android dump-heavy dump-extreme"
+export LAB_CUTOVER_TIMEOUT=3600       # lab.sh set-phase v2 가 이관을 기다리는 초
+cutover/android/scripts/run-cutover.sh pre
+cutover/android/scripts/lab.sh set-phase v2
+cutover/android/scripts/run-cutover.sh post-survival
+cutover/explore/explore.sh start dump-heavy 25   # 3단계 자유 사용(그 사용자 보관본을 appstate.sh restore pre-dump-heavy 로 되돌린 뒤)
+```
+
+`PERSONAS=`(빈 값)는 로그인 페르소나를 돌리지 않는다는 뜻이다(빈 배열을 다루므로 bash 4.4 이상). `lab.sh start`는 `LAB_ARGS`를 Gradle에 넘기고 `LAB_START_TIMEOUT`초(기본 600)까지 기다린다. iOS 스크립트에는 토큰 주입 경로가 없어 덤프 페르소나를 쓸 수 없다(iOS는 로그인 화면으로 들어간다).
+
+#### 개인정보
+
+운영 덤프에는 실제 토큰과 개인정보가 있다. `/status`(토큰, 이메일, 닉네임, 시간표 제목), 트래픽 기록, `cutover/android/reports`의 스크린샷, logcat, explore 기록에 실명·이메일·시간표 제목이 남는다. 이것들을 공유하지 않고, 이슈·PR·대화에 붙이지 않는다. 분포 리포트는 집계값이지만 운영 분포라 역시 밖에 내지 않는다.
+
+lab이 떠 있는 동안 덤프 전체가 Docker 컨테이너 안에 있다. 쓰지 않으면 lab을 끈다. Mongo·MySQL 이미지는 데이터를 익명 볼륨에 쓰므로, lab 프로세스가 정상 종료되지 않았으면 볼륨이 남는다. 끝나면 `docker volume ls -f dangling=true`로 그날 만든 볼륨이 없는지 보고 지운다.
 
 ## replay 스위트
 

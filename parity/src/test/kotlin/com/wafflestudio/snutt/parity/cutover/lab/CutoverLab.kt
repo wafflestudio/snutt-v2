@@ -15,6 +15,8 @@ import com.wafflestudio.snutt.parity.env.ParityEnvironment
 import com.wafflestudio.snutt.parity.env.SnapshotDataSource
 import com.wafflestudio.snutt.parity.scenario.legacyApiKey
 import org.springframework.jdbc.core.JdbcTemplate
+import tools.jackson.core.type.TypeReference
+import tools.jackson.dataformat.yaml.YAMLMapper
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.Duration
@@ -63,6 +65,19 @@ data class LabConfig(
                 mongoDatabase = System.getProperty("cutover.source.mongo-database", ParityContainers.MONGO_DATABASE),
             )
         },
+    /** 외부 덤프에서 실제 사용자를 골라 `dump-*` 페르소나로 둔다([DumpPersonas]). `-Dcutover.source.personas=false`로 끈다. */
+    val dumpPersonas: Boolean = System.getProperty("cutover.source.personas", "true").toBoolean(),
+    /** 덤프 페르소나 고정. YAML `<페르소나 이름>: <users._id>`. */
+    val personaPins: Map<String, String> =
+        System.getProperty("cutover.source.persona-pins")?.let { file ->
+            YAMLMapper.builder().build().readValue(Paths.get(file).toFile(), object : TypeReference<Map<String, String>>() {})
+        } ?: emptyMap(),
+    /**
+     * v2 MySQL(EV 원본 DB도 같은 서버) InnoDB 버퍼 풀. 기동 뒤 `SET GLOBAL`로 바꾼다. 외부 덤프면 기본 2G(이관이 디스크 I/O에 묶이지 않게),
+     * 아니면 MySQL 기본값. `-Dcutover.mysql-buffer-pool=4G`처럼 준다.
+     */
+    val mysqlBufferPool: String? =
+        System.getProperty("cutover.mysql-buffer-pool") ?: if (System.getProperty("cutover.source.mongo-archive") != null) "2G" else null,
 )
 
 /** 이관 한 번의 결과. */
@@ -113,10 +128,20 @@ class CutoverLab(
         ParityContainers.captureUrl = "http://host.docker.internal:${captureSink.port}/capture"
         System.setProperty("parity.report-dir", config.outDir.resolve("logs").toString())
         proxy.switch(Route.Down(config.downMode))
+        config.mysqlBufferPool?.let(::setBufferPool)
         reset()
     }
 
     private var resets = 0
+
+    private fun setBufferPool(size: String) {
+        val units = mapOf('K' to (1L shl 10), 'M' to (1L shl 20), 'G' to (1L shl 30))
+        val bytes = units[size.last().uppercaseChar()]?.let { size.dropLast(1).toLong() * it } ?: size.toLong()
+        val mysql = IntegrationContainers.mysql
+        java.sql.DriverManager.getConnection(mysql.jdbcUrl, "root", mysql.password).use { connection ->
+            connection.createStatement().use { it.execute("SET GLOBAL innodb_buffer_pool_size = $bytes") }
+        }
+    }
 
     /** 처음 상태로: v2를 내리고 DB를 지운 뒤 v1을 새로 띄워 시드를 넣는다. 두 번째부터는 트래픽 기록도 새 파일로 바꾼다. */
     @Synchronized
@@ -140,7 +165,12 @@ class CutoverLab(
             ParityContainers.startV1Servers()
             seed = LabSeed(LabSeed.v1Client(ParityContainers.v1SnuttUrl), iosPersonas = config.iosPersonas)
             val snapshot = config.snapshot
-            if (snapshot == null) seed.seed() else seed.seedFromDump(snapshot)
+            if (snapshot == null) {
+                seed.seed()
+            } else {
+                val profile = config.outDir.resolve("dump-profile-$runId${if (resets > 1) "-reset$resets" else ""}.md")
+                seed.seedFromDump(snapshot, profile.takeIf { config.dumpPersonas }, config.personaPins)
+            }
             proxy.switch(Route.Backend("v1", ParityContainers.v1SnuttUrl))
             enter("v1")
         } finally {
@@ -498,6 +528,7 @@ class CutoverLab(
                     emptyMap()
                 },
             "seedWarnings" to if (this::seed.isInitialized) seed.warnings else emptyList<String>(),
+            "dumpProfile" to if (this::seed.isInitialized) seed.dumpProfile?.toString() else null,
             "migration" to migration,
             "phaseLog" to phaseLog,
             "trafficLog" to traffic.file.toString(),

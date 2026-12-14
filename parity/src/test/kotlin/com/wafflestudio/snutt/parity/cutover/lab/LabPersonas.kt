@@ -116,14 +116,38 @@ class LabSeed(
         refreshNotificationDeeplinks()
     }
 
+    /** 덤프 모드에서 쓴 분포 리포트([DumpPersonas]). */
+    var dumpProfile: java.nio.file.Path? = null
+        private set
+
     /**
-     * 외부 덤프를 그대로 넣는다(lab 페르소나 없음). 덤프의 활성 사용자는 [dumpUsers]로 읽는다.
+     * 외부 덤프를 그대로 넣는다. [profile]을 주면 덤프의 실제 사용자를 골라 `dump-*` 페르소나와 `admin`으로 두고([DumpPersonas]) 분포
+     * 리포트를 그 경로에 쓴다. 덤프는 고치지 않는다(페르소나는 덤프의 credentialHash를 토큰으로 쓴다).
      * [com.wafflestudio.snutt.parity.env.SnapshotDataSource]는 역할 사용자가 없으면 멈추므로 Mongo·EV 복원만 쓴다.
      */
-    fun seedFromDump(snapshot: com.wafflestudio.snutt.parity.env.SnapshotDataSource) {
+    fun seedFromDump(
+        snapshot: com.wafflestudio.snutt.parity.env.SnapshotDataSource,
+        profile: java.nio.file.Path? = null,
+        pins: Map<String, String> = emptyMap(),
+    ) {
         ParityEnvironment.resetV1()
         snapshot.restore()
         aliases = emptyMap()
+        if (profile == null) return
+        // 페르소나 선정은 보조 기능이다. 실패해도 덤프 lab(과 CutoverSnapshotTest)은 페르소나 없이 뜬다. 메시지에 원문 값이 섞이지 않게 예외 종류만 남긴다.
+        val selection =
+            runCatching { DumpPersonas(mongo, ParityEnvironment.legacyStores().ev, pins).select() }
+                .getOrElse { e ->
+                    warnings += "덤프 페르소나 선정 실패(${e::class.java.simpleName}). 페르소나 없이 뜬다"
+                    return
+                }
+        selection.personas.forEach { personas[it.name] = it }
+        warnings += selection.warnings
+        java.nio.file.Files
+            .createDirectories(profile.parent)
+        java.nio.file.Files
+            .writeString(profile, selection.report)
+        dumpProfile = profile
     }
 
     /** 덤프의 활성 사용자 중 구 토큰이 하나뿐인 사용자(이관이 토큰을 옮기는 사용자): `(users._id, credentialHash)`. */
