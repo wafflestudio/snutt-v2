@@ -28,7 +28,9 @@ class BrowserCases(
     lateinit var colorTimetable: String
     lateinit var v1ColorTable: JsonNode
     lateinit var v1Search: Map<String, JsonNode>
-    var v1PutOverPalette: Int = 0
+    lateinit var colorLecture: String
+    lateinit var v1PutInPalette: LabResponse
+    lateinit var v1InPaletteLecture: JsonNode
     lateinit var v1MaskedSend: LabResponse
     lateinit var maskedEmail: String
     lateinit var v1UnverifiedSend: LabResponse
@@ -60,9 +62,11 @@ class BrowserCases(
             call("PUT", "/v1/tables/$colorTimetable/lecture/$id", mapOf("colorIndex" to index)).require2xx("색 $index")
         }
         v1ColorTable = call("GET", "/v1/tables/$colorTimetable").require2xx("시간표").json!!
-        // 색 2개인 테마에 9번: v1 기준 응답만 남기고 3번으로 되돌린다.
-        v1PutOverPalette = call("PUT", "/v1/tables/$colorTimetable/lecture/${lectures[1]}", mapOf("colorIndex" to 9)).status
-        call("PUT", "/v1/tables/$colorTimetable/lecture/${lectures[1]}", mapOf("colorIndex" to 3)).require2xx("색 되돌리기")
+        // 색 2개인 테마의 팔레트 안 번호 2: v1 응답과 바뀐 강의를 남기고 3번으로 되돌린다.
+        colorLecture = lectures[1]
+        v1PutInPalette = call("PUT", "/v1/tables/$colorTimetable/lecture/$colorLecture", mapOf("colorIndex" to 2))
+        v1InPaletteLecture = lectureIn(call("GET", "/v1/tables/$colorTimetable").require2xx("시간표").json!!, colorLecture)
+        call("PUT", "/v1/tables/$colorTimetable/lecture/$colorLecture", mapOf("colorIndex" to 3)).require2xx("색 되돌리기")
         v1Search = SEARCHES.mapValues { (_, title) -> search(title) }
         maskedEmail =
             call("POST", "/v1/auth/password/reset/email/check", mapOf("user_id" to "labfriend"), null).require2xx("마스킹 이메일").text("email")
@@ -71,6 +75,11 @@ class BrowserCases(
         v1UnverifiedSend =
             call("POST", "/v1/auth/password/reset/email/send", mapOf("user_email" to lab.persona("unverified").email), null)
     }
+
+    private fun lectureIn(
+        table: JsonNode,
+        id: String,
+    ): JsonNode = table.path("lecture_list").values().first { it.path("_id").asString() == id }
 
     private fun search(title: String): JsonNode =
         call(
@@ -97,23 +106,31 @@ class BrowserCases(
                     )
             }
         }
-        // b. 팔레트보다 큰 번호
-        val lecture =
-            v2Table
-                .path("lecture_list")
-                .values()
-                .last()
-                .path("_id")
-                .asString()
-        val put = call("PUT", "/v1/tables/$colorTimetable/lecture/$lecture", mapOf("colorIndex" to 9))
-        if (put.status != v1PutOverPalette) {
+        // b. 팔레트 밖 번호(색 2개 테마에 9번)는 v2가 400 40002로 막는다. v1은 200이었지만 도메인 불변식 위반이라 막기로 했다(PR #103).
+        // 막지 않거나 다른 에러로 막으면 그 결정과 달라진 것이다.
+        val overPalette = call("PUT", "/v1/tables/$colorTimetable/lecture/$colorLecture", mapOf("colorIndex" to 9))
+        if (overPalette.status != 400 || overPalette.json?.get("errcode")?.asInt() != 40002) {
             out +=
                 Finding(
                     "color-put",
                     "web-pc",
                     "rich",
                     "PUT /v1/tables/{id}/lecture/{id} colorIndex=9 (테마 색 2개)",
-                    "v1 $v1PutOverPalette → v2 ${put.status} ${put.body.take(120)}",
+                    "v2는 400 40002여야 한다: v2 ${overPalette.status} ${overPalette.body.take(120)}",
+                )
+        }
+        // 팔레트 안 번호(2)는 v1처럼 색은 두고 번호만 저장한다.
+        val inPalette = call("PUT", "/v1/tables/$colorTimetable/lecture/$colorLecture", mapOf("colorIndex" to 2))
+        val after = lectureIn(call("GET", "/v1/tables/$colorTimetable").require2xx("시간표").json!!, colorLecture)
+        val color = { node: JsonNode -> "colorIndex=${node.path("colorIndex")} color=${node.path("color")}" }
+        if (inPalette.status != v1PutInPalette.status || color(after) != color(v1InPaletteLecture)) {
+            out +=
+                Finding(
+                    "color-put",
+                    "web-pc",
+                    "rich",
+                    "PUT /v1/tables/{id}/lecture/{id} colorIndex=2 (테마 색 2개)",
+                    "v1 ${v1PutInPalette.status} ${color(v1InPaletteLecture)} → v2 ${inPalette.status} ${color(after)}",
                 )
         }
         // c. 검색 결과의 빈 문자열 필드, snuttEvLecture

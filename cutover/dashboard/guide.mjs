@@ -176,7 +176,6 @@ export const REPRO_WHEN = {
   'notification-deeplink-v2-ids': ['rich 의 알림 목록(GET /v1/notification)을 읽는다', '알림 deeplink 의 id 들을 컷오버 전 v1 응답과 비교한다'],
   'v1-friend-link': ['컷오버 전에 v1이 rich 에게 발급한 친구 초대 링크 토큰으로, newbie 가 POST /v1/friends/accept-link/{token} 을 부른다'],
   'custom-theme-color-out-of-range': ['색이 적은 사용자 테마를 쓰는 시간표를 컷오버 전후로 읽는다', '각 강의의 색(colorIndex, color)을 v1 응답과 비교한다'],
-  'color-index-over-palette': ['색이 적은 사용자 테마를 쓰는 시간표에서 강의 색을 colorIndex 9로 바꾼다(PUT)'],
   'web-pc-undefined-instructor': ['PC 웹이 보내는 강의 검색 요청을 보내고, 강사가 비어 있는 강의의 instructor 필드를 본다'],
   'masked-email-reset-silent': ['PC 웹처럼 아이디로 이메일을 확인한 뒤, 돌려받은 가린 주소(lab*****@snu.ac.kr) 그대로 재설정 메일을 요청한다'],
   'unverified-email-reset-silent': ['이메일을 인증하지 않은 사용자(unverified)의 이메일로 재설정 메일을 요청한다'],

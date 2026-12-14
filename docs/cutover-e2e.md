@@ -194,7 +194,6 @@ Finding이 하나라도 있으면 그 테스트는 실패한다. 테스트가 �
 | `notification-deeplink-v2-ids` | 이관된 알림 deeplink와 v2가 새로 만드는 딥링크의 id가 v2 숫자 PK | PR #90 |
 | `v1-friend-link` | v1이 발급한 친구 초대 링크를 v2가 받지 않는다 | PR #91 |
 | `custom-theme-color-out-of-range` | 색이 적은 사용자 테마 시간표에서 팔레트 크기보다 큰 번호의 강의가 이관 뒤 첫 색으로 바뀐다(v1 colorIndex 5·3 → v2 colorIndex 0 + `#222222`) | migration `TimetableStep.kt` 236-247, v1compat `LegacyTimetableDtos.kt` 16-24 |
-| `color-index-over-palette` | 그런 시간표에서 colorIndex 9로 색을 바꾸면 v2는 400 40002, v1은 200. PC 웹은 기본 팔레트 1~9를 보여 준다 | `TimetableLectureService.kt` 303 |
 | `web-pc-undefined-instructor` | 빈 강사를 v2가 생략해 PC 웹 검색 목록에 "undefined / 2학점"이 보인다 | `main-lecture-listitem/index.presenter.ts` 113 |
 | `masked-email-reset-silent` | PC 웹이 마스킹된 이메일로 재설정 메일을 요청하면 v1은 400 40021(앱 업데이트 안내), v2는 200을 주고 메일을 보내지 않는다 | `V1CompatAuthController.kt` 128-134 |
 | `unverified-email-reset-silent` | 인증하지 않은 이메일로 재설정 메일을 요청하면(Android·iOS 비밀번호 재설정) v1은 404 16388로 막아 앱이 오류를 보여 줬고, v2는 200을 주고 메일을 보내지 않는다. 앱은 코드 입력 화면에서 오지 않는 코드를 기다린다 | `PasswordResetService.requestReset`(인증된 이메일만 찾는다), Android E2E |

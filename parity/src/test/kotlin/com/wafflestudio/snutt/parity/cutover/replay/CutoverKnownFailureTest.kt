@@ -102,11 +102,6 @@ class CutoverKnownFailureTest {
     }
 
     @Test
-    fun `color-index-over-palette - 색이 적은 사용자 테마 시간표에서 colorIndex 9로 색을 바꿀 수 있다`() {
-        assertEquals(emptyList<String>(), browser("color-put"))
-    }
-
-    @Test
     fun `web-pc-undefined-instructor - 검색 결과의 빈 강사가 v1처럼 빈 문자열로 온다`() {
         assertEquals(emptyList<String>(), browser("search-fields", Regex("^instructor:")))
     }
