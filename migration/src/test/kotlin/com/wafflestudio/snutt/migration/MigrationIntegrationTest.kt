@@ -175,12 +175,16 @@ class MigrationIntegrationTest {
 
         val custom =
             jdbc.queryForMap(
-                "SELECT overrides->>'$.courseTitle' AS courseTitle, overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes " +
+                "SELECT overrides->>'$.courseTitle' AS courseTitle, overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes, " +
+                    "overrides->>'$.instructor' AS instructor, JSON_CONTAINS_PATH(overrides, 'one', '$.remark') AS hasRemark " +
                     "FROM timetable_lecture WHERE lecture_id IS NULL",
             )
         assertEquals(timetableId.toHexString(), jdbc.queryForObject("SELECT idv1 FROM timetable", String::class.java))
         assertEquals("직접 만든 강의", custom["courseTitle"])
         assertNotNull(custom["classPlaceAndTimes"])
+        // v1에서 ""였던 값은 ""로, 없던 키는 없는 채로 옮긴다. 구앱(iOS 3.11.0)은 instructor가 있어야 시간표를 읽는다.
+        assertEquals("", custom["instructor"])
+        assertEquals(0L, (custom["hasRemark"] as Number).toLong())
     }
 
     @Test
@@ -344,6 +348,7 @@ class MigrationIntegrationTest {
                             .append("colorIndex", 3),
                         Document("_id", ObjectId())
                             .append("course_title", "직접 만든 강의")
+                            .append("instructor", "")
                             .append("class_time_json", listOf(classTime(4)))
                             .append("colorIndex", 1),
                     ),

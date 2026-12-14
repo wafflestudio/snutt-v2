@@ -90,7 +90,7 @@ data class LegacyTokenResponse(
 )
 
 @RestController
-@RequestMapping("/v1/users")
+@RequestMapping("/v1/users", "/users")
 class V1CompatUsersController(
     private val userService: UserService,
     private val userSocialAuthRepository: UserSocialAuthRepository,
@@ -126,7 +126,7 @@ class V1CompatUsersController(
 }
 
 @RestController
-@RequestMapping("/v1/user")
+@RequestMapping("/v1/user", "/user")
 class V1CompatUserController(
     private val userService: UserService,
     private val emailVerificationService: EmailVerificationService,

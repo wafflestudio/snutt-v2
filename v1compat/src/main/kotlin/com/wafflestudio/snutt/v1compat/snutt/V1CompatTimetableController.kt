@@ -66,7 +66,7 @@ data class LegacyTimetableModifyThemeRequest(
 )
 
 @RestController
-@RequestMapping("/v1/tables")
+@RequestMapping("/v1/tables", "/tables")
 class V1CompatTimetableController(
     private val v1Ids: V1IdRepository,
     private val timetableService: TimetableService,

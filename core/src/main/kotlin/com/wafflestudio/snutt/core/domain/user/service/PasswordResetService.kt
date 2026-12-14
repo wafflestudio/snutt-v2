@@ -82,14 +82,16 @@ class PasswordResetService(
         }.joinToString(separator = "<br/>", postfix = "<br/>")
     }
 
-    fun requestReset(email: String) {
+    /** 인증된 이메일로 가입한 사용자가 없으면 false를 돌려주고 메일을 보내지 않는다. */
+    fun requestReset(email: String): Boolean {
         val trimmed = email.trim()
         val user = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(trimmed)
         if (user == null) {
             mailLogService.record(UserMailType.PASSWORD_RESET, MailLogStatus.NO_ACCOUNT, trimmed)
-            return
+            return false
         }
         sendResetCode(user, trimmed)
+        return true
     }
 
     fun requestResetByLocalId(localId: String): String {

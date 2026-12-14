@@ -143,7 +143,7 @@ data class LegacyThemeDownloadRequest(
 )
 
 @RestController
-@RequestMapping("/v1/themes")
+@RequestMapping("/v1/themes", "/themes")
 class V1CompatThemeController(
     private val v1Ids: V1IdRepository,
     private val timetableThemeService: TimetableThemeService,
@@ -429,7 +429,7 @@ data class LegacyDiaryShortQuestionReplyDto(
 )
 
 @RestController
-@RequestMapping("/v1/diary")
+@RequestMapping("/v1/diary", "/diary")
 class V1CompatDiaryController(
     private val v1Ids: V1IdRepository,
     private val diaryService: DiaryService,
@@ -572,7 +572,7 @@ data class LegacyReminderDto(
 )
 
 @RestController
-@RequestMapping("/v1/tables/{timetableId}/lecture")
+@RequestMapping("/v1/tables/{timetableId}/lecture", "/tables/{timetableId}/lecture")
 class V1CompatReminderController(
     private val v1Ids: V1IdRepository,
     private val timetableLectureReminderService: TimetableLectureReminderService,
@@ -624,7 +624,7 @@ class V1CompatReminderController(
 }
 
 @RestController
-@RequestMapping("/v1/ev")
+@RequestMapping("/v1/ev", "/ev")
 class V1CompatEvSummaryController(
     private val v1Ids: V1IdRepository,
     private val courseRepository: CourseRepository,

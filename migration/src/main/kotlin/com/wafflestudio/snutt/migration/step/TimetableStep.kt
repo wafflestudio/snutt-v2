@@ -199,12 +199,13 @@ class TimetableStep(
             original: (LectureSnapshot) -> T?,
         ): T? = if (snapshot == null) value else value.takeIf { it != original(snapshot) }
 
+        // 직접 만든 강의는 v1 값을 그대로 옮긴다. 구앱(v1compat)이 ""와 키 없음을 v1처럼 구분해 내려준다.
         fun textOverride(
             value: String?,
             original: (LectureSnapshot) -> String?,
         ): String? =
             if (snapshot == null) {
-                value.nullIfBlank()
+                value
             } else {
                 value.takeIf { it.nullIfBlank() != original(snapshot) }
             }

@@ -39,6 +39,7 @@ import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyColorSetDto
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyLectureDto
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyOkResponse
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyPageResponse
+import com.wafflestudio.snutt.v1compat.snutt.dto.catalogText
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyColor
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyColorIndex
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyThemeValue
@@ -151,8 +152,8 @@ private fun TimetableDisplay.toLegacyFriendTimetable(
             lectures.map { lecture ->
                 LegacyFriendTimetableLectureDto(
                     id = lecture.idV1,
-                    academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
-                    category = language.select(lecture.category, lecture.categoryEn),
+                    academicYear = language.select(lecture.academicYear, lecture.academicYearEn).catalogText(lecture.lectureId != null),
+                    category = language.select(lecture.category, lecture.categoryEn).catalogText(lecture.lectureId != null),
                     classPlaceAndTimes =
                         lecture.classPlaceAndTimes.map {
                             LegacyFriendClassPlaceAndTimeDto(
@@ -162,14 +163,19 @@ private fun TimetableDisplay.toLegacyFriendTimetable(
                                 endMinute = it.endMinute,
                             )
                         },
-                    classification = language.select(lecture.classification, lecture.classificationEn),
+                    classification =
+                        language
+                            .select(
+                                lecture.classification,
+                                lecture.classificationEn,
+                            ).catalogText(lecture.lectureId != null),
                     credit = lecture.credit,
-                    department = language.select(lecture.department, lecture.departmentEn),
-                    instructor = language.select(lecture.instructor, lecture.instructorEn),
+                    department = language.select(lecture.department, lecture.departmentEn).catalogText(lecture.lectureId != null),
+                    instructor = language.select(lecture.instructor, lecture.instructorEn).catalogText(lecture.lectureId != null),
                     lectureNumber = lecture.lectureNumber,
                     quota = lecture.quota,
                     freshmanQuota = lecture.freshmanQuota,
-                    remark = language.select(lecture.remark, lecture.remarkEn),
+                    remark = language.select(lecture.remark, lecture.remarkEn).catalogText(lecture.lectureId != null),
                     courseNumber = lecture.courseNumber,
                     courseTitle = language.select(lecture.courseTitle, lecture.courseTitleEn),
                     color = lecture.legacyColor(theme.kind),
@@ -202,7 +208,7 @@ private fun legacyFriend(
 )
 
 @RestController
-@RequestMapping("/v1/friends")
+@RequestMapping("/v1/friends", "/friends")
 class V1CompatFriendController(
     private val v1Ids: V1IdRepository,
     private val friendService: FriendService,
@@ -328,7 +334,7 @@ data class LegacyNotificationCountResponse(
 )
 
 @RestController
-@RequestMapping("/v1/notification")
+@RequestMapping("/v1/notification", "/notification")
 class V1CompatNotificationController(
     private val v1Ids: V1IdRepository,
     private val notificationService: NotificationService,
@@ -386,7 +392,7 @@ data class LegacyExistsResponse(
 )
 
 @RestController
-@RequestMapping("/v1/bookmarks")
+@RequestMapping("/v1/bookmarks", "/bookmarks")
 class V1CompatBookmarkController(
     private val v1Ids: V1IdRepository,
     private val bookmarkService: BookmarkService,
@@ -447,7 +453,7 @@ data class LegacyVacancyLecturesResponse(
 )
 
 @RestController
-@RequestMapping("/v1/vacancy-notifications")
+@RequestMapping("/v1/vacancy-notifications", "/vacancy-notifications")
 class V1CompatVacancyNotificationController(
     private val v1Ids: V1IdRepository,
     private val vacancyNotificationService: VacancyNotificationService,
@@ -518,7 +524,7 @@ data class LegacyPopupDto(
 
 @V1Public
 @RestController
-@RequestMapping("/v1/popups")
+@RequestMapping("/v1/popups", "/popups")
 class V1CompatPopupController(
     private val popupService: PopupService,
     private val storageUriResolver: StorageUriResolver,
@@ -544,7 +550,7 @@ class V1CompatPopupController(
 
 @V1Public
 @RestController
-@RequestMapping("/v1/configs")
+@RequestMapping("/v1/configs", "/configs")
 class V1CompatConfigController(
     private val configService: ClientConfigService,
 ) {
@@ -558,7 +564,7 @@ class V1CompatConfigController(
 }
 
 @RestController
-@RequestMapping("/v1/push/preferences")
+@RequestMapping("/v1/push/preferences", "/push/preferences")
 class V1CompatPushPreferenceController(
     private val pushPreferenceService: PushPreferenceService,
 ) {
@@ -578,7 +584,7 @@ class V1CompatPushPreferenceController(
 
 @V1Public
 @RestController
-@RequestMapping("/v1/feedback")
+@RequestMapping("/v1/feedback", "/feedback")
 class V1CompatFeedbackController(
     private val feedbackService: FeedbackService,
 ) {
