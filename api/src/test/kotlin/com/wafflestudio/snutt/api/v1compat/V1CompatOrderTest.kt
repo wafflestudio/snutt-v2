@@ -132,6 +132,30 @@ class V1CompatOrderTest : AbstractApiIntegrationTest() {
         assertEquals(listOf(fresh.idV1, stale.idV1), themes.drop(builtinCount).map { it["id"].asString() })
     }
 
+    @Test
+    fun `시간표 목록은 v1 ObjectId 순으로 응답한다`() {
+        coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
+        val (token, _) = register("tabler")
+        val created =
+            listOf("첫째", "둘째", "셋째").map { title ->
+                val added = v1Send(HttpMethod.POST, "/v1/tables", """{"year":2026,"semester":3,"title":"$title"}""", token)
+                assertEquals(200, added.statusCode.value(), added.body)
+                body(added).values().first { it["title"].asString() == title }["_id"].asString()
+            }
+        // 이관된 시간표는 v2 id 순서와 v1 ObjectId 순서가 다를 수 있다. v2 id 순과 반대로 v1 ObjectId를 매긴다.
+        val reversedObjectIds = listOf("650000000000000000000003", "650000000000000000000002", "650000000000000000000001")
+        created.zip(reversedObjectIds).forEach { (idV1, objectId) ->
+            jdbcTemplate.update("UPDATE timetable SET idv1 = ? WHERE idv1 = ?", objectId, idV1)
+        }
+        val expected = reversedObjectIds.reversed()
+
+        assertEquals(expected, body(v1Get("/v1/tables", token)).values().map { it["_id"].asString() }.filter { it in expected })
+        assertEquals(expected, body(v1Get("/v1/tables/2026/3", token)).values().map { it["_id"].asString() }.filter { it in expected })
+        val renamed = v1Send(HttpMethod.PUT, "/v1/tables/${expected[0]}", """{"title":"이름 바꿈"}""", token)
+        assertEquals(200, renamed.statusCode.value(), renamed.body)
+        assertEquals(expected, body(renamed).values().map { it["_id"].asString() }.filter { it in expected })
+    }
+
     private fun setTimestamp(
         table: String,
         column: String,
