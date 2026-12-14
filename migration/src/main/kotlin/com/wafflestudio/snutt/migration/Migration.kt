@@ -159,6 +159,7 @@ object MigrationSupport {
         const val COURSE_UNUSED = "강의와 강의평이 모두 없는 course를 제외"
         const val THEME_USER_MISSING = "사용자가 없는 테마를 제외"
         const val PUBLISHED_THEME_USER_MISSING = "사용자가 없는 공개 테마를 제외"
+        const val THEME_DOWNLOAD_DUPLICATE = "같은 공개 테마를 여러 번 다운로드해 최근 것만 남기고 시간표를 그 테마로 연결"
         const val PUBLISHED_THEME_ARCHIVED = "기존 다운로드 내용을 비공개 스냅샷으로 보존"
         const val THEME_MISSING = "테마를 찾을 수 없어 기본 테마로 대체"
         const val TIMETABLE_TITLE_DUPLICATE = "같은 학기에 제목이 중복되어 번호를 붙임"
