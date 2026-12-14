@@ -470,12 +470,40 @@ async function androidScreen() {
   return shotCache.pending;
 }
 
-/** 진행 중인 Android 흐름: 단계 로그의 마지막 "maestro: X -> Y" */
-function androidNow(runId) {
+// iOS 시뮬레이터 화면(맥에서만): 이 스크립트가 만든 시뮬레이터(snutt-cutover-<페르소나>) 중 켜진 것
+let iosShot = { at: 0, png: null, pending: null, sim: null };
+async function iosSim() {
+  if (os.platform() !== 'darwin') return null;
+  const { stdout } = await sh('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], { encoding: 'utf8' });
+  try {
+    const devs = Object.values(JSON.parse(stdout).devices).flat();
+    const d = devs.find((x) => x.name?.startsWith('snutt-cutover-'));
+    return d ? { udid: d.udid, name: d.name.replace('snutt-cutover-', '') } : null;
+  } catch {
+    return null;
+  }
+}
+async function iosScreen() {
+  if (Date.now() - iosShot.at < 900 && iosShot.png) return iosShot;
+  if (iosShot.pending) return iosShot.pending;
+  iosShot.pending = (async () => {
+    const sim = await iosSim();
+    if (!sim) return { png: null, sim: null };
+    const tmp = path.join(os.tmpdir(), `cutover-ios-live-${process.pid}.png`);
+    const { err } = await sh('xcrun', ['simctl', 'io', sim.udid, 'screenshot', '--type=png', tmp]);
+    const png = !err && exists(tmp) ? fs.readFileSync(tmp) : null;
+    iosShot = { at: Date.now(), png, sim, pending: null };
+    return iosShot;
+  })().finally(() => (iosShot.pending = null));
+  return iosShot.pending;
+}
+
+/** 진행 중인 Android·iOS 흐름: 단계 로그의 마지막 "maestro: X -> Y" */
+function androidNow(runId, platform = 'android') {
   if (!runId) return null;
   const dir = path.join(RUNS, runId);
   const logs = ls(dir)
-    .filter((e) => /^android-\w+\.log$/.test(e.name))
+    .filter((e) => new RegExp(`^${platform}-\\w+\\.log$`).test(e.name))
     .map((e) => path.join(dir, e.name))
     .sort((a, b) => mtime(b) - mtime(a));
   if (!logs.length) return null;
@@ -516,6 +544,7 @@ async function live() {
       })),
     run: running,
     android: { serial, now: androidNow(running?.id ?? runs[0]?.id) },
+    ios: { mac: os.platform() === 'darwin', sim: (await iosSim())?.name ?? null, now: androidNow(running?.id ?? runs[0]?.id, 'ios') },
     web: webNow(),
   };
 }
@@ -1387,6 +1416,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/layer1') return send(res, 200, layer1());
     if (p === '/api/catalog') return send(res, 200, catalog());
+    if (p === '/live/ios.png') {
+      const shot = await iosScreen();
+      return shot?.png ? send(res, 200, shot.png, 'image/png') : send(res, 404, { error: 'no simulator' });
+    }
     if (p === '/live/android.png') {
       const png = await androidScreen();
       return png ? send(res, 200, png, 'image/png') : send(res, 404, { error: 'no device' });

@@ -133,7 +133,7 @@
   .blk.running { border: 2px solid var(--run); background: var(--run-bg); color: var(--run); }
   .blk.pending { border-style: dashed; border-color: var(--line-strong); color: var(--muted); background: #fff; }
   .axis { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-  .live-grid { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 16px; }
+  .live-grid { display: grid; grid-template-columns: minmax(220px, 320px) minmax(220px, 320px) 1fr; gap: 16px; }
   @media (max-width: 900px) { .live-grid { grid-template-columns: 1fr; } }
   .screen { background: #1a1d23; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 200px; }
   .screen.web { background: #e5e7eb; }
@@ -480,6 +480,19 @@ function renderRun() {
   $('#main').innerHTML = `
   <section class="panel" id="runner-panel"><div class="section-head"><h2>시험 실행</h2><p class="muted">환경을 골라 시험 1회(랩 기동 → 빌드 → pre → down → 컷오버 → post → 요약)를 처음부터 끝까지 돌린다. <code>cutover/run-all.sh</code> 와 같다.</p></div><div id="runner"><p class="muted">이 머신의 준비 상태를 확인하는 중</p></div></section>
   <section class="panel">
+    <div class="section-head"><h2>지금 화면</h2><p class="muted" id="live-note"></p></div>
+    <div class="live-grid">
+      <div><h3>Android 에뮬레이터 <span class="muted small" id="and-serial"></span></h3><div class="screen" id="and-screen"><div class="empty">에뮬레이터가 꺼져 있다</div></div>
+        <h3 style="margin-top:10px" id="and-flow-h">지금 흐름</h3><div id="and-flow" class="small">-</div>
+        <div class="tail" id="and-tail" style="margin-top:6px"></div></div>
+      <div><h3>iOS 시뮬레이터 <span class="muted small" id="ios-sim"></span></h3><div class="screen" id="ios-screen"><div class="empty">시뮬레이터가 꺼져 있다</div></div>
+        <h3 style="margin-top:10px">지금 흐름</h3><div id="ios-flow" class="small">-</div>
+        <div class="tail" id="ios-tail" style="margin-top:6px"></div></div>
+      <div><h3>웹(Playwright)</h3><div id="web-live"></div></div>
+    </div>
+  </section>
+  <section class="panel"><div class="section-head"><h2>랩 트래픽</h2><p class="muted">지금 서버 구간의 클라이언트별 요청과 이상 응답. v2에서는 5xx, 404/405, 인증 오류가 없어야 한다.</p></div><div id="traffic"></div></section>
+  <section class="panel">
     <div class="section-head"><h2>시험 회차 ${esc(runLabel(run?.id))}</h2>
       <div class="meta-line muted">${run?.clients?.length ? `<span>환경 ${esc(run.clients.map((c) => ({ web: '웹', android: 'Android', ios: 'iOS' })[c] ?? c).join(', '))}</span>` : ''}${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}${run?.iosVersion ? `<span>iOS ${esc(run.iosVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.failures}건` : '끝나지 않음'}</span>
       ${run?.summaryUrl ? `<a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
@@ -488,16 +501,6 @@ function renderRun() {
     <div id="lanes">${lanes(run)}</div>
     ${(run?.logs ?? []).length ? `<div class="meta-line small muted" style="margin-top:8px"><span>로그</span>${run.logs.map((l) => `<a href="${l.url}" target="_blank">${esc(l.name)}</a>`).join('')}</div>` : ''}
   </section>
-  <section class="panel">
-    <div class="section-head"><h2>지금 화면</h2><p class="muted" id="live-note"></p></div>
-    <div class="live-grid">
-      <div><h3>Android 에뮬레이터 <span class="muted small" id="and-serial"></span></h3><div class="screen" id="and-screen"><div class="empty">에뮬레이터가 꺼져 있다</div></div>
-        <h3 style="margin-top:10px" id="and-flow-h">지금 흐름</h3><div id="and-flow" class="small">-</div>
-        <div class="tail" id="and-tail" style="margin-top:6px"></div></div>
-      <div><h3>웹(Playwright)</h3><div id="web-live"></div></div>
-    </div>
-  </section>
-  <section class="panel"><div class="section-head"><h2>랩 트래픽</h2><p class="muted">지금 서버 구간의 클라이언트별 요청과 이상 응답. v2에서는 5xx, 404/405, 인증 오류가 없어야 한다.</p></div><div id="traffic"></div></section>
   ${personas.length ? `<section class="panel"><div class="section-head"><h2>Android 컷오버 전후 화면</h2><p class="muted">같은 화면을 pre(v1)와 post(v2)에서 찍어 픽셀 비교한다.</p></div>
     ${personas.map((p) => {
       const post = Object.fromEntries((gal[`post/${p}`] ?? []).map((s) => [s.name, s]));
@@ -531,6 +534,21 @@ function renderRun() {
     $('#and-flow-h').textContent = running ? '지금 흐름' : '마지막 시험 회차의 마지막 흐름';
     $('#and-flow').innerHTML = now?.flow ? `${esc(now.flow.replace(/^maestro: /, ''))} ${now.flowDone ? st('passed', '끝') : st('running')}` : '<span class="muted">없음</span>';
     $('#and-tail').textContent = (now?.tail ?? []).join('\n') || '로그 없음';
+    const ios = live?.ios;
+    const iscr = $('#ios-screen');
+    if (ios?.sim) {
+      $('#ios-sim').textContent = ios.sim;
+      let img = iscr.querySelector('img');
+      if (!img) { iscr.innerHTML = '<img alt="iOS 시뮬레이터 현재 화면">'; img = iscr.querySelector('img'); }
+      const next = new Image();
+      next.onload = () => (img.src = next.src);
+      next.src = `/live/ios.png?t=${Date.now()}`;
+    } else {
+      $('#ios-sim').textContent = '';
+      iscr.innerHTML = `<div class="empty">${ios?.mac ? '켜진 시험용 시뮬레이터가 없다. iOS 를 골라 시험을 돌리면 페르소나마다 켜고 끈다' : 'iOS 시뮬레이터는 맥에서만 돈다'}</div>`;
+    }
+    $('#ios-flow').innerHTML = ios?.now?.flow ? `${esc(ios.now.flow.replace(/^maestro: /, ''))} ${ios.now.flowDone ? st('passed', '끝') : st('running')}` : '<span class="muted">없음</span>';
+    $('#ios-tail').textContent = (ios?.now?.tail ?? []).join('\n') || '로그 없음';
     const all = live?.web ?? [];
     const web = all.filter((w) => w.fresh); // 오래된 화면을 실시간처럼 보이지 않게 한다
     const stale = all[0] && !all[0].fresh ? all[0] : null;
