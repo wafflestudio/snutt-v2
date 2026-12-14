@@ -30,7 +30,33 @@ class V1CompatConfig(
     }
 
     companion object {
-        val PATH_PATTERNS = arrayOf("/v1/**", "/ev-service/**", "/ev/**")
+        // v1은 모든 컨트롤러를 /v1 없는 경로에도 매핑했고, iOS 3.11.0 등 구앱이 그 경로를 부른다.
+        private val UNPREFIXED_ROOTS =
+            listOf(
+                "admin",
+                "auth",
+                "bookmarks",
+                "buildings",
+                "configs",
+                "course_books",
+                "diary",
+                "ev",
+                "ev-service",
+                "feedback",
+                "friends",
+                "notification",
+                "popups",
+                "push",
+                "search_query",
+                "semesters",
+                "tables",
+                "tags",
+                "themes",
+                "user",
+                "users",
+                "vacancy-notifications",
+            )
+        val PATH_PATTERNS = arrayOf("/v1/**") + UNPREFIXED_ROOTS.map { "/$it/**" }
     }
 }
 

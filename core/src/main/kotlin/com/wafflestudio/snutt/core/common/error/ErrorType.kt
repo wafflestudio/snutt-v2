@@ -53,6 +53,11 @@ enum class ErrorType(
         LocalizedMessage(ko = "파일 개수가 너무 많습니다", en = "You've attached too many files"),
         LocalizedMessage(ko = "파일 개수 초과", en = "Too many files"),
     ),
+    UPDATE_APP_VERSION(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(ko = "앱 버전을 업데이트해주세요", en = "Please update the app"),
+        LocalizedMessage(ko = "요청 실패", en = "Request failed"),
+    ),
     EMAIL_ALREADY_VERIFIED(
         HttpStatus.BAD_REQUEST,
         LocalizedMessage(ko = "이미 메일 인증이 완료된 유저입니다", en = "Your email is already verified"),

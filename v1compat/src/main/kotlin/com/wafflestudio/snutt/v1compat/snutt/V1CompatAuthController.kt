@@ -71,7 +71,7 @@ data class LegacyMaskedEmailResponse(
 )
 
 @RestController
-@RequestMapping("/v1/auth")
+@RequestMapping("/v1/auth", "/auth")
 class V1CompatAuthController(
     private val authService: AuthService,
     private val legacyTokenService: LegacyTokenService,
@@ -129,7 +129,10 @@ class V1CompatAuthController(
     fun sendResetPasswordCode(
         @RequestBody body: LegacySendEmailRequest,
     ): LegacyOkResponse {
-        passwordResetService.requestReset(body.email)
+        val email = body.email.trim()
+        // v1과 같은 판정: 이미 마스킹된 모양(/email/check 응답을 그대로 보낸 구 웹)이면 업데이트를 안내한다.
+        if (EmailMask.mask(email) == email) throw SnuttException(ErrorType.UPDATE_APP_VERSION)
+        if (!passwordResetService.requestReset(email)) throw SnuttException(ErrorType.USER_NOT_FOUND)
         return LegacyOkResponse()
     }
 

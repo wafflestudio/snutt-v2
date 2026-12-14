@@ -32,6 +32,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.http.HttpMethod
@@ -265,7 +269,81 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val brief = body(add).first { it["title"].asString() == "테스트 시간표" }
         assertEquals("2026", brief["year"].asString())
 
-        assertEquals(404, v1Post("/tables", """{"year":2026,"semester":3,"title":"루트"}""", legacyToken).statusCode.value())
+        assertEquals(200, v1Post("/tables", """{"year":2026,"semester":3,"title":"루트"}""", legacyToken).statusCode.value())
+    }
+
+    @Test
+    fun `v1처럼 v1 접두사 없는 경로도 받는다`() {
+        // iOS 3.11.0이 접두사 없이 부르는 경로
+        assertEquals(v1Get("/v1/course_books").body, v1Get("/course_books").body)
+        assertEquals(200, v1Get("/course_books/official?year=2026&semester=3&course_number=F27.301&lecture_number=001").statusCode.value())
+        assertEquals(200, v1Get("/notification?limit=20&offset=0&explicit=1", legacyToken).statusCode.value())
+        assertEquals(200, v1Get("/notification/count", legacyToken).statusCode.value())
+        assertTrue(body(v1Get("/tags/2026/3", legacyToken))["updated_at"].isNumber)
+        assertEquals(1, body(v1Post("/search_query", """{"year":2026,"semester":3,"title":"고급한국어"}""")).size())
+
+        val unauthorized = v1Get("/notification/count")
+        assertEquals(401, unauthorized.statusCode.value())
+        assertTrue(body(unauthorized).has("errcode"))
+    }
+
+    @Test
+    fun `수강편람 강의의 빈 문자열 필드는 v1처럼 빈 문자열로 응답한다`() {
+        val blankLectureId =
+            saveLectureWithTimes(
+                lectureRepository,
+                lectureClassTimeRepository,
+                Lecture(
+                    year = 2026,
+                    semester = Semester.AUTUMN,
+                    courseNumber = "L0440.000600",
+                    lectureNumber = "001",
+                    courseTitle = "대학 글쓰기 1",
+                ),
+                listOf(ClassPlaceAndTime(DayOfWeek.TUESDAY, "1-101", 780, 890)),
+            ).idV1
+
+        val searched = body(v1Post("/v1/search_query", """{"year":2026,"semester":3,"title":"대학 글쓰기"}"""))[0]
+        BLANK_CATALOG_FIELDS.forEach { assertEquals("", searched[it].asString(), it) }
+
+        val timetableId = body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"빈 강사"}""", legacyToken))[0]["_id"].asString()
+        val added = v1Post("/v1/tables/$timetableId/lecture/$blankLectureId", "{}", legacyToken)
+        assertEquals(200, added.statusCode.value(), "body=${added.body}")
+        v1Post("/v1/tables/$timetableId/lecture", """{"course_title":"키 없는 강의","class_time_json":[]}""", legacyToken)
+        v1Post("/v1/tables/$timetableId/lecture", """{"course_title":"빈 강사 강의","instructor":"","class_time_json":[]}""", legacyToken)
+
+        val lectures =
+            body(
+                v1Get("/v1/tables/$timetableId", legacyToken),
+            )["lecture_list"].values().associateBy { it["course_title"].asString() }
+        BLANK_CATALOG_FIELDS.forEach { assertEquals("", lectures.getValue("대학 글쓰기 1")[it].asString(), it) }
+        // 직접 만든 강의는 v1처럼 받은 값을 그대로 돌려준다
+        assertTrue(!lectures.getValue("키 없는 강의").has("instructor"))
+        assertEquals("", lectures.getValue("빈 강사 강의")["instructor"].asString())
+    }
+
+    @Test
+    fun `비밀번호 재설정 메일은 v1처럼 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
+        val masked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1u***@snu.ac.kr"}""")
+        assertEquals(400, masked.statusCode.value())
+        assertEquals(40021L, body(masked)["errcode"].asLong())
+
+        // v1 판정은 앞 세 글자 뒤를 가린 결과가 원본과 같은지 보므로, 아이디가 세 글자 이하인 이메일도 마스킹된 것으로 본다
+        val short = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1@snu.ac.kr"}""")
+        assertEquals(40021L, body(short)["errcode"].asLong())
+
+        registerV1("resetuser")
+        val unverified = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
+        assertEquals(404, unverified.statusCode.value())
+        assertEquals(0x4004L, body(unverified)["errcode"].asLong())
+        verify(mailClient, never()).send(any(), any(), any())
+
+        val user = userRepository.findByLocalIdAndActiveTrue("resetuser")!!
+        user.isEmailVerified = true
+        userRepository.save(user)
+        val sent = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
+        assertEquals(200, sent.statusCode.value(), "body=${sent.body}")
+        verify(mailClient).send(eq("resetuser@snu.ac.kr"), any(), any())
     }
 
     @Test
@@ -560,5 +638,9 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
                 .toEntity(String::class.java)
         assertEquals(200, v2.statusCode.value(), "body=${v2.body}")
         assertEquals(true, body(v2)["notice"]["visible"].asBoolean())
+    }
+
+    companion object {
+        private val BLANK_CATALOG_FIELDS = listOf("academic_year", "category", "classification", "department", "instructor", "remark")
     }
 }

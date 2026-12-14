@@ -48,7 +48,7 @@ private val LEGACY_SORTS = LectureSort.entries.flatMap { listOf(it.fullName to i
 
 @RestController
 @V1Public
-@RequestMapping("/v1/search_query")
+@RequestMapping("/v1/search_query", "/search_query")
 class V1CompatLectureSearchController(
     private val lectureService: LectureService,
     private val lectureRepository: LectureRepository,
