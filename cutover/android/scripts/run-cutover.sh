@@ -59,7 +59,7 @@ persona_env() {
     -e "USER_PW=$(nz "$(p "$name" password)")"
     -e "USER_EMAIL=$(nz "$(p "$name" email)")"
     -e "NICK_RE=$(nz "$(nick_re "$name")")"
-    -e "TITLE_RE=$(nz "$(re_escape "${title:-}")")"
+    -e "TITLE_RE=$(nz "${title:+$(re_escape "$title")${TITLE_SUFFIX:-}}")"
     -e "TT_LECTURE_RE=$(nz "$(re_escape "${lecture:-}")")"
     -e "SEMESTER_LABEL=$(nz "${sem:-}")"
   )
@@ -119,11 +119,12 @@ stage_pre() {
   local order=() name
   for name in "${PERSONAS[@]}"; do [[ "$name" == rich ]] || order+=("$name"); done
   local first=1
+  # 토큰 주입 페르소나는 서로 독립이라(각자 주입·보관) 하나가 실패해도 나머지를 돌린다(SOFT=1).
   for name in "${SOCIAL[@]}"; do
     "$APPST" inject-token "$name"
-    run pre "$name" common/launch.yaml
-    run pre "$name" common/assert_home.yaml
-    run pre/shots "$name" stages/snapshots.yaml -e "KIND=basic"
+    SOFT=1 run pre "$name" common/launch.yaml
+    SOFT=1 run pre "$name" common/assert_home.yaml
+    SOFT=1 run pre/shots "$name" stages/snapshots.yaml -e "KIND=basic"
     token_check pre "$name"
     "$APPST" save "pre-$name"
     first=0
@@ -243,15 +244,17 @@ stage_post_survival() {
       || FAILURES+=("post/shots/rich/compare")
     "$APPST" save "post-rich"
   fi
-  # 3) 다른 페르소나: pre 보관본(그 사용자의 휴대폰 상태)을 되돌려 콜드 스타트
-  local name logout=()
+  # 3) 다른 페르소나: pre 보관본(그 사용자의 휴대폰 상태)을 되돌려 콜드 스타트. 각자 자기 보관본에서 시작해 서로 독립이므로
+  #    하나가 실패해도 나머지를 돌린다(SOFT=1). 이관은 같은 학기 같은 제목에 " (n)"을 붙이므로(TimetableStep) 제목 뒤 번호를 허용한다.
+  local name logout=() TITLE_SUFFIX=' \([0-9]+\)'
+  TITLE_SUFFIX="(${TITLE_SUFFIX})?"
   for name in "${PERSONAS[@]}" "${SOCIAL[@]}"; do
     [[ "$name" == rich ]] && continue
     if expect_logout "$name"; then logout+=("$name"); continue; fi
     "$APPST" restore "pre-$name"
-    run post/survival "$name" stages/post_survival.yaml
+    SOFT=1 run post/survival "$name" stages/post_survival.yaml
     token_check post "$name"
-    run post/shots "$name" stages/snapshots.yaml -e KIND=basic
+    SOFT=1 run post/shots "$name" stages/snapshots.yaml -e KIND=basic
     "$S/compare-screenshots.sh" "$REPORTS_DIR/pre/shots/$name" "$REPORTS_DIR/post/shots/$name" \
       || FAILURES+=("post/shots/$name/compare")
     "$APPST" save "post-$name"
