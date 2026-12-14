@@ -65,13 +65,13 @@ case "$cmd" in
     get /status | jq -r --arg name "$(lab_name "${1:?name}")" --arg field "${2:?field}" "$JQ_PERSONA | .[\$field] // empty | if type == \"string\" then . else tojson end" ;;
   expected-timetable)
     get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables
-      | ((map(select(.primary == true)) + .)[0]) // empty
+      | ((map(select(.recent == true)) + map(select(.primary == true)) + .)[0]) // empty
       | [.title, ((.lectures // [])[0].courseTitle // "")] | @tsv' ;;
   search-lecture)
     # 검색해서 추가/제거할 강의: 기대 시간표와 같은 학기의 다른 시간표에 있고 기대 시간표에는 없는 강의명.
     # 시간 충돌 여부는 status 에 없어 확인하지 못한다(충돌하면 플로가 명시적으로 실패한다).
     get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables as $t
-      | (($t | map(select(.primary == true))) + $t)[0] as $e
+      | (($t | map(select(.recent == true))) + ($t | map(select(.primary == true))) + $t)[0] as $e
       | ($e.lectures // [] | map(.courseTitle)) as $have
       | [$t[] | select(.id != $e.id and .year == $e.year and .semester == $e.semester) | .lectures[]?.courseTitle
          | select(. as $c | $have | index($c) | not)][0] // empty' ;;

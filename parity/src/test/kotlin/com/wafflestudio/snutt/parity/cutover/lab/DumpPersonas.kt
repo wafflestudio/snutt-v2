@@ -443,7 +443,7 @@ class DumpPersonas(
 
     // ---- 페르소나 ----
 
-    /** 고른 사용자만 users·timetables에서 다시 읽어 [Persona]로 만든다. 시간표는 최근 학기 순으로 [MAX_TIMETABLES]개. */
+    /** 고른 사용자만 users·timetables에서 다시 읽어 [Persona]로 만든다. 시간표는 최근 학기 순으로 [MAX_TIMETABLES]개(가장 최근에 고친 시간표는 그 밖이어도 더한다). */
     private fun persona(
         name: String,
         features: Features,
@@ -469,11 +469,17 @@ class DumpPersonas(
                 is Document -> "${nickname["nickname"]}#${nickname["tag"]}"
                 else -> nickname?.toString()
             }
-        mongo
-            .getCollection("timetables")
-            .find(Document("user_id", Document("\$in", listOf(ObjectId(features.id), features.id))))
-            .sort(Document(mapOf("year" to -1, "semester" to -1, "updated_at" to -1)))
-            .limit(MAX_TIMETABLES)
+        val tables = mongo.getCollection("timetables")
+        val owner = Document("user_id", Document("\$in", listOf(ObjectId(features.id), features.id)))
+        // 앱은 콜드 스타트에 GET /v1/tables/recent(가장 최근에 고친 시간표)를 연다. 대표 시간표가 학기마다 있어 그것과 다를 수 있으니 표시해 둔다.
+        val recent = tables.find(owner).sort(Document("updated_at", -1)).limit(1).first()
+        val listed =
+            tables
+                .find(owner)
+                .sort(Document(mapOf("year" to -1, "semester" to -1, "updated_at" to -1)))
+                .limit(MAX_TIMETABLES)
+                .toList()
+        (listed + listOfNotNull(recent?.takeIf { r -> listed.none { it["_id"] == r["_id"] } }))
             .forEach { table ->
                 persona.timetables +=
                     linkedMapOf(
@@ -482,6 +488,7 @@ class DumpPersonas(
                         "semester" to table["semester"],
                         "title" to table["title"],
                         "primary" to (table["is_primary"] == true),
+                        "recent" to (table["_id"] == recent?.get("_id")),
                         "themeId" to (table["themeId"] as? ObjectId)?.toHexString(),
                         "lectures" to
                             (table["lecture_list"] as? List<*> ?: emptyList<Any>()).filterIsInstance<Document>().map { lecture ->

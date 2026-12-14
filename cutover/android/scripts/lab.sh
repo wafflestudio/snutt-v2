@@ -12,7 +12,7 @@
 #   lab.sh set-phase <v1|down|v2> [mode] down 의 mode: 503 | refused | reset. v2 는 실제 이관까지 동기로 기다린다
 #   lab.sh reset                         처음 상태로 다시 시드
 #   lab.sh persona <name> <field>        페르소나 필드(localId, password, email, nickname, token, ...)
-#   lab.sh expected-timetable <name>     pre 가 현재 시간표로 고를 시간표(대표, 없으면 기본 이름이 아닌 것, 없으면 첫 시간표): "제목\t첫 강의명\t학기 이름(2026년 2학기)"
+#   lab.sh expected-timetable <name>     pre 가 현재 시간표로 고를 시간표(덤프 페르소나는 앱이 여는 가장 최근에 고친 시간표, 아니면 대표, 없으면 기본 이름이 아닌 것, 없으면 첫 시간표): "제목\t첫 강의명\t학기 이름(2026년 2학기)"
 #   lab.sh mail-code <email> [len]       그 주소로 온 가장 최근 코드(len=8 이면 html 의 8자 토큰)
 #   lab.sh mail-contains <email> <text>
 #   lab.sh friend-token <issuer>         v1 이 발급한 친구 초대 requestToken
@@ -104,7 +104,7 @@ case "$cmd" in
     get /status | jq -r --arg name "${1:?name}" --arg field "${2:?field}" "$JQ_PERSONA | .[\$field] // empty | if type == \"string\" then . else tojson end" ;;
   expected-timetable)
     get /status | jq -r --arg name "${1:?name}" "$JQ_PERSONA"' | .timetables
-      | ((map(select(.primary == true)) + map(select(.title != "나의 시간표")) + .)[0]) // empty
+      | ((map(select(.recent == true)) + map(select(.primary == true)) + map(select(.title != "나의 시간표")) + .)[0]) // empty
       | [.title, ((.lectures // [])[0].courseTitle // ""),
          "\(.year)년 \({"1":"1학기","2":"여름학기","3":"2학기","4":"겨울학기"}[.semester|tostring])"] | @tsv' ;;
   mail-code)
