@@ -85,7 +85,7 @@ private fun SemesterRegistrationPeriod.toLegacy() =
 
 @RestController
 @V1AdminOnly
-@RequestMapping("/v1/admin")
+@RequestMapping("/v1/admin", "/admin")
 class V1AdminController(
     private val semesterRegistrationPeriodService: SemesterRegistrationPeriodService,
     private val userService: UserService,

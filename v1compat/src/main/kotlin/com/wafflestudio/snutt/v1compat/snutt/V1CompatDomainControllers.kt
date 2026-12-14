@@ -17,6 +17,7 @@ import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigServi
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.feedback.service.FeedbackService
 import com.wafflestudio.snutt.core.domain.friend.model.Friend
+import com.wafflestudio.snutt.core.domain.friend.service.FriendLinkTokenProvider
 import com.wafflestudio.snutt.core.domain.friend.service.FriendService
 import com.wafflestudio.snutt.core.domain.friend.service.FriendState
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
@@ -40,6 +41,7 @@ import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyColorSetDto
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyLectureDto
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyOkResponse
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyPageResponse
+import com.wafflestudio.snutt.v1compat.snutt.dto.catalogText
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyColor
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyColorIndex
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyThemeValue
@@ -153,8 +155,8 @@ private fun TimetableDisplay.toLegacyFriendTimetable(
             lectures.map { lecture ->
                 LegacyFriendTimetableLectureDto(
                     id = lecture.idV1,
-                    academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
-                    category = language.select(lecture.category, lecture.categoryEn),
+                    academicYear = language.select(lecture.academicYear, lecture.academicYearEn).catalogText(lecture.lectureId != null),
+                    category = language.select(lecture.category, lecture.categoryEn).catalogText(lecture.lectureId != null),
                     classPlaceAndTimes =
                         lecture.classPlaceAndTimes.map {
                             LegacyFriendClassPlaceAndTimeDto(
@@ -164,14 +166,19 @@ private fun TimetableDisplay.toLegacyFriendTimetable(
                                 endMinute = it.endMinute,
                             )
                         },
-                    classification = language.select(lecture.classification, lecture.classificationEn),
+                    classification =
+                        language
+                            .select(
+                                lecture.classification,
+                                lecture.classificationEn,
+                            ).catalogText(lecture.lectureId != null),
                     credit = lecture.credit,
-                    department = language.select(lecture.department, lecture.departmentEn),
-                    instructor = language.select(lecture.instructor, lecture.instructorEn),
+                    department = language.select(lecture.department, lecture.departmentEn).catalogText(lecture.lectureId != null),
+                    instructor = language.select(lecture.instructor, lecture.instructorEn).catalogText(lecture.lectureId != null),
                     lectureNumber = lecture.lectureNumber,
                     quota = lecture.quota,
                     freshmanQuota = lecture.freshmanQuota,
-                    remark = language.select(lecture.remark, lecture.remarkEn),
+                    remark = language.select(lecture.remark, lecture.remarkEn).catalogText(lecture.lectureId != null),
                     courseNumber = lecture.courseNumber,
                     courseTitle = language.select(lecture.courseTitle, lecture.courseTitleEn),
                     color = lecture.legacyColor(theme.kind),
@@ -204,10 +211,12 @@ private fun legacyFriend(
 )
 
 @RestController
-@RequestMapping("/v1/friends")
+@RequestMapping("/v1/friends", "/friends")
 class V1CompatFriendController(
     private val v1Ids: V1IdRepository,
     private val friendService: FriendService,
+    private val friendLinkTokenProvider: FriendLinkTokenProvider,
+    private val legacyFriendLinks: LegacyFriendLinkResolver,
     private val timetableService: TimetableService,
 ) {
     @GetMapping("")
@@ -279,7 +288,8 @@ class V1CompatFriendController(
         @V1CurrentUser user: User,
         @PathVariable requestToken: String,
     ): LegacyFriendDto {
-        val (friend, partner) = friendService.acceptFriendByLink(user.id!!, requestToken)
+        val fromUserId = friendLinkTokenProvider.parse(requestToken) ?: legacyFriendLinks.senderId(requestToken)
+        val (friend, partner) = friendService.acceptFriendLinkFrom(user.id!!, fromUserId)
         return legacyFriend(friend, partner, user.id!!)
     }
 
@@ -327,7 +337,7 @@ data class LegacyNotificationCountResponse(
 )
 
 @RestController
-@RequestMapping("/v1/notification")
+@RequestMapping("/v1/notification", "/notification")
 class V1CompatNotificationController(
     private val v1Ids: V1IdRepository,
     private val notificationService: NotificationService,
@@ -386,7 +396,7 @@ data class LegacyExistsResponse(
 )
 
 @RestController
-@RequestMapping("/v1/bookmarks")
+@RequestMapping("/v1/bookmarks", "/bookmarks")
 class V1CompatBookmarkController(
     private val v1Ids: V1IdRepository,
     private val bookmarkService: BookmarkService,
@@ -447,7 +457,7 @@ data class LegacyVacancyLecturesResponse(
 )
 
 @RestController
-@RequestMapping("/v1/vacancy-notifications")
+@RequestMapping("/v1/vacancy-notifications", "/vacancy-notifications")
 class V1CompatVacancyNotificationController(
     private val v1Ids: V1IdRepository,
     private val vacancyNotificationService: VacancyNotificationService,
@@ -518,7 +528,7 @@ data class LegacyPopupDto(
 
 @V1Public
 @RestController
-@RequestMapping("/v1/popups")
+@RequestMapping("/v1/popups", "/popups")
 class V1CompatPopupController(
     private val popupService: PopupService,
     private val storageUriResolver: StorageUriResolver,
@@ -544,7 +554,7 @@ class V1CompatPopupController(
 
 @V1Public
 @RestController
-@RequestMapping("/v1/configs")
+@RequestMapping("/v1/configs", "/configs")
 class V1CompatConfigController(
     private val configService: ClientConfigService,
 ) {
@@ -553,12 +563,12 @@ class V1CompatConfigController(
         @CurrentClient clientInfo: ClientInfo,
     ): Map<String, JsonNode> {
         val appVersion = clientInfo.appVersion ?: return emptyMap()
-        return configService.getConfigs(clientInfo.osType, appVersion)
+        return configService.getV1Configs(clientInfo.osType, appVersion)
     }
 }
 
 @RestController
-@RequestMapping("/v1/push/preferences")
+@RequestMapping("/v1/push/preferences", "/push/preferences")
 class V1CompatPushPreferenceController(
     private val pushPreferenceService: PushPreferenceService,
 ) {
@@ -587,7 +597,7 @@ class V1CompatPushPreferenceController(
 
 @V1Public
 @RestController
-@RequestMapping("/v1/feedback")
+@RequestMapping("/v1/feedback", "/feedback")
 class V1CompatFeedbackController(
     private val feedbackService: FeedbackService,
 ) {

@@ -51,6 +51,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.INVALID_PASSWORD_RESET_TOKEN -> V1Error(HttpStatus.BAD_REQUEST, 40036)
             ErrorType.ALREADY_LOCAL_ACCOUNT -> V1Error(HttpStatus.BAD_REQUEST, 40019)
             ErrorType.ALREADY_SOCIAL_ACCOUNT -> V1Error(HttpStatus.BAD_REQUEST, 40020)
+            ErrorType.UPDATE_APP_VERSION -> V1Error(HttpStatus.BAD_REQUEST, 40021)
             ErrorType.NOT_PUBLISHED_THEME -> V1Error(HttpStatus.BAD_REQUEST, 40022)
             ErrorType.CANNOT_DELETE_PUBLISHED_THEME -> V1Error(HttpStatus.BAD_REQUEST, 40023)
             ErrorType.TIMETABLE_LECTURE_REMINDER_INVALID_TIME -> V1Error(HttpStatus.BAD_REQUEST, 40024)

@@ -89,8 +89,12 @@ class TimetableThemeService(
         colors?.let { palette ->
             validatePalette(palette)
             val timetableIds = timetableRepository.findForUpdateByUserIdAndThemeId(userId, themeId).map { it.id!! }
+            val legacyColorMap = theme.colors.withIndex().associate { (i, color) -> color to palette.getOrNull(i) }
             timetableLectureRepository.findForUpdateByTimetableIdIn(timetableIds).forEach { lecture ->
                 if (lecture.paletteIndex >= palette.size) lecture.paletteIndex %= palette.size
+                if (lecture.legacyColorIndex != null) {
+                    legacyColorMap[lecture.customColor]?.let { lecture.customColor = it }
+                }
             }
             theme.colors = palette.toList()
         }
@@ -284,6 +288,7 @@ class TimetableThemeService(
                     builtinCode = theme.builtinCode,
                     publicationId = theme.publicationId,
                     isDefault = theme.id == defaultId,
+                    updatedAt = theme.updatedAt,
                 )
         }
 

@@ -14,10 +14,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 internal fun TimetableLectureDisplay.legacyColorIndex(themeKind: ThemeKind): Int =
-    if (themeKind == ThemeKind.BUILTIN && customColor == null) paletteIndex + 1 else 0
+    legacyColorIndex ?: if (themeKind == ThemeKind.BUILTIN && customColor == null) paletteIndex + 1 else 0
 
 internal fun TimetableLectureDisplay.legacyColor(themeKind: ThemeKind): LegacyColorSetDto? =
-    if (themeKind == ThemeKind.BUILTIN && customColor == null) {
+    if (legacyColorIndex == null && themeKind == ThemeKind.BUILTIN && customColor == null) {
         null
     } else {
         LegacyColorSetDto(color.backgroundColor, color.foregroundColor)
@@ -107,17 +107,17 @@ fun LegacyTimetableLectureDto(
 ): LegacyTimetableLectureDto =
     LegacyTimetableLectureDto(
         id = display.idV1,
-        academicYear = language.select(display.academicYear, display.academicYearEn),
-        category = language.select(display.category, display.categoryEn),
+        academicYear = language.select(display.academicYear, display.academicYearEn).catalogText(display.lectureId != null),
+        category = language.select(display.category, display.categoryEn).catalogText(display.lectureId != null),
         classPlaceAndTimes = display.classPlaceAndTimes.map { LegacyClassPlaceAndTimeFullDto(it) },
-        classification = language.select(display.classification, display.classificationEn),
+        classification = language.select(display.classification, display.classificationEn).catalogText(display.lectureId != null),
         credit = display.credit,
-        department = language.select(display.department, display.departmentEn),
-        instructor = language.select(display.instructor, display.instructorEn),
+        department = language.select(display.department, display.departmentEn).catalogText(display.lectureId != null),
+        instructor = language.select(display.instructor, display.instructorEn).catalogText(display.lectureId != null),
         lectureNumber = display.lectureNumber,
         quota = display.quota,
         freshmanQuota = display.freshmanQuota,
-        remark = language.select(display.remark, display.remarkEn),
+        remark = language.select(display.remark, display.remarkEn).catalogText(display.lectureId != null),
         courseNumber = display.courseNumber,
         courseTitle = language.select(display.courseTitle, display.courseTitleEn),
         color = display.legacyColor(themeKind),

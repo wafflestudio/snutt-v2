@@ -63,6 +63,7 @@ class TimetableStep(
                     val semester = doc.requireInt("semester")
                     val updatedAt = doc.instant("updated_at").orNow().toSqlTimestamp()
                     val themeId = resolveThemeId(doc)
+                    val userTheme = doc.oid("themeId")?.let(context.themeIds::containsKey) == true
                     val isPrimary = doc.bool("is_primary") && externalId in primaries
                     if (doc.bool("is_primary") && !isPrimary) {
                         context.resolved(MigrationSupport.ResolutionReasons.PRIMARY_TIMETABLE_DUPLICATE)
@@ -84,10 +85,15 @@ class TimetableStep(
                     val entryIds = HashSet<String>()
                     doc.docs("lecture_list").forEach { item ->
                         val entryId = item.id()
-                        check(entryIds.add(entryId)) { "시간표 $externalId 안에 강의 ObjectId $entryId 가 중복된다. 원본을 정리한 뒤 다시 이관해야 한다" }
+                        // v1은 강의 추가 시 중복 확인과 저장 사이에 경합이 있어 같은 항목이 여러 번 들어간 시간표가 있다.
+                        // v1의 항목 수정은 같은 ObjectId 중 첫 번째에만 적용되므로 첫 번째를 남긴다.
+                        if (!entryIds.add(entryId)) {
+                            context.resolved(MigrationSupport.ResolutionReasons.TIMETABLE_LECTURE_DUPLICATE)
+                            return@forEach
+                        }
                         val lectureId = lectureIds.next()
                         context.timetableLectureIds[externalId to entryId] = lectureId
-                        lectures.add(*item.toRow(lectureId, id, updatedAt, context.themePalettes.getValue(themeId)))
+                        lectures.add(*item.toRow(lectureId, id, updatedAt, context.themePalettes.getValue(themeId), userTheme))
                     }
                 }
             }
@@ -189,6 +195,7 @@ class TimetableStep(
         timetableId: Long,
         updatedAt: Timestamp,
         palette: List<ColorSet>,
+        userTheme: Boolean,
     ): Array<Any?> {
         val lectureId = oid("lecture_id")?.let(context.lectureIds::get)
         val snapshot = lectureId?.let(context.lectureSnapshots::get)
@@ -199,12 +206,13 @@ class TimetableStep(
             original: (LectureSnapshot) -> T?,
         ): T? = if (snapshot == null) value else value.takeIf { it != original(snapshot) }
 
+        // 직접 만든 강의는 v1 값을 그대로 옮긴다. 구앱(v1compat)이 ""와 키 없음을 v1처럼 구분해 내려준다.
         fun textOverride(
             value: String?,
             original: (LectureSnapshot) -> String?,
         ): String? =
             if (snapshot == null) {
-                value.nullIfBlank()
+                value
             } else {
                 value.takeIf { it.nullIfBlank() != original(snapshot) }
             }
@@ -226,6 +234,8 @@ class TimetableStep(
             }
         val colorIndex = requireInt("colorIndex")
         val color = if (colorIndex == 0) customColor() else null
+        // v1 은 사용자 테마에서 colorIndex 와 color 를 따로 저장하므로 둘 다 보존한다.
+        val legacyColor = if (userTheme && colorIndex in 1..9) customColor() else null
         // 같은 색이 팔레트에 여럿이면 마지막 번호(v1 modifyTheme의 색→새 색 맵이 toMap()이라 마지막 칸을 따랐다. v1compat도 같다).
         val matchedIndex =
             color?.let { old ->
@@ -235,7 +245,7 @@ class TimetableStep(
                 }
             }
         val oldIndex = (colorIndex - 1).coerceAtLeast(0)
-        if (matchedIndex == null && oldIndex >= palette.size) {
+        if (legacyColor == null && matchedIndex == null && oldIndex >= palette.size) {
             context.resolved(MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE)
         }
         return arrayOf(
@@ -243,8 +253,9 @@ class TimetableStep(
             this.id(),
             timetableId,
             lectureId,
-            color?.takeIf { matchedIndex == null }?.let(jsonMapper::writeValueAsString),
+            (legacyColor ?: color?.takeIf { matchedIndex == null })?.let(jsonMapper::writeValueAsString),
             matchedIndex ?: (oldIndex % palette.size),
+            legacyColor?.let { colorIndex },
             if (overrides.isEmpty()) null else jsonMapper.writeValueAsString(overrides),
             updatedAt,
             updatedAt,
@@ -283,15 +294,24 @@ class TimetableStep(
         taken: HashSet<String>,
     ): String {
         fun key(candidate: String) = "$userId\u0000$year\u0000$semester\u0000$candidate"
-        if (taken.add(key(title))) return title
+        // v1은 제목 길이를 제한하지 않았다. v2 컬럼에 들어가지 않는 제목만 앞부분을 남겨 자른다.
+        val fitted = title.takeCodePoints(TITLE_COLUMN_LENGTH)
+        if (fitted != title) context.resolved(MigrationSupport.ResolutionReasons.TIMETABLE_TITLE_TOO_LONG)
+        if (taken.add(key(fitted))) return fitted
         var suffix = 2
-        while (!taken.add(key("$title ($suffix)"))) suffix++
+
+        fun candidate() = " ($suffix)".let { "${fitted.takeCodePoints(TITLE_COLUMN_LENGTH - it.length)}$it" }
+        while (!taken.add(key(candidate()))) suffix++
         context.resolved(MigrationSupport.ResolutionReasons.TIMETABLE_TITLE_DUPLICATE)
-        return "$title ($suffix)"
+        return candidate()
     }
+
+    private fun String.takeCodePoints(max: Int): String =
+        if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
 
     companion object {
         private const val DEFAULT_THEME_ID = 1L
+        private const val TITLE_COLUMN_LENGTH = 255
         private val PRIMARY_ORDER = compareBy<Document>({ it.instant("updated_at") ?: Instant.EPOCH }, { it.id() })
 
         private val TIMETABLE_COLUMNS =
@@ -315,6 +335,7 @@ class TimetableStep(
                 "lecture_id",
                 "custom_color",
                 "palette_index",
+                "legacy_color_index",
                 "overrides",
                 "created_at",
                 "updated_at",

@@ -66,7 +66,7 @@ data class LegacyTimetableModifyThemeRequest(
 )
 
 @RestController
-@RequestMapping("/v1/tables")
+@RequestMapping("/v1/tables", "/tables")
 class V1CompatTimetableController(
     private val v1Ids: V1IdRepository,
     private val timetableService: TimetableService,
@@ -275,12 +275,23 @@ class V1CompatTimetableController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
         val timetable = timetableService.getTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
-        val (paletteIndex, customColor) = colorSelection(user.id!!, timetable, body.color, body.colorIndex)
+        val entryId = v1Ids.timetableLectureId(timetableId, timetableLectureId)
+        // v1 은 사용자 테마에서 colorIndex 를 받으면 색은 두고 번호만 저장한다.
+        val legacyColorIndex =
+            body.colorIndex?.takeIf {
+                it > 0 && timetableThemeService.getTheme(user.id!!, timetable.themeId).kind != ThemeKind.BUILTIN
+            }
+        val (paletteIndex, customColor) =
+            if (legacyColorIndex != null) {
+                null to (body.color?.toColorSet() ?: currentColor(user.id!!, timetable.id!!, entryId))
+            } else {
+                colorSelection(user.id!!, timetable, body.color, body.colorIndex)
+            }
         val display =
             timetableLectureService.modifyLecture(
                 user.id!!,
                 v1Ids.id(V1IdTable.TIMETABLE, timetableId),
-                v1Ids.timetableLectureId(timetableId, timetableLectureId),
+                entryId,
                 TimetableLectureModifyRequest(
                     courseTitle = body.courseTitle,
                     instructor = body.instructor,
@@ -289,6 +300,7 @@ class V1CompatTimetableController(
                     remark = body.remark,
                     customColor = customColor,
                     paletteIndex = paletteIndex,
+                    legacyColorIndex = legacyColorIndex,
                     academicYear = body.academicYear,
                     category = body.category,
                     classification = body.classification,
@@ -298,6 +310,18 @@ class V1CompatTimetableController(
             )
         return toLegacy(user, display, clientInfo.language)
     }
+
+    private fun currentColor(
+        userId: Long,
+        timetableId: Long,
+        timetableLectureId: Long,
+    ): ColorSet =
+        timetableService
+            .getTimetableDisplay(userId, timetableId)
+            .lectures
+            .firstOrNull { it.id == timetableLectureId }
+            ?.color
+            ?: throw SnuttException(ErrorType.TIMETABLE_LECTURE_NOT_FOUND)
 
     private fun colorSelection(
         userId: Long,
