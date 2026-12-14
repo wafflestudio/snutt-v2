@@ -55,7 +55,7 @@ data class LegacyTagUpdateTimeResponse(
 )
 
 @RestController
-@RequestMapping("/v1/tags")
+@RequestMapping("/v1/tags", "/tags")
 class V1CompatTagController(
     private val lectureVocabularyService: LectureVocabularyService,
 ) {
@@ -121,7 +121,7 @@ data class LegacyCoursebookOfficialResponse(
 
 @RestController
 @V1Public
-@RequestMapping("/v1/course_books")
+@RequestMapping("/v1/course_books", "/course_books")
 class V1CompatCoursebookController(
     private val coursebookService: CoursebookService,
     @param:Value("\${snutt.syllabus-proxy.base-url}") private val syllabusProxyBaseUrl: String,
@@ -177,7 +177,7 @@ data class LegacyGeoCoordinateDto(
 
 @RestController
 @V1Public
-@RequestMapping("/v1/buildings")
+@RequestMapping("/v1/buildings", "/buildings")
 class V1CompatBuildingController(
     private val lectureBuildingService: LectureBuildingService,
 ) {
@@ -205,7 +205,7 @@ class V1CompatBuildingController(
 }
 
 @RestController
-@RequestMapping("/v1/user/device")
+@RequestMapping("/v1/user/device", "/user/device")
 class V1CompatDeviceController(
     private val deviceService: DeviceService,
 ) {
@@ -240,7 +240,7 @@ data class LegacyYearAndSemesterDto(
 )
 
 @RestController
-@RequestMapping("/v1/semesters")
+@RequestMapping("/v1/semesters", "/semesters")
 class V1CompatSemesterController {
     @GetMapping("/status")
     fun getSemesterStatus(): LegacySemesterStatusResponse =

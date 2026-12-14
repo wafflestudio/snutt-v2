@@ -17,6 +17,7 @@ import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
 import org.bson.Document
+import org.bson.types.ObjectId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -199,8 +200,14 @@ class UserDataStep(
                 return@each
             }
             val key = "${minOf(fromUserId, toUserId)}\u0000${maxOf(fromUserId, toUserId)}"
-            val previous = friends.putIfAbsent(key, doc)
-            check(previous == null) { "중복 친구: ObjectId ${previous?.id()}, ${doc.id()}. 원본을 정리한 뒤 다시 이관해야 한다" }
+            // v1은 친구 요청·링크 수락 때 중복 확인과 저장 사이에 경합이 있어 같은 두 사용자의 친구 문서가 여럿인 경우가 있다.
+            // v1 친구 목록에 보이던 수락된 관계를 우선하고, 그중 가장 최근에 수정한 것을 남긴다.
+            val previous = friends[key]
+            if (previous != null) {
+                context.resolved(MigrationSupport.ResolutionReasons.FRIEND_DUPLICATE)
+                if (FRIEND_PRIORITY.compare(doc, previous) <= 0) return@each
+            }
+            friends[key] = doc
         }
 
         val ids = IdSequence()
@@ -304,5 +311,13 @@ class UserDataStep(
             }
         }
         log.info("강의 일기장 기록 이관: {}건", ids.peek() - 1)
+    }
+
+    companion object {
+        private val FRIEND_PRIORITY =
+            compareBy<Document> { it.bool("isAccepted") }
+                .thenBy(nullsFirst()) { it.instant("updatedAt") }
+                .thenBy(nullsFirst()) { it.instant("createdAt") }
+                .thenBy { ObjectId(it.id()) }
     }
 }

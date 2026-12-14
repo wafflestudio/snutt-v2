@@ -142,7 +142,7 @@ data class LegacyThemeDownloadRequest(
 )
 
 @RestController
-@RequestMapping("/v1/themes")
+@RequestMapping("/v1/themes", "/themes")
 class V1CompatThemeController(
     private val v1Ids: V1IdRepository,
     private val timetableThemeService: TimetableThemeService,
@@ -187,7 +187,11 @@ class V1CompatThemeController(
     @GetMapping("")
     fun getThemes(
         @V1CurrentUser user: User,
-    ): List<LegacyThemeDto> = library(user, timetableThemeService.getThemes(user.id!!))
+    ): List<LegacyThemeDto> {
+        // 구 서버는 기본 테마 뒤에 사용자 테마를 updatedAt 내림차순으로 응답했고, 구앱은 이 순서를 캐시한다.
+        val (builtins, customs) = timetableThemeService.getThemes(user.id!!).partition { it.kind == ThemeKind.BUILTIN }
+        return library(user, builtins + customs.sortedWith(compareByDescending<TimetableThemeDisplay> { it.updatedAt }.thenBy { it.id }))
+    }
 
     @GetMapping("/best")
     fun getBestThemes(
@@ -413,7 +417,7 @@ data class LegacyDiaryShortQuestionReplyDto(
 )
 
 @RestController
-@RequestMapping("/v1/diary")
+@RequestMapping("/v1/diary", "/diary")
 class V1CompatDiaryController(
     private val v1Ids: V1IdRepository,
     private val diaryService: DiaryService,
@@ -556,7 +560,7 @@ data class LegacyReminderDto(
 )
 
 @RestController
-@RequestMapping("/v1/tables/{timetableId}/lecture")
+@RequestMapping("/v1/tables/{timetableId}/lecture", "/tables/{timetableId}/lecture")
 class V1CompatReminderController(
     private val v1Ids: V1IdRepository,
     private val timetableLectureReminderService: TimetableLectureReminderService,
@@ -608,7 +612,7 @@ class V1CompatReminderController(
 }
 
 @RestController
-@RequestMapping("/v1/ev")
+@RequestMapping("/v1/ev", "/ev")
 class V1CompatEvSummaryController(
     private val v1Ids: V1IdRepository,
     private val courseRepository: CourseRepository,

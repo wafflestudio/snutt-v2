@@ -78,6 +78,7 @@ class TimetableLecture(
     @JdbcTypeCode(SqlTypes.JSON)
     var customColor: ColorSet? = null,
     var paletteIndex: Int = 0,
+    var legacyColorIndex: Int? = null,
 ) : V1Entity() {
     fun copyFor(targetTimetableId: Long) =
         TimetableLecture(
@@ -86,6 +87,7 @@ class TimetableLecture(
             overrides = overrides,
             customColor = customColor,
             paletteIndex = paletteIndex,
+            legacyColorIndex = legacyColorIndex,
         )
 
     fun clearOverrides() {

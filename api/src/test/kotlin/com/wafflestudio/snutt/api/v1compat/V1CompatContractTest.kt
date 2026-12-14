@@ -4,8 +4,11 @@ import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
 import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
+import com.wafflestudio.snutt.core.common.client.OsType
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigService
+import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigWriteRequest
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.diary.model.DiaryDailyClassType
@@ -24,16 +27,26 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRep
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
+import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
+import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.http.HttpMethod
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.JsonNode
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -70,7 +83,16 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     lateinit var userRepository: UserRepository
 
     @Autowired
+    lateinit var timetableRepository: TimetableRepository
+
+    @Autowired
     lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired
+    lateinit var redisTemplate: StringRedisTemplate
+
+    @Autowired
+    lateinit var clientConfigService: ClientConfigService
 
     private lateinit var legacyToken: String
     private lateinit var userId: String
@@ -151,6 +173,64 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         language: Language? = null,
     ): ResponseEntity<String> = v1Send(HttpMethod.GET, uri, null, legacyToken, language)
 
+    private fun registerV1(localId: String): String {
+        val registered = v1Post("/v1/auth/register_local", """{"id":"$localId","password":"password1","email":"$localId@snu.ac.kr"}""")
+        assertEquals(200, registered.statusCode.value(), "body=${registered.body}")
+        return body(registered)["token"].asString()
+    }
+
+    private fun saveLegacyFriendLink(
+        key: String,
+        senderIdV1: String,
+    ) {
+        redisTemplate.opsForValue().set("friend-link:$key", senderIdV1, Duration.ofDays(14))
+    }
+
+    @Test
+    fun `기존 서버가 발급한 친구 초대 링크로 친구가 된다`() {
+        val receiverToken = registerV1("v1receiver")
+        saveLegacyFriendLink("legacyKey01", userId)
+
+        val accepted = v1Post("/v1/friends/accept-link/legacyKey01", "{}", receiverToken)
+        assertEquals(200, accepted.statusCode.value(), "body=${accepted.body}")
+        assertEquals(userId, body(accepted)["userId"].asString())
+        assertEquals(userId, body(v1Get("/v1/friends?state=active", receiverToken))["content"][0]["userId"].asString())
+        assertEquals(userId, redisTemplate.opsForValue().get("friend-link:legacyKey01"))
+
+        val duplicate = v1Post("/v1/friends/accept-link/legacyKey01", "{}", receiverToken)
+        assertEquals(409, duplicate.statusCode.value())
+        assertEquals(40902L, body(duplicate)["errcode"].asLong())
+    }
+
+    @Test
+    fun `기존 형식 친구 초대 링크의 실패 응답`() {
+        val receiverToken = registerV1("v1receiver")
+
+        val missing = v1Post("/v1/friends/accept-link/missingKey1", "{}", receiverToken)
+        assertEquals(404, missing.statusCode.value())
+        assertEquals(40409L, body(missing)["errcode"].asLong())
+
+        saveLegacyFriendLink("unknownUser", "0123456789abcdef01234567")
+        val unknown = v1Post("/v1/friends/accept-link/unknownUser", "{}", receiverToken)
+        assertEquals(404, unknown.statusCode.value())
+        assertEquals(0x4004L, body(unknown)["errcode"].asLong())
+
+        saveLegacyFriendLink("selfLink001", userId)
+        val self = v1Post("/v1/friends/accept-link/selfLink001", "{}", legacyToken)
+        assertEquals(409, self.statusCode.value())
+        assertEquals(40903L, body(self)["errcode"].asLong())
+    }
+
+    @Test
+    fun `v2가 발급한 친구 초대 링크도 v1 API로 수락한다`() {
+        val receiverToken = registerV1("v1receiver")
+        val requestToken = body(v1Get("/v1/friends/generate-link", legacyToken))["requestToken"].asString()
+
+        val accepted = v1Post("/v1/friends/accept-link/$requestToken", "{}", receiverToken)
+        assertEquals(200, accepted.statusCode.value(), "body=${accepted.body}")
+        assertEquals(userId, body(accepted)["userId"].asString())
+    }
+
     @Test
     fun `v1 로그인은 credentialHash 토큰을 발급한다`() {
         assertTrue(legacyToken.isNotBlank())
@@ -195,7 +275,81 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val brief = body(add).first { it["title"].asString() == "테스트 시간표" }
         assertEquals("2026", brief["year"].asString())
 
-        assertEquals(404, v1Post("/tables", """{"year":2026,"semester":3,"title":"루트"}""", legacyToken).statusCode.value())
+        assertEquals(200, v1Post("/tables", """{"year":2026,"semester":3,"title":"루트"}""", legacyToken).statusCode.value())
+    }
+
+    @Test
+    fun `v1처럼 v1 접두사 없는 경로도 받는다`() {
+        // iOS 3.11.0이 접두사 없이 부르는 경로
+        assertEquals(v1Get("/v1/course_books").body, v1Get("/course_books").body)
+        assertEquals(200, v1Get("/course_books/official?year=2026&semester=3&course_number=F27.301&lecture_number=001").statusCode.value())
+        assertEquals(200, v1Get("/notification?limit=20&offset=0&explicit=1", legacyToken).statusCode.value())
+        assertEquals(200, v1Get("/notification/count", legacyToken).statusCode.value())
+        assertTrue(body(v1Get("/tags/2026/3", legacyToken))["updated_at"].isNumber)
+        assertEquals(1, body(v1Post("/search_query", """{"year":2026,"semester":3,"title":"고급한국어"}""")).size())
+
+        val unauthorized = v1Get("/notification/count")
+        assertEquals(401, unauthorized.statusCode.value())
+        assertTrue(body(unauthorized).has("errcode"))
+    }
+
+    @Test
+    fun `수강편람 강의의 빈 문자열 필드는 v1처럼 빈 문자열로 응답한다`() {
+        val blankLectureId =
+            saveLectureWithTimes(
+                lectureRepository,
+                lectureClassTimeRepository,
+                Lecture(
+                    year = 2026,
+                    semester = Semester.AUTUMN,
+                    courseNumber = "L0440.000600",
+                    lectureNumber = "001",
+                    courseTitle = "대학 글쓰기 1",
+                ),
+                listOf(ClassPlaceAndTime(DayOfWeek.TUESDAY, "1-101", 780, 890)),
+            ).idV1
+
+        val searched = body(v1Post("/v1/search_query", """{"year":2026,"semester":3,"title":"대학 글쓰기"}"""))[0]
+        BLANK_CATALOG_FIELDS.forEach { assertEquals("", searched[it].asString(), it) }
+
+        val timetableId = body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"빈 강사"}""", legacyToken))[0]["_id"].asString()
+        val added = v1Post("/v1/tables/$timetableId/lecture/$blankLectureId", "{}", legacyToken)
+        assertEquals(200, added.statusCode.value(), "body=${added.body}")
+        v1Post("/v1/tables/$timetableId/lecture", """{"course_title":"키 없는 강의","class_time_json":[]}""", legacyToken)
+        v1Post("/v1/tables/$timetableId/lecture", """{"course_title":"빈 강사 강의","instructor":"","class_time_json":[]}""", legacyToken)
+
+        val lectures =
+            body(
+                v1Get("/v1/tables/$timetableId", legacyToken),
+            )["lecture_list"].values().associateBy { it["course_title"].asString() }
+        BLANK_CATALOG_FIELDS.forEach { assertEquals("", lectures.getValue("대학 글쓰기 1")[it].asString(), it) }
+        // 직접 만든 강의는 v1처럼 받은 값을 그대로 돌려준다
+        assertTrue(!lectures.getValue("키 없는 강의").has("instructor"))
+        assertEquals("", lectures.getValue("빈 강사 강의")["instructor"].asString())
+    }
+
+    @Test
+    fun `비밀번호 재설정 메일은 v1처럼 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
+        val masked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1u***@snu.ac.kr"}""")
+        assertEquals(400, masked.statusCode.value())
+        assertEquals(40021L, body(masked)["errcode"].asLong())
+
+        // v1 판정은 앞 세 글자 뒤를 가린 결과가 원본과 같은지 보므로, 아이디가 세 글자 이하인 이메일도 마스킹된 것으로 본다
+        val short = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1@snu.ac.kr"}""")
+        assertEquals(40021L, body(short)["errcode"].asLong())
+
+        registerV1("resetuser")
+        val unverified = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
+        assertEquals(404, unverified.statusCode.value())
+        assertEquals(0x4004L, body(unverified)["errcode"].asLong())
+        verify(mailClient, never()).send(any(), any(), any())
+
+        val user = userRepository.findByLocalIdAndActiveTrue("resetuser")!!
+        user.isEmailVerified = true
+        userRepository.save(user)
+        val sent = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
+        assertEquals(200, sent.statusCode.value(), "body=${sent.body}")
+        verify(mailClient).send(eq("resetuser@snu.ac.kr"), any(), any())
     }
 
     @Test
@@ -316,6 +470,41 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `v1 알림 목록은 딥링크의 v2 id를 ObjectId로 바꾸고 저장값은 유지한다`() {
+        val owner = userRepository.findByLocalIdAndActiveTrue("v1user")!!.id!!
+        val timetable =
+            timetableRepository.save(
+                Timetable(userId = owner, year = 2026, semester = Semester.AUTUMN, title = "딥링크 시간표", themeId = 2L, isPrimary = false),
+            )
+        val lecture = lectureRepository.findAll().single()
+        val objectIdLink = "snutt-dev://timetable-lecture?timetableId=${timetable.idV1}&lectureId=${lecture.idV1}"
+        val deeplinks =
+            listOf(
+                "snutt-dev://timetable-lecture?timetableId=${timetable.id}&lectureId=${lecture.id}",
+                "snutt-dev://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture.id}",
+                "snutt-dev://diary?lectureId=${lecture.id}&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+                "snutt-dev://diary?lectureId=${lecture.id!! + 1000}&courseTitle=x",
+                objectIdLink,
+                "snutt-dev://friends?openDrawer=true",
+                "https://wafflestudio.com/?lectureId=${lecture.id}",
+            )
+        deeplinks.forEach { notificationRepository.save(Notification(userId = owner, title = "알림", message = "내용", deeplink = it)) }
+
+        val notifications = body(v1Get("/v1/notification?limit=${deeplinks.size}", legacyToken))
+        val received = (0 until notifications.size()).map { notifications[it].get("deeplink")?.asString() }.reversed()
+
+        assertEquals(objectIdLink, received[0])
+        assertEquals("snutt-dev://bookmarks?year=2026&semester=AUTUMN&lectureId=${lecture.idV1}", received[1])
+        assertEquals(
+            "snutt-dev://diary?lectureId=${lecture.idV1}&courseTitle=%EA%B3%A0%EA%B8%89%ED%95%9C%EA%B5%AD%EC%96%B4",
+            received[2],
+        )
+        assertNull(received[3])
+        assertEquals(deeplinks.drop(4), received.drop(4))
+        assertEquals(deeplinks.toSet(), notificationRepository.findAll().map { it.deeplink }.toSet())
+    }
+
+    @Test
     fun `v1 알림 목록도 요청 언어를 따른다`() {
         notificationRepository.save(
             Notification(
@@ -423,5 +612,105 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val unpublished = v1Send(HttpMethod.DELETE, "/v1/themes/$themeId/publish", null, legacyToken)
         assertEquals(200, unpublished.statusCode.value(), "body=${unpublished.body}")
         assertEquals("PRIVATE", myTheme()["status"].asString())
+    }
+
+    @Test
+    fun `사용자 테마 시간표에서 colorIndex 를 받으면 v1처럼 색은 두고 번호만 저장하고 팔레트 밖 번호는 거부한다`() {
+        val timetableId =
+            body(v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"테마"}""", legacyToken))[0]["_id"].asString()
+        val oldPalette = listOf("#222222" to "#EEEEEE", "#444444" to "#DDDDDD")
+        val theme =
+            v1Post(
+                "/v1/themes",
+                """{"name":"두 색","colors":[{"bg":"#222222","fg":"#EEEEEE"},{"bg":"#444444","fg":"#DDDDDD"}]}""",
+                legacyToken,
+            )
+        assertEquals(200, theme.statusCode.value(), "body=${theme.body}")
+        val themeId = body(theme)["id"].asString()
+        val themed = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/theme", """{"themeId":"$themeId"}""", legacyToken)
+        assertEquals(200, themed.statusCode.value(), "body=${themed.body}")
+        val added = v1Post("/v1/tables/$timetableId/lecture/$lectureId", "{}", legacyToken)
+        assertEquals(200, added.statusCode.value(), "body=${added.body}")
+        val entryId = body(added)["lecture_list"][0]["_id"].asString()
+        val before = colorOf(body(added)["lecture_list"][0])
+        val slot = oldPalette.indexOf(before)
+        assertTrue(slot >= 0, "color=$before")
+
+        val overPalette = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":9}""", legacyToken)
+        assertEquals(400, overPalette.statusCode.value(), "body=${overPalette.body}")
+        assertEquals(40002, body(overPalette)["errcode"].asInt())
+
+        val modified = v1Send(HttpMethod.PUT, "/v1/tables/$timetableId/lecture/$entryId", """{"colorIndex":2}""", legacyToken)
+        assertEquals(200, modified.statusCode.value(), "body=${modified.body}")
+        for (lecture in listOf(body(modified)["lecture_list"][0], body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0])) {
+            assertEquals(2, lecture["colorIndex"].asInt())
+            assertEquals(before, colorOf(lecture))
+        }
+
+        val newPalette = listOf("#333333" to "#CCCCCC", "#555555" to "#BBBBBB")
+        val recolored =
+            v1Send(
+                HttpMethod.PATCH,
+                "/v1/themes/$themeId",
+                """{"colors":[{"bg":"#333333","fg":"#CCCCCC"},{"bg":"#555555","fg":"#BBBBBB"}]}""",
+                legacyToken,
+            )
+        assertEquals(200, recolored.statusCode.value(), "body=${recolored.body}")
+        val followed = body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0]
+        assertEquals(2, followed["colorIndex"].asInt())
+        assertEquals(newPalette[slot], colorOf(followed))
+
+        val direct =
+            v1Send(
+                HttpMethod.PUT,
+                "/v1/tables/$timetableId/lecture/$entryId",
+                """{"colorIndex":0,"color":{"bg":"#123456","fg":"#FFFFFF"}}""",
+                legacyToken,
+            )
+        assertEquals(200, direct.statusCode.value(), "body=${direct.body}")
+        val cleared = body(v1Get("/v1/tables/$timetableId", legacyToken))["lecture_list"][0]
+        assertEquals(0, cleared["colorIndex"].asInt())
+        assertEquals("#123456" to "#FFFFFF", colorOf(cleared))
+    }
+
+    private fun colorOf(lecture: JsonNode): Pair<String, String> = lecture["color"]["bg"].asString() to lecture["color"]["fg"].asString()
+
+    @Test
+    fun `같은 이름 설정이 여럿이면 v1 은 먼저 만든 설정을, v2 는 나중 설정을 쓴다`() {
+        clientConfigService.postConfig(
+            "notice",
+            ClientConfigWriteRequest(value = jsonMapper.readTree("""{"visible":false}"""), osType = OsType.IOS),
+        )
+        clientConfigService.postConfig(
+            "notice",
+            ClientConfigWriteRequest(value = jsonMapper.readTree("""{"visible":true}"""), osType = OsType.IOS),
+        )
+
+        val v1 =
+            v1Client()
+                .get()
+                .uri("/v1/configs")
+                .header("x-os-type", "ios")
+                .header("x-app-version", "3.5.0")
+                .retrieve()
+                .toEntity(String::class.java)
+        assertEquals(200, v1.statusCode.value(), "body=${v1.body}")
+        assertEquals(false, body(v1)["notice"]["visible"].asBoolean())
+
+        val v2 =
+            client()
+                .get()
+                .uri("/v2/configs")
+                .header("x-os-type", "ios")
+                .header("x-client-key", "test-ios-key")
+                .header("x-app-version", "3.5.0")
+                .retrieve()
+                .toEntity(String::class.java)
+        assertEquals(200, v2.statusCode.value(), "body=${v2.body}")
+        assertEquals(true, body(v2)["notice"]["visible"].asBoolean())
+    }
+
+    companion object {
+        private val BLANK_CATALOG_FIELDS = listOf("academic_year", "category", "classification", "department", "instructor", "remark")
     }
 }

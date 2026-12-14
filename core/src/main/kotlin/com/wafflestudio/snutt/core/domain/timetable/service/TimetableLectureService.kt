@@ -46,6 +46,7 @@ data class TimetableLectureModifyRequest(
     val remark: String? = null,
     val customColor: ColorSet? = null,
     val paletteIndex: Int? = null,
+    val legacyColorIndex: Int? = null,
     val academicYear: String? = null,
     val category: String? = null,
     val classification: String? = null,
@@ -144,8 +145,10 @@ class TimetableLectureService(
         val timetable = lockTimetable(userId, timetableId)
         val timetableLecture = getTimetableLecture(timetable, timetableLectureId)
         if (request.customColor != null && request.paletteIndex != null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        if (request.legacyColorIndex != null && request.customColor == null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
         if (request.courseTitle?.isBlank() == true) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
         val display = timetableService.displayOf(timetable)
+        request.legacyColorIndex?.let { validatePaletteIndex(display.theme, it - 1) }
         val currentDisplay = display.lectures.first { it.id == timetableLecture.id }
         val lecture =
             timetableLecture.lectureId?.let {
@@ -176,6 +179,9 @@ class TimetableLectureService(
             timetableLecture.customColor = null
         }
         request.customColor?.let { timetableLecture.customColor = it }
+        if (request.paletteIndex != null || request.customColor != null) {
+            timetableLecture.legacyColorIndex = request.legacyColorIndex
+        }
 
         timetableLecture.updateOverrides { previous ->
             val o = previous.without(request.resetFields)

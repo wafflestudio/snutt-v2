@@ -183,6 +183,7 @@ class TimetableService(
         lectures.forEachIndexed { index, timetableLecture ->
             timetableLecture.paletteIndex = index % theme.colors.size
             timetableLecture.customColor = null
+            timetableLecture.legacyColorIndex = null
         }
         return displayOf(timetable)
     }
