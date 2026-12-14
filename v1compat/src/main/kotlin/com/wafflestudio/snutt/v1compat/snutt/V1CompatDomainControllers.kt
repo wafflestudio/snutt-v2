@@ -219,11 +219,9 @@ class V1CompatFriendController(
             FriendState.entries.firstOrNull { it.name == state.uppercase() }
                 ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
         val content =
-            // 구 서버는 상대 사용자를 _id `$in`으로 조회한 순서(ObjectId 오름차순)로 응답했고, 구앱은 이 순서를 캐시한다.
-            friendService
-                .getMyFriends(user.id!!, friendState)
-                .sortedBy { (_, partner) -> partner.idV1 }
-                .map { (friend, partner) -> legacyFriend(friend, partner, user.id!!) }
+            friendService.getMyFriends(user.id!!, friendState).map { (friend, partner) ->
+                legacyFriend(friend, partner, user.id!!)
+            }
         return LegacyPageResponse(content = content, totalCount = content.size)
     }
 

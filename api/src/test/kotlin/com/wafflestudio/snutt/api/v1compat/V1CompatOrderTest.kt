@@ -5,8 +5,6 @@ import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
-import com.wafflestudio.snutt.core.domain.friend.model.Friend
-import com.wafflestudio.snutt.core.domain.friend.repository.FriendRepository
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
@@ -31,9 +29,6 @@ class V1CompatOrderTest : AbstractApiIntegrationTest() {
 
     @Autowired
     lateinit var lectureRepository: LectureRepository
-
-    @Autowired
-    lateinit var friendRepository: FriendRepository
 
     @Autowired
     lateinit var timetableThemeRepository: TimetableThemeRepository
@@ -120,21 +115,6 @@ class V1CompatOrderTest : AbstractApiIntegrationTest() {
 
         val lectures = body(v1Get("/v1/bookmarks?year=2026&semester=3", token))["lectures"]
         assertEquals(listOf(second.idV1, first.idV1), lectures.values().map { it["_id"].asString() })
-    }
-
-    @Test
-    fun `친구 목록은 상대 사용자의 ObjectId 순서로 응답한다`() {
-        val (token, me) = register("friendme")
-        val (_, older) = register("older")
-        val (_, newer) = register("newer")
-        val olderFriend = friendRepository.save(Friend(fromUserId = me.id!!, toUserId = older.id!!, isAccepted = true))
-        val newerFriend = friendRepository.save(Friend(fromUserId = newer.id!!, toUserId = me.id!!, isAccepted = true))
-        // 최근에 친구가 된 순서가 아니라 사용자 순서를 따른다.
-        setTimestamp("friend", "created_at", olderFriend.id!!, Instant.parse("2026-03-01T00:00:00Z"))
-        setTimestamp("friend", "created_at", newerFriend.id!!, Instant.parse("2026-03-02T00:00:00Z"))
-
-        val content = body(v1Get("/v1/friends?state=ACTIVE", token))["content"]
-        assertEquals(listOf(older.idV1, newer.idV1), content.values().map { it["userId"].asString() })
     }
 
     @Test
