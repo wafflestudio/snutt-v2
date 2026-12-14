@@ -64,9 +64,8 @@ class UserStep(
                     }
 
                     val email = doc.str("email")
-                    // v1 문서에 필드가 없으면 인증 여부를 모르는 상태다. v1은 이 상태를 false와 달리 취급했으므로 NULL로 남긴다.
-                    var isEmailVerified = doc.get("isEmailVerified") as? Boolean
-                    if (active && isEmailVerified == true && email != null && emailOwner[email.lowercase()] != externalId) {
+                    var isEmailVerified = doc.bool("isEmailVerified")
+                    if (active && isEmailVerified && email != null && emailOwner[email.lowercase()] != externalId) {
                         isEmailVerified = false
                         context.resolved(MigrationSupport.ResolutionReasons.VERIFIED_EMAIL_DUPLICATE)
                     }

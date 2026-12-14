@@ -48,8 +48,7 @@ class V1UserAuthInterceptor(
         val token = request.getHeader("x-access-token") ?: throw SnuttException(ErrorType.MISSING_ACCESS_TOKEN)
         val user = legacyTokenService.authenticate(token)
         if (handler.has(V1AdminOnly::class.java) && !user.isAdmin) throw SnuttException(ErrorType.USER_NOT_ADMIN)
-        // v1은 인증 여부가 false인 계정만 막았다. 필드가 없던(null) 이관 계정은 통과시킨다.
-        if (handler.has(V1EmailVerifiedRequired::class.java) && user.isEmailVerified == false) {
+        if (handler.has(V1EmailVerifiedRequired::class.java) && !user.isEmailVerified) {
             throw SnuttException(ErrorType.EMAIL_NOT_VERIFIED)
         }
         request.setAttribute(USER_ATTRIBUTE, user)

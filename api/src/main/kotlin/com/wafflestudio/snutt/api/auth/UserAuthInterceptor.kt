@@ -41,7 +41,7 @@ class UserAuthInterceptor(
                 userService.findActive(payload.userId)?.takeIf { it.tokenVersion == payload.tokenVersion }
                     ?: throw SnuttException(ErrorType.INVALID_ACCESS_TOKEN)
             if (adminOnly && !user.isAdmin) throw SnuttException(ErrorType.USER_NOT_ADMIN)
-            if (emailVerifiedRequired && user.isEmailVerified != true) throw SnuttException(ErrorType.EMAIL_NOT_VERIFIED)
+            if (emailVerifiedRequired && !user.isEmailVerified) throw SnuttException(ErrorType.EMAIL_NOT_VERIFIED)
         }
 
         request.setAttribute(USER_ID_ATTRIBUTE, payload.userId)

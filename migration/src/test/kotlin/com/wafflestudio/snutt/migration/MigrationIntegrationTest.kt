@@ -135,13 +135,6 @@ class MigrationIntegrationTest {
     }
 
     @Test
-    fun `이메일 인증 여부 필드가 없던 계정은 NULL로 옮긴다`() {
-        val verified = "SELECT is_email_verified FROM `user` WHERE id = ?"
-        assertNull(jdbc.queryForObject(verified, Boolean::class.javaObjectType, context.userIds[userShareB.toHexString()]))
-        assertEquals(false, jdbc.queryForObject(verified, Boolean::class.javaObjectType, context.userIds[userShareA.toHexString()]))
-    }
-
-    @Test
     fun `시간표 생성 시각은 v1 ObjectId의 생성 시각으로 옮긴다`() {
         val createdAt =
             jdbc.queryForObject(
@@ -440,7 +433,7 @@ class MigrationIntegrationTest {
                 userDocument(userDupOld, "dup-old", "hash-dup-old", localId = "dup", lastLogin = 1_000L),
                 userDocument(userDupNew, "dup-new", "hash-dup-new", localId = "dup", lastLogin = 2_000L),
                 userDocument(userShareA, "share-a", "hash-shared", localId = "share-a"),
-                userDocument(userShareB, "share-b", "hash-shared", localId = "share-b", isEmailVerified = null),
+                userDocument(userShareB, "share-b", "hash-shared", localId = "share-b"),
             ),
         )
         db.getCollection("friend").insertOne(
@@ -636,11 +629,10 @@ class MigrationIntegrationTest {
         localId: String? = null,
         isAdmin: Boolean = false,
         lastLogin: Long = 1_700_000_000_000L,
-        isEmailVerified: Boolean? = false,
     ) = Document("_id", id)
         .append("email", "$nickname@snu.ac.kr")
         .append("nickname", "$nickname#0001")
-        .apply { isEmailVerified?.let { append("isEmailVerified", it) } }
+        .append("isEmailVerified", false)
         .append(
             "credential",
             Document("localId", localId)
