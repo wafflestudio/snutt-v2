@@ -55,6 +55,9 @@ class MigrationIntegrationTest {
     private val themeCopy = ObjectId()
     private val themeTwoColors = ObjectId()
     private val customThemeTimetableId = ObjectId()
+    private val themeDownloadOld = ObjectId()
+    private val themeDownloadNew = ObjectId()
+    private val timetableWithOldDownload = ObjectId()
 
     @BeforeAll
     fun setUp() {
@@ -183,7 +186,11 @@ class MigrationIntegrationTest {
             )
         assertEquals(
             timetableId.toHexString(),
-            jdbc.queryForObject("SELECT idv1 FROM timetable WHERE title = '나의 시간표'", String::class.java),
+            jdbc.queryForObject(
+                "SELECT t.idv1 FROM timetable t JOIN timetable_lecture tl ON tl.timetable_id = t.id " +
+                    "WHERE tl.lecture_id IS NULL AND t.title = '나의 시간표'",
+                String::class.java,
+            ),
         )
         assertEquals("직접 만든 강의", custom["courseTitle"])
         assertNotNull(custom["classPlaceAndTimes"])
@@ -233,7 +240,11 @@ class MigrationIntegrationTest {
             )
         assertEquals(
             themeCopy.toHexString(),
-            jdbc.queryForObject("SELECT idv1 FROM timetable_theme WHERE publication_id IS NOT NULL", String::class.java),
+            jdbc.queryForObject(
+                "SELECT idv1 FROM timetable_theme WHERE publication_id IS NOT NULL AND user_id = ?",
+                String::class.java,
+                context.userIds[userWithBoth.toHexString()],
+            ),
         )
         assertEquals(
             themeOrigin.toHexString(),
@@ -246,6 +257,31 @@ class MigrationIntegrationTest {
             "공개된 테마",
             jdbc.queryForObject("SELECT name FROM published_theme WHERE listed=TRUE", String::class.java),
         )
+    }
+
+    @Test
+    fun `같은 공개 테마를 여러 번 다운로드했으면 최근 것만 남기고 시간표를 그 테마로 잇는다`() {
+        val userId = context.userIds.getValue(userDupNew.toHexString())
+        val keptId = context.themeIds.getValue(themeDownloadNew.toHexString())
+        assertEquals(
+            listOf(themeDownloadNew.toHexString()),
+            jdbc.queryForList("SELECT idv1 FROM timetable_theme WHERE user_id = ?", String::class.java, userId),
+        )
+        assertEquals(keptId, context.themeIds[themeDownloadOld.toHexString()])
+        assertEquals(
+            keptId,
+            jdbc.queryForObject(
+                "SELECT theme_id FROM timetable WHERE idv1 = ?",
+                Long::class.java,
+                timetableWithOldDownload.toHexString(),
+            ),
+        )
+        assertEquals(
+            keptId,
+            jdbc.queryForObject("SELECT default_theme_id FROM user_preference WHERE user_id = ?", Long::class.java, userId),
+        )
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.THEME_DOWNLOAD_DUPLICATE])
+        assertNull(context.resolutions[MigrationSupport.ResolutionReasons.THEME_MISSING])
     }
 
     @Test
@@ -367,6 +403,8 @@ class MigrationIntegrationTest {
                         "colors",
                         listOf(Document("bg", "#222222").append("fg", "#EEEEEE"), Document("bg", "#444444").append("fg", "#DDDDDD")),
                     ),
+                downloadedOrigin(themeDownloadNew, updatedAt = 2_000L),
+                downloadedOrigin(themeDownloadOld, updatedAt = 1_000L),
             ),
         )
         db.getCollection("timetables").insertOne(
@@ -424,6 +462,18 @@ class MigrationIntegrationTest {
                     ),
                 ),
         )
+        db.getCollection("timetables").insertOne(
+            Document("_id", timetableWithOldDownload)
+                .append("user_id", userDupNew)
+                .append("year", 2026)
+                .append("semester", 3)
+                .append("title", "예전 다운로드 테마를 쓰는 시간표")
+                .append("theme", 0)
+                .append("themeId", themeDownloadOld.toHexString())
+                .append("is_primary", true)
+                .append("updated_at", Date())
+                .append("lecture_list", emptyList<Document>()),
+        )
         db.getCollection("notifications").insertMany(
             listOf(
                 Document("_id", ObjectId())
@@ -450,6 +500,19 @@ class MigrationIntegrationTest {
                 .append("lectures", listOf(Document("_id", lectureId))),
         )
     }
+
+    private fun downloadedOrigin(
+        id: ObjectId,
+        updatedAt: Long,
+    ) = Document("_id", id)
+        .append("userId", userDupNew)
+        .append("name", "공개된 테마")
+        .append("status", "DOWNLOADED")
+        .append("isCustom", true)
+        .append("colors", listOf(Document("bg", "#111111").append("fg", "#FFFFFF")))
+        .append("origin", Document("originId", themeOrigin.toHexString()).append("authorId", userWithBoth.toHexString()))
+        .append("createdAt", Date(updatedAt))
+        .append("updatedAt", Date(updatedAt))
 
     private fun userDocument(
         id: ObjectId,

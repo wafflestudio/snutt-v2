@@ -2,6 +2,7 @@ package com.wafflestudio.snutt.core.domain.theme.dto
 
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.core.domain.theme.model.ThemeKind
+import java.time.Instant
 
 data class TimetableThemeDisplay(
     val id: Long,
@@ -13,6 +14,7 @@ data class TimetableThemeDisplay(
     val builtinCode: String?,
     val publicationId: Long?,
     val isDefault: Boolean,
+    val updatedAt: Instant?,
 )
 
 data class ThemePublicationDisplay(

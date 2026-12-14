@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
+import java.time.Instant
 
 @Component
 class ThemeStep(
@@ -71,6 +72,7 @@ class ThemeStep(
             themes += SourceTheme(doc, id, userId, doc.requireStr("name"), palette)
         }
         val publicationIds = IdSequence()
+        val duplicates = HashSet<Long>()
         val publicationsBySource = mutableMapOf<String, Publication>()
         writer("timetable_theme", THEME_COLUMNS).use { out ->
             writer("published_theme", PUBLICATION_COLUMNS, parent = out).use { publications ->
@@ -105,45 +107,57 @@ class ThemeStep(
                     )
                 }
                 val archives = mutableMapOf<String, Publication>()
-                val downloadsByUser = mutableMapOf<Pair<Long, Long>, Long>()
-                writer("timetable_theme", THEME_COLUMNS, parent = publications).use { downloads ->
-                    themes.filter { it.downloaded }.forEach { source ->
-                        val d = source.document
-                        val origin = d.doc("origin")
-                        val originId = origin?.oid("originId")
-                        val current = publicationsBySource[originId]
-                        val publication =
-                            if (current != null && current.name == source.name && current.palette == source.palette) {
-                                current
-                            } else {
-                                val key = "${originId.orEmpty()}\u0000${source.name}\u0000${jsonMapper.writeValueAsString(source.palette)}"
-                                archives.getOrPut(key) {
-                                    context.resolved(MigrationSupport.ResolutionReasons.PUBLISHED_THEME_ARCHIVED)
-                                    val archived = Publication(publicationIds.next(), source.name, source.palette)
-                                    publications.add(
-                                        archived.id,
-                                        ObjectId().toHexString(),
-                                        origin?.oid("authorId")?.let(context.userIds::get),
-                                        null,
-                                        archived.name,
-                                        jsonMapper.writeValueAsString(archived.palette),
-                                        true,
-                                        false,
-                                        0L,
-                                        d.instant("createdAt").orNow().toSqlTimestamp(),
-                                        d.instant("updatedAt").orNow().toSqlTimestamp(),
-                                    )
-                                    archived
-                                }
+                val downloadsByUser = linkedMapOf<Pair<Long, Long>, MutableList<SourceTheme>>()
+                val publicationByDownload = mutableMapOf<Long, Publication>()
+                themes.filter { it.downloaded }.forEach { source ->
+                    val d = source.document
+                    val origin = d.doc("origin")
+                    val originId = origin?.oid("originId")
+                    val current = publicationsBySource[originId]
+                    val publication =
+                        if (current != null && current.name == source.name && current.palette == source.palette) {
+                            current
+                        } else {
+                            val key = "${originId.orEmpty()}\u0000${source.name}\u0000${jsonMapper.writeValueAsString(source.palette)}"
+                            archives.getOrPut(key) {
+                                context.resolved(MigrationSupport.ResolutionReasons.PUBLISHED_THEME_ARCHIVED)
+                                val archived = Publication(publicationIds.next(), source.name, source.palette)
+                                publications.add(
+                                    archived.id,
+                                    ObjectId().toHexString(),
+                                    origin?.oid("authorId")?.let(context.userIds::get),
+                                    null,
+                                    archived.name,
+                                    jsonMapper.writeValueAsString(archived.palette),
+                                    true,
+                                    false,
+                                    0L,
+                                    d.instant("createdAt").orNow().toSqlTimestamp(),
+                                    d.instant("updatedAt").orNow().toSqlTimestamp(),
+                                )
+                                archived
                             }
-                        val key = source.userId to publication.id
-                        val previous = downloadsByUser[key]
-                        check(previous == null) { "중복 다운로드 테마: ObjectId ${d.id()}, 대상 테마 $previous. 원본을 정리한 뒤 다시 이관해야 한다" }
-                        downloadsByUser[key] = source.id
+                        }
+                    publicationByDownload[source.id] = publication
+                    downloadsByUser.getOrPut(source.userId to publication.id) { mutableListOf() } += source
+                }
+                writer("timetable_theme", THEME_COLUMNS, parent = publications).use { downloads ->
+                    downloadsByUser.values.forEach { group ->
+                        // v1은 다운로드 중복 확인과 저장 사이에 경합이 있어 같은 게시 테마를 두 번 받은 문서가 있다.
+                        // v1 테마 목록과 기본 테마가 updatedAt 최신순이므로 가장 최근 것을 남기고 나머지는 그 테마로 잇는다.
+                        val kept = group.maxWith(RECENCY)
+                        group.filter { it !== kept }.forEach { duplicate ->
+                            context.themeIds[duplicate.document.id()] = kept.id
+                            context.themePalettes.remove(duplicate.id)
+                            duplicates += duplicate.id
+                            context.resolved(MigrationSupport.ResolutionReasons.THEME_DOWNLOAD_DUPLICATE)
+                        }
+                        val d = kept.document
+                        val publication = publicationByDownload.getValue(kept.id)
                         downloads.add(
-                            source.id,
+                            kept.id,
                             d.id(),
-                            source.userId,
+                            kept.userId,
                             publication.name,
                             jsonMapper.writeValueAsString(publication.palette),
                             publication.id,
@@ -155,7 +169,7 @@ class ThemeStep(
             }
         }
         val defaults = mutableMapOf<Long, SourceTheme>()
-        themes.forEach { source ->
+        themes.filterNot { it.id in duplicates }.forEach { source ->
             val previous = defaults[source.userId]
             if (previous == null || source.document.instant("updatedAt").orNow() >= previous.document.instant("updatedAt").orNow()) {
                 defaults[source.userId] = source
@@ -164,7 +178,7 @@ class ThemeStep(
         writer("user_preference", listOf("user_id", "default_theme_id")).use { out ->
             defaults.values.forEach { out.add(it.userId, context.themeIds.getValue(it.document.id())) }
         }
-        log.info("테마 이관: {}건, 온라인 스냅샷 {}건", context.themeIds.size, publicationIds.peek() - 1)
+        log.info("테마 이관: {}건, 온라인 스냅샷 {}건", themes.size - duplicates.size, publicationIds.peek() - 1)
     }
 
     private fun loadBuiltinPalettes() {
@@ -174,6 +188,10 @@ class ThemeStep(
     }
 
     companion object {
+        private val RECENCY =
+            compareBy<SourceTheme, Instant?>(nullsFirst()) { it.document.instant("updatedAt") }
+                .thenBy(nullsFirst()) { it.document.instant("createdAt") }
+                .thenBy { ObjectId(it.document.id()) }
         private val THEME_COLUMNS = listOf("id", "idv1", "user_id", "name", "colors", "publication_id", "created_at", "updated_at")
         private val PUBLICATION_COLUMNS =
             listOf(
