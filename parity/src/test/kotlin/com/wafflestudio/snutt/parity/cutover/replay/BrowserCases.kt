@@ -129,7 +129,10 @@ class BrowserCases(
             }
             val v1Ev = before.get("snuttEvLecture")?.takeUnless { it.isNull }
             val v2Ev = after.get("snuttEvLecture")?.takeUnless { it.isNull }
-            if ((v1Ev == null) != (v2Ev == null)) {
+            // v1 EV 시드(ParitySeed.ev)에 없는 강의는 v1이 snuttEvLecture를 비운다. 운영 v1은 snutt-ev가 모든 강의를 동기화해
+            // 강의평이 없는 강의에도 {evLectureId, evaluationCount: 0}을 주므로, 그 모양이면 시드 차이로 본다.
+            val seedOnly = v1Ev == null && v2Ev != null && v2Ev.path("evaluationCount").asLong(-1) == 0L
+            if ((v1Ev == null) != (v2Ev == null) && !seedOnly) {
                 out +=
                     Finding(
                         "search-fields",

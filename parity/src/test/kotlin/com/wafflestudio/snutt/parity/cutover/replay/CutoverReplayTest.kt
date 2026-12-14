@@ -495,6 +495,8 @@ class CutoverReplayTest {
         return out
     }
 
+    private val EV_MAIN_TAGS_MISSING_IN_SEED = setOf("교양")
+
     private val evIdKeys = setOf("id", "lecture_id", "lectureId", "evLectureId", "evaluation_id")
 
     private fun evIds(
@@ -550,12 +552,15 @@ class CutoverReplayTest {
                     )!!
                     .send(front)
                     .json
-            (names(v2) - names(v1.json).toSet()).forEach {
+            // 교양(main 그룹, id 317, ordering 2)은 dev EV DB(snutt_dev.tag)에 실제로 있고 v2 하드코딩과 같다. lab의 v1 EV 시드(ev-seed/tag.csv)에만 빠져 있다.
+            (names(v2) - names(v1.json).toSet() - EV_MAIN_TAGS_MISSING_IN_SEED).forEach {
                 found +=
                     Finding("ev-tag", "web-ev", "rich", "GET /ev-service/v1/tags/main", "v2에만 있는 태그: $it")
             }
         }
-        // e. 내 테마 목록의 게시 정보
+        // e. 내 테마 목록의 게시 정보. v1은 내 테마 경로에서 publishInfo를 늘 null로 줬고, v2는 게시 중인 내 테마에 채운다(의도한 차이).
+        // 테마마켓 웹은 게시한 내 테마 상세 제목에 게시명을 쓰는 정도라 결함으로 보지 않고 리포트에만 남긴다.
+        val publishDiffs = mutableListOf<String>()
         val v1Themes =
             v1Responses.entries
                 .first {
@@ -580,19 +585,13 @@ class CutoverReplayTest {
         v2Themes.values().filter { it.has("publishInfo") }.forEach { theme ->
             val before = v1Themes.values().firstOrNull { it.path("id") == theme.path("id") }
             if (before != null && !before.has("publishInfo")) {
-                found +=
-                    Finding(
-                        "theme-publish",
-                        "web-theme-market",
-                        "rich",
-                        "GET /v1/themes",
-                        "${theme.path("name").asString()}: v2에만 publishInfo ${theme.path("publishInfo")}",
-                    )
+                publishDiffs += "- ${theme.path("name").asString()}: v2에만 publishInfo ${theme.path("publishInfo")}"
             }
         }
         found.forEach(::finding)
         report.note("브라우저가 찾은 차이", found.joinToString("\n") { "- ${it.line()}" })
-        val checks = setOf("color-migrated", "color-put", "search-fields", "ev-tag", "theme-publish", "reset-masked")
+        if (publishDiffs.isNotEmpty()) report.note("내 테마 게시 정보(의도한 차이)", publishDiffs.joinToString("\n"))
+        val checks = setOf("color-migrated", "color-put", "search-fields", "ev-tag", "reset-masked")
         assertEquals(emptyList<String>(), report.findings.filter { it.check in checks }.map { it.line() })
     }
 
