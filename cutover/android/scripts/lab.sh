@@ -105,7 +105,7 @@ case "$cmd" in
   expected-timetable)
     get /status | jq -r --arg name "${1:?name}" "$JQ_PERSONA"' | .timetables
       | ((map(select(.recent == true)) + map(select(.primary == true)) + map(select(.title != "나의 시간표")) + .)[0]) // empty
-      | [.title, ((.lectures // [])[0].courseTitle // ""),
+      | [.title, ((((.lectures // []) | map(select(.timed != false))) + (.lectures // []))[0].courseTitle // ""),
          "\(.year)년 \({"1":"1학기","2":"여름학기","3":"2학기","4":"겨울학기"}[.semester|tostring])"] | @tsv' ;;
   mail-code)
     to="${1:?email}"; len="${2:-6}"

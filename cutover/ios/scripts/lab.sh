@@ -66,7 +66,7 @@ case "$cmd" in
   expected-timetable)
     get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables
       | ((map(select(.recent == true)) + map(select(.primary == true)) + .)[0]) // empty
-      | [.title, ((.lectures // [])[0].courseTitle // "")] | @tsv' ;;
+      | [.title, ((((.lectures // []) | map(select(.timed != false))) + (.lectures // []))[0].courseTitle // "")] | @tsv' ;;
   search-lecture)
     # 검색해서 추가/제거할 강의: 기대 시간표와 같은 학기의 다른 시간표에 있고 기대 시간표에는 없는 강의명.
     # 시간 충돌 여부는 status 에 없어 확인하지 못한다(충돌하면 플로가 명시적으로 실패한다).

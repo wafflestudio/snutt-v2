@@ -496,6 +496,8 @@ class DumpPersonas(
                                     "timetableLectureId" to (lecture["_id"] as? ObjectId)?.toHexString(),
                                     "lectureId" to (lecture["lecture_id"] as? ObjectId)?.toHexString(),
                                     "courseTitle" to lecture["course_title"],
+                                    // 시간 없는 강의(실습 등)는 시간표 격자 밖(상시강의)에 있어 첫 화면에 안 보인다
+                                    "timed" to ((lecture["class_time_json"] as? List<*>)?.isNotEmpty() == true),
                                 )
                             },
                     )
