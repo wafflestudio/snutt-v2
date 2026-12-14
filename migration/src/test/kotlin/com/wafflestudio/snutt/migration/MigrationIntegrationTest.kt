@@ -58,6 +58,7 @@ class MigrationIntegrationTest {
     private val themeDownloadOld = ObjectId()
     private val themeDownloadNew = ObjectId()
     private val timetableWithOldDownload = ObjectId()
+    private val duplicatedEntryId = ObjectId()
 
     @BeforeAll
     fun setUp() {
@@ -171,7 +172,8 @@ class MigrationIntegrationTest {
         val referenced =
             jdbc.queryForMap(
                 "SELECT idv1, overrides->>'$.courseTitle' AS courseTitle, overrides->>'$.instructor' AS instructor, " +
-                    "overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes, lecture_id FROM timetable_lecture WHERE lecture_id IS NOT NULL",
+                    "overrides->>'$.classPlaceAndTimes' AS classPlaceAndTimes, lecture_id FROM timetable_lecture WHERE idv1 = ?",
+                timetableLectureId.toHexString(),
             )
         assertEquals(timetableLectureId.toHexString(), referenced["idv1"])
         assertEquals("내가 바꾼 이름", referenced["courseTitle"])
@@ -282,6 +284,20 @@ class MigrationIntegrationTest {
         )
         assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.THEME_DOWNLOAD_DUPLICATE])
         assertNull(context.resolutions[MigrationSupport.ResolutionReasons.THEME_MISSING])
+    }
+
+    @Test
+    fun `한 시간표 안에 같은 강의 항목이 여러 번 있으면 첫 번째만 남긴다`() {
+        val rows =
+            jdbc.queryForList(
+                "SELECT tl.idv1, tl.overrides->>'$.courseTitle' AS courseTitle FROM timetable_lecture tl " +
+                    "JOIN timetable t ON t.id = tl.timetable_id WHERE t.idv1 = ?",
+                timetableWithOldDownload.toHexString(),
+            )
+        assertEquals(1, rows.size)
+        assertEquals(duplicatedEntryId.toHexString(), rows[0]["idv1"])
+        assertEquals("첫 번째 사본", rows[0]["courseTitle"])
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.TIMETABLE_LECTURE_DUPLICATE])
     }
 
     @Test
@@ -472,7 +488,16 @@ class MigrationIntegrationTest {
                 .append("themeId", themeDownloadOld.toHexString())
                 .append("is_primary", true)
                 .append("updated_at", Date())
-                .append("lecture_list", emptyList<Document>()),
+                .append(
+                    "lecture_list",
+                    listOf("첫 번째 사본", "두 번째 사본").map { title ->
+                        Document("_id", duplicatedEntryId)
+                            .append("lecture_id", lectureId)
+                            .append("course_title", title)
+                            .append("class_time_json", listOf(classTime(0), classTime(2)))
+                            .append("colorIndex", 1)
+                    },
+                ),
         )
         db.getCollection("notifications").insertMany(
             listOf(
