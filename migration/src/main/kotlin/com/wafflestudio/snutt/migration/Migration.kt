@@ -162,6 +162,7 @@ object MigrationSupport {
         const val THEME_DOWNLOAD_DUPLICATE = "같은 공개 테마를 여러 번 다운로드해 최근 것만 남기고 시간표를 그 테마로 연결"
         const val PUBLISHED_THEME_ARCHIVED = "기존 다운로드 내용을 비공개 스냅샷으로 보존"
         const val THEME_MISSING = "테마를 찾을 수 없어 기본 테마로 대체"
+        const val TIMETABLE_TITLE_TOO_LONG = "시간표 제목이 255자를 넘어 앞 255자만 남김"
         const val TIMETABLE_TITLE_DUPLICATE = "같은 학기에 제목이 중복되어 번호를 붙임"
         const val TIMETABLE_LECTURE_DUPLICATE = "한 시간표 안에 같은 강의 항목이 여러 번 들어 있어 첫 번째만 남김"
         const val TIMETABLE_LECTURE_USER_MISSING = "사용자가 없는 시간표의 강의를 제외"

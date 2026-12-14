@@ -57,6 +57,7 @@ class MigrationIntegrationTest {
     private val themeDownloadNew = ObjectId()
     private val timetableWithOldDownload = ObjectId()
     private val duplicatedEntryId = ObjectId()
+    private val longTitleTimetables = listOf(ObjectId(), ObjectId())
 
     @BeforeAll
     fun setUp() {
@@ -267,6 +268,16 @@ class MigrationIntegrationTest {
     }
 
     @Test
+    fun `255자를 넘는 시간표 제목은 앞 255자만 남기고 중복 번호도 그 안에 붙인다`() {
+        val titles =
+            longTitleTimetables.map {
+                jdbc.queryForObject("SELECT title FROM timetable WHERE idv1 = ?", String::class.java, it.toHexString())
+            }
+        assertEquals(listOf("😀".repeat(255), "😀".repeat(251) + " (2)"), titles)
+        assertEquals(2L, context.resolutions[MigrationSupport.ResolutionReasons.TIMETABLE_TITLE_TOO_LONG])
+    }
+
+    @Test
     fun `알림 종류는 이름으로 저장된다`() {
         assertEquals(
             "snutt://timetable-lecture?timetableId=${context.timetableIds.getValue(timetableId.toHexString())}" +
@@ -426,6 +437,19 @@ class MigrationIntegrationTest {
                     },
                 ),
         )
+        db.getCollection("timetables").insertMany(
+            longTitleTimetables.map { id ->
+                Document("_id", id)
+                    .append("user_id", userDupNew)
+                    .append("year", 2026)
+                    .append("semester", 1)
+                    .append("title", LONG_TITLE)
+                    .append("theme", 0)
+                    .append("is_primary", false)
+                    .append("updated_at", Date())
+                    .append("lecture_list", emptyList<Document>())
+            },
+        )
         db.getCollection("notifications").insertMany(
             listOf(
                 Document("_id", ObjectId())
@@ -581,6 +605,7 @@ class MigrationIntegrationTest {
     private fun sha256Hex(value: String) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
 
     companion object {
+        private val LONG_TITLE = "😀".repeat(300)
         private const val EV_LECTURE_ID = 65_000L
         private const val EV_SEMESTER_LECTURE_ID = 216_000L
         private const val EV_EVALUATION_ID = 33_000L

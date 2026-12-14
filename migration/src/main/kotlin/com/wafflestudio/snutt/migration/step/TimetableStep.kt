@@ -288,15 +288,24 @@ class TimetableStep(
         taken: HashSet<String>,
     ): String {
         fun key(candidate: String) = "$userId\u0000$year\u0000$semester\u0000$candidate"
-        if (taken.add(key(title))) return title
+        // v1은 제목 길이를 제한하지 않았다. v2 컬럼에 들어가지 않는 제목만 앞부분을 남겨 자른다.
+        val fitted = title.takeCodePoints(TITLE_COLUMN_LENGTH)
+        if (fitted != title) context.resolved(MigrationSupport.ResolutionReasons.TIMETABLE_TITLE_TOO_LONG)
+        if (taken.add(key(fitted))) return fitted
         var suffix = 2
-        while (!taken.add(key("$title ($suffix)"))) suffix++
+
+        fun candidate() = " ($suffix)".let { "${fitted.takeCodePoints(TITLE_COLUMN_LENGTH - it.length)}$it" }
+        while (!taken.add(key(candidate()))) suffix++
         context.resolved(MigrationSupport.ResolutionReasons.TIMETABLE_TITLE_DUPLICATE)
-        return "$title ($suffix)"
+        return candidate()
     }
+
+    private fun String.takeCodePoints(max: Int): String =
+        if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
 
     companion object {
         private const val DEFAULT_THEME_ID = 1L
+        private const val TITLE_COLUMN_LENGTH = 255
         private val PRIMARY_ORDER = compareBy<Document>({ it.instant("updated_at") ?: Instant.EPOCH }, { it.id() })
 
         private val TIMETABLE_COLUMNS =
