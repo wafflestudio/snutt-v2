@@ -6,7 +6,7 @@
 node cutover/dashboard/server.mjs        # http://localhost:18095
 ```
 
-의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`, `DASHBOARD_ALLOW_REMOTE_RUN`(1 이면 다른 머신의 브라우저도 시험을 띄우고 멈출 수 있다), `SNUTT_DUMP_DIR`("운영 덤프로 실행"의 덤프 디렉터리 기본값). 대시보드가 띄운 run-all.sh 는 대시보드의 환경을 물려받으므로 `DUMP_PERSONAS` 같은 run-all.sh 설정도 대시보드를 띄울 때 줄 수 있다.
+의존성 없음(Node 18+). 환경 변수: `DASHBOARD_PORT`(18095), `DASHBOARD_HOST`(127.0.0.1), `LAB_CONTROL_URL`(http://127.0.0.1:18081), `ADB`, `ANDROID_SERIAL`, `DASHBOARD_ALLOW_REMOTE_RUN`(1 이면 다른 머신의 브라우저도 시험을 띄우고 멈출 수 있다), `SNUTT_DUMP_DIR`("운영 덤프로 실행"의 덤프 디렉터리 기본값. 없으면 `~/secure/snutt-prod-dump/` 아래 두 덤프 파일을 다 가진 가장 최근 디렉터리). 대시보드가 띄운 run-all.sh 는 대시보드의 환경을 물려받으므로 `DUMP_PERSONAS` 같은 run-all.sh 설정도 대시보드를 띄울 때 줄 수 있다.
 
 ## 시험 실행
 

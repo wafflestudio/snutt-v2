@@ -2,7 +2,7 @@
 // 컷오버 E2E 대시보드: 1~3단계 시나리오 목록, 통과/실패, 돌고 있는 실행의 실제 화면.
 // 의존성 없음. 사용법: node cutover/dashboard/server.mjs  →  http://localhost:18095
 //   DASHBOARD_PORT=18095  LAB_CONTROL_URL=http://127.0.0.1:18081  ADB=~/Android/Sdk/platform-tools/adb  ANDROID_SERIAL=(첫 에뮬레이터)
-//   SNUTT_DUMP_DIR=(운영 덤프 디렉터리, "운영 덤프로 실행"의 기본값)
+//   SNUTT_DUMP_DIR=(운영 덤프 디렉터리, "운영 덤프로 실행"의 기본값. 없으면 ~/secure/snutt-prod-dump/ 아래 두 파일을 다 가진 가장 최근 디렉터리)
 // 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: test-cases.json(사람이 정한 상태), 그리고 "시험 실행"(cutover/run-all.sh 를 띄우고 멈춘다).
 // 랩 phase 를 직접 바꾸지 않는다(run-all.sh 가 한다).
 import http from 'node:http';
@@ -1268,10 +1268,21 @@ async function environments() {
       env('ios', 'iOS', '출시 태그 빌드를 시뮬레이터에서 Maestro 로(맥만, iOS 전용 사용자 iosrich 등)', ios),
     ],
     androidVersions: ANDROID_VERSIONS,
-    dumpDefault: process.env.SNUTT_DUMP_DIR ?? '',
+    dumpDefault: process.env.SNUTT_DUMP_DIR ?? latestDumpDir(),
   };
   envCache = { at: Date.now(), value };
   return value;
+}
+
+// prod-dump.sh 가 받는 위치(<UTC 시각> 디렉터리). 이름이 시각이라 사전순 마지막이 최신이다.
+function latestDumpDir() {
+  const base = path.join(os.homedir(), 'secure/snutt-prod-dump');
+  const dirs = ls(base)
+    .filter((e) => e.isDirectory())
+    .map((e) => path.join(base, e.name))
+    .filter((d) => ['snutt.archive.gz', 'snutt-ev.sql.gz'].every((f) => exists(path.join(d, f))))
+    .sort();
+  return dirs.at(-1) ?? '';
 }
 
 function tail(p, n) {
