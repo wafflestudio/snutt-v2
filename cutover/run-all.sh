@@ -225,12 +225,18 @@ export REUSE_SERVERS=1 WEB_BAKED_API_PORT=18080
 if has android; then "$AND/scripts/emu.sh" boot >> "$LOG" 2>&1 || { infra "에뮬레이터 기동 실패"; exit 2; }; fi
 
 web_stage() {  # <stage>: 앱별로 나눠 돈다(메모리). 리포트를 OUT/web 으로 복사한다.
-  local stage="$1" rc=0 first=1 apps
-  for apps in webclient ev-web theme-market; do
-    (cd "$WEB" && KEEP_STATE=$((1 - first)) APPS="$apps" node scripts/stage.mjs "$stage") || rc=1
-    first=0
+  # post 는 Android·iOS 와 같은 하위 단계(post-survival → post-features → post-links → post-fresh)를 차례로 돈다.
+  # 웹에는 post-links 스펙이 없어 stage.mjs 가 건너뛴다(skipped.tsv 에 남긴다).
+  local stage="$1" rc=0 first=1 apps s subs=("$1")
+  [[ "$stage" == post ]] && subs=(post-survival post-features post-links post-fresh)
+  for s in "${subs[@]}"; do
+    for apps in webclient ev-web theme-market; do
+      (cd "$WEB" && KEEP_STATE=$((1 - first)) APPS="$apps" node scripts/stage.mjs "$s") || rc=1
+      first=0
+    done
+    [[ -d "$WEB/reports/$s" ]] || continue
+    mkdir -p "$OUT/web/$s"; cp -r "$WEB/reports/$s/." "$OUT/web/$s/" 2>/dev/null || true
   done
-  mkdir -p "$OUT/web/$stage"; cp -r "$WEB/reports/$stage/." "$OUT/web/$stage/" 2>/dev/null || true
   return $rc
 }
 
@@ -262,6 +268,7 @@ log "컷오버 완료: $(jq -c '{totalMs, migrationMs}' <<<"$report")"
 if has android && (( DUMP )); then step android post "$AND/scripts/run-cutover.sh" post-survival
 elif has android; then step android post "$AND/scripts/run-cutover.sh" post; fi
 has ios && step ios post ios_stage post
+has web && skip web post-links "웹에는 링크·푸시 단계가 없다(딥링크와 푸시는 앱 기능)"
 has web && step web post web_stage post
 
 # ---- 8. 요약 ----------------------------------------------------------------

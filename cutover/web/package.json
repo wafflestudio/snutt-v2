@@ -9,6 +9,10 @@
     "stage:pre": "node scripts/stage.mjs pre",
     "stage:down": "node scripts/stage.mjs down",
     "stage:post": "node scripts/stage.mjs post",
+    "stage:post-survival": "node scripts/stage.mjs post-survival",
+    "stage:post-features": "node scripts/stage.mjs post-features",
+    "stage:post-links": "node scripts/stage.mjs post-links",
+    "stage:post-fresh": "node scripts/stage.mjs post-fresh",
     "mock": "node scripts/stage.mjs mock",
     "typecheck": "tsc --noEmit"
   },

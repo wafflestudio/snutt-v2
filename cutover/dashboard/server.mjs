@@ -220,12 +220,16 @@ function currentStep(log) {
   return cur;
 }
 
+// 웹 post 는 Android·iOS 와 같은 하위 단계 디렉터리(web/post-survival 등)로 남는다. 구간은 post, 하위 단계는 sub 로 둔다.
+const WEB_STAGE_DIRS = ['pre', 'down', 'post-survival', 'post-features', 'post-links', 'post-fresh'];
 function webResults(dir) {
   const out = [];
-  for (const stage of ['pre', 'down', 'post']) {
+  for (const stageDir of WEB_STAGE_DIRS) {
+    const stage = stageDir.startsWith('post-') ? 'post' : stageDir;
+    const sub = stageDir.startsWith('post-') ? stageDir.slice('post-'.length) : null;
     for (const app of ['webclient', 'ev-web', 'theme-market']) {
       for (const kind of ['ui', 'traffic']) {
-        const res = readJson(path.join(dir, 'web', stage, app, kind, 'results.json'));
+        const res = readJson(path.join(dir, 'web', stageDir, app, kind, 'results.json'));
         if (!res) continue;
         const visit = (suite, file) => {
           for (const spec of suite.specs ?? []) {
@@ -237,7 +241,7 @@ function webResults(dir) {
                 .filter((a) => a.path && /image\//.test(a.contentType ?? ''))
                 .map((a) => {
                   // 리포트는 실행 디렉터리로 복사된다. 다음 실행이 덮어쓰는 작업 디렉터리 대신 그 복사본을 쓴다.
-                  const copied = a.path.replace(path.join(CUT, 'web', 'reports', stage) + path.sep, path.join(dir, 'web', stage) + path.sep);
+                  const copied = a.path.replace(path.join(CUT, 'web', 'reports', stageDir) + path.sep, path.join(dir, 'web', stageDir) + path.sep);
                   return { name: a.name, url: fileUrl(exists(copied) ? copied : a.path) };
                 })
                 .filter((a) => a.url);
@@ -245,6 +249,7 @@ function webResults(dir) {
                 layer: 2,
                 client: 'web',
                 stage,
+                sub,
                 app,
                 kind,
                 file: spec.file ?? file,
@@ -260,8 +265,8 @@ function webResults(dir) {
         };
         for (const s of res.suites ?? []) visit(s, s.file);
       }
-      const html = path.join(dir, 'web', stage, app, 'ui', 'html', 'index.html');
-      if (exists(html)) out.push({ layer: 2, client: 'web', stage, app, kind: 'report', title: `${app} ${stage} HTML 리포트`, status: 'report', url: fileUrl(html) });
+      const html = path.join(dir, 'web', stageDir, app, 'ui', 'html', 'index.html');
+      if (exists(html)) out.push({ layer: 2, client: 'web', stage, sub, app, kind: 'report', title: `${app} ${stageDir} HTML 리포트`, status: 'report', url: fileUrl(html) });
     }
   }
   return out;
@@ -723,9 +728,9 @@ function webScenarios(run) {
   const groups = new Map();
   // 정의된 테스트(실행 안 됐어도 보이게)
   for (const spec of cat) {
-    const m = spec.file.match(/tests\/([^/]+)\/[^.]+\.(pre|down|post)\.spec\.ts$/);
+    const m = spec.file.match(/tests\/([^/]+)\/[^.]+\.(pre|down|post(?:-[a-z]+)?)\.spec\.ts$/);
     const app = m?.[1] === 'traffic' ? 'traffic' : m?.[1];
-    const stage = m?.[2] ?? 'post';
+    const stage = m?.[2]?.startsWith('post') ? 'post' : m?.[2] ?? 'post';
     for (const t of spec.tests) {
       if (t.includes('${')) continue; // 매개변수로 만드는 테스트는 실행 결과의 실제 이름으로 보인다
       const id = `web:${spec.file}:${t}`;
@@ -738,7 +743,7 @@ function webScenarios(run) {
     const project = r.title.split(' › ')[0];
     const file = r.file?.startsWith('tests/') ? r.file : r.file ? `tests/${r.file}` : '';
     let id = `web:${file}:${title}`;
-    if (r.kind === 'traffic') id = `web:traffic:${r.app}:${r.stage}`;
+    if (r.kind === 'traffic') id = `web:traffic:${r.app}:${r.stage}${r.sub ? `-${r.sub}` : ''}`;
     if (!groups.has(id)) {
       groups.set(id, {
         id,
@@ -746,8 +751,8 @@ function webScenarios(run) {
         client: r.app,
         stage: r.stage,
         kind: r.kind === 'traffic' ? 'web-traffic' : 'web-ui',
-        title: r.kind === 'traffic' ? `${r.app} 트래픽 판정` : title,
-        description: r.kind === 'traffic' ? `${r.stage} 구간 동안 이 앱이 랩에 보낸 요청 전체를 본다. 테스트가 일부러 낸 실패만 뺀다.` : docs.get(title) ?? '',
+        title: r.kind === 'traffic' ? `${r.app} 트래픽 판정${r.sub ? ` (post-${r.sub})` : ''}` : title,
+        description: r.kind === 'traffic' ? `${r.sub ? `post-${r.sub}` : r.stage} 동안 이 앱이 랩에 보낸 요청 전체를 본다. 테스트가 일부러 낸 실패만 뺀다.` : docs.get(title) ?? '',
         steps: steps.get(title) ?? [],
         source: `cutover/web/${file}`,
         instances: [],
@@ -755,7 +760,10 @@ function webScenarios(run) {
     }
     const g = groups.get(id);
     if (g.client === 'web') g.client = r.app;
-    g.instances.push({ label: r.kind === 'traffic' ? r.app : project, status: effStatus(r.status), ms: r.ms, error: r.error, shots: r.shots ?? [] });
+    // post 의 결과 이름은 Android·iOS 처럼 <하위 단계>/<환경>(트래픽은 traffic/<환경>)이다
+    const who = r.kind === 'traffic' ? r.app : project;
+    const label = r.kind === 'traffic' && r.sub ? `traffic/${who}` : r.sub ? `${r.sub}/${who}` : who;
+    g.instances.push({ label, status: effStatus(r.status), ms: r.ms, error: r.error, shots: r.shots ?? [] });
   }
   for (const g of groups.values()) {
     g.judge =
@@ -994,7 +1002,10 @@ function addGwt(s, run) {
   } else if (s.kind === 'web-ui' || s.kind === 'web-traffic') {
     const app = GUIDE.CLIENTS.find((c) => c.id === s.client);
     given.push(`앱: ${app?.name ?? s.client} ${app?.versions ?? ''}, 서버 주소만 랩으로 바꿔 빌드`);
-    for (const i of s.instances) if (WEB_PROJECT[i.label]) conds.add(`환경: ${WEB_PROJECT[i.label]}`);
+    for (const i of s.instances) {
+      const env = WEB_PROJECT[String(i.label).split('/').at(-1)];
+      if (env) conds.add(`환경: ${env}`);
+    }
     if (s.kind === 'web-traffic') {
       when.push(`${s.stage} 구간의 웹 시험이 랩에 보낸 요청을 모두 모은다`);
       expected.push(`${NO_ERRORS}. 테스트가 일부러 낸 실패만 뺀다`);

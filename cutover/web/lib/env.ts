@@ -1,11 +1,15 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export type Stage = 'pre' | 'down' | 'post' | 'mock';
+/** post 는 Android·iOS 와 같은 네 하위 단계로 돈다(scripts/stage.mjs post 가 차례로 부른다). 웹에는 post-links 스펙이 없다. */
+export const POST_STEPS = ['post-survival', 'post-features', 'post-links', 'post-fresh'] as const;
+export type Stage = 'pre' | 'down' | (typeof POST_STEPS)[number] | 'mock';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STAGE = (process.env.STAGE ?? 'mock') as Stage;
+/** post 의 하위 단계인가(랩 phase v2, pre 기준과 비교) */
+export const IS_POST = STAGE.startsWith('post-');
 
 /** 랩의 고정 API 주소. 빌드에 구워 넣은 값과 같아야 한다. */
 export const LAB_API_URL = process.env.LAB_API_URL ?? 'http://localhost:18080';

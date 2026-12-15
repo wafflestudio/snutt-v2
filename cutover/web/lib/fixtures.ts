@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
-import { APPS_TAG, LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
+import { APPS_TAG, IS_POST, LAB_API_URL, STAGE, STATE_DIR, STUB_API_URL, TRUFFLE_HOST } from './env';
 import type { Native } from './native';
 import { startLive, stopLive, watchPage, withoutLive } from './live';
 
@@ -129,7 +129,7 @@ export const test = base.extend<Fixtures & Options>({
       const expected = diag.expectedFailures().map((e) => ({ method: e.method, path: new URL(e.url).pathname, status: e.status, errcode: e.errcode }));
       if (expected.length || diag.declared.length) appendExpected([...expected, ...diag.declared]);
       // v2 에서는 브라우저가 직접 받은 응답만으로도 판정한다. (SSR 구간은 랩 트래픽 분석이 본다)
-      if (STAGE === 'post') {
+      if (IS_POST) {
         expect.soft(diag.violations(), '브라우저가 받은 5xx · 404/405 · errcode 8192~8194').toEqual([]);
         expect.soft(diag.truffleEvents.length, '클라이언트가 에러 수집 서버로 보내려던 이벤트 수').toBe(0);
       }
@@ -189,7 +189,7 @@ export class Ref {
     if (STAGE === 'pre') {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, actual);
-    } else if (STAGE === 'post') {
+    } else if (IS_POST) {
       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);
       // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다
       expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));
@@ -202,7 +202,7 @@ export class Ref {
     await page.evaluate(() => document.fonts.ready);
     if (STAGE === 'pre') {
       await withoutLive(() => expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));
-    } else if (STAGE === 'post') {
+    } else if (IS_POST) {
       await withoutLive(() => expect.soft(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));
     } else {
       const body = await target.screenshot({ animations: 'disabled', caret: 'hide', ...options });

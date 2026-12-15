@@ -17,7 +17,8 @@ APP_ID="${PRODUCT_BUNDLE_IDENTIFIER:-com.wafflestudio.snutt}"
 SCHEME="${URL_SCHEME:-snutt}"
 KAKAO_SCHEME="kakao00000000000000000000000000000000"   # build-app.sh 의 더미 KAKAO_APP_KEY 와 같아야 한다
 LAB="$IOS_E2E_DIR/scripts/lab.sh"
-out="$OUT_DIR/post/$persona/links"
+# 결과는 Android 처럼 post/links/<persona> 에 둔다. post-fresh 의 초대 링크는 LINKS_STAGE=post/fresh 로 post/fresh/<persona> 에 둔다.
+out="$OUT_DIR/${LINKS_STAGE:-post/links}/$persona"
 mkdir -p "$out"
 
 # 실패 토스트(Timetable/Resources/Base.lproj:157-160)

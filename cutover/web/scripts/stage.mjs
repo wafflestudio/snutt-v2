@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// 단계 하나를 돌린다:  node scripts/stage.mjs <pre|down|post|mock> [playwright 인자...]
+// 단계 하나를 돌린다:  node scripts/stage.mjs <pre|down|post|post-survival|post-features|post-links|post-fresh|mock> [playwright 인자...]
+// post 는 Android·iOS 와 같은 네 하위 단계(post-survival → post-features → post-links → post-fresh)를 차례로 부른다.
+// 하위 단계마다 화면 스펙(tests/<앱>/*.<하위 단계>.spec.ts)과 트래픽 판정을 따로 돈다. 그 단계 스펙이 없는 앱 묶음은 건너뛴다.
 // 랩 단계(pre/down/post)는 랩이 기대하는 phase 인지 먼저 확인하고, 화면 스펙 → 트래픽 판정 순으로 돌린 뒤
 // 무엇을 테스트했는지(빌드한 ref·커밋, 랩 주소·phase, 결과)를 reports/<stage>/run.json 에 남긴다.
 import { spawnSync } from 'node:child_process';
@@ -10,10 +12,19 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [stage, ...rest] = process.argv.slice(2);
-const EXPECTED_PHASE = { pre: 'v1', down: 'down', post: 'v2' };
-if (!['pre', 'down', 'post', 'mock'].includes(stage)) {
-  console.error('usage: stage.mjs <pre|down|post|mock> [playwright args]');
+const POST_STEPS = ['post-survival', 'post-features', 'post-links', 'post-fresh'];
+const EXPECTED_PHASE = { pre: 'v1', down: 'down', ...Object.fromEntries(POST_STEPS.map((s) => [s, 'v2'])) };
+if (!['pre', 'down', 'post', ...POST_STEPS, 'mock'].includes(stage)) {
+  console.error(`usage: stage.mjs <pre|down|post|${POST_STEPS.join('|')}|mock> [playwright args]`);
   process.exit(2);
+}
+if (stage === 'post') {
+  let code = 0;
+  for (const step of POST_STEPS) {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), step, ...rest], { stdio: 'inherit', env: process.env });
+    code ||= r.status ?? 1;
+  }
+  process.exit(code);
 }
 const variant = stage === 'mock' ? 'mock' : 'lab';
 const LAB_API_URL = process.env.LAB_API_URL ?? 'http://localhost:18080';
@@ -21,6 +32,17 @@ const LAB_CONTROL_URL = process.env.LAB_CONTROL_URL ?? 'http://127.0.0.1:18081';
 const APPS = (process.env.APPS ?? 'webclient,ev-web,theme-market').split(',');
 // 앱별로 나눠 돌리면 리포트도 앱 묶음별로 남긴다 (reports/<stage>/<a+b>/...). lib/env.ts 의 APPS_TAG 와 같다.
 const reportDir = path.join(ROOT, 'reports', stage, APPS.join('+'));
+if (stage !== 'mock') {
+  const specs = APPS.flatMap((app) => {
+    const dir = path.join(ROOT, 'tests', app);
+    return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(`.${stage}.spec.ts`)) : [];
+  });
+  if (!specs.length) {
+    console.log(`${stage}: ${APPS.join(', ')} 에는 이 단계 스펙이 없어 건너뛴다`);
+    fs.rmSync(reportDir, { recursive: true, force: true });
+    process.exit(0);
+  }
+}
 
 const builds = {};
 for (const app of APPS) {

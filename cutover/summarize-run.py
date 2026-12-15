@@ -115,8 +115,10 @@ if dump is not None:
 print("## 단계\n\n| 클라이언트 | 단계 | 종료 코드 | 시간(초) | 비고 |\n|---|---|---|---|---|")
 for client, stage, rc, secs in steps:
     note = ""
-    if client == "web" and stage in web_counts:
-        note = f"통과 {web_counts[stage][0]}, 실패 {web_counts[stage][1]}"
+    # 웹 post 는 하위 단계(post-survival 등) 디렉터리로 남는다. 단계 표에는 합쳐서 적는다.
+    counts = [v for k, v in web_counts.items() if k == stage or k.startswith(stage + "-")] if client == "web" else []
+    if counts:
+        note = f"통과 {sum(c[0] for c in counts)}, 실패 {sum(c[1] for c in counts)}"
     print(f"| {client} | {stage} | {rc} | {secs} | {note} |")
 for client, stage, why in skips:
     print(f"| {client} | {stage} | SKIP | | {why} |")

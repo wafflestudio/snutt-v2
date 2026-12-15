@@ -1,14 +1,14 @@
 /**
  * 단계 마지막: 랩 트래픽 요약(/traffic/summary)으로 이번 phase 에 이 스위트의 클라이언트가 받은 응답을 판정한다.
- * v2(post): 5xx, 404/405, errcode 8192~8194 가 하나도 없어야 한다. v1(pre)·down 은 기록만 한다.
+ * v2(post 하위 단계마다): 5xx, 404/405, errcode 8192~8194 가 하나도 없어야 한다. v1(pre)·down 은 기록만 한다.
  * 이 단계 시작 표시 뒤의 요청만 본다(lib/lab.ts, 랩 since=).
  */
 import fs from 'node:fs';
-import { CLIENTS, STAGE } from '../../lib/env';
+import { CLIENTS, IS_POST, STAGE } from '../../lib/env';
 import { expect, expectedFile, test, type ExpectedFailure } from '../../lib/fixtures';
 import { parseWhat, traffic, TRAFFIC_CLIENTS, type Phase, type TrafficEntry } from '../../lib/lab';
 
-const PHASE: Record<string, Phase> = { pre: 'v1', down: 'down', post: 'v2' };
+const PHASE: Phase = STAGE === 'pre' ? 'v1' : STAGE === 'down' ? 'down' : 'v2';
 const APPS = (process.env.APPS ?? CLIENTS.join(',')).split(',');
 
 /** 화면 스펙이 일부러 낸 실패(lib/fixtures.ts expectFailure)를 같은 건수만큼 뺀다 */
@@ -38,14 +38,14 @@ function withoutExpected(entries: TrafficEntry[]): TrafficEntry[] {
 
 for (const client of CLIENTS.filter((c) => APPS.includes(c))) {
   for (const label of TRAFFIC_CLIENTS[client]) {
-    test(`${label}: ${PHASE[STAGE]} 단계 트래픽`, async () => {
-      const report = await traffic(label, PHASE[STAGE]);
+    test(`${label}: ${PHASE} 단계 트래픽 (${STAGE})`, async () => {
+      const report = await traffic(label, PHASE);
       await test.info().attach(`traffic-${client}.json`, { contentType: 'application/json', body: JSON.stringify(report.raw, null, 2) });
       test.info().annotations.push({
         type: 'traffic',
         description: `requests=${report.total} 5xx=${report.serverErrors.length} 404/405=${report.notFoundOrMethod.length} auth=${report.authErrors.length} other4xx=${report.otherClientErrors.length}`,
       });
-      if (STAGE !== 'post') return;
+      if (!IS_POST) return;
       expect.soft(report.total, '이 phase 에 이 클라이언트 트래픽이 잡혀야 한다(라벨이 맞는지)').toBeGreaterThan(0);
       expect.soft(report.serverErrors, '5xx').toEqual([]);
       expect.soft(withoutExpected(report.notFoundOrMethod), '404/405 (스펙이 일부러 낸 실패는 뺌)').toEqual([]);

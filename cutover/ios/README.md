@@ -53,7 +53,7 @@
 ```bash
 cp cutover/ios/config.example.env cutover/ios/config.env   # 값 수정
 cutover/ios/scripts/build-app.sh                           # 한 번
-cutover/ios/scripts/run-cutover.sh all                      # 또는 pre / down / post 를 따로
+cutover/ios/scripts/run-cutover.sh all                      # 또는 pre / down / post 를 따로(post 의 하위 단계 post-survival 등도 따로 된다)
 ```
 
 맥에서 랩까지 한 번에: `CLIENTS="ios" cutover/run-all.sh`(웹·Android 와 같이: `CLIENTS="web android ios"`), 또는 대시보드(`node cutover/dashboard/server.mjs`)의 "시험 실행"에서 iOS 를 고른다. 이때 결과는 `cutover/out/run-all/<시각>/ios/`, 빌드와 테스트 CA 는 `cutover/ios/.build/`(`IOS_BUILD_DIR`)에 두고 회차마다 재사용한다. 시뮬레이터는 회차마다 새로 만든다(앞 회차의 같은 이름 시뮬레이터는 지운다).
@@ -68,7 +68,7 @@ cutover/ios/scripts/run-cutover.sh all                      # 또는 pre / down 
 |---|---|---|
 | pre | v1 | 페르소나마다 시뮬레이터 생성 → 언어 `ko`/`ko_KR` 고정 → CA 설치 → 앱 설치(유일한 설치) → 로그인 → 대표 시간표(없으면 첫 시간표)를 현재 시간표로 선택 → rich 는 커스텀 테마 생성과 unverified 에게 친구 요청 → 읽기 전용 화면 7장 스크린샷 |
 | down | down | 콜드 스타트 두 번, 탭 이동. 첫 화면으로 가지 않고 캐시된 시간표가 보여야 하며 시간표 화면이 pre 와 같아야 한다 |
-| post | v2 | 전원 콜드 스타트 생존 → 스크린샷 비교(알림함만 경고) → unverified 가 iOS 가 v1 에 만든 요청 수락, friend 가 rich 시간표 보기 → rich: multi 의 v1 요청 수락, 기능 워크, 이관된 알림 탭, 링크/푸시, 재로그인 → multi: rich 친구 확인 → newbie: rich 의 v1 카카오 초대 토큰, 비밀번호 변경 뒤 세션 유지, 재로그인, 계정 삭제, 새 가입 → friend: 아이디 찾기(메일), 비밀번호 재설정(메일 코드), 새 비밀번호 로그인 |
+| post | v2 | Android 와 같은 하위 단계를 차례로 돌고 단계마다 트래픽을 판정한다. post-survival: 전원 콜드 스타트 생존 → 스크린샷 비교(알림함만 경고). post-features: unverified 가 iOS 가 v1 에 만든 요청 수락, friend 가 rich 시간표 보기, rich 가 multi 의 v1 요청 수락·기능 워크·이관된 알림 탭·웹뷰, multi 가 rich 친구 확인. post-links: rich 링크/푸시. post-fresh: rich 재로그인, newbie 가 rich 의 v1 카카오 초대 토큰·비밀번호 변경·재로그인·계정 삭제·새 가입, friend 가 아이디 찾기(메일)·비밀번호 재설정(메일 코드)·새 비밀번호 로그인 |
 
 기능 워크(`stages/post_walk_primary.yaml`): 시간표 목록·만들기·이름 변경·복사·대표 지정/해제·선택·삭제, 검색(필터 포함)·추가·제거·관심강좌, 관심강좌 목록, 빈자리 알림 목록, 직접 추가·삭제, 강의 상세·편집 취소, pre 테마 확인, 테마 만들기·수정·삭제, 알림함, 푸시 설정 토글, 리마인더, 강의 일기장, 약관·개인정보·개발자 정보·시간표 설정·색상 모드, 닉네임 변경.
 

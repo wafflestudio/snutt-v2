@@ -45,21 +45,25 @@ export const STAGES = [
 ];
 
 /**
- * Android post 구간의 하위 단계(cutover/android/scripts/run-cutover.sh stage_post, run-post-features.sh). 순서대로 돈다.
- * heads: test case 실행 결과 이름(post/<head>/<페르소나>/…)의 첫 칸. 단계마다 끝에 트래픽 판정(traffic/post-<단계>)을 한다.
+ * post 구간의 하위 단계. Android·iOS·웹이 같은 이름, 같은 순서로 돈다(각 클라이언트의 run-cutover.sh, web/scripts/stage.mjs post).
+ * heads: test case 실행 결과 이름(<head>/<페르소나 또는 환경>/…)의 첫 칸. 단계마다 끝에 트래픽 판정(traffic)을 한다.
+ * by: 클라이언트별로 그 단계에서 하는 일. 없으면 그 클라이언트는 그 단계를 건너뛴다.
  */
 export const POST_STEPS = [
   {
     id: 'survival',
     name: 'post-survival',
     title: '살아남았나',
-    start: 'pre에서 보관한 앱 데이터를 되돌린다',
+    start: 'pre에서 보관한 앱·브라우저 상태를 되돌린다',
     startKind: 'restore',
-    what: '앱을 업데이트하지 않은 채 컷오버를 맞은 휴대폰. 앱을 새로 켜(콜드 스타트) 로그인 화면 없이 홈이 뜨는지, pre에서 고른 시간표와 강의, 서랍 목록, 닉네임이 그대로인지 본다. rich는 컷오버 내내 켜 둔 앱을 다시 여는 것도 본다.',
-    check: '읽기 전용 화면 스크린샷을 pre와 픽셀 비교하고, 저장된 토큰이 그대로인지 본다.',
-    who: 'rich, friend, multi, newbie, unverified, 소셜 전용 4명',
+    check: '다시 로그인하지 않아도 되고, 화면 글자와 스크린샷이 pre와 같고, 저장된 토큰이 그대로다.',
     dump: true,
     heads: ['survival', 'shots'],
+    by: {
+      android: '페르소나마다 보관본을 되돌려 콜드 스타트. 홈, pre에서 고른 시간표와 강의, 서랍 목록, 닉네임. rich는 컷오버 내내 켜 둔 앱을 다시 여는 것도 본다.',
+      ios: '페르소나마다 시뮬레이터를 켜 콜드 스타트. 같은 확인과 스크린샷 비교(알림함만 경고).',
+      web: 'PC 웹(로그인 유지, 로그인 유지 없이 연 탭, 소셜 전용 계정), 강의평·테마 마켓 웹뷰의 기존 세션.',
+    },
   },
   {
     id: 'features',
@@ -67,11 +71,14 @@ export const POST_STEPS = [
     title: '기능을 쓸 수 있나',
     start: 'survival이 남긴 상태를 이어 쓴다',
     startKind: 'continue',
-    what: 'v1에서 만든 데이터(관심강좌, 빈자리 알림, 일기장, 알림) 확인, 직접 만든 강의, 검색해서 추가와 삭제, 서랍 시간표 메뉴(이름 바꾸기, 대표 지정, 복사, 삭제, 만들기), 테마, 설정, 닉네임, 알림함, 웹뷰. 친구 요청 수락과 친구 시간표, SNS 연동 상태.',
     check: '흐름에 적힌 화면이 모두 나타나고 바꾼 값이 반영된다.',
-    who: '주로 rich. friend, multi, unverified 일부',
     dump: false,
     heads: ['features', 'webviews'],
+    by: {
+      android: 'v1 데이터(관심강좌, 빈자리 알림, 일기장, 알림) 확인, 직접 만든 강의, 검색 추가·삭제, 서랍 시간표 메뉴(이름, 대표, 복사, 삭제, 만들기), 테마, 설정, 닉네임, 알림함, 웹뷰, 친구 요청 수락과 친구 시간표, SNS 연동 상태.',
+      ios: '친구 요청 수락과 친구 시간표, rich 기능 워크(시간표, 검색, 관심강좌, 빈자리, 테마, 설정 등), 이관된 알림 탭, 웹뷰.',
+      web: 'PC 웹: pre 데이터 확인·수정·삭제, 기능 한 바퀴, 소셜 계정에 아이디 붙이기. 강의평: 좋아요, 신고, 쓰기·고치기·지우기, 검색. 테마 마켓: 내리기·게시, 담기.',
+    },
   },
   {
     id: 'links',
@@ -79,23 +86,28 @@ export const POST_STEPS = [
     title: '링크와 푸시가 맞는 곳으로 가나',
     start: 'survival이 남긴 rich 상태를 이어 쓴다',
     startKind: 'continue',
-    what: '푸시나 링크를 눌러 딥링크 화면으로 간다. 컷오버 전 v1 형식으로 만든 알림 링크, 컷오버 뒤 v2가 새로 만든 푸시, 고정 주소 푸시.',
     check: '도착 화면이 링크가 가리키는 화면이다.',
-    who: 'rich',
     dump: false,
     heads: ['links'],
+    by: {
+      android: '컷오버 전 v1 형식 알림 링크, v2가 새로 만든 푸시, 고정 주소 푸시를 눌러 딥링크 화면으로.',
+      ios: '고정 링크, v1 알림 deeplink, v2 모양 링크, v2가 보낸 푸시를 시뮬레이터로 열어 도착 화면 확인.',
+    },
   },
   {
     id: 'fresh',
     name: 'post-fresh',
     title: '새로 하는 일이 되나',
-    start: '일부는 앱 데이터를 지운 새 휴대폰',
+    start: '일부는 앱 데이터를 지운 새 휴대폰·새 브라우저',
     startKind: 'fresh',
-    what: '새 사용자: 가입, 이메일 인증, 비밀번호 변경, 다시 로그인, 탈퇴, 탈퇴한 계정 로그인 거부. rich: 로그아웃, 아이디 찾기 메일, 비밀번호 재설정 메일 코드, 새 비밀번호로 로그인. kakao: v1에서 발급한 친구 초대 링크 열기. unverified: 인증하지 않은 이메일로 재설정 메일 요청(측정만 하고 v1과 같은지 비교).',
-    check: '메일이 오고 흐름에 적힌 화면이 모두 나타난다. 프로브는 v1 결과와 같아야 한다.',
-    who: '새 계정(결과 이름은 newbie), rich, kakao, unverified',
+    check: '메일이 오고 흐름에 적힌 화면이 모두 나타난다. 측정용 프로브는 v1 결과와 같아야 한다.',
     dump: false,
     heads: ['fresh'],
+    by: {
+      android: '새 계정 가입·이메일 인증·비밀번호 변경·탈퇴, rich 로그아웃·아이디 찾기·비밀번호 재설정, kakao의 v1 친구 초대 링크, 인증하지 않은 이메일로 재설정 요청(프로브).',
+      ios: 'rich 재로그인, newbie의 v1 카카오 초대 링크·비밀번호 변경·탈퇴·새 가입, friend의 아이디 찾기·비밀번호 재설정.',
+      web: 'PC 웹: 탈퇴, 로그아웃·다시 로그인, 가입, 아이디 찾기, 비밀번호 재설정·변경. 강의평: 인증하지 않은 사용자의 이메일 인증.',
+    },
   },
 ];
 

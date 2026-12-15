@@ -1,19 +1,10 @@
 /**
- * post (랩 phase v2): pre 의 쿠키(v1 토큰 포함)를 그대로 가진 웹뷰가 v2 에서도 같은 화면을 보이고, 모든 기능이 되는지.
+ * post-features (랩 phase v2): 컷오버 전 세션 그대로 강의평 기능(좋아요, 신고, 쓰기·고치기·지우기, 검색, 화면 모드)이 되는지.
  */
 import { expect, test } from '../../lib/fixtures';
-import { lastMailSeq, mailCode, persona, waitForMail } from '../../lib/lab';
 import { nativeChangeTheme } from '../../lib/native';
 import { loadJson, requireStorage } from '../../lib/state';
-import {
-  captureDetailReference,
-  captureMainReference,
-  captureMyEvaluationsReference,
-  evContent,
-  evState,
-  openWebView,
-  type EvCreated,
-} from './shared';
+import { evContent, evState, openWebView, type EvCreated } from './shared';
 
 // 테스트끼리 기대는 데이터가 없도록 짰다. 하나가 실패해도 나머지 기능은 계속 본다(serial 이면 뒤가 건너뛰어진다).
 
@@ -21,26 +12,6 @@ const restored = async (newContext: Parameters<typeof openWebView>[0], native: '
   const created = loadJson<EvCreated>(evState(native));
   return { created, ...(await openWebView(newContext, native, { token: created.token, storageState: requireStorage(`ev-${native}`) })) };
 };
-
-test('기존 세션: 컷오버 전과 같은 화면이고 내 강의평·좋아요가 그대로다', async ({ newContext, native }) => {
-  const { created, ev, messages } = await restored(newContext, native);
-
-  await captureMainReference(ev);
-  const details = await ev.switchMainTags();
-  await test.info().attach('main-tag-details.txt', { contentType: 'text/plain', body: details.join('\n') });
-  await expect(ev.id('main-evaluation-card').first()).toBeVisible();
-
-  await ev.gotoDetail(created.lectureId);
-  await captureDetailReference(ev, 'own');
-  await expect(ev.card(created.marker)).toHaveCount(1);
-  await expect(ev.cards.filter({ hasText: created.likedText }).first().getByTestId('like-button')).toHaveAttribute('aria-checked', 'true');
-  await ev.id('close-button').click();
-  await expect.poll(() => messages).toContainEqual(JSON.stringify({ name: 'close' }));
-
-  await captureMyEvaluationsReference(ev);
-  await ev.id('my-evaluations-evaluation-card').filter({ hasText: created.marker }).click();
-  await expect(ev.page).toHaveURL(new RegExp(`/detail\\?id=${created.lectureId}`));
-});
 
 test('좋아요 취소·다시 좋아요, 신고', async ({ newContext, native }) => {
   const { created, ev } = await restored(newContext, native);
@@ -108,13 +79,6 @@ test('검색(글자 + 태그) → 결과 → 상세, 최근 강의', async ({ ne
   }
 });
 
-test('쿠키를 새로 받은 웹뷰(인증 캐시 쿠키 없음)도 인증된 사용자로 열린다', async ({ newContext, native }) => {
-  const created = loadJson<EvCreated>(evState(native));
-  const { ev, context } = await openWebView(newContext, native, { token: created.token, nativeCookiesOnly: true });
-  expect((await context.cookies()).some((c) => c.name === 'is-email-verified')).toBe(false);
-  await ev.gotoMain();
-});
-
 test('네이티브 다크/라이트 전환', async ({ newContext, native }) => {
   const { ev } = await restored(newContext, native);
   await ev.gotoMain();
@@ -124,20 +88,4 @@ test('네이티브 다크/라이트 전환', async ({ newContext, native }) => {
   await expect.poll(bg).not.toBe(light);
   await nativeChangeTheme(ev.page, native, 'reviews', 'light');
   await expect.poll(bg).toBe(light);
-});
-
-test('이메일 미인증 사용자: 메일 코드로 인증하고 메인으로 간다', async ({ newContext, native }) => {
-  const p = await persona(`ev-unverified-${native}`);
-  const created = loadJson<EvCreated>(evState(native));
-  expect(p.email?.endsWith('@snu.ac.kr'), '미인증 페르소나의 email 은 @snu.ac.kr 이어야 한다(웹은 아이디만 받는다)').toBe(true);
-  const { ev } = await openWebView(newContext, native, { token: created.unverifiedToken, storageState: requireStorage(`ev-unverified-${native}`) });
-  await ev.page.goto('/main');
-  await expect(ev.page).toHaveURL(/\/verify$/);
-
-  let seq = await lastMailSeq(p.email!);
-  await ev.verifyEmail(p.email!.replace(/@snu\.ac\.kr$/, ''), async () => {
-    const mail = await waitForMail(p.email!, { afterSeq: seq, withCode: true });
-    seq = mail.seq;
-    return mailCode(mail);
-  });
 });

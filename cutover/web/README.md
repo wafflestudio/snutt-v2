@@ -43,7 +43,7 @@ Next 의 SSR 요청에는 `build/ssr-tag.cjs` 가 `x-cutover-client: ev-web-ssr|
 | 0 | `POST /reset` | | 새 v1 + 시드 |
 | 1 | phase `v1` | `npm run stage:pre` | UI 로 로그인(웹뷰는 네이티브처럼 `login_local` 후 쿠키), 데이터 생성, 기준 글자·스크린샷, storage state 저장 |
 | 2 | `POST /phase/down` | `npm run stage:down` | 저장된 상태로 다시 열고 보이는 화면을 기록. 토큰을 잃지 않는지만 판정 |
-| 3 | `POST /phase/v2` | `npm run stage:post` | 다시 로그인하지 않고 상태 복원 → 로그인 유지·기준 화면 일치·만든 데이터 확인·수정·삭제 → 기능 한 바퀴 → 새 흐름 |
+| 3 | `POST /phase/v2` | `npm run stage:post` | Android·iOS 와 같은 하위 단계를 차례로 돈다(하나만: `npm run stage:post-survival` 등). post-survival: 다시 로그인하지 않고 상태 복원 → 로그인 유지·기준 화면 일치. post-features: 만든 데이터 확인·수정·삭제, 기능 한 바퀴. post-links: 웹에는 없다(건너뜀). post-fresh: 새 흐름(탈퇴, 로그인, 가입, 찾기, 변경). 하위 단계마다 트래픽 판정 |
 
 - 단계 명령은 랩 phase 와 빌드에 넣은 API 키가 맞는지 먼저 확인한다(`FORCE=1` 로 phase 확인만 건너뜀). 화면 스펙이 끝나면 트래픽 판정을 따로 한 번 더 돈다.
 - 메모리가 빠듯하면 앱 하나씩 돈다. `stage:pre` 는 `.state/` 를 지우므로 두 번째 앱부터 `KEEP_STATE=1`:

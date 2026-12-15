@@ -4,11 +4,14 @@
 #
 #   pre   (랩 v1)   설치 → 첫 실행 → 로그인 → 현재 시간표 고정 → 상태 만들기 → 기준 스크린샷
 #   down  (랩 down) 콜드 스타트 → 캐시된 시간표, 로그아웃 없음, 화면이 pre 와 같음
-#   post  (랩 v2, 실제 이관 후) 콜드 스타트 생존 → 스크린샷 비교 → 친구 요청 수락 → 기능 워크 → 링크/푸시
-#                                → 재로그인 → 새 흐름(가입, 아이디 찾기, 비밀번호 변경·재설정, 계정 삭제)
+#   post  (랩 v2, 실제 이관 후) Android 와 같은 네 하위 단계를 차례로 돈다.
+#         post-survival  콜드 스타트 생존 → 스크린샷 비교
+#         post-features  컷오버를 넘긴 친구 요청 수락·친구 보기 → rich 기능 워크·웹뷰·이관된 알림 탭
+#         post-links     링크/푸시를 눌러 도착 화면 확인
+#         post-fresh     재로그인, v1 카카오 초대 링크, 비밀번호 변경·재설정, 아이디 찾기, 계정 삭제, 새 가입
 #   매 단계 뒤 랩 트래픽 요약을 확인한다(v2 에서 5xx, 404/405, 인증 errcode 가 있으면 실패).
 #
-# 사용법: run-cutover.sh [all|pre|down|post]   (기본 all)
+# 사용법: run-cutover.sh [all|pre|down|post|post-survival|post-features|post-links|post-fresh]   (기본 all)
 #   단계별로 끊어 돌릴 수 있다. 상태(RUN_TAG, UDID, 설치 여부)는 $OUT_DIR/state.env 에 남는다.
 #   빌드는 따로: scripts/build-app.sh
 #
@@ -115,106 +118,137 @@ stage_down() {
   traffic down down
 }
 
-stage_post() {
+# post 는 Android(cutover/android/scripts/run-cutover.sh)와 같은 네 하위 단계로 돈다. 단계마다 끝에 트래픽을 판정한다.
+# 결과 디렉터리도 같은 모양이다: post/<survival|shots|features|links|fresh>/<페르소나>/…, traffic/post-<단계>.tsv
+post_begin() {  # <단계 이름>
   # 랩이 앞단을 down 으로 두고 v1 을 멈춘 뒤 실제 이관을 돌리고 v2 를 띄운다. 끝날 때까지 기다린다.
   [[ "$("$LAB" phase)" == v2 ]] || "$LAB" set-phase v2
   "$S/tls-proxy.sh" start
-  "$LAB" mark "ios post start $RUN_TAG"
+  "$LAB" mark "ios $1 start $RUN_TAG"
+}
 
-  # 1) 세션 생존과 화면 동일성. 가장 중요한 판정이라 모든 페르소나를 먼저 돈다.
+# 1) post-survival: 세션 생존과 화면 동일성. 가장 중요한 판정이라 모든 페르소나를 먼저 돈다.
+stage_post_survival() {
+  post_begin post-survival
   for name in "${PERSONAS[@]}"; do
     "$S/sim.sh" boot "$name"
-    run post "$name" stages/post_survival.yaml
+    run post/survival "$name" stages/post_survival.yaml
     run post/shots "$name" stages/snapshots.yaml
     # 알림함은 v2 가 이관 뒤 새 알림을 만들 수 있어 경고만 한다.
     compare post "$name" notifications
     "$S/sim.sh" shutdown "$name"
   done
   traffic v2 post-survival
+}
 
-  # 2) 컷오버를 넘긴 친구 관계와 요청
+# 2) post-features: 컷오버를 넘긴 친구 관계와 요청, rich 의 기능 워크와 웹뷰, 이관된 알림 탭
+stage_post_features() {
+  post_begin post-features
   if has unverified && has rich; then
     "$S/sim.sh" boot unverified
-    run post unverified features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re rich)"   # iOS 가 v1 에 만든 요청
+    run post/features unverified features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re rich)"   # iOS 가 v1 에 만든 요청
     "$S/sim.sh" shutdown unverified
   fi
   if has friend && has rich; then
     "$S/sim.sh" boot friend
-    run post friend features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"              # v1 에서 맺은 친구
+    run post/features friend features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"              # v1 에서 맺은 친구
     "$S/sim.sh" shutdown friend
   fi
-
-  # 3) rich: v1 에서 받은 multi 의 요청 수락, 기능 워크, 웹뷰, 링크/푸시, 재로그인
   if has rich; then
     "$S/sim.sh" boot rich
     if has multi; then
-      run post rich features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re multi)"
+      run post/features rich features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re multi)"
     fi
-    run post rich stages/post_walk_primary.yaml
+    run post/features rich stages/post_walk_primary.yaml
     # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동. 문구는 랩 시드 상수(LabPersonas.kt rich "딥링크 알림").
     toast='시간표에서 삭제된 강의입니다\.|존재하지 않는 시간표입니다\.|관심강좌에서 삭제된 강의입니다\.|올바르지 않은 정보입니다\.'
-    run post rich features/notification_tap.yaml -e "NOTIF_TEXT_RE=운영체제 강의실이 바뀌었습니다" \
+    run post/features rich features/notification_tap.yaml -e "NOTIF_TEXT_RE=운영체제 강의실이 바뀌었습니다" \
       -e "EXPECT_RE=편집" -e "REJECT_RE=$toast"
-    run post rich features/notification_tap.yaml -e "NOTIF_TEXT_RE=관심 강좌가 바뀌었습니다" \
+    run post/features rich features/notification_tap.yaml -e "NOTIF_TEXT_RE=관심 강좌가 바뀌었습니다" \
       -e "EXPECT_RE=세부사항" -e "REJECT_RE=$toast"
     if [[ -n "${LAB_SNUEV_WEB_UPSTREAM:-}" || -n "${LAB_THEME_WEB_UPSTREAM:-}" ]]; then
-      run post rich stages/post_web.yaml \
+      run post/features rich stages/post_web.yaml \
         -e "REVIEWS_WEB_TEXT_RE=${REVIEWS_WEB_TEXT_RE:-}" -e "THEME_WEB_TEXT_RE=${THEME_WEB_TEXT_RE:-}"
     else
       log "웹 업스트림이 없어 웹뷰 플로를 건너뛴다(강의평 탭, 테마 마켓)"
     fi
-    "$S/links.sh" deeplinks rich || fail "post/rich/links"
-    run post rich stages/post_relogin.yaml
     "$S/sim.sh" shutdown rich
   fi
   if has multi && has rich; then
     "$S/sim.sh" boot multi
-    run post multi features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"
+    run post/features multi features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"
     "$S/sim.sh" shutdown multi
   fi
-  traffic v2 post-walk
+  traffic v2 post-features
+}
 
-  # 4) newbie: v1 카카오 초대 링크 → 비밀번호 변경 → 재로그인 → 계정 삭제 → 새 가입
+# 3) post-links: 푸시와 링크(고정 링크, v1 알림 deeplink, v2 모양 링크, v2 가 보낸 푸시)를 눌러 도착 화면 확인
+stage_post_links() {
+  post_begin post-links
+  if has rich; then
+    "$S/sim.sh" boot rich
+    "$S/links.sh" deeplinks rich || fail "post/links/rich/deeplinks"
+    "$S/sim.sh" shutdown rich
+  fi
+  traffic v2 post-links
+}
+
+# 4) post-fresh: 컷오버 뒤에 새로 하는 일(재로그인, v1 초대 링크, 비밀번호 변경·재설정, 탈퇴, 가입, 아이디 찾기)
+stage_post_fresh() {
+  post_begin post-fresh
+  if has rich; then
+    "$S/sim.sh" boot rich
+    run post/fresh rich stages/post_relogin.yaml
+    "$S/sim.sh" shutdown rich
+  fi
+  # newbie: v1 카카오 초대 링크 → 비밀번호 변경 → 재로그인 → 계정 삭제 → 새 가입
   if has newbie; then
     local pw1 pw2
     pw1="$(p newbie password)"; pw2="E2e${RUN_TAG}pw2"
     "$S/sim.sh" boot newbie
-    if has rich; then "$S/links.sh" kakao newbie rich || fail "post/newbie/kakao-link"; fi
-    run post newbie features/change_password.yaml -e "USER_PW=$pw1" -e "NEW_PW=$pw2"
-    run post newbie common/logout.yaml
-    run post newbie common/login_local.yaml -e "USER_PW=$pw2"
-    run post newbie features/delete_account.yaml
-    run post newbie features/signup.yaml \
+    if has rich; then LINKS_STAGE=post/fresh "$S/links.sh" kakao newbie rich || fail "post/fresh/newbie/kakao-link"; fi
+    run post/fresh newbie features/change_password.yaml -e "USER_PW=$pw1" -e "NEW_PW=$pw2"
+    run post/fresh newbie common/logout.yaml
+    run post/fresh newbie common/login_local.yaml -e "USER_PW=$pw2"
+    run post/fresh newbie features/delete_account.yaml
+    run post/fresh newbie features/signup.yaml \
       -e "NEW_ID=e2e${RUN_TAG}new" -e "NEW_PW=E2e${RUN_TAG}pw4" -e "NEW_EMAIL_LOCAL=e2e${RUN_TAG}new"
     "$S/sim.sh" shutdown newbie
   fi
-
-  # 5) friend: 로그아웃 → 아이디 찾기(메일) → 비밀번호 재설정(메일 코드 8자) → 새 비밀번호로 로그인
+  # friend: 로그아웃 → 아이디 찾기(메일) → 비밀번호 재설정(메일 코드 8자) → 새 비밀번호로 로그인
   if has friend; then
-    local email id pw3
+    local email id pw3 code
     email="$(p friend email)"; id="$(p friend localId)"; pw3="E2e${RUN_TAG}pw3"
     "$S/sim.sh" boot friend
-    run post friend common/logout.yaml
-    run post friend features/find_id.yaml
+    run post/fresh friend common/logout.yaml
+    run post/fresh friend features/find_id.yaml
     sleep 5
-    "$LAB" mail-contains "$email" "$id" || fail "post/friend/find-id-mail"
-    run post friend features/reset_password_request.yaml
+    "$LAB" mail-contains "$email" "$id" || fail "post/fresh/friend/find-id-mail"
+    run post/fresh friend features/reset_password_request.yaml
     sleep 5
     code="$(CODE_LENGTH=8 "$LAB" mail-code "$email")"
-    [[ -n "$code" ]] || fail "post/friend/reset-code-mail"
+    [[ -n "$code" ]] || fail "post/fresh/friend/reset-code-mail"
     # 앱은 1단계 화면(코드 입력)에 그대로 있어야 한다. reset_password_complete 는 launchApp 하지 않는다.
-    run post friend features/reset_password_complete.yaml -e "CODE=$code" -e "NEW_PW=$pw3"
-    run post friend common/launch.yaml
-    run post friend common/login_local.yaml -e "USER_PW=$pw3"
+    run post/fresh friend features/reset_password_complete.yaml -e "CODE=$code" -e "NEW_PW=$pw3"
+    run post/fresh friend common/launch.yaml
+    run post/fresh friend common/login_local.yaml -e "USER_PW=$pw3"
     "$S/sim.sh" shutdown friend
   fi
   traffic v2 post-fresh
+}
+
+stage_post() {
+  stage_post_survival
+  stage_post_features
+  stage_post_links
+  stage_post_fresh
 }
 
 case "${1:-all}" in
   pre) stage_pre ;;
   down) stage_down ;;
   post) stage_post ;;
+  post-survival|post-features|post-links|post-fresh) "stage_${1//-/_}" ;;
   all) stage_pre; stage_down; stage_post ;;
   *) sed -n '2,20p' "$0"; exit 2 ;;
 esac

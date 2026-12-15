@@ -39,3 +39,6 @@ export async function captureMyPageReference(wc: WebClient, name: string) {
   await ref().text(`mypage-${name}`, body);
   await ref().shot(`mypage-${name}`, body);
 }
+
+/** post 에서 아이디를 붙이거나 비밀번호를 바꿀 때 쓰는 새 비밀번호(post-features, post-fresh 가 같이 쓴다) */
+export const NEW_PASSWORD = 'cutoverPw2!';
