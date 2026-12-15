@@ -1,7 +1,10 @@
-# 콜드 스타트: 앱 프로세스를 멈추고 런처 인텐트로 연다(데이터는 그대로). 첫 실행이면 알림 권한을 허용한다.
+# 콜드 스타트: 앱 프로세스를 멈추고 런처 인텐트로 연다(데이터는 그대로).
+# 알림 권한은 launchApp 이 미리 허용해 첫 실행 대화상자(RootActivity.checkNotificationPermission)가 뜨지 않는다.
+# 뜨는지 when: visible 로 확인하면 대화상자가 없을 때마다 7초를 기다려서 확인하지 않는다.
 appId: ${APP_ID}
 ---
 - launchApp:
     appId: ${APP_ID}
     stopApp: true
-- runFlow: permission.yaml
+    permissions:
+      notifications: allow

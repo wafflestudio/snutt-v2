@@ -2,7 +2,6 @@
 # 문구: values/strings.xml tutorial_sign_in_button "로그인", 입력칸 placeholder "아이디를 입력하세요"/"비밀번호를 입력하세요"
 appId: ${APP_ID}
 ---
-- runFlow: permission.yaml
 - extendedWaitUntil:
     visible: "회원가입"
     timeout: 20000

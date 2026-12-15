@@ -324,7 +324,7 @@ stage_post_fresh() {
   # 새 가입 → 이메일 인증(랩 메일 코드) → 홈. 새 사용자의 새 휴대폰이라 앱 데이터를 지우고 시작한다.
   # (결과 디렉터리 이름은 newbie 지만 새로 만든 계정이다.)
   local nid="e2e${tag}new" npw="E2e${tag}pw4"
-  adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale
+  adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; grant_notifications
   run "$st" newbie common/launch.yaml
   run "$st" newbie features/signup.yaml -e "NEW_ID=$nid" -e "NEW_PW=$npw" -e "NEW_EMAIL_LOCAL=$nid"
   run "$st" newbie features/signup_verify_start.yaml

@@ -131,7 +131,7 @@ stage_pre() {
   done
   has rich && order+=(rich)
   for name in "${order[@]}"; do
-    if (( ! first )); then adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; fi
+    if (( ! first )); then adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; grant_notifications; fi
     first=0
     run pre "$name" stages/pre_login.yaml
     if [[ "$name" == rich ]]; then

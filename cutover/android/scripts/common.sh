@@ -76,6 +76,9 @@ need_mem() {
   die "메모리 여유가 ${want}GB 가 되지 않는다($what)"
 }
 
+# pm clear 로 지운 알림 권한을 다시 준다. Maestro 밖(am start 딥링크 등)에서 앱을 먼저 열어도 권한 대화상자가 뜨지 않게.
+grant_notifications() { adbs shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true; }
+
 # Maestro 실행. 인자: <out-subdir> <flow.yaml> [-e K=V ...]
 # 스크린샷(takeScreenshot)은 작업 디렉터리에 떨어지므로 out-subdir 로 cd 해서 돈다.
 maestro_run() {
@@ -89,7 +92,7 @@ maestro_run() {
   local rc=0
   (
     cd "$outdir"
-    JAVA_HOME="$JAVA_HOME_ANDROID" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
+    JAVA_HOME="$JAVA_HOME_ANDROID" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true \
     maestro --device "$SERIAL" test \
       --format junit --output "$outdir/$tag-junit.xml" \
       --test-output-dir "$outdir/out-$tag" --debug-output "$outdir/debug-$tag" --flatten-debug-output \
