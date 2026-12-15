@@ -237,6 +237,7 @@ web_stage() {  # <stage>: 앱별로 나눠 돈다(메모리). 리포트를 OUT/w
   local stage="$1" rc=0 first=1 apps s subs=("$1")
   [[ "$stage" == post ]] && subs=(post-survival post-features post-links post-fresh)
   for s in "${subs[@]}"; do
+    rm -rf "$WEB/reports/$s"  # 손으로 돌린 이전 실행의 리포트(예: 앱 묶음 하나로 돈 것)가 이 회차에 섞이지 않게 한다
     for apps in webclient ev-web theme-market; do
       (cd "$WEB" && KEEP_STATE=$((1 - first)) APPS="$apps" node scripts/stage.mjs "$s") || rc=1
       first=0
