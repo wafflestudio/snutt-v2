@@ -1,21 +1,22 @@
-# 알림함. env: NOTIF_TEXT_RE (컷오버 전에 만들어진 알림 문구, 선택)
+# 설정 → 알림함: v1 시절 알림이 보인다(랩 시드 LabPersonas.kt rich "딥링크 알림"). 행 글자는 NotificationListCell.swift:32-44.
 appId: ${APP_ID}
 ---
 - runFlow: ../common/launch.yaml
 - runFlow:
     file: ../common/open_settings_row.yaml
     env:
-      ROW: '알림함'                                 # notification.inbox (Settings Base:84), SettingsScene.swift:37
+      ROW: '알림함'                                 # notification.inbox (Settings Base:84), SettingsScene.swift:36-39
 - extendedWaitUntil:
-    visible: '알림'                                 # notifications.title (Notifications Base:1), NotificationsListScene.swift:42
+    visible: '운영체제 강의실이 바뀌었습니다'
     timeout: 10000
 - runFlow: ../common/assert_no_error_alert.yaml
-- runFlow:
-    when:
-      true: ${typeof NOTIF_TEXT_RE !== 'undefined' && NOTIF_TEXT_RE !== ''}
-    commands:
-      - scrollUntilVisible:
-          element:
-            text: ${NOTIF_TEXT_RE}
-          direction: DOWN
-          timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: '관심 강좌가 바뀌었습니다'
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: '딥링크 없는 알림'
+    direction: DOWN
+    timeout: 10000

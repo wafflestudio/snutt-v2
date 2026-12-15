@@ -1,19 +1,17 @@
-# 받은 친구 요청 수락. env: REQUESTER_NICK_RE
+# 친구 탭 → 친구 메뉴 → 친구 요청 → REQUESTER_NICK_RE 의 수락(friend_request_accept Friends Base:68, FriendMenuContentView.swift:209-238)
+# → 친구 목록에 보인다. env: REQUESTER_NICK_RE
 appId: ${APP_ID}
 ---
-- runFlow: ../common/launch.yaml
-- tapOn: '친구'
+- runFlow:
+    file: ../common/friends_menu.yaml
+    env:
+      TAB_NAME: '친구 요청'                         # friend_menu_tab_requested (Friends Base:56)
 - extendedWaitUntil:
-    visible: '친구 시간표'
-    timeout: 10000
-- tapOn: ${output.sel.friendsMenu}
-- tapOn: '친구 요청'                                # friend_menu_tab_requested (Friends Base:56), FriendMenuContentView.swift:70
-- extendedWaitUntil:
-    visible: '.*${REQUESTER_NICK_RE}.*'
+    visible: '.*${REQUESTER_NICK_RE}.*'             # FriendNameLabel Text(effectiveDisplayName = 닉네임#태그) (FriendMenuComponents.swift:13-25)
     timeout: 10000
 - tapOn:
-    text: '수락'                                    # friend_request_accept (Friends Base:68), FriendMenuContentView.swift:227
-    rightOf: '.*${REQUESTER_NICK_RE}.*'
+    text: '수락'
+    rightOf: '.*${REQUESTER_NICK_RE}.*'             # FRAGILE: 같은 행의 가장 가까운 버튼
 - runFlow: ../common/assert_no_error_alert.yaml
 - tapOn: '친구 목록'
 - extendedWaitUntil:

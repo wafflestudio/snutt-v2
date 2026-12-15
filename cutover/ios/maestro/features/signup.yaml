@@ -22,4 +22,4 @@ appId: ${APP_ID}
     commands:
       - tapOn: '확인'
 - runFlow: ../common/system_alerts.yaml
-- runFlow: ../common/assert_logged_in.yaml
+- runFlow: ../common/assert_home.yaml

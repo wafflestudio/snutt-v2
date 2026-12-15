@@ -106,7 +106,7 @@ class LabSeed(
         friendships()
         if (iosPersonas) {
             // Android 와 iOS 가 한 lab 에서 돌 때 서로의 사용자를 바꾸지 않게 같은 모양의 묶음을 하나 더 만든다(이름 앞에 ios).
-            rich("iosrich", "labiosrich")
+            rich("iosrich", "labiosrich", privateTheme = true)
             friend("ios")
             newbie("ios")
             unverified("ios")
@@ -491,11 +491,14 @@ class LabSeed(
     /**
      * 데이터가 많은 로컬 사용자. `rich`는 Android·replay가, 같은 내용의 `webrich`는 웹 E2E가, `iosrich`는 iOS E2E가 쓴다(한 lab에서
      * 클라이언트들이 같은 사용자의 데이터를 서로 바꾸지 않게). 친구 초대 링크는 [withLinks]일 때만, 친구 관계는 [friendships]가 만든다.
+     * [privateTheme]이면 공개하지 않은 커스텀 테마 "랩 비공개 테마"(색 2개)를 하나 더 만든다. iOS 4.3.3의 시간표 테마 화면은 비공개 테마만
+     * 커스텀 테마로 보여 줘서(ThemeSettingsScene `status == .customPrivate`) 공개한 "랩 테마"를 열 수 없기 때문이다(iOS E2E 전용).
      */
     private fun rich(
         name: String = "rich",
         localId: String = "labrich",
         withLinks: Boolean = true,
+        privateTheme: Boolean = false,
     ) {
         val p =
             localPersona(
@@ -552,6 +555,19 @@ class LabSeed(
                         p.token,
                     ).require2xx("테마 받기")
             p.ids["downloadedThemeId"] = downloaded.text("id")
+            if (privateTheme) {
+                p.ids["privateThemeId"] =
+                    v1
+                        .post(
+                            "/v1/themes",
+                            mapOf(
+                                "name" to "랩 비공개 테마",
+                                "colors" to listOf(mapOf("bg" to "#E54459", "fg" to "#FFFFFF"), mapOf("bg" to "#7AC73F", "fg" to "#FFFFFF")),
+                            ),
+                            p.token,
+                        ).require2xx("비공개 테마 만들기")
+                        .text("id")
+            }
         }
         step("$name: 빈자리 알림") {
             v1.post("/v1/vacancy-notifications/lectures/${lecture("online")}", null, p.token).require2xx("빈자리 알림")

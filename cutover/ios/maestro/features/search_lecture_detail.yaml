@@ -1,0 +1,23 @@
+# 검색 탭: QUERY 검색 → LECTURE_RE 펼치기 → 자세히 → 강의 상세 시트(preview 모드, 제목 '세부사항' edit.detail.title Timetable Base:80,
+# LectureSearchResultScene.swift:59-81). 강좌번호 COURSE_NUMBER 와 강의계획서 버튼이 보인다. env: QUERY, LECTURE_RE, COURSE_NUMBER
+appId: ${APP_ID}
+---
+- runFlow: ../common/search_open.yaml
+- tapOn:
+    text: '(.* )?자세히'                            # lecture.action.detail (Timetable Base:129)
+    below: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: '세부사항'
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- assertVisible: ${LECTURE_RE}
+- scrollUntilVisible:
+    element:
+      text: ${COURSE_NUMBER}                        # 강좌번호 TextField 값(readOnly, LectureEditDetailScene.swift:220)
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: '강의계획서'                            # lecture.action.syllabus (Timetable Base:131), :281-290
+    direction: DOWN
+    timeout: 10000

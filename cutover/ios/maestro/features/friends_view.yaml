@@ -1,19 +1,18 @@
-# 친구 목록과 친구 시간표. env: FRIEND_NICK_RE (이미 친구인 사용자)
+# 친구 탭 → 친구 메뉴 → 친구 목록의 FRIEND_NICK_RE → 메뉴가 닫히고 그 친구의 대표 시간표(친구 시간표 화면, 머리글에 친구 이름
+# FriendsScene.swift:110-120). env: FRIEND_NICK_RE (이미 친구인 사용자)
 appId: ${APP_ID}
 ---
-- runFlow: ../common/launch.yaml
-- tapOn: '친구'                                     # tab.friends (SNUTT Base.lproj:28)
+- runFlow:
+    file: ../common/friends_menu.yaml
+    env:
+      TAB_NAME: '친구 목록'                         # friend_menu_tab_active (Friends Base:55)
 - extendedWaitUntil:
-    visible: '친구 시간표'                          # friend_timetable_title (Friends Base:52), FriendsScene.swift:187
+    visible: '.*${FRIEND_NICK_RE}.*'                # FriendNameLabel (FriendMenuComponents.swift:13-25)
     timeout: 10000
+- tapOn: '.*${FRIEND_NICK_RE}.*'                    # ActiveFriendRow 선택 → 메뉴를 닫는다(FriendMenuContentView.swift:103-109)
 - runFlow: ../common/assert_no_error_alert.yaml
-- tapOn: ${output.sel.friendsMenu}                  # FriendsScene.swift:176-181
 - extendedWaitUntil:
-    visible: '친구 목록'                            # friend_menu_tab_active (Friends Base:55), FriendMenuContentView.swift:69
-    timeout: 5000
-- tapOn: '친구 목록'
-- extendedWaitUntil:
-    visible: '.*${FRIEND_NICK_RE}.*'                # FriendNameLabel (FriendMenuContentView.swift:177)
+    notVisible: '친구 요청'                         # 메뉴의 세그먼트가 사라졌다
     timeout: 10000
-- tapOn: '.*${FRIEND_NICK_RE}.*'
-- runFlow: ../common/assert_no_error_alert.yaml
+- assertVisible: '친구 시간표'
+- assertVisible: '.*${FRIEND_NICK_RE}.*'

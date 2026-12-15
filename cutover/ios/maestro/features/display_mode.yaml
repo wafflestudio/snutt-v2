@@ -1,0 +1,20 @@
+# 설정 → 색상 모드(Android 의 화면 모드) → 다크 모드 → 설정 행 값이 '다크 모드' → 다시 시스템 설정.
+# 값은 AppStorage preferredColorScheme(ColorModeSettingView.swift:10-30), 행 detail 은 SettingsScene.swift:50-54.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '색상 모드.*'                            # display.colorMode (Settings Base:57). detail 과 합쳐질 수 있다
+- tapOn: '다크 모드'                                # display.colorMode.dark (:60)
+- runFlow: ../common/swipe_back.yaml
+- extendedWaitUntil:
+    visible: '(.*, )?다크 모드'
+    timeout: 5000
+- tapOn: '색상 모드.*'
+- tapOn: '시스템 설정'                              # display.colorMode.system (:58)
+- runFlow: ../common/swipe_back.yaml
+- extendedWaitUntil:
+    visible: '(.*, )?시스템 설정'
+    timeout: 5000

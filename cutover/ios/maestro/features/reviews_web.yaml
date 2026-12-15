@@ -1,16 +1,17 @@
-# 강의평 탭 웹뷰(4.3.3). SNUEV_WEB_URL 로 열고 x-access-token 과 앱 메타데이터를 쿠키로 넣는다
-# (Reviews/Sources/Presentation/ReviewsWebViewModel.swift:24-54). 인증된 화면인지는 env WEB_TEXT_RE 로 본다. FRAGILE
+# 강의평 탭 웹뷰(4.3.3, tab.review SNUTT Base.lproj:27). SNUEV_WEB_URL 로 열고 x-access-token 과 앱 메타데이터를 쿠키로 넣는다
+# (Reviews/Sources/Presentation/ReviewsWebViewModel.swift:24-54). 웹(cutover/web 의 강의평 빌드)이 인증된 화면을 그리는지 본다:
+# 둘러보기, 그리고 '내가 남긴 강의평'에 이 사용자가 v1 에서 쓴 강의평. 글자는 웹 화면 글자라 Android features/reviews_web.yaml 과 같다. FRAGILE
 appId: ${APP_ID}
 ---
 - runFlow: ../common/launch.yaml
-- tapOn: '강의평'                                   # tab.review (SNUTT Base.lproj:27)
-- waitForAnimationToEnd:
-    timeout: 5000
-- runFlow:
-    when:
-      true: ${typeof WEB_TEXT_RE !== 'undefined' && WEB_TEXT_RE !== ''}
-    commands:
-      - extendedWaitUntil:
-          visible: ${WEB_TEXT_RE}
-          timeout: 20000
-- takeScreenshot: reviews_web
+- tapOn: '강의평'
+- extendedWaitUntil:
+    visible: '.*강의평 둘러보기.*'
+    timeout: 20000
+- assertNotVisible: '.*다시 불러오기.*'
+- takeScreenshot: reviews_tab
+- tapOn: '.*내가 남긴 강의평.*'
+- extendedWaitUntil:
+    visible: '.*랩 사용자가 쓴 강의평입니다.*'
+    timeout: 20000
+- takeScreenshot: reviews_mine

@@ -30,4 +30,11 @@ output.sel = {
   // 친구 탭 툴바 (Modules/Feature/Friends/Sources/UI/FriendsScene.swift toolbarContent)
   friendsMenu: '(?i)(line.3.horizontal|menu|메뉴|목록)',          // Image(systemName: "line.3.horizontal")
   friendsAdd: '(?i)(person.badge.plus|add person|사람 추가|친구 추가)', // Image(systemName: "person.badge.plus")
+  // 친구 목록 행의 … 는 FriendsAsset.menuEllipsis(Friends/Resources/Assets menu.ellipsis)라 menuEllipsis 와 같은 레이블
+
+  // 안내 팝업 닫기 (Modules/Shared/SharedUIComponents/Sources/GuidePopup/ImageGuidePopup.swift closeButton)
+  guidePopupClose: 'guide.popup.xmark',  // SharedUIComponentsAsset.guidePopupXmark
+
+  // 강의 일기장 카드의 삭제 (Modules/Feature/LectureDiary/Sources/UI/Components/ExpandableDiarySummaryCell.swift:105-110)
+  diaryTrash: 'trash',                   // LectureDiaryAsset.trash (Resources/Assets trash.imageset)
 };

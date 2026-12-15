@@ -1,0 +1,21 @@
+# 시간표 메뉴 → '나의 시간표' 옆 + → 시트에 제목 입력 → 확인(학기는 기본값 = 가장 최근 수강편람 학기,
+# CreateTimetableSheet.swift:136-140 availableQuarters.first). env: NEW_TITLE, TITLE_RE·SEMESTER_LABEL(메뉴를 열 때)
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open_menu.yaml
+- tapOn:
+    text: ${output.sel.menuCreate}                  # 머리글 + (TimetableMenuContentView.swift:98-104)
+    rightOf: '나의 시간표'
+- extendedWaitUntil:
+    visible: '시간표 제목'                          # timetable.menu.title.label (Timetable Base:124), CreateTimetableSheet.swift:113-121 (자동 포커스)
+    timeout: 5000
+- inputText: ${NEW_TITLE}
+- runFlow: ../common/sheet_confirm.yaml             # SheetTopBar 확인(CreateTimetableSheet.swift:86-111)
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '시간표 제목'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: '${NEW_TITLE}(, .*)?'
+    timeout: 10000

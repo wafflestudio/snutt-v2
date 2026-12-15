@@ -1,0 +1,13 @@
+# 설정 → 빈자리 알림 목록. 처음 열면 뜨는 안내 팝업(VacancyScene.swift:13,36-48)을 닫는다.
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- runFlow:
+    file: open_settings_row.yaml
+    env:
+      ROW: '빈자리 알림'                            # service.vacancy (Settings Base:89), SettingsScene.swift:76-79
+- runFlow: dismiss_guide_popup.yaml
+- extendedWaitUntil:
+    visible: '수강신청 사이트'                      # sugang_site_button (Vacancy Base:30), VacancySugangSnuButton.swift:18
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml

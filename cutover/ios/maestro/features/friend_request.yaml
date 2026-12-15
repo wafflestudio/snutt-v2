@@ -1,14 +1,19 @@
-# 닉네임으로 친구 요청. env: FRIEND_NICK (예: 홍길동#1234, 입력용 원문)
+# 친구 탭 → 친구 추가(person.badge.plus, FriendsScene.swift:202-208) → 닉네임으로 친구 초대(friend_request_option_nickname Friends Base:28)
+# → 닉네임 → 확인(SheetTopBar) → 시트가 닫힌다. env: FRIEND_NICK (예: 홍길동#1234, 입력용 원문)
 appId: ${APP_ID}
 ---
 - runFlow: ../common/launch.yaml
 - tapOn: '친구'
+- runFlow: ../common/dismiss_guide_popup.yaml
 - extendedWaitUntil:
     visible: '친구 시간표'
     timeout: 10000
-- tapOn: ${output.sel.friendsAdd}                   # FriendsScene.swift:202-207 person.badge.plus
-- tapOn: '닉네임으로 친구 초대'                     # friend_request_option_nickname (Friends Base:28), FriendRequestOptionSheet.swift:35
+- tapOn: ${output.sel.friendsAdd}
+- tapOn: '닉네임으로 친구 초대'                     # FriendRequestOptionSheet.swift:35
 - tapOn: '예\) 홍길동#1234'                         # friend_request_nickname_placeholder (Friends Base:32)
 - inputText: ${FRIEND_NICK}
 - runFlow: ../common/sheet_confirm.yaml             # FriendRequestByNicknameSheet.swift:43 SheetTopBar confirm
 - runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '예\) 홍길동#1234'
+    timeout: 10000

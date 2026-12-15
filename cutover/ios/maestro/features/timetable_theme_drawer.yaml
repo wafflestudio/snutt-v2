@@ -1,0 +1,21 @@
+# 시간표 메뉴 → 현재 시간표 행 … → 시간표 테마 설정(sheet.ellipsis.theme Timetable Base:35; 메뉴를 닫고 테마 시트를 띄운다
+# MenuEllipsisSheet.swift:274-277) → 시트에서 THEME_NAME → 확인(PUT /v1/tables/{id}/theme). 이 시트는 공개한 커스텀 테마도 보여 준다
+# (MenuThemeSelectionSheet.swift:46-52 isCustom). env: TITLE_RE, THEME_NAME, SEMESTER_LABEL
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open_menu.yaml
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: '${TITLE_RE}(, .*)?'                   # FRAGILE
+- tapOn: '시간표 테마 설정'
+- extendedWaitUntil:
+    visible: ${THEME_NAME}                          # selectionButton Text(selectionTitle) (MenuThemeSelectionSheet.swift:129)
+    timeout: 10000
+- tapOn: ${THEME_NAME}
+- runFlow: ../common/sheet_confirm.yaml             # SheetTopBar 확인 → saveSelectedTheme (:56-66)
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: ${THEME_NAME}
+    timeout: 10000
+- runFlow: ../common/assert_home.yaml

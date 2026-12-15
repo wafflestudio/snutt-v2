@@ -1,24 +1,10 @@
-# 시간표의 강의 블록 → 강의 상세 → 편집 진입 → 취소. env: TT_LECTURE_RE
+# 강의 목록 → LECTURE_RE → 강의 상세(normal 모드): 강의명과 강좌번호 행이 보인다. env: LECTURE_RE
 appId: ${APP_ID}
 ---
-- runFlow: ../common/launch.yaml
-- tapOn: '.*${TT_LECTURE_RE}.*'                     # TimetableLectureBlockGroup.swift:24 블록 버튼
-- extendedWaitUntil:
-    visible: '편집'                                 # edit.edit (Base:87), LectureEditDetailScene+Toolbar.swift:163
+- runFlow: ../common/timetable_lecture_open.yaml
+- assertVisible: ${LECTURE_RE}                      # 강의명 TextField 값(EditableRow.swift:309-314)
+- scrollUntilVisible:
+    element:
+      text: '강좌번호'                              # edit.field.courseNumber (Timetable Base:100), LectureEditDetailScene.swift:220
+    direction: DOWN
     timeout: 10000
-- runFlow: ../common/assert_no_error_alert.yaml
-- assertVisible: '강의명'                           # edit.field.courseTitle (Base:91), LectureEditDetailScene.swift:150
-- assertVisible: '시간 및 장소'                     # edit.timePlace.title (Base:105), :230
-- tapOn: '편집'
-- extendedWaitUntil:
-    visible: '저장'                                 # edit.save (Base:86), +Toolbar.swift:170
-    timeout: 5000
-- tapOn: 'Cancel'                                   # Button("Cancel", systemImage: "xmark") +Toolbar.swift:83 (문자열 리터럴, 번역 없음)
-- runFlow:
-    when:
-      visible: '변경사항을 취소하시겠습니까\?'      # edit.cancel.confirmation.title (Base:81)
-    commands:
-      - tapOn: '확인'                               # edit.confirm (Base:89), LectureEditDetailScene.swift:101
-- extendedWaitUntil:
-    visible: '편집'
-    timeout: 5000

@@ -1,0 +1,13 @@
+# 처음 들어갈 때 한 번 뜨는 이미지 안내 팝업(빈자리 알림 VacancyScene.swift:13 isNewToVacancyService,
+# 친구 FriendsScene.swift:26 isNewToFriendsService)을 닫는다. 닫기 버튼은 에셋 이미지 guide.popup.xmark
+# (SharedUIComponents ImageGuidePopup.swift:60-75, Resources/Assets guide.popup.xmark)이고, 바깥(어두운 배경)을 눌러도 닫힌다
+# (Popup.swift backgroundOverlay onTapGesture). 레이블은 selectors.js 와 같은 가정(에셋 이름). FRAGILE
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: ${output.sel.guidePopupClose}
+    commands:
+      - tapOn: ${output.sel.guidePopupClose}
+      - waitForAnimationToEnd:
+          timeout: 2000

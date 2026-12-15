@@ -1,0 +1,27 @@
+# 테마 마켓에서 PUBLISHER_RE 가 올린 테마를 담는다(POST /v1/themes/{id}/download) → 네이티브 시간표 테마의 담은 테마에 THEME_NAME.
+# 웹 시트 '담기' → 확인 → '테마 다운로드가 완료되었습니다' → 확인(웹 글자, Android features/theme_market_download.yaml 과 같다). FRAGILE
+# env: PUBLISHER_RE, THEME_NAME
+appId: ${APP_ID}
+---
+- runFlow: theme_market.yaml
+- tapOn: '.*${PUBLISHER_RE}.*'
+- extendedWaitUntil:
+    visible: '담기'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: '담기'
+- extendedWaitUntil:
+    visible: '확인'
+    timeout: 10000
+- tapOn: '확인'
+- extendedWaitUntil:
+    visible: '.*테마 다운로드가 완료되었습니다.*'
+    timeout: 15000
+- tapOn: '확인'
+- runFlow: ../common/theme_config.yaml
+- assertVisible: '담은 테마'
+- extendedWaitUntil:
+    visible: '.*(${THEME_NAME}).*'
+    timeout: 10000
+- takeScreenshot: theme_config_after_download

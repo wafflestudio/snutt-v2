@@ -11,4 +11,4 @@ appId: ${APP_ID}
 # 버튼 대신 비밀번호 칸의 return 키로 제출한다(LoginScene.swift:45 .onSubmit { submit() }).
 - pressKey: Enter
 - runFlow: system_alerts.yaml
-- runFlow: assert_logged_in.yaml
+- runFlow: assert_home.yaml

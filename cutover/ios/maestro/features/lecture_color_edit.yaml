@@ -1,0 +1,26 @@
+# 강의 상세(LECTURE_RE) → 편집 → 색상 행(편집 중에만 누를 수 있다, LectureEditDetailScene.swift:155-167) → 색상 선택 화면
+# (edit.color.title '색상 선택' Timetable Base:117, LectureColorSelectionListView.swift)에서 두 번째 색('색상 2', edit.color.colorNumber :119)
+# → 뒤로 → 저장 → 보기 모드('편집'). env: LECTURE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/timetable_lecture_open.yaml
+- tapOn: '편집'
+- extendedWaitUntil:
+    visible: '저장'
+    timeout: 5000
+# 색상 미리보기 버튼은 글자가 없어(LectureColorPreviewButton title: nil, :158-163) '색상' 라벨 오른쪽 요소를 누른다. FRAGILE
+- tapOn:
+    rightOf: '색상'                                 # edit.field.color (Timetable Base:94)
+- extendedWaitUntil:
+    visible: '색상 선택'
+    timeout: 10000
+- tapOn: '색상 2'
+- runFlow: ../common/swipe_back.yaml
+- extendedWaitUntil:
+    visible: '저장'
+    timeout: 5000
+- tapOn: '저장'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '편집'
+    timeout: 10000

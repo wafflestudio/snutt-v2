@@ -1,5 +1,5 @@
-# 로그인된 메인 화면. 탭 바는 MainContentView 에만 있고 ContentView 는 isAuthenticated 일 때만 그걸 그린다
-# (SNUTT/Sources/UI/ContentView.swift). 탭 제목: SNUTT/Resources/Base.lproj:25-29.
+# 로그인된 메인 화면(Android common/assert_home.yaml 과 같은 이름). 탭 바는 MainContentView 에만 있고 ContentView 는
+# isAuthenticated 일 때만 그걸 그린다(SNUTT/Sources/UI/ContentView.swift:26-31). 탭 제목: SNUTT/Resources/Base.lproj tab.*.
 appId: ${APP_ID}
 ---
 - extendedWaitUntil:

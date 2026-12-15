@@ -1,0 +1,30 @@
+# 검색 탭: QUERY 검색 → 필터(FILTER_CAT 의 FILTER_OPT) 적용 → EXPECT_RE 는 남고 ABSENT_RE 는 빠진다.
+# 검색 결과 뒤에 현재 시간표가 깔리지만(LectureSearchScene.swift:37-63) 시간표 블록 레이블은 '강의명, 장소…'로 합쳐져
+# 강의명과 통째로 맞지 않는다고 본다(TimetableLectureBlockGroup.swift:24, 시드 강의는 장소가 있다). FRAGILE
+# env: QUERY, FILTER_CAT, FILTER_OPT, EXPECT_RE, ABSENT_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '검색'
+- tapOn: '검색어를 입력하세요'
+- inputText: ${QUERY}
+- pressKey: Enter
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: ${ABSENT_RE}
+    timeout: 15000
+- assertVisible: ${EXPECT_RE}
+- tapOn: ${output.sel.searchFilter}
+- extendedWaitUntil:
+    visible: '필터 적용'
+    timeout: 5000
+- tapOn: ${FILTER_CAT}                              # search.filter.academicYear '학년' / classification '분류' (Timetable Base:47,49)
+- tapOn: ${FILTER_OPT}                              # 항목 글자는 서버 태그 그대로(LectureSearchViewModel.swift:416-424)
+- tapOn: '필터 적용'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: ${EXPECT_RE}
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: ${ABSENT_RE}
+    timeout: 10000

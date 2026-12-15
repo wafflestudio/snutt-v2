@@ -1,0 +1,32 @@
+# 친구 목록 행의 …(FriendsAsset.menuEllipsis, FriendMenuContentView.swift:190-198) → 친구 이름 설정(friend_manage_edit_name Friends Base:39)
+# → 시트(FriendEditDisplayNameSheet.swift: '나에게 표시될 친구 이름' :43, 입력칸 자동 포커스, '친구 닉네임: %@' :45) → DISPLAY_NAME → 확인
+# → 목록에 DISPLAY_NAME 이 보인다. 메뉴 뒤 친구 시간표 머리글은 선택한 친구 이름을 그대로 둘 수 있어 닉네임이 없어졌는지는 보지 않는다.
+# env: FRIEND_NICK_RE, DISPLAY_NAME
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/friends_menu.yaml
+    env:
+      TAB_NAME: '친구 목록'
+- extendedWaitUntil:
+    visible: '.*${FRIEND_NICK_RE}.*'
+    timeout: 10000
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: '.*${FRIEND_NICK_RE}.*'                # FRAGILE
+- tapOn: '친구 이름 설정'
+- extendedWaitUntil:
+    visible: '나에게 표시될 친구 이름'
+    timeout: 5000
+- assertVisible: '친구 닉네임: ${FRIEND_NICK_RE}'
+- eraseText: 20
+- inputText: ${DISPLAY_NAME}
+- runFlow: ../common/sheet_confirm.yaml             # SheetTopBar 확인(FriendEditDisplayNameSheet.swift:120-131)
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    file: ../common/close_action_sheet.yaml
+    env:
+      MARK: '친구 목록에서 삭제'
+- extendedWaitUntil:
+    visible: ${DISPLAY_NAME}
+    timeout: 10000

@@ -1,0 +1,13 @@
+# 강의 목록 → LECTURE_RE → 강의 상세(normal 모드). 목록의 셀을 누르면 상세로 간다(LectureListViewModel.swift:36-44).
+# 상세 툴바의 '편집'(edit.edit Timetable Base:87, LectureEditDetailScene+Toolbar.swift:160-167)이 보이면 도착.
+appId: ${APP_ID}
+---
+- runFlow: lecture_list_open.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}                          # LectureHeaderRow Text(courseTitle), ExpandableLectureCell.swift:175
+    timeout: 10000
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: '편집'
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml

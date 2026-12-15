@@ -1,0 +1,27 @@
+# 시간표 탭 + → 직접 추가 → 강의명·교수 입력 → 저장(시간 없이: 다른 강의와 겹치지 않게). env: LECTURE_NAME
+# 입력칸은 TextField(label, prompt: '(없음)') 이고(EditableRow.swift:296-335) 같은 글자의 왼쪽 라벨(DetailLabel)이 먼저 있어
+# 두 번째를 고른다. FRAGILE. 저장은 create 모드의 '저장'(edit.save Timetable Base:86, LectureEditDetailScene+Toolbar.swift:168-175).
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '시간표'
+- tapOn: ${output.sel.timetableAddMenu}             # +Toolbar.swift:124-126
+- tapOn: '직접 추가'                                # timetable.addMenu.direct (Timetable Base:39)
+- extendedWaitUntil:
+    visible: '저장'
+    timeout: 5000
+- tapOn:
+    text: '강의명'                                  # edit.field.courseTitle (Timetable Base:91), LectureEditDetailScene.swift:150
+    index: 1
+- inputText: ${LECTURE_NAME}
+- tapOn:
+    text: '교수'                                    # edit.field.instructor (Timetable Base:92), LectureEditDetailScene.swift:151
+    index: 1
+- inputText: 'E2E'
+- tapOn: '저장'
+- runFlow: ../common/assert_no_error_alert.yaml
+# 저장하면 시트가 닫히고 시간표로 돌아온다(+Toolbar.swift:229-236 dismiss).
+- extendedWaitUntil:
+    notVisible: '저장'
+    timeout: 10000
+- runFlow: ../common/assert_home.yaml

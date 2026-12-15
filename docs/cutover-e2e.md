@@ -124,7 +124,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 | `kakao`, `google`, `apple`, `facebook` | 소셜만 | Mongo에 v1 소셜 가입 문서 모양으로 넣었다. 토큰은 v1과 같은 방식(credential JSON의 HMAC-SHA256)으로 만든 값이다 |
 | `multi` | `labmulti` / `labpass12` + 카카오 + 구글 | 로컬 가입 뒤 소셜 필드를 더했다. rich에게 친구 요청(대기), 내 테마(색 3개). 이메일은 인증하지 않았다 |
 | `admin` | `labadmin` / `labadmin1` | 관리자. 트리거가 v1 관리자 API를 부를 때 쓴다 |
-| `iosrich`, `iosfriend`, `iosmulti`, `iosnewbie`, `iosunverified` | `lab<이름>` / `labpass12` | iOS E2E 전용 묶음. rich·friend·multi·newbie·unverified와 같은 데이터와 관계(iosrich ↔ iosfriend 친구, iosmulti → iosrich 요청 대기, iosrich 친구 초대 링크). Android와 iOS를 한 lab에서 돌려도 서로의 사용자를 바꾸지 않게 한다. `:parity:cutoverLab`은 기본으로 만들고(`-Dcutover.ios-personas=false`로 끈다), replay 스위트는 만들지 않는다 |
+| `iosrich`, `iosfriend`, `iosmulti`, `iosnewbie`, `iosunverified` | `lab<이름>` / `labpass12` | iOS E2E 전용 묶음. rich·friend·multi·newbie·unverified와 같은 데이터와 관계(iosrich ↔ iosfriend 친구, iosmulti → iosrich 요청 대기, iosrich 친구 초대 링크). iosrich만 공개하지 않은 커스텀 테마 `랩 비공개 테마`(색 2개)를 더 가진다(iOS 4.3.3의 시간표 테마 화면이 공개한 테마를 보여 주지 않아서). Android와 iOS를 한 lab에서 돌려도 서로의 사용자를 바꾸지 않게 한다. `:parity:cutoverLab`은 기본으로 만들고(`-Dcutover.ios-personas=false`로 끈다), replay 스위트는 만들지 않는다 |
 | `seed-alice` 등 | parity 시드 | `isEmailVerified` 없는 계정(carol), 이메일 없는 Apple 계정(dave), 같은 학기 대표 시간표 둘(dave) 등 레거시 모양(docs/parity.md "시드") |
 
 `socialLoginTokens`는 v2의 소셜 제공자 stub(WireMock)만 받는 가짜 토큰이다. 컷오버 뒤 "다시 로그인"을 API로 볼 때 `POST /v1/auth/login/{kakao,google,facebook,apple}`에 `{"token": …}`으로 보낸다. Apple과 Facebook id token은 lab이 만든 RSA 키로 서명하고 JWKS를 stub한다. v1 단계의 v1은 실제 제공자를 부르므로 통하지 않는다.
@@ -306,7 +306,7 @@ Finding이 하나라도 있으면 그 테스트는 실패한다. 테스트가 �
 
 - 같은 lab(앞단 `:18080`, 제어 `:18081`)을 쓴다. 웹은 `http://localhost:18080`, Android 에뮬레이터는 `http://10.0.2.2:18080`.
 - 단계마다 `POST /traffic/mark`로 시작 표시를 남기고 판정은 `GET /traffic/summary?client=…&phase=…&since=<그 표시>`로 그 실행의 요청만 센다. v2에서 5xx, 404·405, errcode 8192~8194는 실패, v1·down은 기록만 한다.
-- 페르소나를 나눠 쓴다: 웹은 `webrich`·`newbie`·`kakao`·`multi`·`friend`·`unverified`·`admin`, Android는 `rich`와 나머지(newbie·multi·friend·unverified를 생존 확인과 읽기에만, 새 흐름은 그 자리에서 가입한 계정으로), iOS는 자기 묶음 `iosrich`… (스크립트는 역할 이름을 쓰고 `PERSONA_PREFIX=ios`를 붙여 찾는다).
+- 페르소나를 나눠 쓴다: 웹은 `webrich`·`newbie`·`kakao`·`multi`·`friend`·`unverified`·`admin`, Android는 `rich`와 나머지(newbie·multi·friend·unverified를 생존 확인과 읽기에만, 새 흐름은 그 자리에서 가입한 계정으로), iOS는 자기 묶음 `iosrich`… (스크립트는 역할 이름을 쓰고 `PERSONA_PREFIX=ios`를 붙여 찾는다). iOS는 Android와 같은 test case를 같은 순서로 돌고, 소셜 전용 페르소나가 맡던 친구 요청 거절과 v1 카카오 초대 링크는 `iosnewbie`가, 새 흐름(가입·비밀번호 변경·탈퇴)은 그 시뮬레이터에서 가입한 계정이 한다(`cutover/ios/README.md` "검증하지 않은 범위").
 - 웹뷰: 웹 빌드는 브라우저 쪽 API 주소(`LAB_API_URL`, `http://localhost:18080`)를 굽는다. Android 에뮬레이터는 `adb reverse`로 자기 localhost의 15174(강의평)·15175(테마 마켓)·18080을 호스트로 잇고, 앱의 `review_base_url`·`theme_market_base_url`을 `http://localhost:15174`·`http://localhost:15175/download`로 빌드한다. 그래서 빌드 하나를 데스크톱 Playwright와 에뮬레이터 WebView가 같이 쓴다. 앱은 연 웹뷰마다 `x-access-token`·`x-access-apikey` 쿠키를 심고 웹은 그 쿠키로 API를 부른다(Next SSR은 호스트에서 같은 주소로).
 - iOS는 맥이 필요하다. 같은 포트와 `since=`를 쓰고, 앱이 https만 부르므로 맥의 Caddy가 TLS를 받아 lab으로 넘긴다(`cutover/ios/README.md`). 시뮬레이터 웹뷰 플로는 run-all에서 돌리지 않는다(https 페이지가 http lab API를 부르면 WKWebView가 막는다).
 
@@ -323,7 +323,7 @@ node cutover/dashboard/server.mjs       # 또는 대시보드 "시험 1회 흐�
 1. lab을 띄운다(`:parity:cutoverLab`). 이미 떠 있으면 처음 상태로 다시 시드한다(`/reset`, `FRESH_LAB=0`이면 v1일 때 그대로 쓴다).
 2. 없거나 맞지 않는 빌드를 만든다: 웹 세 앱(`cutover/web/build/build.sh <app> lab`, API 주소·키가 lab과 다르면 다시, Android만 골라도 웹뷰 둘은 만든다), Android APK(`api_server`가 다르면 다시), iOS 앱(`cutover/ios/.build`, 태그·lab API 키가 다르면 다시).
 3. 강의평(15174)·테마 마켓(15175) 서버를 띄우고 에뮬레이터를 켠다(`REUSE_SERVERS=1`로 Playwright가 같은 서버를 쓴다).
-4. pre(v1): 웹 → Android → iOS. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다) → iOS. 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → iOS → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
+4. pre(v1): 웹 → Android → iOS. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다) → iOS(같은 모드를 iosrich로 차례로 보고 down(503)에서 끝낸다). 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → iOS → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
 5. 모든 리포트를 `cutover-state/run-all/<시각>-<머신>/`에 모으고 `summary.md`를 만든다. iOS 결과는 `ios/`(시뮬레이터는 페르소나마다 하나, 회차마다 새로 만든다).
 
 대시보드에서 띄운 실행은 `<시각>/runner.json`(pid, 고른 환경)과 `console.log`를 남긴다. "중지"는 그 프로세스 그룹에 SIGTERM을 보내고, run-all.sh는 정리(에뮬레이터·TLS 프록시·lab 끄기, `KEEP_RUNNING=1`이면 두기) 뒤 종료 코드 2로 끝난다. 실행을 바꾸는 API는 대시보드를 띄운 머신에서 온 요청만 받는다.

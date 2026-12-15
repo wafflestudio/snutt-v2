@@ -11,7 +11,7 @@ appId: ${APP_ID}
     timeout: 15000
 - runFlow:
     when:
-      true: ${typeof REJECT_RE !== 'undefined' && REJECT_RE !== ''}
+      true: ${typeof REJECT_RE !== 'undefined' && REJECT_RE !== '' && REJECT_RE !== '__none__'}
     commands:
       - assertNotVisible: ${REJECT_RE}
 - runFlow: ../common/assert_no_error_alert.yaml

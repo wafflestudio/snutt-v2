@@ -1,51 +1,51 @@
-# 강의 검색(필터 포함), 현재 시간표에 추가 → 제거. env: SEARCH_QUERY, LECTURE_RE, FILTER_CATEGORY, FILTER_OPTION
-# LECTURE_RE 는 현재 시간표에 없고 시간이 겹치지 않는 강의여야 한다(랩 데이터에 의존).
+# 검색 탭: QUERY 검색 → 필터(FILTER_CAT/FILTER_OPT) 적용 → LECTURE_RE 펼치기 → 추가하기 → 제거하기 → 추가하기.
+# 필터 시트: 왼쪽 분류 버튼(SearchFilterSheet.swift:40-57, search.filter.* Timetable Base:46-55), 오른쪽 항목(:73-85,
+# 학점은 '<n>학점' :416-427 search.predicate.credit.suffix), '필터 적용'(:87-98, search.filter.apply :56).
+# 추가/제거 버튼 글자는 lecture.action.add/remove '추가하기'/'제거하기' (Timetable Base:134-135). env: QUERY, LECTURE_RE, FILTER_CAT, FILTER_OPT
 appId: ${APP_ID}
 ---
 - runFlow: ../common/launch.yaml
-- tapOn: '검색'                                     # tab.search (SNUTT Base.lproj:26)
-# iOS 26: .searchable(prompt:) 검색창 (LectureSearchScene.swift:94, search.input.placeholder Timetable Base:58)
+- tapOn: '검색'
 - tapOn: '검색어를 입력하세요'
-- inputText: ${SEARCH_QUERY}
-- pressKey: Enter                                   # .onSubmit(of: .search) LectureSearchScene.swift:95
+- inputText: ${QUERY}
+- pressKey: Enter
 - runFlow: ../common/assert_no_error_alert.yaml
 - extendedWaitUntil:
     visible: ${LECTURE_RE}
     timeout: 15000
-
-# 필터: 필터 아이콘 → 분류 → 항목 → '필터 적용' (SearchFilterSheet.swift:40-49 분류 버튼, :97 항목, :89 search.filter.apply Base:56)
-- tapOn: ${output.sel.searchFilter}
-- tapOn: ${FILTER_CATEGORY}                         # 예: '학점' search.filter.credit (Base:50)
-- tapOn: ${FILTER_OPTION}                           # 예: '3학점' (/v1/tags 응답 + search.predicate.credit.suffix Base:138)
+- tapOn: ${output.sel.searchFilter}                 # LectureSearchScene.swift:103-109
+- extendedWaitUntil:
+    visible: '필터 적용'
+    timeout: 5000
+- tapOn: ${FILTER_CAT}
+- tapOn: ${FILTER_OPT}
 - tapOn: '필터 적용'
 - runFlow: ../common/assert_no_error_alert.yaml
 - extendedWaitUntil:
     visible: ${LECTURE_RE}
     timeout: 15000
-
-# 결과 셀은 탭하면 펼쳐지고 동작 버튼이 나온다(ExpandableLectureCell.swift:43-49, onTapGesture :55).
 - tapOn: ${LECTURE_RE}
-- tapOn: '.*추가하기'                               # lecture.action.add (Base:134), 버튼 레이블은 아이콘+텍스트라 앞을 열어 둔다
+- tapOn:
+    text: '(.* )?추가하기'
+    below: ${LECTURE_RE}
 - runFlow:
     when:
-      visible: '강제 추가'                          # 시간 충돌 경고(LectureTimeConflictHandler.swift:105). 강제 추가는 하지 않는다
+      visible: '강제 추가'                          # 시간 겹침(LectureTimeConflictHandler.swift). 강제 추가는 하지 않는다
     commands:
       - tapOn: '취소'
-      - assertTrue: ${false}                        # 데이터 문제: LECTURE_RE 가 기존 강의와 겹친다
+      - assertTrue: ${false}                        # 데이터 문제: LECTURE_RE 가 현재 시간표 강의와 겹친다
 - runFlow: ../common/assert_no_error_alert.yaml
 - extendedWaitUntil:
-    visible: '.*제거하기'                           # lecture.action.remove (Base:135)
+    visible:
+      text: '(.* )?제거하기'
+      below: ${LECTURE_RE}
     timeout: 10000
-- tapOn: '.*제거하기'
+- tapOn:
+    text: '(.* )?제거하기'
+    below: ${LECTURE_RE}
 - runFlow: ../common/assert_no_error_alert.yaml
 - extendedWaitUntil:
-    visible: '.*추가하기'
+    visible:
+      text: '(.* )?추가하기'
+      below: ${LECTURE_RE}
     timeout: 10000
-
-# 관심강좌 켜고 끄기(쓰기 경로). LECTURE_RE 는 북마크돼 있지 않은 강의라고 가정.
-- tapOn: '.*관심강좌'                               # lecture.action.bookmark (Base:132)
-- extendedWaitUntil:
-    visible: '검색탭 우측 상단에서 관심강좌 목록을 확인해보세요\.'   # toast.bookmark.message (Base:151)
-    timeout: 8000
-- tapOn: '.*관심강좌'
-- runFlow: ../common/assert_no_error_alert.yaml

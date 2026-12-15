@@ -1,14 +1,9 @@
-# 관심강좌 목록이 비어 있지 않고 오류가 없는지(랩의 rich 는 북마크 2개). 내용은 스크린샷 비교로 본다.
+# 관심강좌(검색 탭 책갈피 토글)에 v1 에서 담은 강의가 있다(랩 시드 rich 북마크: 대학 글쓰기 1, 인공지능 개론).
 appId: ${APP_ID}
 ---
-- runFlow: ../common/launch.yaml
-- tapOn: '검색'
-- tapOn: ${output.sel.searchBookmarkToggle}         # LectureSearchScene.swift:111-121
+- runFlow: ../common/bookmarks_open.yaml
+- assertNotVisible: '추가한 관심강좌가 없습니다\.'  # search.bookmark.empty.title (Timetable Base:61), EmptyBookmarkView
 - extendedWaitUntil:
-    visible: '관심강좌'                             # search.bookmark.title (Timetable Base:70), LectureSearchScene.swift:132
+    visible: '대학 글쓰기 1'                        # ExpandableLectureCell Text(courseTitle) :175
     timeout: 10000
-- waitForAnimationToEnd:
-    timeout: 3000
-- runFlow: ../common/assert_no_error_alert.yaml
-- assertNotVisible: '추가한 관심강좌가 없습니다\.'  # search.bookmark.empty.title (Timetable Base:61)
-- takeScreenshot: bookmarks
+- assertVisible: '인공지능 개론'

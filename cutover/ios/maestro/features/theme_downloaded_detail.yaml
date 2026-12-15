@@ -1,0 +1,13 @@
+# 담은 테마(v1 에서 받은 THEME_NAME, 담은 테마 묶음 ThemeSettingsScene.swift:39-50) → 상세 보기(sheet.detail.view Themes Base:51)
+# → 읽기 전용 상세(제목 '담은 테마' ThemeEditDetailScene.swift:45-57, 이름 Text, '색상 1'). env: THEME_NAME
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- assertVisible: '담은 테마'                        # downloadedTheme (Themes Base:39)
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 보기'
+- extendedWaitUntil:
+    visible: '색 조합'
+    timeout: 10000
+- assertVisible: ${THEME_NAME}
+- assertVisible: '색상 1'

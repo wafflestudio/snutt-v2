@@ -1,0 +1,34 @@
+# 강의 상세(LECTURE_RE) → 편집 → 비고 REMARK → 저장 → 보기 화면에 REMARK → 앱을 다시 띄워 열어도 남아 있다. env: LECTURE_RE, REMARK
+# 비고 칸은 multiline TextField(label '비고', EditableRow.swift:302-308, LectureEditDetailScene.swift:224). 왼쪽 라벨 다음 두 번째. FRAGILE
+appId: ${APP_ID}
+---
+- runFlow: ../common/timetable_lecture_open.yaml
+- tapOn: '편집'
+- extendedWaitUntil:
+    visible: '저장'
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: '비고'                                  # edit.field.remark (Timetable Base:103)
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    text: '비고'
+    index: 1
+- inputText: ${REMARK}
+- tapOn: '저장'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '편집'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: '.*${REMARK}.*'
+    direction: DOWN
+    timeout: 10000
+- runFlow: ../common/timetable_lecture_open.yaml
+- scrollUntilVisible:
+    element:
+      text: '.*${REMARK}.*'
+    direction: DOWN
+    timeout: 10000

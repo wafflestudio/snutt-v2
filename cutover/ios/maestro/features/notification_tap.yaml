@@ -1,8 +1,16 @@
-# 알림함의 알림을 눌러 딥링크로 이동. 행을 누르면 notification.deeplink 를 application.open 한다
-# (NotificationsListScene.swift:25-29). env: NOTIF_TEXT_RE, DEST_RE(도착 화면 문구), REJECT_RE(실패 토스트)
+# 알림함에서 컷오버 전에 만들어진 알림 NOTIF_TEXT_RE 를 눌러 딥링크로 이동. 행을 누르면 notification.deeplink 를 application.open 한다
+# (NotificationsListScene.swift:25-29 → MainContentViewModel+URLScheme.swift). env: NOTIF_TEXT_RE, EXPECT_RE(도착 화면), REJECT_RE(실패 토스트)
 appId: ${APP_ID}
 ---
-- runFlow: notifications.yaml
-- tapOn: ${NOTIF_TEXT_RE}
+- runFlow: ../common/launch.yaml
 - runFlow:
-    file: ../links/expect.yaml
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '알림함'
+- scrollUntilVisible:
+    element:
+      text: ${NOTIF_TEXT_RE}
+    direction: DOWN
+    timeout: 15000
+- tapOn: ${NOTIF_TEXT_RE}
+- runFlow: ../links/expect.yaml

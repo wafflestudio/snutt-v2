@@ -1,0 +1,17 @@
+# 로그인이 되면 안 되는 경우(탈퇴한 계정). 로그인 화면에 남고 메인 화면(탭 바)이 나오지 않는다. env: USER_ID, USER_PW
+# 실패는 공용 오류 경고창으로 뜬다(ErrorAlertHandler, 닫기 SharedUIComponents Base:26).
+appId: ${APP_ID}
+---
+- runFlow: assert_onboarding.yaml
+- tapOn: '로그인'                                   # onboard.login.button (Auth Base:24), OnboardScene.swift:31
+- tapOn: '아이디를 입력하세요'                      # LoginScene.swift:33 (Auth Base:28)
+- inputText: ${USER_ID}
+- tapOn: '비밀번호를 입력하세요'                    # LoginScene.swift:42 (Auth Base:29)
+- inputText: ${USER_PW}
+- pressKey: Enter                                   # LoginScene.swift:45 .onSubmit { submit() }
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible: '친구'                          # tab.friends: 메인 화면이 아니다
+- assertVisible: '아이디 찾기'                      # onboard.login.findLocalID.button (Auth Base:30): 로그인 화면에 남아 있다
+- takeScreenshot: login_rejected
+- runFlow: dismiss_error_alerts.yaml

@@ -1,0 +1,12 @@
+# 행 동작 시트(SharedUIComponents ActionSheet, 낮은 높이 detent ActionSheet.swift:36)가 MARK 와 함께 떠 있으면 위쪽 바깥을 눌러 닫는다.
+# 이름 변경·상세 수정처럼 시트 위에 다른 시트를 띄우는 동작은 그 시트가 닫혀도 동작 시트가 남는다. env: MARK. FRAGILE(좌표)
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: ${MARK}
+    commands:
+      - tapOn:
+          point: 50%,12%
+      - waitForAnimationToEnd:
+          timeout: 3000

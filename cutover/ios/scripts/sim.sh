@@ -8,6 +8,10 @@
 #   sim.sh boot <persona>       부팅하고 상태 바 고정
 #   sim.sh shutdown <persona>   종료(데이터는 남는다)
 #   sim.sh udid <persona>
+#   sim.sh app-pid <persona>    앱 프로세스 pid(없으면 빈 값). launchd 의 UIKitApplication:<bundle id> 항목
+#   sim.sh app-launch <persona> 앱을 앞으로. 이미 떠 있으면 그 프로세스를 그대로 앞으로 가져온다(재개)
+#   sim.sh app-stop <persona>   앱 프로세스를 끝낸다(다음 app-launch 가 콜드 스타트)
+#   sim.sh screenshot <persona> <file.png>
 #   sim.sh shutdown-all         이 스크립트가 만든 시뮬레이터(snutt-cutover-*)를 모두 끈다(run-all.sh 정리)
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
@@ -81,8 +85,14 @@ case "$cmd" in
   boot) boot "$(udid_of "$persona")" ;;
   shutdown) xcrun simctl shutdown "$(udid_of "$persona")" || true ;;
   udid) udid_of "$persona" ;;
+  app-pid)
+    xcrun simctl spawn "$(udid_of "$persona")" launchctl list 2>/dev/null \
+      | awk -v id="UIKitApplication:$APP_ID" 'index($3, id) == 1 && $1 ~ /^[0-9]+$/ { print $1; exit }' || true ;;
+  app-launch) xcrun simctl launch "$(udid_of "$persona")" "$APP_ID" >/dev/null ;;
+  app-stop) xcrun simctl terminate "$(udid_of "$persona")" "$APP_ID" >/dev/null 2>&1 || true ;;
+  screenshot) xcrun simctl io "$(udid_of "$persona")" screenshot "${3:?file}" >/dev/null 2>&1 ;;
   shutdown-all)
     xcrun simctl list devices booted -j | jq -r '.devices[][] | select(.name | startswith("snutt-cutover-")) | .udid' \
       | while read -r u; do xcrun simctl shutdown "$u" || true; done ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

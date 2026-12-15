@@ -1,0 +1,27 @@
+# 관심강좌 목록의 LECTURE_RE 를 현재 시간표에 추가하기 → 버튼이 제거하기로 바뀐다 → 제거하기로 되돌린다.
+# 목록은 검색 결과와 같은 셀이다(BookmarkListView.swift → ExpandableLectureListView, BookmarkListViewModel.swift:35-41). env: LECTURE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/bookmarks_open.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 10000
+- tapOn: ${LECTURE_RE}
+- tapOn:
+    text: '(.* )?추가하기'
+    below: ${LECTURE_RE}
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible:
+      text: '(.* )?제거하기'
+      below: ${LECTURE_RE}
+    timeout: 10000
+- tapOn:
+    text: '(.* )?제거하기'
+    below: ${LECTURE_RE}
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible:
+      text: '(.* )?추가하기'
+      below: ${LECTURE_RE}
+    timeout: 10000

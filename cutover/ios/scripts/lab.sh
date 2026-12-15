@@ -6,16 +6,20 @@
 # 사용법:
 #   lab.sh status                        원본 /status JSON
 #   lab.sh phase                         starting | v1 | down | v2
-#   lab.sh set-phase <down|v2>           전환. v2 는 down → v1 정지 → 실제 이관 → v2 기동을 한 번에 하고 끝날 때까지 응답하지 않는다
+#   lab.sh set-phase <v1|down|v2> [mode] 전환. down 의 mode: 503 | refused | reset(기본 503). v2 는 down → v1 정지 → 실제 이관 → v2 기동을
+#                                        한 번에 하고 끝날 때까지 응답하지 않는다(이관 뒤 v2 에서 down 으로 둔 경우는 v2 로 되돌리기만 한다)
 #   lab.sh api-key                       iOS 레거시 API 키(랩 v1·v2 가 같은 테스트 키로 검증)
 #   lab.sh persona <name> <field>        페르소나 필드(localId, password, email, nickname, token, ...)
-#   lab.sh expected-timetable <name>     컷오버 때 앱이 보고 있게 할 시간표: 대표 시간표, 없으면 첫 시간표. "제목\t첫 강의명"
-#   lab.sh search-lecture <name>         검색·추가·제거에 쓸 강의명(같은 학기 다른 시간표에만 있는 강의)
-#   lab.sh mail-code <email>             그 주소로 온 가장 최근 코드. 랩은 6자리 숫자만 뽑으므로 8자 재설정 코드는 html 에서 찾는다
+#   lab.sh expected-timetable <name>     컷오버 때 앱이 보고 있게 할 시간표(Android lab.sh 와 같은 규칙: 최근, 대표, 기본 이름이 아닌 것, 첫 시간표):
+#                                        "제목\t첫 강의명\t학기 이름(2026년 2학기)"
+#   lab.sh lecture-id <name> <year> <semester> <title>  그 학기 강의의 _id(그 페르소나 토큰으로 앞단 /v1/search_query, 트래픽에는 e2e-script)
+#   lab.sh feedback-contains <text>      랩이 받은 앱 피드백(GET /feedback)에 그 글자가 있으면 0
+#   lab.sh mail-count <email>            그 주소로 온 메일 수
+#   lab.sh mail-code <email>             그 주소로 온 가장 최근 코드. 랩은 6자리 숫자만 뽑으므로 8자 재설정 코드는 html 에서 찾는다(CODE_LENGTH=8)
 #   lab.sh mail-contains <email> <text>
 #   lab.sh friend-token <issuer>         v1 이 발급한 친구 초대 requestToken
 #   lab.sh notification-links <name>     v1 시절 알림 deeplink(컷오버 직전에 다시 읽은 값)
-#   lab.sh trigger <path> [k=v ...]      POST /trigger/<path> (notification, vacancy, diary, friend-request)
+#   lab.sh trigger <path> [k=v ...]      POST /trigger/<path> (notification, vacancy, diary, friend-request, deeplink)
 #   lab.sh push-apns <name> [server]     캡처된 푸시를 APNs 페이로드로 바꿔 줄마다 하나씩(JSON)
 #   lab.sh mark <label>                  트래픽 로그에 표시
 #   lab.sh findings <phase>              이 클라이언트의 이상 응답: 줄마다 "<kind>\t<what>\t<count>"
@@ -45,12 +49,13 @@ case "$cmd" in
   status) get /status ;;
   phase) get /status | jq -r '.phase' ;;
   set-phase)
-    target="${1:?down|v2}"
+    target="${1:?v1|down|v2}"; mode="${2:-503}"
     case "$target" in
-      down) post /phase/down >/dev/null ;;
+      v1) post /phase/v1 >/dev/null ;;
+      down) post "/phase/down?mode=$(urlenc "$mode")" >/dev/null ;;
       v2)
         # 동기 호출. MigrationReport 를 돌려주고, 이관이 실패하면 failure 가 차 있고 down 에 머문다.
-        report="$(post /phase/v2 "${LAB_PHASE_TIMEOUT_SEC:-5400}")"
+        report="$(post "/phase/v2?mode=$(urlenc "$mode")" "${LAB_PHASE_TIMEOUT_SEC:-5400}")"
         mkdir -p "$OUT_DIR"; printf '%s\n' "$report" > "$OUT_DIR/migration-report.json"
         failure="$(jq -r '.failure // empty' <<<"$report")"
         [[ -z "$failure" ]] || die "이관 실패: $failure"
@@ -58,23 +63,27 @@ case "$cmd" in
       *) die "down 또는 v2" ;;
     esac
     [[ "$(get /status | jq -r '.phase')" == "$target" ]] || die "랩 phase 가 $target 이 아니다"
-    log "lab phase = $target"
+    log "lab phase = $target${2:+ ($2)}"
     ;;
   api-key) get /status | jq -r '.apiKeys.ios' ;;
   persona)
     get /status | jq -r --arg name "$(lab_name "${1:?name}")" --arg field "${2:?field}" "$JQ_PERSONA | .[\$field] // empty | if type == \"string\" then . else tojson end" ;;
   expected-timetable)
     get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables
-      | ((map(select(.recent == true)) + map(select(.primary == true)) + .)[0]) // empty
-      | [.title, ((((.lectures // []) | map(select(.timed != false))) + (.lectures // []))[0].courseTitle // "")] | @tsv' ;;
-  search-lecture)
-    # 검색해서 추가/제거할 강의: 기대 시간표와 같은 학기의 다른 시간표에 있고 기대 시간표에는 없는 강의명.
-    # 시간 충돌 여부는 status 에 없어 확인하지 못한다(충돌하면 플로가 명시적으로 실패한다).
-    get /status | jq -r --arg name "$(lab_name "${1:?name}")" "$JQ_PERSONA"' | .timetables as $t
-      | (($t | map(select(.recent == true))) + ($t | map(select(.primary == true))) + $t)[0] as $e
-      | ($e.lectures // [] | map(.courseTitle)) as $have
-      | [$t[] | select(.id != $e.id and .year == $e.year and .semester == $e.semester) | .lectures[]?.courseTitle
-         | select(. as $c | $have | index($c) | not)][0] // empty' ;;
+      | ((map(select(.recent == true)) + map(select(.primary == true)) + map(select(.title != "나의 시간표")) + .)[0]) // empty
+      | [.title, ((((.lectures // []) | map(select(.timed != false))) + (.lectures // []))[0].courseTitle // ""),
+         "\(.year)년 \({"1":"1학기","2":"여름학기","3":"2학기","4":"겨울학기"}[.semester|tostring])"] | @tsv' ;;
+  lecture-id)
+    # 그 페르소나 토큰으로 강의 검색(POST /v1/search_query, 구앱 v1 경로)을 불러 제목이 같은 첫 강의의 _id(Android lab.sh lecture-id 와 같다).
+    st="$(get /status)"
+    curl -fsS --max-time 20 -X POST "${LAB_API_UPSTREAM:-http://127.0.0.1:18080}/v1/search_query" \
+      -H "x-access-apikey: $(jq -r .apiKeys.ios <<<"$st")" \
+      -H "x-access-token: $(jq -r --arg name "$(lab_name "${1:?persona}")" "$JQ_PERSONA | .token" <<<"$st")" \
+      -H "x-cutover-client: e2e-script" -H 'content-type: application/json' \
+      -d "$(jq -cn --argjson y "${2:?year}" --argjson s "${3:?semester}" --arg t "${4:?title}" '{year: $y, semester: $s, title: $t}')" \
+      | jq -r --arg t "$4" 'map(select(.course_title == $t)) | first | ._id // empty' ;;
+  feedback-contains) get /feedback | jq -r '.[] | .body.body // ""' | grep -qF -- "${1:?text}" ;;
+  mail-count) get "/mail?to=$(urlenc "${1:?email}")" | jq length ;;
   mail-code)
     to="${1:?email}"
     mails="$(get "/mail?to=$(urlenc "$to")")"

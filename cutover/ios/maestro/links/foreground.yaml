@@ -4,12 +4,13 @@
 appId: ${APP_ID}
 ---
 - runFlow: ../common/launch.yaml
-- runFlow: ../common/assert_logged_in.yaml
+- runFlow: ../common/assert_home.yaml
 - runFlow:
     when:
-      true: ${typeof PRE_TAB !== 'undefined' && PRE_TAB !== ''}
+      true: ${typeof PRE_TAB !== 'undefined' && PRE_TAB !== '' && PRE_TAB !== '__none__'}
     commands:
       - tapOn: ${PRE_TAB}
+      - runFlow: ../common/dismiss_guide_popup.yaml
       - waitForAnimationToEnd:
           timeout: 3000
       - tapOn: '시간표'                             # tab.timetable (SNUTT Base.lproj:25)

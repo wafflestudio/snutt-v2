@@ -1,0 +1,21 @@
+# post(v2): 컷오버 전부터 백그라운드에 있던 앱을 재개(Android stages/post_resume.yaml). 로그인 화면 없이 메인, 같은 시간표,
+# 서버에서 다시 읽은 시간표 목록과 닉네임(설정 첫 행 detail = 닉네임, SettingsScene.swift:26-31, MyAccountViewModel.swift:32-38).
+# env: TITLE_RE, SEMESTER_LABEL, NICK_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/resume.yaml
+- runFlow: ../common/dismiss_error_alerts.yaml
+- runFlow: ../common/assert_home.yaml
+- runFlow:
+    file: ../common/timetable_view.yaml
+    env:
+      TT_LECTURE_RE: __none__
+- runFlow: ../common/open_menu.yaml
+- runFlow: ../common/close_menu.yaml
+- runFlow: ../common/go_settings.yaml
+- extendedWaitUntil:
+    visible: '.*${NICK_RE}.*'
+    timeout: 10000
+- tapOn: '시간표'
+- runFlow: ../common/assert_home.yaml
+- runFlow: ../common/assert_no_error_alert.yaml

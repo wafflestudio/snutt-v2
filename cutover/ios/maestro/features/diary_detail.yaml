@@ -1,0 +1,7 @@
+# 설정 → 강의 일기장 → v1 에서 쓴 LECTURE_RE 일기를 펼치면 답('수업 만족도')과 남긴 말 COMMENT_RE 가 보인다
+# (ExpandableDiarySummaryCell.swift:115-125, lecture_diary.comment.section.title '남기고 싶은 말' LectureDiary Base:15). env: LECTURE_RE, COMMENT_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/diary_history_open.yaml
+- assertVisible: '남기고 싶은 말'
+- assertVisible: ${COMMENT_RE}

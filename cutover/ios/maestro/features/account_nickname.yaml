@@ -1,21 +1,22 @@
-# 닉네임 변경. env: NEW_NICK (한/영/숫자 10자 이내, 정규식 특수문자 없이)
+# 설정 → 내 계정 → 닉네임 변경 → NEW_NICK → 저장 → 성공 경고창 → 내 계정에 'NEW_NICK#nnnn'. env: NEW_NICK(한/영/숫자 10자 이내)
 appId: ${APP_ID}
 ---
 - runFlow: ../common/launch.yaml
 - runFlow: my_account.yaml
-- tapOn: '닉네임 변경'
+- tapOn: '닉네임 변경.*'
 - extendedWaitUntil:
-    visible: '닉네임 \(공백 포함 한/영/숫자 10자 이내\)'   # account.nickname.change.header (Base:29), ChangeNicknameView.swift:53
+    visible: '닉네임 \(공백 포함 한/영/숫자 10자 이내\)'   # account.nickname.change.header (Settings Base:29), ChangeNicknameView.swift:53
     timeout: 5000
 # 입력칸은 레이블이 빈 문자열이고 prompt 가 이전 닉네임이다(ChangeNicknameView.swift:31). 헤더 아래 첫 요소로 고른다. FRAGILE
 - tapOn:
     below: '닉네임 \(공백 포함 한/영/숫자 10자 이내\)'
+- eraseText: 30
 - inputText: ${NEW_NICK}
-- tapOn: '저장'                                     # save (Base:123), ChangeNicknameView.swift:78
+- tapOn: '저장'                                     # save (Settings Base:123), ChangeNicknameView.swift:78
 - extendedWaitUntil:
-    visible: '닉네임이 변경되었습니다\.'             # account.nickname.change.success (Base:32), :83
+    visible: '닉네임이 변경되었습니다\.'             # account.nickname.change.success (Settings Base:32), :83
     timeout: 10000
-- tapOn: '확인'                                     # confirm (Base:124), :84
+- tapOn: '확인'                                     # confirm (Settings Base:124), :84
 - extendedWaitUntil:
     visible: '.*${NEW_NICK}#\d+.*'
     timeout: 10000

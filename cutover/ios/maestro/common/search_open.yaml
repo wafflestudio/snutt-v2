@@ -1,0 +1,22 @@
+# 검색 탭 → QUERY 검색 → 결과의 LECTURE_RE 를 눌러 펼친다(자세히, 강의평, 관심강좌, 빈자리알림, 추가하기/제거하기).
+# QUERY 는 강의명과 다르게 준다(교수명 등): 같으면 검색창 글자도 LECTURE_RE 와 맞는다. env: QUERY, LECTURE_RE
+# 결과 셀은 누르면 펼쳐지고(ExpandableLectureCell.swift:54-56) 동작 버튼이 나온다(:39-48).
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- tapOn: '검색'                                     # tab.search (SNUTT Base.lproj:26)
+- tapOn: '검색어를 입력하세요'                      # .searchable prompt, LectureSearchScene.swift:94 (search.input.placeholder Timetable Base:58)
+- inputText: ${QUERY}
+- pressKey: Enter                                   # .onSubmit(of: .search) LectureSearchScene.swift:95
+- runFlow: assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}                          # LectureHeaderRow Text(lecture.courseTitle), ExpandableLectureCell.swift:175
+    timeout: 15000
+- tapOn: ${LECTURE_RE}
+# 동작 버튼 레이블은 아이콘(Image(uiImage:), 레이블 없음)+글자라 앞을 열어 둔다. '강의평' 탭처럼 같은 글자가 다른 곳에도 있어
+# 강의명 아래 가장 가까운 것을 고른다.
+- extendedWaitUntil:
+    visible:
+      text: '(.* )?자세히'                          # lecture.action.detail (Timetable Base:129)
+      below: ${LECTURE_RE}
+    timeout: 10000

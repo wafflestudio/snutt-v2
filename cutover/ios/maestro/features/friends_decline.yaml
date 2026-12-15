@@ -1,0 +1,22 @@
+# 친구 탭 → 친구 메뉴 → 친구 요청 → REQUESTER_NICK_RE 의 거절(friend_request_decline Friends Base:69, FriendMenuContentView.swift:218-224)
+# → 요청 목록에서 사라지고 친구 목록에도 없다. 4.3.3 은 확인창 없이 바로 거절한다(Android 는 확인 대화상자가 있다). env: REQUESTER_NICK_RE
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/friends_menu.yaml
+    env:
+      TAB_NAME: '친구 요청'
+- extendedWaitUntil:
+    visible: '.*${REQUESTER_NICK_RE}.*'
+    timeout: 10000
+- tapOn:
+    text: '거절'
+    rightOf: '.*${REQUESTER_NICK_RE}.*'             # FRAGILE
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '.*${REQUESTER_NICK_RE}.*'
+    timeout: 10000
+- tapOn: '친구 목록'
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: '.*${REQUESTER_NICK_RE}.*'

@@ -1,0 +1,50 @@
+# 설정 → 시간표 테마 → 새 테마(ThemeHorizontalScrollView.swift:130-143, newTheme Themes Base:36) → 테마명 THEME_NAME → 저장
+# → 목록에 보인다 → 눌러서 상세 수정 → 이름 THEME_NAME2 → 저장 → 눌러서 테마 삭제(4.3.3 은 확인창 없이 지운다, ThemeDetailSheet.swift:50-61).
+# v1 에서 받은 '밥의 공개 테마'도 담은 테마에 보인다. v1 에서 만들어 공개한 '랩 테마'는 4.3.3 이 이 화면에 보여 주지 않는다
+# (ThemeSettingsScene.swift:77-87: 커스텀은 .customPrivate 만, 공개한 테마 .customPublished 는 어느 묶음에도 없다).
+# 새 테마의 이름 칸은 '새 테마'로 채워져 열린다(ThemeDetailViewModel.swift:101). 저장하면 편집 시트가 닫힌다(ThemeEditDetailScene.swift:31-42).
+# env: THEME_NAME, THEME_NAME2
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- assertVisible: '.*밥의 공개 테마.*'               # 담은 테마 ThemeButton Text(theme.name) (ThemeHorizontalScrollView.swift:158-174)
+- tapOn: '새 테마'
+- extendedWaitUntil:
+    visible: '색 조합'                              # colorCombination (Themes Base:41), ThemeEditDetailScene.swift:86-109
+    timeout: 10000
+# 테마명: 섹션 머리글 Text('테마명')와 TextField('테마명') 두 곳(ThemeEditDetailScene.swift:73-84). 입력칸을 고른다. FRAGILE
+- tapOn:
+    text: '테마명'
+    index: 1
+- eraseText: 20
+- inputText: ${THEME_NAME}
+- tapOn: '저장'                                     # save (Themes Base:47)
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '.*${THEME_NAME}.*'
+    timeout: 10000
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 수정'                                # sheet.detail.edit (Themes Base:50), ThemeDetailSheet.swift:26-33
+- extendedWaitUntil:
+    visible: '색 조합'
+    timeout: 10000
+- tapOn:
+    text: '테마명'
+    index: 1
+- eraseText: 20
+- inputText: ${THEME_NAME2}
+- tapOn: '저장'
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    file: ../common/close_action_sheet.yaml
+    env:
+      MARK: '상세 수정'
+- extendedWaitUntil:
+    visible: '.*${THEME_NAME2}.*'
+    timeout: 10000
+- tapOn: '.*${THEME_NAME2}.*'
+- tapOn: '테마 삭제'                                # sheet.detail.delete (Themes Base:54)
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '.*${THEME_NAME2}.*'
+    timeout: 10000

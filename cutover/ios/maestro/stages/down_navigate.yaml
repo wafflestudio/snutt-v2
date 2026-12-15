@@ -1,0 +1,17 @@
+# down: 재개한 앱에서 탭을 옮겨 요청을 일으킨다(Android stages/down_navigate.yaml 과 같은 동작). 서버 오류 경고창이 뜨면 닫는다.
+# 판정은 로그아웃되지 않았는지만 본다(관찰은 scripts/observe.sh). 4.3.3 은 5xx 를 errcode 를 보기 전에 serverFault 로 바꾸므로
+# 로그아웃하지 않는다(APIClient ErrorDecodingMiddleware.swift:24-26, 강제 로그아웃은 errcode 8193/8194 뿐 AuthenticationMiddleware.swift).
+appId: ${APP_ID}
+---
+- runScript: ../common/selectors.js
+- runFlow: ../common/dismiss_error_alerts.yaml
+- tapOn: '검색'                                     # tab.search (SNUTT Base.lproj:26)
+- runFlow: ../common/dismiss_error_alerts.yaml
+- tapOn: '친구'                                     # tab.friends :28
+- runFlow: ../common/dismiss_guide_popup.yaml
+- runFlow: ../common/dismiss_error_alerts.yaml
+- tapOn: '설정'                                     # tab.settings :29
+- runFlow: ../common/dismiss_error_alerts.yaml
+- tapOn: '시간표'                                   # tab.timetable :25
+- runFlow: ../common/dismiss_error_alerts.yaml
+- assertNotVisible: 'SNS 계정으로 계속하기'

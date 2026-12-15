@@ -1,0 +1,34 @@
+# 제공 테마 THEME_NAME → 상세 보기(제목 '기본 테마' builtinTheme Themes Base:37) → 닫고 다시 눌러 현재 시간표에 적용(sheet.detail.apply :52,
+# ThemeDetailSheet.swift:34-41) → 시트가 닫히고 오류 경고창이 없다.
+# 4.3.3 은 제공 테마 이름을 번역하지 않고 내부 이름(snutt, fall, modern …)을 그대로 보여 준다(ThemesInterface Theme+BuiltIn.swift:11-33,
+# ThemeAPIRepository.swift:85-93). Android 의 '가을'은 'fall'. 제공 테마 줄은 가로 스크롤이라 두 번째 'fall'은 처음부터 보인다고 가정. FRAGILE
+# env: THEME_NAME
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- scrollUntilVisible:
+    element:
+      text: '제공 테마'                             # settings.basic (Themes Base:29)
+    direction: DOWN
+    timeout: 10000
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 보기'
+- extendedWaitUntil:
+    visible: '기본 테마'
+    timeout: 10000
+# 편집 시트는 저장 버튼이 없어(isThemeEditable false, ThemeDetailViewModel.swift:48-50) 아래로 쓸어 닫는다. FRAGILE
+- swipe:
+    start: 50%,15%
+    end: 50%,90%
+    duration: 400
+- runFlow:
+    file: ../common/close_action_sheet.yaml
+    env:
+      MARK: '상세 보기'
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '현재 시간표에 적용'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '현재 시간표에 적용'
+    timeout: 10000
+- assertVisible: '커스텀 테마'

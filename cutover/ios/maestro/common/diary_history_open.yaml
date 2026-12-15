@@ -1,0 +1,18 @@
+# 설정 → 강의 일기장 → 날짜 묶음(강의명 목록에 LECTURE_RE)을 눌러 펼친다. 펼치면 카드마다 강의명, 짧은 질문·답
+# ('수업 만족도' 등, 랩 시드 LabPersonas.kt diaryDefinitions shortQuestion), 남긴 말이 보인다.
+# (LectureDiaryListView.swift:83-111, Components/ExpandableDiarySummaryCell.swift:69-133)
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- runFlow:
+    file: open_settings_row.yaml
+    env:
+      ROW: '강의 일기장'                            # service.lectureDiary (Settings Base:91), SettingsScene.swift:84-89 (FEATURE_LECTURE_DIARY, Prod 에 켜짐)
+- extendedWaitUntil:
+    visible: '.*${LECTURE_RE}.*'                    # 묶음 머리글 Text(joinedLectureTitle), ExpandableDiarySummaryCell.swift:84
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml
+- tapOn: '.*${LECTURE_RE}.*'
+- extendedWaitUntil:
+    visible: '수업 만족도'                          # DiaryQuestionAnswerRow Text(question) (DiaryQuestionAnswerRow.swift:18)
+    timeout: 10000

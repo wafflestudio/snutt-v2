@@ -1,0 +1,16 @@
+# 설정 → 시간표 테마 → v1 에서 만든 비공개 커스텀 테마 THEME_NAME → 상세 수정: 이름과 v1 에서 정한 색 COLOR_COUNT 개
+# ('색상 1..N', colorNumber Themes Base:45; N+1 은 없음)와 '색상 추가'(addColor :42). 저장하지 않는다(다음 플로가 콜드 스타트로 시작한다).
+# iOS 4.3.3 은 공개한 테마를 이 화면에 보여 주지 않아(ThemeSettingsScene.swift:77-79) 랩이 iosrich 에게 공개하지 않은
+# '랩 비공개 테마'(색 2개)를 따로 만든다(LabPersonas.kt rich privateTheme). env: THEME_NAME, COLOR_COUNT
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 수정'
+- extendedWaitUntil:
+    visible: '색 조합'
+    timeout: 10000
+- assertVisible: ${THEME_NAME}                      # TextField 값(ThemeEditDetailScene.swift:75-76)
+- assertVisible: '색상 ${COLOR_COUNT}'
+- assertNotVisible: '색상 ${Number(COLOR_COUNT) + 1}'
+- assertVisible: '(.* )?색상 추가'                  # Label(addColor, systemImage: "plus") :96-104

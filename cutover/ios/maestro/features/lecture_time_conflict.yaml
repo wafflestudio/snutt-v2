@@ -1,0 +1,20 @@
+# 검색 결과의 LECTURE_RE(현재 시간표의 CONFLICT_RE 와 시간이 겹친다)를 추가하기 → 서버가 겹침(errcode 12300)으로 막아 앱이
+# 경고창을 띄운다(LectureTimeConflictHandler.swift:191-273: 버튼 '취소'·'강제 추가', 본문은 서버 오류 메시지) → 취소. 시간표는 그대로다.
+# env: QUERY, LECTURE_RE, CONFLICT_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/search_open.yaml
+- tapOn:
+    text: '(.* )?추가하기'                          # lecture.action.add (Timetable Base:134)
+    below: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: '강제 추가'                            # edit.conflict.forceAdd (Timetable Base:73)
+    timeout: 10000
+- assertVisible: '(?s).*${CONFLICT_RE}.*'           # 서버 메시지에 겹치는 강의명. FRAGILE(서버 문구)
+- tapOn: '취소'                                     # alert.cancel (SharedUIComponents Base:27)
+- extendedWaitUntil:
+    notVisible: '강제 추가'
+    timeout: 5000
+- assertVisible:
+    text: '(.* )?추가하기'
+    below: ${LECTURE_RE}
