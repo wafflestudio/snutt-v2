@@ -80,4 +80,4 @@ cutover lab은 시드 대신 운영 스냅샷을 넣을 수 있다(`-Dcutover.so
 - Mongo: `mongodump --archive --gzip --db <db>`. DB 이름은 `-Dcutover.source.mongo-database`(기본 `snutt`). `mongorestore --drop`으로 넣으므로 덤프의 인덱스가 그대로 들어간다.
 - EV: `mysqldump --no-tablespaces <db>`(`.sql` 또는 `.sql.gz`, `--databases` 없이).
 - 확장 지점은 `ParityDataSource` 인터페이스다. 시드는 `SeedDataSource`, 덤프는 [`SnapshotDataSource`](../parity/src/test/kotlin/com/wafflestudio/snutt/parity/env/SnapshotDataSource.kt)가 구현한다.
-- 운영 덤프에는 실제 토큰과 개인정보가 있다. `cutover/out`과 `parity/build/reports`에 응답이 그대로 남으므로 공유하지 않는다.
+- 운영 덤프에는 실제 토큰과 개인정보가 있다. `cutover-state/`(응답 바디 `responses/`, 요청 기록 `*.jsonl`, 덤프 회차)와 `parity/build/reports`에 응답이 그대로 남으므로 공유하지 않는다. `cutover-state/.gitignore`가 이것들을 git 에서 뺀다.

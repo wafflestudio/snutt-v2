@@ -31,7 +31,7 @@ data class LabConfig(
     val frontPort: Int = System.getProperty("cutover.front-port", "18080").toInt(),
     val controlHost: String = System.getProperty("cutover.control-host", "127.0.0.1"),
     val controlPort: Int = System.getProperty("cutover.control-port", "18081").toInt(),
-    val outDir: Path = Paths.get(System.getProperty("cutover.out", "cutover/out")).toAbsolutePath(),
+    val outDir: Path = Paths.get(System.getProperty("cutover.out", "cutover-state")).toAbsolutePath(),
     val corsOrigins: List<String> =
         System
             .getProperty(

@@ -5,11 +5,11 @@ description: 컷오버 E2E 대시보드의 FAIL test case 중 중요도와 원�
 
 # 컷오버 FAIL 조사: 중요도와 원인 채우기
 
-컷오버 E2E(`docs/cutover-e2e.md`)는 사람 없이 돌고 PASS와 FAIL만 낸다. 이 skill은 그 뒤에 FAIL마다 원인을 찾아 `cutover/dashboard/test-cases.json`의 `중요도`와 `원인`을 채운다. 대시보드는 이 값을 "agent 제안"으로 보여 주고, 사람이 그걸 참고해 상태(KNOWN ISSUE, 이슈 아님)를 정한다.
+컷오버 E2E(`docs/cutover-e2e.md`)는 사람 없이 돌고 PASS와 FAIL만 낸다. 이 skill은 그 뒤에 FAIL마다 원인을 찾아 `cutover-state/test-cases/<id>.json`의 `중요도`와 `원인`을 채운다. 대시보드는 이 값을 "agent 제안"으로 보여 주고, 사람이 그걸 참고해 상태(KNOWN ISSUE, 이슈 아님)를 정한다.
 
 ## 지킬 것
 
-- 쓰기는 `node cutover/dashboard/server.mjs --note`로만 한다. `test-cases.json`을 직접 고치지 않는다. `--note`가 조사할 때의 실패 내용을 같이 남겨야, 다음 회차에 실패 내용이 바뀌면 중요도와 원인이 비어 다시 조사 대상이 된다.
+- 쓰기는 `node cutover/dashboard/server.mjs --note`로만 한다. `cutover-state/test-cases/`를 직접 고치지 않는다. `--note`가 조사할 때의 실패 내용을 같이 남겨야, 다음 회차에 실패 내용이 바뀌면 중요도와 원인이 비어 다시 조사 대상이 된다.
 - `상태`(KNOWN ISSUE, 이슈 아님)는 건드리지 않는다. 사람이 정하는 값이다.
 - 테스트, 스크립트, 기대값을 고쳐 FAIL을 없애지 않는다. 이 skill은 조사와 기록만 한다. 테스트 문제로 보이면 원인에 그렇게 적는다.
 - 확인한 사실과 추정을 나눈다. 레포나 증거로 확인하지 못한 것은 "확인하지 않았다"고 적는다. 사람은 원인을 보고 상태를 정하므로, 틀린 단정이 빈칸보다 해롭다.
@@ -42,7 +42,7 @@ description: 컷오버 E2E 대시보드의 FAIL test case 중 중요도와 원�
    - v2 쪽 코드: `v1compat/`(구 클라이언트 호환 API), `migration/`(이관), `api/`, `core/`에서 해당 경로와 응답 필드를 찾아 파일과 함수를 적는다.
    - 클라이언트가 그 응답을 어떻게 쓰는가: 앱별 API 목록의 디코더 규칙, 웹 빌드 소스(`cutover/web`), 앱 저장소가 로컬에 있으면 그 소스. 사용자가 화면에서 무엇을 겪는지까지 적는다.
    - 테스트나 랩 문제인가: 단언 문구, 타이밍, 랩 경로 템플릿, 시드. 그렇다면 원인에 그렇게 적는다.
-   - 사람이 이미 정한 비슷한 FAIL의 원인(`test-cases.json`의 다른 항목)이 있으면 같은 말로 맞춘다.
+   - 사람이 이미 정한 비슷한 FAIL의 원인(`cutover-state/test-cases/`의 다른 파일)이 있으면 같은 말로 맞춘다.
 
 4. 중요도를 정하고 적는다.
 

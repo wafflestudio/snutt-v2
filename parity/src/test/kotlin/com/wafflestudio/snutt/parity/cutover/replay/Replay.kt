@@ -105,7 +105,7 @@ data class Finding(
     fun line(): String = "[$check] $client/$persona $request: $detail"
 }
 
-/** 리포트(`cutover/out/replay-<runId>/`). 사람이 읽는 findings.md와 기계가 읽는 findings.json. */
+/** 리포트(`cutover-state/replay-<runId>/`). 사람이 읽는 findings.md와 기계가 읽는 findings.json. */
 class ReplayReport(
     val dir: Path,
 ) {

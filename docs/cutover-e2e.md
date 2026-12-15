@@ -34,7 +34,7 @@ lab과 replay는 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드
 | `cutover.down-mode` | `UNAVAILABLE_503` | down 단계 기본 응답(아래). `REFUSED`, `RESET` |
 | `cutover.cors-origins` | `http://localhost:*,http://127.0.0.1:*` | CORS를 허용할 Origin. `*` 하나는 아무 문자열 |
 | `cutover.public-base-urls` | `http://10.0.2.2:18080,http://localhost:18080` | `/status`에 안내로만 나오는 주소 |
-| `cutover.out` | `cutover/out` | 트래픽 기록, 로그, 리포트 위치(gitignore) |
+| `cutover.out` | `cutover-state` | 트래픽 기록, 로그, 리포트 위치(git 에 올리는 범위는 `cutover-state/.gitignore`) |
 | `cutover.heap` | `1536m`(외부 덤프면 `6g`) | lab JVM 힙(v2가 같은 JVM에서 뜬다) |
 | `cutover.source.mongo-archive`, `cutover.source.ev-dump`, `cutover.source.mongo-database` | 없음 | 시드 대신 외부 덤프를 넣는다(아래 "외부 덤프") |
 | `cutover.source.personas`, `cutover.source.persona-pins` | `true` / 없음 | 외부 덤프에서 `dump-*` 페르소나를 고를지, 고정할 사용자 YAML(아래 "외부 덤프") |
@@ -104,7 +104,7 @@ v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥�
   "seedWarnings": [],
   "migration": null,
   "phaseLog": [{"at": "…", "phase": "v1", "detail": null}],
-  "trafficLog": "…/cutover/out/traffic-<runId>.jsonl"
+  "trafficLog": "…/cutover-state/traffic-<runId>.jsonl"
 }
 ```
 
@@ -131,7 +131,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 
 ### 트래픽 기록
 
-앞단을 지난 요청마다 `cutover/out/traffic-<runId>.jsonl`에 한 줄을 바로 쓴다. 이 기록이 UI 테스트의 판정 기준이다.
+앞단을 지난 요청마다 `cutover-state/traffic-<runId>.jsonl`에 한 줄을 바로 쓴다. 이 기록이 UI 테스트의 판정 기준이다.
 
 - 필드: `seq`(lab 프로세스 안에서 쓴 순서), `ts`(요청을 받은 시각. 줄은 응답을 끝낸 순서로 쓰이므로 줄 순서와 다를 수 있다), `phase`(`v1`/`down`/`v2`), `client`, `method`, `path`, `template`(ObjectId → `{oid}`, 숫자 → `{n}`, 긴 토큰·FCM 등록 토큰 → `{token}`, `/user/device/`·`/accept-link/` 다음 세그먼트 → `{token}`. 요약은 템플릿만 쓰므로 원래 토큰이 리포트에 남지 않는다), `query`, `requestHeaders`(`x-access-token`·`authorization`·`cookie`는 `sha256:` 앞 12자), `requestBody`, `status`, `responseHeaders`(content-type 등), `responseBody`, `responseBodyEncoding`(`text`: UTF-8이고 gzip이면 푼 것, `base64`: 바이너리), `responseBytes`, `errcode`(JSON 바디의 errcode), `durationMs`, `note`(down 응답 방식, 백엔드 연결 실패, CORS preflight).
 - `client`는 `x-cutover-client` 헤더가 있으면 그 값, 없으면 `<x-os-type>/<x-app-version>`, 그것도 없으면 `web:<Origin>`, 그 밖에는 User-Agent로 추정한다. UI 테스트가 자기 요청을 구별하려면 `x-cutover-client`를 붙인다.
@@ -188,7 +188,7 @@ parity 시드(수강편람 2025-2학기~2026-2학기, 강의평 데이터, 레�
 
 #### 분포 리포트
 
-선정에 쓴 모집단 분포(로그인 수단, 플랫폼, 이메일 상태, 최근성, 가입 연도, 친구·테마·기능 사용, 시간표 수 등의 분위)와 페르소나별 셀 비율을 `cutover/out/dump-profile-<runId>.md`에 쓴다(`/status`의 `dumpProfile`). 집계값만 있고 고른 사용자 한 사람의 수치는 넣지 않는다(작은 셀에서 준식별자가 된다. 그 수치는 `/status`의 `description`에만 있다). 그래도 운영 분포이므로 밖에 공유하지 않는다.
+선정에 쓴 모집단 분포(로그인 수단, 플랫폼, 이메일 상태, 최근성, 가입 연도, 친구·테마·기능 사용, 시간표 수 등의 분위)와 페르소나별 셀 비율을 `cutover-state/dump-profile-<runId>.md`에 쓴다(`/status`의 `dumpProfile`). 집계값만 있고 고른 사용자 한 사람의 수치는 넣지 않는다(작은 셀에서 준식별자가 된다. 그 수치는 `/status`의 `description`에만 있다). 그래도 운영 분포이므로 밖에 공유하지 않는다.
 
 #### 규모 설정
 
@@ -226,7 +226,7 @@ lab이 떠 있는 동안 덤프 전체가 Docker 컨테이너 안에 있다. 쓰
 ## replay 스위트
 
 ```bash
-./gradlew cutoverTest              # 약 1분 30초. 리포트: cutover/out/replay-<runId>/
+./gradlew cutoverTest              # 약 1분 30초. 리포트: cutover-state/replay-<runId>/
 ./gradlew cutoverKnownFailureTest  # 찾은 차이를 하나씩 떼어 재현한다. v2가 v1과 다르게 동작하는 동안 실패한다
 ```
 
@@ -246,13 +246,13 @@ lab이 떠 있는 동안 덤프 전체가 Docker 컨테이너 안에 있다. 쓰
 7. 링크: v1이 발급한 친구 초대 링크, 컷오버 전 알림의 딥링크(v1과 같은지, 안의 id가 v1 경로로 열리는지), v2가 만드는 푸시 `url_scheme`과 딥링크, 서버가 주는 URL(약관·개인정보·회원 페이지, 설정, 강의계획서 URL).
 8. 새 세션: 로컬 로그인, 가입, 로그아웃, 탈퇴, 비밀번호 변경(이전 토큰의 운명이 v1과 같은지), 아이디 찾기, 비밀번호 재설정, 이메일 인증(잡은 메일의 코드로), 이관된 소셜 사용자의 소셜 로그인.
 
-기동 호출(`startup: true`)의 v2 응답 바디는 `cutover/out/responses/<페르소나>/<클라이언트>/<이름>.json`에 남는다. 실제 클라이언트 디코더(Android Moshi 클래스, Swift 생성 타입)에 넣어 보는 별도 작업의 입력이다.
+기동 호출(`startup: true`)의 v2 응답 바디는 `cutover-state/responses/<페르소나>/<클라이언트>/<이름>.json`에 남는다. 실제 클라이언트 디코더(Android Moshi 클래스, Swift 생성 타입)에 넣어 보는 별도 작업의 입력이다.
 
 Finding이 하나라도 있으면 그 테스트는 실패한다. 테스트가 차이를 걸러 주는 목록은 없다. 리포트 `findings.md`는 클라이언트별 차이와 단계별 메모를 담고 `findings.json`은 차이를 기계가 읽는 형태로 담는다.
 
 ### 실패를 어떻게 보나
 
-테스트와 스크립트는 실패를 분류하지 않는다. FAIL인 test case를 KNOWN ISSUE나 이슈 아님으로 볼지는 사람이 대시보드에서 정하고 `cutover/dashboard/test-cases.json`에 남는다. 상태는 정할 때의 실패 내용에만 붙어, 실패 내용이 바뀌면 풀린다. 같은 파일의 중요도와 원인은 처음에 비어 있고, agent가 skill `/cutover-triage`로 조사해 채운 제안이다(조사할 때의 실패 내용이 바뀌면 다시 빈다).
+테스트와 스크립트는 실패를 분류하지 않는다. FAIL인 test case를 KNOWN ISSUE나 이슈 아님으로 볼지는 사람이 대시보드에서 정하고 `cutover-state/test-cases/<id>.json`(test case 마다 파일 하나)에 남는다. 상태는 정할 때의 실패 내용에만 붙어, 실패 내용이 바뀌면 풀린다. 같은 파일의 중요도와 원인은 처음에 비어 있고, agent가 skill `/cutover-triage`로 조사해 채운 제안이다(조사할 때의 실패 내용이 바뀌면 다시 빈다).
 
 ### 재현 테스트
 
@@ -277,7 +277,7 @@ Finding이 하나라도 있으면 그 테스트는 실패한다. 테스트가 �
 ./gradlew cutoverTest -Dcutover.source.mongo-archive=/path/snutt.archive.gz -Dcutover.source.ev-dump=/path/snutt-ev.sql [-Dcutover.snapshot.max-users=N]
 ```
 
-덤프를 주면 `CutoverReplayTest`는 건너뛰고 `CutoverSnapshotTest`가 돈다. 컷오버 뒤 덤프의 활성 사용자(구 토큰이 하나뿐인 사용자) 모두에 대해 `GET /v1/tables/recent`와 그 사용자의 모든 시간표를 Android 3.13.2, iOS 3.11.0 매니페스트 규칙과 iOS 4.3.3 OpenAPI 문서로 본다. 시간표 하나라도 디코딩에 실패하면 그 사용자는 Android에서 로그아웃되므로 표본이 아니라 전수로 본다. 결과는 `cutover/out/snapshot-<runId>.md`이고, 덤프에는 v1 응답이 없어 v1에서도 같았던 위반을 가리지 않는다. parity 시드를 같은 형식의 덤프로 내보내 이 경로를 돌려 봤다. 시드의 직접 만든 강의 하나(학점 없음)가 iOS 3.11.0 규칙에 걸리는데, v1 응답에도 학점이 없는 기존 데이터 문제다.
+덤프를 주면 `CutoverReplayTest`는 건너뛰고 `CutoverSnapshotTest`가 돈다. 컷오버 뒤 덤프의 활성 사용자(구 토큰이 하나뿐인 사용자) 모두에 대해 `GET /v1/tables/recent`와 그 사용자의 모든 시간표를 Android 3.13.2, iOS 3.11.0 매니페스트 규칙과 iOS 4.3.3 OpenAPI 문서로 본다. 시간표 하나라도 디코딩에 실패하면 그 사용자는 Android에서 로그아웃되므로 표본이 아니라 전수로 본다. 결과는 `cutover-state/snapshot-<runId>.md`이고, 덤프에는 v1 응답이 없어 v1에서도 같았던 위반을 가리지 않는다. parity 시드를 같은 형식의 덤프로 내보내 이 경로를 돌려 봤다. 시드의 직접 만든 강의 하나(학점 없음)가 iOS 3.11.0 규칙에 걸리는데, v1 응답에도 학점이 없는 기존 데이터 문제다.
 
 ## 클라이언트 매니페스트
 
@@ -324,7 +324,7 @@ node cutover/dashboard/server.mjs       # 또는 대시보드 "시험 1회 흐�
 2. 없거나 맞지 않는 빌드를 만든다: 웹 세 앱(`cutover/web/build/build.sh <app> lab`, API 주소·키가 lab과 다르면 다시, Android만 골라도 웹뷰 둘은 만든다), Android APK(`api_server`가 다르면 다시), iOS 앱(`cutover/ios/.build`, 태그·lab API 키가 다르면 다시).
 3. 강의평(15174)·테마 마켓(15175) 서버를 띄우고 에뮬레이터를 켠다(`REUSE_SERVERS=1`로 Playwright가 같은 서버를 쓴다).
 4. pre(v1): 웹 → Android → iOS. down(503): 웹 → Android(모드 503·refused·reset을 차례로 보고 down에서 끝낸다) → iOS. 컷오버(`POST /phase/v2`, 실제 이관). post(v2): Android → iOS → 웹. 같은 사용자를 바꾸는 단계가 겹치지 않는 순서다.
-5. 모든 리포트를 `cutover/out/run-all/<시각>/`(gitignore)에 모으고 `summary.md`를 만든다. iOS 결과는 `ios/`(시뮬레이터는 페르소나마다 하나, 회차마다 새로 만든다).
+5. 모든 리포트를 `cutover-state/run-all/<시각>-<머신>/`에 모으고 `summary.md`를 만든다. iOS 결과는 `ios/`(시뮬레이터는 페르소나마다 하나, 회차마다 새로 만든다).
 
 대시보드에서 띄운 실행은 `<시각>/runner.json`(pid, 고른 환경)과 `console.log`를 남긴다. "중지"는 그 프로세스 그룹에 SIGTERM을 보내고, run-all.sh는 정리(에뮬레이터·TLS 프록시·lab 끄기, `KEEP_RUNNING=1`이면 두기) 뒤 종료 코드 2로 끝난다. 실행을 바꾸는 API는 대시보드를 띄운 머신에서 온 요청만 받는다.
 
@@ -379,7 +379,7 @@ cutover/explore/explore.sh note '<해 본 것>' '<본 것>' [스크린샷 이름
 cutover/explore/explore.sh finish               # 0 = PASS, 1 = FAIL, 2 = 판정할 수 없음
 ```
 
-판정: 표시 뒤 `android/*` 클라이언트 요청의 5xx, 404/405, 인증 errcode(8192~8194) 중 `cutover/android/traffic-allowlist.tsv` 밖의 것이 하나라도 있거나, logcat에 앱의 `FATAL EXCEPTION`이나 ANR이 있으면 FAIL이다. 그 밖의 4xx는 기록만 한다. 결과는 `cutover/out/explore/<시각>/`(`session.json`, `actions.jsonl`, `result.json`, `traffic-summary.json`, `logcat.txt`, `shots/`)에 남고 대시보드 test case `l3:android`에 보인다. 웹뷰 안의 요청(`web:` 클라이언트)은 판정에 넣지 않는다.
+판정: 표시 뒤 `android/*` 클라이언트 요청의 5xx, 404/405, 인증 errcode(8192~8194) 중 `cutover/android/traffic-allowlist.tsv` 밖의 것이 하나라도 있거나, logcat에 앱의 `FATAL EXCEPTION`이나 ANR이 있으면 FAIL이다. 그 밖의 4xx는 기록만 한다. 결과는 `cutover-state/explore/<시각>/`(`session.json`, `actions.jsonl`, `result.json`, `traffic-summary.json`, `logcat.txt`, `shots/`)에 남고 대시보드 test case `l3:android`에 보인다. 웹뷰 안의 요청(`web:` 클라이언트)은 판정에 넣지 않는다.
 
 ### explore.sh 전 수동 기록
 

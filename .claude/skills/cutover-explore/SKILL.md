@@ -23,7 +23,7 @@ description: 컷오버 E2E 3단계(AI agent 자유 사용 시험)를 돌린다. 
 KEEP_RUNNING=1 CLIENTS=android cutover/run-all.sh   # 끝나면 랩은 v2, 에뮬레이터가 남는다
 ```
 
-run-all 뒤 앱이 로그아웃돼 있을 수 있다(post 새 흐름이 rich 로 비밀번호 재설정을 해 본다). 시작 전에 화면을 찍어 로그인 상태를 본다. 로그아웃돼 있으면 rich 의 비밀번호는 `lab.sh persona rich password`가 아니라 `E2e<RUN_TAG>pw3`로 바뀌어 있을 수 있다(`RUN_TAG`는 그 회차의 `cutover/out/run-all/<시각>/android/state.env`, 규칙은 `cutover/android/scripts/run-post-features.sh`의 `pw3`). 둘 중 되는 것으로 앱 로그인 화면에서 로그인한다. 다른 페르소나(예: friend)로 시험해도 된다.
+run-all 뒤 앱이 로그아웃돼 있을 수 있다(post 새 흐름이 rich 로 비밀번호 재설정을 해 본다). 시작 전에 화면을 찍어 로그인 상태를 본다. 로그아웃돼 있으면 rich 의 비밀번호는 `lab.sh persona rich password`가 아니라 `E2e<RUN_TAG>pw3`로 바뀌어 있을 수 있다(`RUN_TAG`는 그 회차의 `cutover-state/run-all/<시각>-<머신>/android/state.env`, 규칙은 `cutover/android/scripts/run-post-features.sh`의 `pw3`). 둘 중 되는 것으로 앱 로그인 화면에서 로그인한다. 다른 페르소나(예: friend)로 시험해도 된다.
 
 이미 랩과 에뮬레이터가 있으면 `curl -s localhost:18081/status | jq -r .phase`가 `v2`인지만 본다. 강의평 탭과 테마 마켓 웹뷰를 쓰려면 웹뷰 서버가 떠 있어야 한다(run-all.sh는 끝날 때 내린다).
 
@@ -54,7 +54,7 @@ cutover/android/scripts/lab.sh trigger notification persona=rich title=t message
    cutover/explore/explore.sh start rich 25
    ```
 
-   찍힌 기록 디렉터리(`cutover/out/explore/<시각>/`)를 기억한다. 랩이 v2가 아니거나 앱이 없으면 여기서 멈추고 사용자에게 준비 상태를 알린다.
+   찍힌 기록 디렉터리(`cutover-state/explore/<시각>/`)를 기억한다. 랩이 v2가 아니거나 앱이 없으면 여기서 멈추고 사용자에게 준비 상태를 알린다.
 
 2. 무엇을 할지 고른다. `cutover/android/maestro/features/`의 흐름 이름이 2단계가 이미 하는 일이다. 그 밖을 먼저 한다. 화면마다 메뉴와 버튼을 끝까지 눌러 보고, 같은 기능을 다른 입구(서랍, 강의 상세, 검색 결과, 알림, 딥링크)로 들어가 본다. 예: 강의 상세의 리마인더와 색, 빈자리 알림 편집, 관심강좌, 친구 이름과 대표 시간표, 테마 만들기와 고르기, 시간표 설정, 화면 모드, 피드백 보내기, 푸시와 딥링크로 열리는 화면.
 
@@ -69,7 +69,7 @@ cutover/android/scripts/lab.sh trigger notification persona=rich title=t message
 4. 중간에 트래픽을 본다. 이상 응답이 보이면 그 화면 주변을 더 써서 어떤 동작이 그 요청을 내는지 좁힌다.
 
    ```bash
-   mark=$(jq -r .mark cutover/out/explore/<시각>/session.json)
+   mark=$(jq -r .mark cutover-state/explore/<시각>/session.json)
    curl -s "localhost:18081/traffic/summary?phase=v2&since=$mark" | jq '.groups[] | select(.client|startswith("android/")) | {serverErrors, notServed, authErrors, otherClientErrors}'
    cutover/explore/explore.sh status     # 지난 시간
    ```

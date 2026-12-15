@@ -36,7 +36,7 @@ import java.time.Duration
  * 판정: v2 응답이 그 클라이언트를 깨뜨리면 [Finding]이다(인증 에러 8192~8194, 5xx, v1이 받던 요청의 404/405, 디코더 필드 위반,
  * OpenAPI 위반, v1과 다른 id). Finding이 하나라도 있으면 그 테스트는 실패한다. 실패를 어떻게 볼지는 사람이 정한다
  * (대시보드 `cutover/dashboard/test-cases.json`).
- * 리포트는 `cutover/out/replay-<runId>/`, v2 응답 바디는 `cutover/out/responses/<페르소나>/<클라이언트>/`에 남는다.
+ * 리포트는 `cutover-state/replay-<runId>/`, v2 응답 바디는 `cutover-state/responses/<페르소나>/<클라이언트>/`에 남는다.
  */
 @CutoverTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

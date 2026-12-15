@@ -22,7 +22,7 @@ import java.nio.file.Files
  * 그 사용자는 Android 3.12.4+에서 로그아웃되므로 표본이 아니라 전수로 본다.
  *
  * `./gradlew cutoverTest -Dcutover.source.mongo-archive=… -Dcutover.source.ev-dump=… [-Dcutover.snapshot.max-users=N]`.
- * 덤프를 주지 않으면 건너뛴다. 결과는 `cutover/out/snapshot-<runId>.md`.
+ * 덤프를 주지 않으면 건너뛴다. 결과는 `cutover-state/snapshot-<runId>.md`.
  */
 @CutoverTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

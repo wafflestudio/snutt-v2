@@ -27,7 +27,7 @@ load_config() {
       if [[ -z "${!key+x}" ]]; then export "$key=$val"; fi
     done < "$f"
   fi
-  : "${OUT_DIR:=$IOS_E2E_DIR/out}"
+  : "${OUT_DIR:=$REPO_ROOT/cutover-state/ios}"
   case "$OUT_DIR" in /*) ;; *) OUT_DIR="$REPO_ROOT/${OUT_DIR#./}" ;; esac
   export OUT_DIR
   # 빌드(SNUTT.app)와 테스트 CA 는 실행 결과(OUT_DIR)와 따로 둘 수 있다. run-all.sh 는 실행마다 OUT_DIR 을 새로 잡고 이것은 재사용한다.

@@ -171,7 +171,7 @@ listOf("cutoverTest", "cutoverKnownFailureTest").forEach { name ->
 
 listOf("cutoverTest", "cutoverKnownFailureTest").forEach { name ->
     tasks.named<Test>(name) {
-        systemProperty("cutover.out", rootProject.file("cutover/out").absolutePath)
+        systemProperty("cutover.out", rootProject.file("cutover-state").absolutePath)
         // replay 스위트는 lab을 JVM 안에서 띄운다. 따로 띄운 lab과 포트가 겹치지 않게 기본 포트를 바꾼다.
         systemProperty("cutover.front-port", "18180")
         systemProperty("cutover.control-port", "18181")
@@ -193,7 +193,7 @@ tasks.register<JavaExec>("cutoverLab") {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
     v1JarProperties.forEach { (key, value) -> systemProperty(key, value) }
     systemProperty("user.timezone", "UTC")
-    systemProperty("cutover.out", rootProject.file("cutover/out").absolutePath)
+    systemProperty("cutover.out", rootProject.file("cutover-state").absolutePath)
     cutoverPropertyKeys.forEach { key -> providers.systemProperty(key).orNull?.let { systemProperty(key, it) } }
     // iOS E2E 전용 페르소나(iosrich 등). 끄려면 -Dcutover.ios-personas=false
     systemProperty("cutover.ios-personas", providers.systemProperty("cutover.ios-personas").orElse("true").get())

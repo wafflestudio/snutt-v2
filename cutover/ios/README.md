@@ -56,11 +56,11 @@ cutover/ios/scripts/build-app.sh                           # 한 번
 cutover/ios/scripts/run-cutover.sh all                      # 또는 pre / down / post 를 따로(post 의 하위 단계 post-survival 등도 따로 된다)
 ```
 
-맥에서 랩까지 한 번에: `CLIENTS="ios" cutover/run-all.sh`(웹·Android 와 같이: `CLIENTS="web android ios"`), 또는 대시보드(`node cutover/dashboard/server.mjs`)의 "시험 실행"에서 iOS 를 고른다. 이때 결과는 `cutover/out/run-all/<시각>/ios/`, 빌드와 테스트 CA 는 `cutover/ios/.build/`(`IOS_BUILD_DIR`)에 두고 회차마다 재사용한다. 시뮬레이터는 회차마다 새로 만든다(앞 회차의 같은 이름 시뮬레이터는 지운다).
+맥에서 랩까지 한 번에: `CLIENTS="ios" cutover/run-all.sh`(웹·Android 와 같이: `CLIENTS="web android ios"`), 또는 대시보드(`node cutover/dashboard/server.mjs`)의 "시험 실행"에서 iOS 를 고른다. 이때 결과는 `cutover-state/run-all/<시각>-<머신>/ios/`, 빌드와 테스트 CA 는 `cutover/ios/.build/`(`IOS_BUILD_DIR`)에 두고 회차마다 재사용한다. 시뮬레이터는 회차마다 새로 만든다(앞 회차의 같은 이름 시뮬레이터는 지운다).
 
 플로 하나가 실패해도 멈추지 않고 `failures.txt` 에 남긴 뒤 다음 확인으로 간다(Android 와 같은 모양: `<단계>/<페르소나>/<플로>`, `traffic/<이름>`). 시뮬레이터, 프록시, 랩 오류는 그대로 멈춘다. 실패가 하나라도 있으면 종료 코드 1.
 
-결과는 `cutover/ios/out/` 에 남는다: 단계·페르소나별 JUnit 과 Maestro 디버그 출력, `pre|down|post/shots/<persona>/*.png` 와 `diff/`, `traffic/*.tsv`, `migration-report.json`, `state.env`(RUN_TAG, UDID, 설치 여부).
+결과는 `cutover-state/ios/` 에 남는다: 단계·페르소나별 JUnit 과 Maestro 디버그 출력, `pre|down|post/shots/<persona>/*.png` 와 `diff/`, `traffic/*.tsv`, `migration-report.json`, `state.env`(RUN_TAG, UDID, 설치 여부).
 
 ## 단계와 페르소나
 
@@ -126,7 +126,7 @@ cutover/ios/scripts/run-cutover.sh all                      # 또는 pre / down 
 `testflight/dev/v4.4.0-evaluations-3` 는 Xcode 27.1, Tuist 4.214.0, mise 2026.8.0 이상을 쓴다. 네이티브 강의평은 `FEATURE_NATIVE_EVALUATIONS` 플래그가 Dev 구성에만 켜져 있어 `BUILD_CONFIGURATION=Dev` 로 빌드해야 한다(Dev 는 `DEBUG` 라 `x-app-type: debug`, 알림 셀에 딥링크 디버그 문구가 붙는다). API 는 `{API_SERVER_URL}/v1/ev-service/v1/...` 이고 새로 `GET /v1/user/email/verification`, `POST /v1/user/email/verification/code` 를 부른다.
 
 ```bash
-IOS_TAG=testflight/dev/v4.4.0-evaluations-3 BUILD_CONFIGURATION=Dev OUT_DIR=./cutover/ios/out-440 \
+IOS_TAG=testflight/dev/v4.4.0-evaluations-3 BUILD_CONFIGURATION=Dev OUT_DIR=./cutover-state/ios-440 \
   cutover/ios/scripts/build-app.sh
 # 시뮬레이터를 따로 두고(OUT_DIR 이 다르면 state.env 도 따로다) 4.3.3 플로와 함께 v440/reviews_native.yaml 을 돈다.
 # 트래픽 판정의 클라이언트 이름도 바꾼다: LAB_CLIENT=ios/4.4.0

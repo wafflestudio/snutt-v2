@@ -4,7 +4,7 @@
 #
 # 사용법:
 #   explore.sh start [persona] [minutes]   랩이 v2 인지, 에뮬레이터에 앱이 있는지 본 뒤 트래픽 표시(explore-<시각>)를 넣고 logcat 을 비운다.
-#                                          기록 디렉터리 cutover/out/explore/<시각>/ 을 찍는다. persona 기본 rich, minutes 기본 25
+#                                          기록 디렉터리 cutover-state/explore/<시각>/ 을 찍는다. persona 기본 rich, minutes 기본 25
 #   explore.sh note <해 본 것> <본 것> [스크린샷 이름]   한 일을 actions.jsonl 에 한 줄 남긴다. 이름을 주면 지금 화면을 shots/ 에 찍어 붙인다
 #   explore.sh finish                      표시 뒤 v2 트래픽(android/* 클라이언트)과 logcat 으로 판정해 result.json 을 쓴다
 #   explore.sh status                      진행 중인 기록 디렉터리와 지난 시간
@@ -19,7 +19,7 @@ load_config
 require curl jq
 
 CUT="$(cd "$AND_E2E_DIR/.." && pwd)"
-BASE="$CUT/out/explore"
+BASE="$(cd "$CUT/.." && pwd)/cutover-state/explore"
 CURRENT="$BASE/current"
 ALLOW="$AND_E2E_DIR/traffic-allowlist.tsv"
 CLIENT_PREFIX="${EXPLORE_CLIENT_PREFIX:-android/}"

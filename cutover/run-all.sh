@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 컷오버 E2E 한 번에 돌리기: 랩 하나에 웹(Playwright), Android(에뮬레이터), iOS(시뮬레이터, 맥만)를 붙여
 #   랩 기동 → 없는 빌드 만들기 → 웹뷰 서버 띄우기 → pre(v1) → down → 컷오버(실제 이관) → post(v2)
-# 를 차례로 돌리고, 모든 리포트를 cutover/out/run-all/<시각>/ 에 모아 summary.md 를 만든다.
+# 를 차례로 돌리고, 모든 리포트를 cutover-state/run-all/<시각>-<머신>/ 에 모아 summary.md 를 만든다(git 에 올리는 범위는 cutover-state/.gitignore).
+# 운영 덤프 모드 회차는 회차 디렉터리에 .gitignore(*)를 둬 git 에 올라가지 않는다.
 # 리눅스와 맥에서 돈다. 대시보드(node cutover/dashboard/server.mjs)의 "시험 실행"도 이 스크립트를 부른다.
 #
 # 사용법: cutover/run-all.sh
@@ -13,7 +14,8 @@
 #   DUMP_DIR=<dir>                                 운영 덤프 모드: <dir>/snutt.archive.gz, <dir>/snutt-ev.sql.gz 로 랩을 띄운다(docs/cutover-e2e.md "외부 덤프").
 #                                                  웹·iOS 는 시드 페르소나 로그인에 묶여 SKIP, Android 는 dump-* 페르소나 토큰 주입 생존 확인만(pre → 컷오버 → post-survival)
 #   DUMP_PERSONAS="dump-local-android …"           덤프 모드에서 Android 가 돌 페르소나(기본은 아래 DUMP_PERSONAS_DEFAULT)
-# 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL 없음, 1 = 그런 FAIL 이 있음(cutover/dashboard/test-cases.json), 2 = 인프라 오류(랩, 빌드, 에뮬레이터, 서버)
+#   CUTOVER_MACHINE=<이름>                         회차 이름 뒤에 붙는 머신 이름(기본 hostname). 여러 사람의 회차가 겹치지 않게 한다
+# 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL 없음, 1 = 그런 FAIL 이 있음(cutover-state/test-cases/), 2 = 인프라 오류(랩, 빌드, 에뮬레이터, 서버)
 #
 # 순서와 페르소나: 웹은 webrich·newbie·kakao·multi·friend·unverified·admin, Android 는 rich 와 그 밖의 페르소나,
 # iOS 는 자기 묶음(iosrich·iosfriend·iosmulti·iosnewbie·iosunverified, 랩 -Dcutover.ios-personas)을 쓴다.
@@ -51,15 +53,20 @@ if [[ -n "${DUMP_DIR:-}" ]]; then
 fi
 has() { [[ " ${CLIENTS[*]+"${CLIENTS[*]}"} " == *" $1 "* ]]; }
 IS_MAC=0; [[ "$(uname -s)" == Darwin ]] && IS_MAC=1
-TS="${RUN_TS:-$(date +%Y%m%d-%H%M%S)}"  # 대시보드가 띄울 때는 회차 이름을 정해서 준다
-OUT="$CUT/out/run-all/$TS"
+STATE="$ROOT/cutover-state"
+# 회차 이름 <시각>-<머신>: 대시보드 stamp() 와 같은 규칙. 대시보드가 띄울 때는 회차 이름을 정해서 준다
+MACHINE="$(printf '%s' "${CUTOVER_MACHINE:-$(hostname -s 2>/dev/null || hostname)}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9-' '-' | sed 's/^-*//; s/-*$//')"
+TS="${RUN_TS:-$(date +%Y%m%d-%H%M%S)-${MACHINE:-local}}"
+OUT="$STATE/run-all/$TS"
 mkdir -p "$OUT"
+# 운영 덤프 회차는 실제 사용자 한 사람의 수치(페르소나 설명, 화면, 로그)가 남으므로 git 에 올리지 않는다.
+(( DUMP )) && printf '%s\n' '# 운영 덤프 모드 회차: 실제 사용자 정보가 남으므로 git 에 올리지 않는다(cutover/run-all.sh).' '*' > "$OUT/.gitignore"
 LOG="$OUT/run.log"
 export LAB_CONTROL_URL="${LAB_CONTROL_URL:-http://127.0.0.1:18081}"
 export LAB_API_URL="${LAB_API_URL:-http://localhost:18080}"
 export REPORTS_DIR="$OUT/android" APP_VERSION="$ANDROID_VERSION"
 # 대시보드(cutover/dashboard)의 실시간 화면: 웹 테스트가 지금 보는 페이지를 여기에 1초마다 남긴다. LIVE_SHOT=0 이면 끈다.
-export LIVE_SHOT_DIR="${LIVE_SHOT_DIR:-$CUT/out/live}"
+export LIVE_SHOT_DIR="${LIVE_SHOT_DIR:-$STATE/live}"
 rm -f "$LIVE_SHOT_DIR"/web-* 2>/dev/null || true
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG" >&2; }
@@ -151,7 +158,7 @@ fi
 curl -fsS "$LAB_CONTROL_URL/status" | jq '{runId, trafficLog, seedWarnings}' > "$OUT/lab-status.json"
 if (( DUMP )); then
   # 고른 페르소나 중 랩에 있는 것만 돈다. 이름과 선정 설명, 기대(토큰이 v2 로 옮겨지는지)만 남긴다(토큰·이메일·닉네임·시간표는 남기지 않는다).
-  # 분포 리포트는 집계값만 있는 파일이라 회차 디렉터리에 복사한다(cutover/out, gitignore).
+  # 분포 리포트는 집계값만 있는 파일이라 회차 디렉터리에 복사한다(덤프 회차라 git 에 올리지 않는다).
   curl -fsS "$LAB_CONTROL_URL/status" | jq --arg want "${DUMP_PERSONAS[*]}" '
     ($want | split(" ") | map(select(. != ""))) as $w
     | [$w[] as $n | .personas[] | select(.name == $n)

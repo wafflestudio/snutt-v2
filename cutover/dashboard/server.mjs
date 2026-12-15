@@ -3,12 +3,14 @@
 // 의존성 없음. 사용법: node cutover/dashboard/server.mjs  →  http://localhost:18095
 //   DASHBOARD_PORT=18095  LAB_CONTROL_URL=http://127.0.0.1:18081  ADB=~/Android/Sdk/platform-tools/adb  ANDROID_SERIAL=(첫 에뮬레이터)
 //   SNUTT_DUMP_DIR=(운영 덤프 디렉터리, "운영 덤프로 실행"의 기본값. 없으면 ~/secure/snutt-prod-dump/ 아래 두 파일을 다 가진 가장 최근 디렉터리)
-// 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: test-cases.json(사람이 정한 상태), 그리고 "시험 실행"(cutover/run-all.sh 를 띄우고 멈춘다).
+// 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: cutover-state/test-cases/(사람이 정한 상태), 그리고 "시험 실행"(cutover/run-all.sh 를 띄우고 멈춘다).
+// 모든 상태(시험 회차, 1·3단계 기록, test case 상태)는 저장소 루트의 cutover-state/ 에 파일로 남는다. git 에 올리는 범위는 cutover-state/.gitignore.
 // 랩 phase 를 직접 바꾸지 않는다(run-all.sh 가 한다).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as GUIDE from './guide.mjs';
@@ -16,7 +18,8 @@ import * as GUIDE from './guide.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CUT = path.resolve(HERE, '..');
 const ROOT = path.resolve(CUT, '..');
-const OUT = path.join(CUT, 'out');
+const STATE = path.join(ROOT, 'cutover-state');
+const OUT = STATE;
 const RUNS = path.join(OUT, 'run-all');
 const LIVE = path.join(OUT, 'live');
 const PORT = Number(process.env.DASHBOARD_PORT ?? 18095);
@@ -37,7 +40,9 @@ const readJson = (p) => {
 const mtime = (p) => (exists(p) ? fs.statSync(p).mtimeMs : 0);
 const ls = (p) => (exists(p) ? fs.readdirSync(p, { withFileTypes: true }) : []);
 const stripAnsi = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '');
-const fileUrl = (abs) => (abs && abs.startsWith(CUT + path.sep) ? '/files/' + path.relative(CUT, abs).split(path.sep).map(encodeURIComponent).join('/') : null);
+/** 대시보드가 내주는 파일은 cutover/ 와 cutover-state/ 아래뿐이다. URL 은 저장소 루트 기준 경로. */
+const servable = (abs) => !!abs && [CUT, STATE].some((d) => abs.startsWith(d + path.sep));
+const fileUrl = (abs) => (servable(abs) ? '/files/' + path.relative(ROOT, abs).split(path.sep).map(encodeURIComponent).join('/') : null);
 function walk(dir, pred, acc = []) {
   for (const e of ls(dir)) {
     const p = path.join(dir, e.name);
@@ -426,7 +431,7 @@ function catalog() {
   };
 }
 
-/** 3단계: cutover/explore/explore.sh 가 남긴 기록(cutover/out/explore/<시각>/result.json). 최신이 앞. 판정을 마친 것만 */
+/** 3단계: cutover/explore/explore.sh 가 남긴 기록(cutover-state/explore/<시각>/result.json). 최신이 앞. 판정을 마친 것만 */
 const EXPLORE = path.join(OUT, 'explore');
 function exploreSessions() {
   return ls(EXPLORE)
@@ -585,7 +590,7 @@ async function live() {
 // ---------- 시나리오 모델(개편된 화면이 쓰는 하나의 형태) ----------
 // test case = { id, layer, client, stage, kind, title, description, judge, source, result, status, 상태, 중요도, 원인, instances[] }
 // instance = { label, status, ms, error, shots[] }
-// result 는 테스트가 낸 결과 그대로(PASS/FAIL/기록용/건너뜀/미실행)다. KNOWN ISSUE, 이슈 아님은 사람이 test-cases.json 의 "상태"로 정한다.
+// result 는 테스트가 낸 결과 그대로(PASS/FAIL/기록용/건너뜀/미실행)다. KNOWN ISSUE, 이슈 아님은 사람이 cutover-state/test-cases/ 의 "상태"로 정한다.
 
 const RANK = { failed: 5, observed: 3, passed: 2, skipped: 1, notrun: 0 };
 const worst = (xs) => xs.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'notrun');
@@ -880,7 +885,7 @@ function layer3Scenarios() {
       title: `${client === 'ios' ? 'iOS' : 'Android'} AI agent 자유 사용 시험 (컷오버 뒤 v2)`,
       description: r ? `${r.id} 시험, 앱 ${r.appVersion}, 사용자 ${r.persona}, ${r.minutes}분, 앱 요청 ${r.requests}건, 판정 밖 4xx ${(r.otherClientErrors ?? []).length}종류` : '',
       judge: '랩 트래픽 로그(시작 표시 이후)의 5xx, 404/405, 인증 오류와 logcat 크래시가 0건(cutover/explore/explore.sh finish)',
-      source: r ? `cutover/out/explore/${r.id}/result.json` : 'cutover/explore/explore.sh',
+      source: r ? `cutover-state/explore/${r.id}/result.json` : 'cutover/explore/explore.sh',
       appVersion: r?.appVersion,
       persona: r?.persona,
       status: r?.status,
@@ -1084,7 +1089,17 @@ function addGwt(s, run) {
 }
 
 // ---------- test case 메모(사람이 정하는 상태, agent 가 채우는 중요도와 원인) ----------
-const NOTES_FILE = path.join(HERE, 'test-cases.json');
+// test case 하나에 파일 하나(cutover-state/test-cases/<id>.json). 여러 사람이 다른 test case 를 고쳐도 git 에서 부딪히지 않는다.
+// 파일 이름은 id 에서 경로에 못 쓰는 글자를 _ 로 바꾸고(바꿨으면 겹치지 않게 id 해시를 붙인다), 파일 이름 255바이트 제한 안으로 줄인 것이다. 진짜 id 는 파일 안의 "id".
+const NOTES_DIR = path.join(STATE, 'test-cases');
+function noteFile(id) {
+  let name = id.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '_');
+  if (name !== id || Buffer.byteLength(name) > 200) {
+    while (Buffer.byteLength(name) > 180) name = name.slice(0, -1);
+    name = `${name}-${crypto.createHash('sha1').update(id).digest('hex').slice(0, 8)}`;
+  }
+  return path.join(NOTES_DIR, name + '.json');
+}
 const TRIAGE = { 'KNOWN ISSUE': 'known', '이슈 아님': 'accepted' };
 let NOTES = {};
 /** 실패 내용: 실패한 결과마다 이름표와 오류 문구(ObjectId 는 <id>, 숫자는 #). 픽셀 수, 시간, 건수처럼 매번 바뀌는 값은 비교하지 않는다. */
@@ -1096,7 +1111,12 @@ function failureSignature(s) {
     .join('\n');
 }
 function loadNotes() {
-  NOTES = readJson(NOTES_FILE) ?? {};
+  NOTES = {};
+  for (const e of ls(NOTES_DIR)) {
+    if (!e.isFile() || !e.name.endsWith('.json')) continue;
+    const { id, ...note } = readJson(path.join(NOTES_DIR, e.name)) ?? {};
+    if (id) NOTES[id] = note;
+  }
 }
 function setTriage(id, value, runId) {
   const s = buildModel(runId).scenarios.find((x) => x.id === id);
@@ -1108,8 +1128,7 @@ function setTriage(id, value, runId) {
   delete note.실패내용;
   delete note.회차;
   if (value) Object.assign(note, { 상태: value, 실패내용: failureSignature(s), 회차: s.layer === 2 ? runId ?? null : null });
-  if (!Object.keys(note).length) delete NOTES[id];
-  saveNotes();
+  saveNote(id);
 }
 
 const SEVERITY = ['상', '중', '하'];
@@ -1123,12 +1142,21 @@ function setNote(id, { 중요도, 원인 }, runId) {
   if (typeof 원인 !== 'string' || !원인.trim()) throw new Error('원인이 비었다');
   loadNotes();
   Object.assign((NOTES[id] ??= {}), { 중요도, 원인: 원인.trim(), 조사한실패내용: failureSignature(s), 조사회차: s.layer === 2 ? m.run?.id ?? null : null });
-  saveNotes();
+  saveNote(id);
 }
-function saveNotes() {
-  const tmp = NOTES_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(NOTES, null, 2) + '\n');
-  fs.renameSync(tmp, NOTES_FILE);
+/** 그 test case 의 파일만 다시 쓴다. 남은 값이 없으면 파일을 지운다. */
+function saveNote(id) {
+  const file = noteFile(id);
+  const note = NOTES[id];
+  if (!note || !Object.keys(note).length) {
+    delete NOTES[id];
+    fs.rmSync(file, { force: true });
+    return;
+  }
+  fs.mkdirSync(NOTES_DIR, { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ id, ...note }, null, 2) + '\n');
+  fs.renameSync(tmp, file);
 }
 
 function buildModel(runId) {
@@ -1325,7 +1353,9 @@ async function runnerState() {
 }
 
 const pad = (n) => String(n).padStart(2, '0');
-const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+/** 회차 이름: <시각>-<머신>. 여러 사람의 회차가 cutover-state/run-all/ 에 모여도 겹치지 않고, 이름순이 시각순이다. run-all.sh 의 기본값과 같은 규칙. */
+const MACHINE = (process.env.CUTOVER_MACHINE || os.hostname().split('.')[0]).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'local';
+const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${MACHINE}`;
 
 async function startRun(body) {
   const clients = [...new Set(Array.isArray(body.clients) ? body.clients : [])];
@@ -1426,7 +1456,8 @@ function send(res, code, body, type = 'application/json; charset=utf-8') {
 }
 function sendFile(res, abs) {
   const real = fs.existsSync(abs) ? fs.realpathSync(abs) : null;
-  if (!real || !(real.startsWith(CUT + path.sep) || real.startsWith(fs.realpathSync(CUT) + path.sep)) || !fs.statSync(real).isFile()) return send(res, 404, { error: 'not found' });
+  const inside = (dir) => real.startsWith(dir + path.sep) || (exists(dir) && real.startsWith(fs.realpathSync(dir) + path.sep));
+  if (!real || !(inside(CUT) || inside(STATE)) || !fs.statSync(real).isFile()) return send(res, 404, { error: 'not found' });
   res.writeHead(200, { 'content-type': MIME[path.extname(real).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-store' });
   fs.createReadStream(real).pipe(res);
 }
@@ -1487,13 +1518,13 @@ const server = http.createServer(async (req, res) => {
       return png ? send(res, 200, png, 'image/png') : send(res, 404, { error: 'no device' });
     }
     if (p.startsWith('/live/')) return sendFile(res, path.join(LIVE, path.basename(p)));
-    if (p.startsWith('/files/')) return sendFile(res, path.join(CUT, p.slice('/files/'.length)));
+    if (p.startsWith('/files/')) return sendFile(res, path.join(ROOT, p.slice('/files/'.length)));
     send(res, 404, { error: 'not found' });
   } catch (e) {
     send(res, 500, { error: String(e?.stack ?? e) });
   }
 });
-// agent 용(.claude/skills/cutover-triage). 랩이나 화면 없이 test-cases.json 만 읽고 쓴다.
+// agent 용(.claude/skills/cutover-triage). 랩이나 화면 없이 cutover-state/test-cases/ 만 읽고 쓴다.
 //   node server.mjs --fails [시험 회차]       FAIL인 test case 와 그 실패 내용, 증거 위치를 JSON 으로. 중요도와 원인이 비었으면 needsCause
 //   node server.mjs --note <id> [시험 회차]   표준 입력의 {"중요도": "상|중|하", "원인": "..."} 를 그 test case 에 적는다
 if (process.argv[2] === '--fails') {
@@ -1511,7 +1542,7 @@ if (process.argv[2] === '--fails') {
       given: s.given,
       when: s.when,
       expected: s.expected,
-      failures: s.instances.filter((i) => i.status === 'failed').map((i) => ({ label: i.label, error: i.error, shots: (i.shots ?? []).map((x) => x.url && path.join('cutover', decodeURIComponent(x.url.slice('/files/'.length)))) })),
+      failures: s.instances.filter((i) => i.status === 'failed').map((i) => ({ label: i.label, error: i.error, shots: (i.shots ?? []).map((x) => x.url && decodeURIComponent(x.url.slice('/files/'.length))) })),
       상태: s.상태,
       중요도: s.중요도,
       원인: s.원인,
@@ -1524,10 +1555,10 @@ if (process.argv[2] === '--fails') {
       {
         run: m.run?.id ?? null,
         evidence: {
-          layer1: m.layer1.replay ? path.join('cutover/out', m.layer1.replay.run) : null,
+          layer1: m.layer1.replay ? path.join('cutover-state', m.layer1.replay.run) : null,
           layer1Results: 'parity/build/test-results',
           layer2: runDir,
-          layer3: m.scenarios.filter((s) => s.layer === 3 && s.source.startsWith('cutover/out')).map((s) => path.dirname(s.source)),
+          layer3: m.scenarios.filter((s) => s.layer === 3 && s.source.startsWith('cutover-state')).map((s) => path.dirname(s.source)),
         },
         fails,
       },
@@ -1561,7 +1592,7 @@ if (process.argv[2] === '--check') {
   const fails = m.scenarios.filter((s) => s.layer === 2 && s.result === 'failed');
   const open = fails.filter((s) => !s.상태);
   console.log(`\n## 상태를 정하지 않은 FAIL ${open.length}건 (FAIL ${fails.length}건 중)\n`);
-  console.log('상태(KNOWN ISSUE, 이슈 아님)는 대시보드에서 사람이 정한다(cutover/dashboard/test-cases.json). 실패 내용이 상태를 정할 때와 다르면 상태가 풀린다.\n');
+  console.log('상태(KNOWN ISSUE, 이슈 아님)는 대시보드에서 사람이 정한다(cutover-state/test-cases/). 실패 내용이 상태를 정할 때와 다르면 상태가 풀린다.\n');
   for (const s of open) console.log(`- ${s.id}${s.풀린상태 ? ` (실패 내용이 바뀌어 ${s.풀린상태.상태} 상태가 풀렸다)` : ''}`);
   for (const s of fails.filter((x) => x.상태)) console.log(`- ${s.상태}: ${s.id}`);
   process.exit(open.length ? 1 : 0);
