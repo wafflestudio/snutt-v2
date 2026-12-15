@@ -103,6 +103,19 @@
   .stage .chk { font-size: 13px; color: var(--muted); flex: 1; }
   .stage.is-now { background: var(--run-bg); border-color: var(--run); }
   @media (max-width: 980px) { .flow { grid-template-columns: 1fr; } .stage + .stage { border-left: 1px solid var(--line); border-top: 0; } .stage:first-child { border-radius: 8px 8px 0 0; } .stage:last-child { border-radius: 0 0 8px 8px; } }
+  /* post 하위 단계 */
+  .substeps { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr 28px 1fr; align-items: stretch; }
+  .substeps .arrow { align-self: center; }
+  .substep { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .substep .n { font-weight: 700; font-size: 14px; }
+  .substep .t { color: var(--muted); font-size: 12px; }
+  .substep .start { border-left: 3px solid var(--line-strong); padding-left: 6px; font-size: 12px; }
+  .substep .start.restore { border-color: var(--run); }
+  .substep .start.fresh { border-color: var(--text); border-left-style: dashed; }
+  .substep .chk { color: var(--muted); flex: 1; }
+  .substep.nodump { }
+  .traffic-strip { margin-top: 8px; border: 1px dashed var(--line-strong); border-radius: 8px; padding: 6px 12px; font-size: 13px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  @media (max-width: 980px) { .substeps { grid-template-columns: 1fr; } .substeps .arrow { width: 2px; height: 18px; margin: 4px auto; } }
   button.link { border: 0; background: none; color: var(--run); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-align: left; }
   button.btn { border: 1px solid var(--line-strong); background: #fff; border-radius: var(--r); padding: 4px 10px; font: inherit; cursor: pointer; color: var(--text); }
   button.btn:hover { border-color: var(--text); }
@@ -377,6 +390,28 @@ function renderOverview() {
           <div><button class="btn" data-stage="${s.id}">test case ${list.length}개 보기</button></div></div>`;
       }).join('')}
     </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><h2>post 안의 하위 단계 (Android)</h2><p class="muted">post 구간은 네 단계를 차례로 돈다. 칸 위의 줄은 그 단계를 시작할 때 앱 상태다(파랑: pre 보관본 복원, 회색: 앞 단계를 이어 씀, 점선: 앱 데이터를 지운 새 휴대폰). 운영 덤프 모드는 post-survival만 돈다.</p></div>
+    <div class="substeps">
+      ${g.POST_STEPS.map((p, i) => {
+        const list = S.filter((x) => x.client === 'android' && x.stage === 'post' && (x.instances ?? []).some((inst) => p.heads.includes(String(inst.label ?? '').split('/')[0])));
+        return `${i ? '<div class="arrow" aria-hidden="true"></div>' : ''}<div class="substep">
+          <div><div class="n">${esc(p.name)}</div><div class="t">${esc(p.title)}</div></div>
+          <div class="start ${esc(p.startKind)}">${esc(p.start)}</div>
+          <div>${esc(p.what)}</div>
+          <div class="chk"><b>확인</b> ${esc(p.check)}</div>
+          <div class="small"><b>페르소나</b> ${esc(p.who)}</div>
+          <div class="small">${p.dump ? st('passed', '덤프 모드에서도 돈다') : st('skipped', '덤프 모드는 건너뜀')}</div>
+          <div>${list.length ? bar(list, { legend: false }) : '<span class="muted small">test case 없음</span>'}<div class="small muted">test case ${list.length}개</div></div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${(() => {
+      const tr = S.filter((x) => x.client === 'android' && x.stage === 'post' && (x.instances ?? []).some((inst) => String(inst.label ?? '').split('/')[0] === 'traffic'));
+      return `<div class="traffic-strip"><b>단계마다 끝에 트래픽 판정</b><span class="muted">그 단계 동안 v2가 5xx, 404/405, 인증 오류를 냈으면 FAIL(이름: traffic/post-&lt;단계&gt;)</span>${tr.length ? `<span style="min-width:200px">${bar(tr, { legend: false })}</span>` : ''}</div>`;
+    })()}
   </section>
 
   <section class="panel">
