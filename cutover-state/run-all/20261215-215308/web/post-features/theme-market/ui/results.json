@@ -1,0 +1,315 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "tm-android",
+        "name": "tm-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "tm-ios",
+        "name": "tm-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/theme-market/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/theme-market/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/theme-market/tm.post-features.spec.ts",
+      "file": "tests/theme-market/tm.post-features.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "내리기 → 다시 게시",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4822,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:29.431Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L215P19yc2M9MWsxYXciLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvc2VhcmNoP3F1ZXJ5PSVFQyVCQiVCNyVFQyU5OCVBNCVFQiVCMiU4NCthbmRyb2lkK214b3Bkd3JnJl9yc2M9d2piYTMiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvbXk/X3JzYz0xazFhdyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9zZWFyY2g/cXVlcnk9JUVDJUJCJUI3JUVDJTk4JUE0JUVCJUIyJTg0K2FuZHJvaWQrbXhvcGR3cmcrdjImX3JzYz13amJhMyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9CiAgXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4478,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:37.359Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L215P19yc2M9MWsxYXciLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvc2VhcmNoP3F1ZXJ5PSVFQyVCQiVCNyVFQyU5OCVBNCVFQiVCMiU4NCtpb3MrbXhvcGUxcG8mX3JzYz13amJhMyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9zZWFyY2g/cXVlcnk9JUVDJUJCJUI3JUVDJTk4JUE0JUVCJUIyJTg0K2lvcytteG9wZTFwbyt2MiZfcnNjPXdqYmEzIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0KICBdLAogICJhcGlFcnJvcnMiOiBbXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "924fe854dee392301e8d-6ea14f4964bb2cfef82d",
+          "file": "tests/theme-market/tm.post-features.spec.ts",
+          "line": 16,
+          "column": 1
+        },
+        {
+          "title": "다운로드 탭: Best·친구, 전체 보기, 남의 테마 담기",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2306,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:34.306Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L3NlYXJjaD9xdWVyeT0lRUMlQkIlQjclRUMlOTglQTQlRUIlQjIlODQraW9zK214b3BlMXBvJl9yc2M9YjZtOWwiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvZG93bmxvYWQ/X3JzYz0xdHdldSIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9teT9fcnNjPTF0d2V1IiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9kb3dubG9hZC9iZXN0IiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL2ZvbnQtYXBwbGVzZGdvdGhpY25lb0AxLjAvZm9udHMvNDAwX0FwcGxlU0RHb3RoaWNOZW8tTWVkaXVtLndvZmYyIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL2ZvbnQtYXBwbGVzZGdvdGhpY25lb0AxLjAvZm9udHMvNjAwX0FwcGxlU0RHb3RoaWNOZW8tU2VtaUJvbGQud29mZjIiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvZG93bmxvYWQ/X3JzYz0xbWdxbiIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9teT9fcnNjPTFtZ3FuIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9kb3dubG9hZC9mcmllbmRzIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L3NlYXJjaD9xdWVyeT0lRUMlOTclODYlRUIlOEElOTQtJUVEJTg1JThDJUVCJUE3JTg4LW14b3Bkd3JnJl9yc2M9aWh1Z2giLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfQogIF0sCiAgImFwaUVycm9ycyI6IFtdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2032,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:41.890Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L3NlYXJjaD9xdWVyeT0lRUMlQkIlQjclRUMlOTglQTQlRUIlQjIlODQrYW5kcm9pZCtteG9wZHdyZyZfcnNjPWI2bTlsIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L3NlYXJjaD9xdWVyeT0lRUMlQkIlQjclRUMlOTglQTQlRUIlQjIlODQrYW5kcm9pZCtteG9wZHdyZyZfcnNjPTEyZHFvIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL2ZvbnQtYXBwbGVzZGdvdGhpY25lb0AxLjAvZm9udHMvNjAwX0FwcGxlU0RHb3RoaWNOZW8tU2VtaUJvbGQud29mZjIiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvZG93bmxvYWQ/X3JzYz0xbWdxbiIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIlBPU1QiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvZG93bmxvYWQvZnJpZW5kcyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9zZWFyY2g/cXVlcnk9JUVDJTk3JTg2JUVCJThBJTk0LSVFRCU4NSU4QyVFQiVBNyU4OC1teG9wZTFwbyZfcnNjPWlodWdoIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0KICBdLAogICJhcGlFcnJvcnMiOiBbXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "924fe854dee392301e8d-2e74fbfeea1d7800cf47",
+          "file": "tests/theme-market/tm.post-features.spec.ts",
+          "line": 32,
+          "column": 1
+        },
+        {
+          "title": "네이티브 다크/라이트 전환",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 466,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:36.619Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 245,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:43.928Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "924fe854dee392301e8d-9199a46c678921306a91",
+          "file": "tests/theme-market/tm.post-features.spec.ts",
+          "line": 54,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:58:29.157Z",
+    "duration": 15050.434000000001,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

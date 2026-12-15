@@ -1,0 +1,24 @@
+{
+  "total" : 1512,
+  "firstSeq" : 4995,
+  "lastSeq" : 7051,
+  "groups" : [ {
+    "phase" : "v2",
+    "client" : "android/3.13.2",
+    "requests" : 1512,
+    "serverErrors" : [ ],
+    "notServed" : [ {
+      "what" : "POST /v1/auth/password/reset/email/send -> 404 errcode=16388",
+      "count" : 1
+    } ],
+    "authErrors" : [ ],
+    "otherClientErrors" : [ {
+      "what" : "POST /v1/tables/{oid}/lecture/{oid} -> 403 errcode=12300",
+      "count" : 1
+    }, {
+      "what" : "POST /v1/auth/login_local -> 403 errcode=8196",
+      "count" : 1
+    } ],
+    "endpoints" : [ "DELETE /v1/bookmarks/lecture", "DELETE /v1/diary/{oid}", "DELETE /v1/friends/{oid}", "DELETE /v1/tables/{oid}/lecture/{oid}", "DELETE /v1/tables/{oid}/primary", "DELETE /v1/themes/{oid}", "DELETE /v1/user/account", "DELETE /v1/vacancy-notifications/lectures/{oid}", "GET /v1/bookmarks", "GET /v1/buildings", "GET /v1/configs", "GET /v1/course_books", "GET /v1/diary/dailyClassTypes", "GET /v1/diary/my", "GET /v1/ev/lectures/{oid}/summary", "GET /v1/friends", "GET /v1/friends/{oid}/coursebooks", "GET /v1/friends/{oid}/primary-table", "GET /v1/notification", "GET /v1/notification/count", "GET /v1/popups", "GET /v1/push/preferences", "GET /v1/semesters/status", "GET /v1/tables", "GET /v1/tables/recent", "GET /v1/tables/{oid}", "GET /v1/tables/{oid}/lecture/reminders", "GET /v1/tables/{oid}/lecture/{oid}/reminder", "GET /v1/tags/{n}/{n}", "GET /v1/themes", "GET /v1/users/me", "GET /v1/users/me/social_providers", "GET /v1/vacancy-notifications/lectures", "PATCH /v1/friends/{oid}/display-name", "PATCH /v1/themes/{oid}", "PATCH /v1/users/me", "POST /v1/auth/id/find", "POST /v1/auth/login_local", "POST /v1/auth/logout", "POST /v1/auth/password/reset", "POST /v1/auth/password/reset/email/check", "POST /v1/auth/password/reset/email/send", "POST /v1/auth/password/reset/verification/code", "POST /v1/auth/register_local", "POST /v1/bookmarks/lecture", "POST /v1/diary", "POST /v1/diary/questionnaire", "POST /v1/feedback", "POST /v1/friends", "POST /v1/friends/accept-link/{token}", "POST /v1/friends/{oid}/accept", "POST /v1/friends/{oid}/decline", "POST /v1/push/preferences", "POST /v1/search_query", "POST /v1/tables/{oid}/lecture", "POST /v1/tables/{oid}/lecture/{oid}", "POST /v1/tables/{oid}/primary", "POST /v1/themes", "POST /v1/themes/{oid}/copy", "POST /v1/user/device/{token}", "POST /v1/user/email/verification", "POST /v1/user/email/verification/code", "POST /v1/vacancy-notifications/lectures/{oid}", "PUT /v1/tables/{oid}", "PUT /v1/tables/{oid}/lecture/{oid}", "PUT /v1/tables/{oid}/lecture/{oid}/reminder", "PUT /v1/tables/{oid}/theme", "PUT /v1/user/password" ]
+  } ]
+}

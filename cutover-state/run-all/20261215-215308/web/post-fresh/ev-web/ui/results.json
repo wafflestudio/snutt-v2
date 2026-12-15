@@ -1,0 +1,226 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-android",
+        "name": "ev-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-ios",
+        "name": "ev-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/ev-web/ev.post-fresh.spec.ts",
+      "file": "tests/ev-web/ev.post-fresh.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "이메일 미인증 사용자: 메일 코드로 인증하고 메인으로 간다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "known-v1-bug",
+                  "description": "인증코드 013262: 웹이 숫자로 보내 앞자리 0 이 빠져 거절됨 → 다시 요청"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1729,
+                  "error": {
+                    "message": "Error: 인증 메일 요청 응답 400 {\"errcode\":40017,\"title\":\"인증 요청 실패\",\"message\":\"인증 코드는 1분에 1회, 1시간에 최대 5회까지 요청할 수 있습니다\",\"displayMessage\":\"인증 코드는 1분에 1회, 1시간에 최대 5회까지 요청할 수 있습니다\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m",
+                    "stack": "Error: 인증 메일 요청 응답 400 {\"errcode\":40017,\"title\":\"인증 요청 실패\",\"message\":\"인증 코드는 1분에 1회, 1시간에 최대 5회까지 요청할 수 있습니다\",\"displayMessage\":\"인증 코드는 1분에 1회, 1시간에 최대 5회까지 요청할 수 있습니다\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n    at EvWeb.verifyEmail (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/evweb.ts:79:91)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-fresh.spec.ts:20:3",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/evweb.ts",
+                      "column": 91,
+                      "line": 79
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mlib/evweb.ts:79\n\n  77 |       await this.id('verify-request-code-button').click();\n  78 |       const req = await requested;\n> 79 |       expect(req.ok(), `인증 메일 요청 응답 ${req.status()} ${await req.text().catch(() => '')}`).toBe(true);\n     |                                                                                           ^\n  80 |       const code = await nextCode();\n  81 |       await this.id('verify-code-input').fill(code);\n  82 |       const verified = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/evweb.ts",
+                        "column": 91,
+                        "line": 79
+                      },
+                      "message": "Error: 인증 메일 요청 응답 400 {\"errcode\":40017,\"title\":\"인증 요청 실패\",\"message\":\"인증 코드는 1분에 1회, 1시간에 최대 5회까지 요청할 수 있습니다\",\"displayMessage\":\"인증 코드는 1분에 1회, 1시간에 최대 5회까지 요청할 수 있습니다\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\n   at lib/evweb.ts:79\n\n  77 |       await this.id('verify-request-code-button').click();\n  78 |       const req = await requested;\n> 79 |       expect(req.ok(), `인증 메일 요청 응답 ${req.status()} ${await req.text().catch(() => '')}`).toBe(true);\n     |                                                                                           ^\n  80 |       const code = await nextCode();\n  81 |       await this.id('verify-code-input').fill(code);\n  82 |       const verified = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/verification/code'));\n    at EvWeb.verifyEmail (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/evweb.ts:79:91)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-fresh.spec.ts:20:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:59:01.355Z",
+                  "annotations": [
+                    {
+                      "type": "known-v1-bug",
+                      "description": "인증코드 013262: 웹이 숫자로 보내 앞자리 0 이 빠져 거절됨 → 다시 요청"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/artifacts/ev.post-fresh-이메일-미인증-사용자-메일-코드로-인증하고-메인으로-간다-ev-android/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwMCAoQmFkIFJlcXVlc3QpIiwKICAgICJGYWlsZWQgdG8gbG9hZCByZXNvdXJjZTogdGhlIHNlcnZlciByZXNwb25kZWQgd2l0aCBhIHN0YXR1cyBvZiA0MDAgKEJhZCBSZXF1ZXN0KSIKICBdLAogICJwYWdlRXJyb3JzIjogW10sCiAgImZhaWxlZFJlcXVlc3RzIjogW10sCiAgImFwaUVycm9ycyI6IFsKICAgIHsKICAgICAgIm1ldGhvZCI6ICJQT1NUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE4MDgwL3YxL3VzZXIvZW1haWwvdmVyaWZpY2F0aW9uL2NvZGUiLAogICAgICAic3RhdHVzIjogNDAwLAogICAgICAiZXJyY29kZSI6IDQwMDE4LAogICAgICAiYm9keSI6ICJ7XCJlcnJjb2RlXCI6NDAwMTgsXCJ0aXRsZVwiOlwi7Jis67CU66W07KeAIOyViuydgCDsnbjspp0g7L2U65OcXCIsXCJtZXNzYWdlXCI6XCLsnbjspp0g7L2U65Oc6rCAIOycoO2aqO2VmOyngCDslYrsirXri4jri6RcIixcImRpc3BsYXlNZXNzYWdlXCI6XCLsnbjspp0g7L2U65Oc6rCAIOycoO2aqO2VmOyngCDslYrsirXri4jri6RcIn0iLAogICAgICAiYXQiOiAxNzk3MzM5NTQyNjk5CiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIlBPU1QiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvdXNlci9lbWFpbC92ZXJpZmljYXRpb24iLAogICAgICAic3RhdHVzIjogNDAwLAogICAgICAiZXJyY29kZSI6IDQwMDE3LAogICAgICAiYm9keSI6ICJ7XCJlcnJjb2RlXCI6NDAwMTcsXCJ0aXRsZVwiOlwi7J247KadIOyalOyyrSDsi6TtjKhcIixcIm1lc3NhZ2VcIjpcIuyduOymnSDsvZTrk5zripQgMeu2hOyXkCAx7ZqMLCAx7Iuc6rCE7JeQIOy1nOuMgCA17ZqM6rmM7KeAIOyalOyyre2VoCDsiJgg7J6I7Iq164uI64ukXCIsXCJkaXNwbGF5TWVzc2FnZVwiOlwi7J247KadIOy9lOuTnOuKlCAx67aE7JeQIDHtmowsIDHsi5zqsITsl5Ag7LWc64yAIDXtmozquYzsp4Ag7JqU7LKt7ZWgIOyImCDsnojsirXri4jri6RcIn0iLAogICAgICAiYXQiOiAxNzk3MzM5NTQyNzUwCiAgICB9CiAgXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/artifacts/ev.post-fresh-이메일-미인증-사용자-메일-코드로-인증하고-메인으로-간다-ev-android/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/ui/artifacts/ev.post-fresh-이메일-미인증-사용자-메일-코드로-인증하고-메인으로-간다-ev-android/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/evweb.ts",
+                    "column": 91,
+                    "line": 79
+                  }
+                }
+              ],
+              "status": "unexpected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1170,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:59:03.672Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6b0b9f12e405e1f63816-1056efe0f693258bb38b",
+          "file": "tests/ev-web/ev.post-fresh.spec.ts",
+          "line": 11,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:59:01.087Z",
+    "duration": 3863.845,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

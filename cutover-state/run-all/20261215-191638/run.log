@@ -1,0 +1,10 @@
+[19:16:38] 시험 회차 20261215-191638: CLIENTS=web ANDROID_VERSION=3.13.2 (Linux x86_64)
+[19:16:38] 랩이 이미 떠 있다 (http://127.0.0.1:18081, phase v2)
+[19:16:38] 랩이 v1 이 아니라 다시 시드한다
+[19:17:03] lab reset (phase v1)
+[19:17:03] 웹 빌드: webclient
+[19:17:33] == web pre: web_stage pre
+[19:18:29] == web pre exit=0 (56s)
+[19:18:29] == web down: web_stage down
+[19:18:32] 중지 신호를 받았다
+[19:18:32] INFRA: 중지됨(신호)

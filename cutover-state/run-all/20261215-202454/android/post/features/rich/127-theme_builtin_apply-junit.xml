@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="24.414" timestamp="2026-12-15T21:21:24">
+    <testcase id="theme_builtin_apply" name="theme_builtin_apply" classname="theme_builtin_apply" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/theme_builtin_apply.yaml" time="24.399" timestamp="2026-12-15T21:21:24" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="19.96" timestamp="2026-12-15T21:17:26">
+    <testcase id="open_drawer_fresh" name="open_drawer_fresh" classname="open_drawer_fresh" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/common/open_drawer_fresh.yaml" time="19.946" timestamp="2026-12-15T21:17:26" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

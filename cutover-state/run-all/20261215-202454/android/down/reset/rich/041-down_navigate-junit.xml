@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="4.855" timestamp="2026-12-15T20:45:49">
+    <testcase id="down_navigate" name="down_navigate" classname="down_navigate" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/stages/down_navigate.yaml" time="4.841" timestamp="2026-12-15T20:45:49" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

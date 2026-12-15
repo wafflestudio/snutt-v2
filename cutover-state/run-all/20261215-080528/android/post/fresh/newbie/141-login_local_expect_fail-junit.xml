@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="21.804" timestamp="2026-12-15T09:03:02">
+    <testcase id="login_local_expect_fail" name="login_local_expect_fail" classname="login_local_expect_fail" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/common/login_local_expect_fail.yaml" time="21.796" timestamp="2026-12-15T09:03:02" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

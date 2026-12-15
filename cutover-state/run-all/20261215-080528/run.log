@@ -1,0 +1,17 @@
+[08:05:28] 시험 회차 20261215-080528: CLIENTS=android ANDROID_VERSION=3.13.2 (Linux x86_64)
+[08:05:28] 떠 있는 랩이 덤프 랩이라 내리고 다시 띄운다
+[08:06:29] 랩 정지
+[08:06:29] 랩 기동: repo (front 18080, control 18081) log=/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/out/run-all/20261215-080528/android/lab.log
+[08:06:59] 랩 준비됨 (warnings: 0)
+[08:06:59] 웹 빌드: ev-web
+[08:07:45] 웹 빌드: theme-market
+[08:08:03] 이미 떠 있다: emulator-5584
+[08:08:07] 부팅 완료: emulator-5584
+[08:08:07] == android pre: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh pre
+[08:23:06] == android pre exit=0 (899s)
+[08:23:06] == android down: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh down
+[08:29:27] == android down exit=0 (381s)
+[08:29:36] 컷오버 완료: {"totalMs":8212,"migrationMs":1337}
+[08:29:36] == android post: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh post
+[09:06:07] == android post exit=1 (2191s)
+[09:06:07] 요약: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/out/run-all/20261215-080528/summary.md (exit 1)

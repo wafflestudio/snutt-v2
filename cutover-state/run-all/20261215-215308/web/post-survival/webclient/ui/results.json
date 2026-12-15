@@ -1,0 +1,296 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-survival.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.post-survival.spec.ts",
+      "file": "tests/webclient/webclient.post-survival.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "기존 로그인 유지 세션: 다시 로그인하지 않아도 로그인 상태이고, 컷오버 전과 같은 화면이다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1237,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('main-timetable')\n  1117 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: main-created-timetable.png\n\nCall log:\n\u001b[2m  - Expect \"soft toHaveScreenshot(main-created-timetable.png)\" with timeout 10000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-timetable')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"sc-bVHBsO bQMvIy\" data-testid=\"main-timetable\">…</div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 1117 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-timetable')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"sc-bVHBsO bQMvIy\" data-testid=\"main-timetable\">…</div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 1117 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('main-timetable')\n  1117 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: main-created-timetable.png\n\nCall log:\n\u001b[2m  - Expect \"soft toHaveScreenshot(main-created-timetable.png)\" with timeout 10000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-timetable')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"sc-bVHBsO bQMvIy\" data-testid=\"main-timetable\">…</div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 1117 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-timetable')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"sc-bVHBsO bQMvIy\" data-testid=\"main-timetable\">…</div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 1117 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n    at fn (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:206:59)\n    at withoutLive (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/live.ts:38:18)\n    at Ref.shot (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:206:13)\n    at captureMainReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/shared.ts:32:21)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-survival.spec.ts:32:3",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                      "column": 59,
+                      "line": 206
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mlib/fixtures.ts:206\n\n  204 |       await withoutLive(() => expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));\n  205 |     } else if (IS_POST) {\n> 206 |       await withoutLive(() => expect.soft(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));\n      |                                                           ^\n  207 |     } else {\n  208 |       const body = await target.screenshot({ animations: 'disabled', caret: 'hide', ...options });\n  209 |       await test.info().attach(`${name}.png`, { contentType: 'image/png', body });"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                        "column": 59,
+                        "line": 206
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('main-timetable')\n  1117 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: main-created-timetable.png\n\nCall log:\n\u001b[2m  - Expect \"soft toHaveScreenshot(main-created-timetable.png)\" with timeout 10000ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-timetable')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"sc-bVHBsO bQMvIy\" data-testid=\"main-timetable\">…</div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 1117 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-timetable')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"sc-bVHBsO bQMvIy\" data-testid=\"main-timetable\">…</div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 1117 pixels (ratio 0.01 of all image pixels) are different.\u001b[22m\n\n\n   at lib/fixtures.ts:206\n\n  204 |       await withoutLive(() => expect(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));\n  205 |     } else if (IS_POST) {\n> 206 |       await withoutLive(() => expect.soft(target as Page).toHaveScreenshot(`${name}.png`, { animations: 'disabled', caret: 'hide', ...options }));\n      |                                                           ^\n  207 |     } else {\n  208 |       const body = await target.screenshot({ animations: 'disabled', caret: 'hide', ...options });\n  209 |       await test.info().attach(`${name}.png`, { contentType: 'image/png', body });\n    at fn (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:206:59)\n    at withoutLive (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/live.ts:38:18)\n    at Ref.shot (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:206:13)\n    at captureMainReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/shared.ts:32:21)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-survival.spec.ts:32:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:55:41.720Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "main-default-tabs.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOyLnOqwhO2RnArqsIDsnYQg66mU7J24CuqwgOydhCDtlIzrnpxCCuy7t+yYpOuyhCDsgq3soJzsmqkgbXhvcGQxNzMK7Lu37Jik67KEIG14b3BkMTcz"
+                    },
+                    {
+                      "name": "main-default-lectures.txt",
+                      "contentType": "text/plain",
+                      "body": "7LaU6rCA65CcIOqwleydmOqwgCDsl4bsirXri4jri6Qu"
+                    },
+                    {
+                      "name": "main-created-tabs.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOyLnOqwhO2RnArqsIDsnYQg66mU7J24CuqwgOydhCDtlIzrnpxCCuy7t+yYpOuyhCDsgq3soJzsmqkgbXhvcGQxNzMK7Lu37Jik67KEIG14b3BkMTcz"
+                    },
+                    {
+                      "name": "main-created-lectures.txt",
+                      "contentType": "text/plain",
+                      "body": "7Jq07JiB7LK07KCcCuq5gOyatOyYgSAvIDPtlZnsoJAK7IKt7KCcCuy7tO2TqO2EsOqzte2Vmeu2gCwgM+2VmeuFhArsm5QoMTA6MDB+MTE6MTUpLCDsiJgoMTA6MDB+MTE6MTUpCjMwMS0xMDEsIDMwMS0xMDEK6rCV7J2Y6rOE7ZqN7IScCuy7t+yYpOuyhCDsp4HsoJEg6rCV7J2YIG14b3BkMTczCuy7t+yYpOuyhOueqSAvIDDtlZnsoJAK7IKt7KCcCi0K7YagKDA4OjAwfjA4OjMwKQozMDEtMTE4"
+                    },
+                    {
+                      "name": "main-created-timetable-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/main-created-timetable.png"
+                    },
+                    {
+                      "name": "main-created-timetable-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/artifacts/webclient.post-survival-기존-d09d5-않아도-로그인-상태이고-컷오버-전과-같은-화면이다-webclient/main-created-timetable-actual.png"
+                    },
+                    {
+                      "name": "main-created-timetable-diff.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/artifacts/webclient.post-survival-기존-d09d5-않아도-로그인-상태이고-컷오버-전과-같은-화면이다-webclient/main-created-timetable-diff.png"
+                    },
+                    {
+                      "name": "mypage-web-main.txt",
+                      "contentType": "text/plain",
+                      "body": "66eI7J207Y6Y7J207KeACuyLnOqwhO2RnCDrqqjrk5wK7Iuk7KCcIOyLnOqwhOycvOuhnCDrs7TquLAK67mE67CA67KI7Zi4IOq0gOumrArrs4Dqsr3tlZjquLAK7Y6Y7J207Iqk67aBCu2OmOydtOyKpOu2gSDsl7Drj5ntlZjquLAK6rWs6riACuq1rOq4gCDsl7Drj5ntlZjquLAK7Lm07Lm07JikCuy5tOy5tOyYpCDsl7Drj5ntlZjquLAK66Gc6re47JWE7JuDCuuhnOq3uOyVhOybg+2VmOq4sArtmozsm5Ag7YOI7Ye0Cu2DiO2HtO2VmOq4sA=="
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/artifacts/webclient.post-survival-기존-d09d5-않아도-로그인-상태이고-컷오버-전과-같은-화면이다-webclient/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/artifacts/webclient.post-survival-기존-d09d5-않아도-로그인-상태이고-컷오버-전과-같은-화면이다-webclient/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/webclient/ui/artifacts/webclient.post-survival-기존-d09d5-않아도-로그인-상태이고-컷오버-전과-같은-화면이다-webclient/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                    "column": 59,
+                    "line": 206
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "469a01b14cf5b96daaa2-69dfd5d3067d868ad8ba",
+          "file": "tests/webclient/webclient.post-survival.spec.ts",
+          "line": 18,
+          "column": 1
+        },
+        {
+          "title": "로그인 유지 없이 열어 둔 탭(sessionStorage)도 그대로 로그인되어 있다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 258,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:55:43.311Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "469a01b14cf5b96daaa2-ad89545a7cba3ba6398a",
+          "file": "tests/webclient/webclient.post-survival.spec.ts",
+          "line": 36,
+          "column": 1
+        },
+        {
+          "title": "소셜 전용 계정: 연동 표시가 컷오버 전과 같다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 426,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:55:43.623Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "mypage-web-social.txt",
+                      "contentType": "text/plain",
+                      "body": "66eI7J207Y6Y7J207KeACuyLnOqwhO2RnCDrqqjrk5wK6r2JIOywrCDsi5zqsITtkZzroZwg67O06riwCuyVhOydtOuUlCDrp4zrk6TquLAK66eM65Ok6riwCu2OmOydtOyKpOu2gQrtjpjsnbTsiqTrtoEg7Jew64+Z7ZWY6riwCuq1rOq4gArqtazquIAg7Jew64+Z7ZWY6riwCuy5tOy5tOyYpArsubTsubTsmKQg7Jew64+ZIO2VtOyngO2VmOq4sArroZzqt7jslYTsm4MK66Gc6re47JWE7JuD7ZWY6riwCu2ajOybkCDtg4jth7QK7YOI7Ye07ZWY6riw"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "469a01b14cf5b96daaa2-66745b5bd65774c8a9db",
+          "file": "tests/webclient/webclient.post-survival.spec.ts",
+          "line": 45,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:55:41.453Z",
+    "duration": 2637.165,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="12.637" timestamp="2026-12-15T21:13:08">
+    <testcase id="diary_write" name="diary_write" classname="diary_write" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/diary_write.yaml" time="12.629" timestamp="2026-12-15T21:13:08" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

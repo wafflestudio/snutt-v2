@@ -1,0 +1,202 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/traffic/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "traffic",
+        "name": "traffic",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/traffic",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/traffic/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/ev-web/traffic/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/traffic/traffic.spec.ts",
+      "file": "tests/traffic/traffic.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "web:http://localhost:15174: v2 단계 트래픽 (post-fresh)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "traffic",
+                  "description": "requests=8 5xx=0 404/405=0 auth=0 other4xx=2"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "traffic",
+              "projectName": "traffic",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 24,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:59:05.669Z",
+                  "annotations": [
+                    {
+                      "type": "traffic",
+                      "description": "requests=8 5xx=0 404/405=0 auth=0 other4xx=2"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "traffic-ev-web.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJ0b3RhbCI6IDgsCiAgImZpcnN0U2VxIjogODM3MSwKICAibGFzdFNlcSI6IDgzODMsCiAgImdyb3VwcyI6IFsKICAgIHsKICAgICAgInBoYXNlIjogInYyIiwKICAgICAgImNsaWVudCI6ICJ3ZWI6aHR0cDovL2xvY2FsaG9zdDoxNTE3NCIsCiAgICAgICJyZXF1ZXN0cyI6IDgsCiAgICAgICJzZXJ2ZXJFcnJvcnMiOiBbXSwKICAgICAgIm5vdFNlcnZlZCI6IFtdLAogICAgICAiYXV0aEVycm9ycyI6IFtdLAogICAgICAib3RoZXJDbGllbnRFcnJvcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIndoYXQiOiAiUE9TVCAvdjEvdXNlci9lbWFpbC92ZXJpZmljYXRpb24vY29kZSAtPiA0MDAgZXJyY29kZT00MDAxOCIsCiAgICAgICAgICAiY291bnQiOiAxCiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAid2hhdCI6ICJQT1NUIC92MS91c2VyL2VtYWlsL3ZlcmlmaWNhdGlvbiAtPiA0MDAgZXJyY29kZT00MDAxNyIsCiAgICAgICAgICAiY291bnQiOiAxCiAgICAgICAgfQogICAgICBdLAogICAgICAiZW5kcG9pbnRzIjogWwogICAgICAgICJHRVQgL2V2LXNlcnZpY2UvdjEvdGFncy9tYWluIiwKICAgICAgICAiR0VUIC9ldi1zZXJ2aWNlL3YxL3RhZ3MvbWFpbi97bn0vZXZhbHVhdGlvbnMiLAogICAgICAgICJHRVQgL2V2LXNlcnZpY2UvdjEvdXNlcnMvbWUvbGVjdHVyZXMvbGF0ZXN0IiwKICAgICAgICAiUE9TVCAvdjEvdXNlci9lbWFpbC92ZXJpZmljYXRpb24iLAogICAgICAgICJQT1NUIC92MS91c2VyL2VtYWlsL3ZlcmlmaWNhdGlvbi9jb2RlIgogICAgICBdCiAgICB9CiAgXQp9"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "59087852a961bc7b7871-3780a90a4c9aa939e065",
+          "file": "tests/traffic/traffic.spec.ts",
+          "line": 41,
+          "column": 5
+        },
+        {
+          "title": "ev-web-ssr: v2 단계 트래픽 (post-fresh)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "traffic",
+                  "description": "requests=7 5xx=0 404/405=0 auth=0 other4xx=0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "traffic",
+              "projectName": "traffic",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 11,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:59:05.712Z",
+                  "annotations": [
+                    {
+                      "type": "traffic",
+                      "description": "requests=7 5xx=0 404/405=0 auth=0 other4xx=0"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "traffic-ev-web.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJ0b3RhbCI6IDcsCiAgImZpcnN0U2VxIjogODM2OSwKICAibGFzdFNlcSI6IDgzODAsCiAgImdyb3VwcyI6IFsKICAgIHsKICAgICAgInBoYXNlIjogInYyIiwKICAgICAgImNsaWVudCI6ICJldi13ZWItc3NyIiwKICAgICAgInJlcXVlc3RzIjogNywKICAgICAgInNlcnZlckVycm9ycyI6IFtdLAogICAgICAibm90U2VydmVkIjogW10sCiAgICAgICJhdXRoRXJyb3JzIjogW10sCiAgICAgICJvdGhlckNsaWVudEVycm9ycyI6IFtdLAogICAgICAiZW5kcG9pbnRzIjogWwogICAgICAgICJHRVQgL2V2LXNlcnZpY2UvdjEvdGFncy9tYWluIiwKICAgICAgICAiR0VUIC9ldi1zZXJ2aWNlL3YxL3VzZXJzL21lL2xlY3R1cmVzL2xhdGVzdCIsCiAgICAgICAgIkdFVCAvdjEvdXNlci9lbWFpbC92ZXJpZmljYXRpb24iCiAgICAgIF0KICAgIH0KICBdCn0="
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "59087852a961bc7b7871-138e2b931572c2f6aebd",
+          "file": "tests/traffic/traffic.spec.ts",
+          "line": 41,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:59:05.419Z",
+    "duration": 321.045,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
