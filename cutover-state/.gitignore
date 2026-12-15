@@ -32,3 +32,6 @@ snapshot-*.md
 
 # iOS 빌드(SNUTT.app, DerivedData)
 build/
+
+# 에이전트 도구 상태
+.omc/
