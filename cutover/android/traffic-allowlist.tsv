@@ -2,3 +2,4 @@
 # what 예: "GET /v1/notification/count -> 401 errcode=8193"
 # 항목마다 앱 소스 근거를 남긴다. 근거 없이 늘리지 않는다.
 ^GET /v1/diary/target -> 404 errcode=40413$	v1도 같은 경우에 404 40413을 준다(replay-20261214-112627 트래픽 v1·v2 비교, android 3.13.2·3.13.3-rc)
+^POST /v1/auth/password/reset/email/send -> 404 errcode=16388$	미인증 이메일 재설정 시험(run-cutover.sh reset_mail_probe)이 일부러 보낸다. v1 도 같은 경우에 404 16388 을 주고(20261215-202454 pre 트래픽), 결과는 reset-unverified-email.tsv 로 v1 과 따로 비교한다. rich 의 정상 재설정이 이렇게 막히면 reset_password_request 플로와 메일 코드 확인이 실패하므로 그쪽에서 잡힌다
