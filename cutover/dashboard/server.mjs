@@ -320,8 +320,28 @@ function mobileResults(dir, platform = 'android') {
     });
   }
   // JUnit 이 없는 판정(화면 비교, 링크, 메일 등). 트래픽은 아래 요약에서 따로 본다.
+  // "<단계>/<묶음>/<플로>:<이유>" 는 그 플로의 판정이다. "…:skipped:<이유>" 는 앞 단계(행 위치 찾기 등)가 실패해 그 플로를
+  // 돌리지 못한 것(run-post-features.sh skipped). 둘 다 그 플로의 test case 에 FAIL 로 붙여 미실행으로 보이지 않게 한다.
+  const known = new Set(walk(path.join(CUT, platform, 'maestro'), (p) => p.endsWith('.yaml')).map((p) => path.basename(p, '.yaml')));
   for (const line of failures) {
     if (used.has(line) || line.startsWith('traffic/')) continue;
+    const m = line.match(/^((?:pre|down|post)(?:\/[^/:]+)*)\/([a-z0-9_]+):(skipped:)?(.+)$/);
+    if (m && known.has(m[2])) {
+      const [stage, ...rest] = m[1].split('/');
+      out.push({
+        layer: 2,
+        client: platform,
+        stage,
+        group: rest.join('/'),
+        seq: 9998,
+        title: `${rest.join('/')} › ${m[2]}`,
+        flow: m[2],
+        status: 'failed',
+        error: m[3] ? `앞 단계가 실패해 이 플로를 돌리지 못했다: ${m[4]}` : m[4],
+        shots: [],
+      });
+      continue;
+    }
     const stage = line.split('/')[0];
     out.push({ layer: 2, client: platform, stage, group: 'checks', seq: 9999, title: line, flow: line, status: 'failed', error: null, shots: [] });
   }

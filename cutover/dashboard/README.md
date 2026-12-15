@@ -32,7 +32,7 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 
 ## 상태, 중요도, 원인
 
-- 테스트가 낸 결과(PASS, FAIL, 기록용, 건너뜀, 미실행)를 그대로 보여 준다. 1단계 앱별 응답 비교는 v1과 다른 곳이 하나라도 있으면 FAIL이다.
+- 테스트가 낸 결과(PASS, FAIL, 기록용, 건너뜀, 미실행)를 그대로 보여 준다. Android·iOS 의 `failures.txt` 에 `<단계>/<묶음>/<플로>:<이유>` 로 남은 판정은 그 플로의 FAIL 로 붙는다. `…:skipped:<이유>` 는 앞 단계(행 위치 찾기 등)가 실패해 그 플로를 돌리지 못한 것으로, 미실행이 아니라 FAIL 로 보인다. 1단계 앱별 응답 비교는 v1과 다른 곳이 하나라도 있으면 FAIL이다.
 - KNOWN ISSUE와 이슈 아님은 사람이 FAIL인 test case를 열어 "상태"에서 고른다. 고르면 `cutover-state/test-cases/<id>.json`(test case 마다 파일 하나)에 `"상태"`, 그때의 `"실패내용"`(실패한 결과마다 이름표와 오류 문구, 숫자는 #), `"회차"`가 저장된다.
 - 다음 회차에 실패 내용이 달라지면 상태가 풀려 다시 FAIL로 보인다(상세에 "상태 풀림"과 정할 때의 실패 내용이 나온다).
 - `run-all.sh`는 끝에 `node cutover/dashboard/server.mjs --check <시각>`을 불러 상태를 정하지 않은 2단계 FAIL을 `summary.md`에 붙이고, 하나라도 있으면 종료 코드 1을 낸다.

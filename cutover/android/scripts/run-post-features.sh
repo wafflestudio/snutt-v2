@@ -5,37 +5,41 @@
 
 FEATURE_OUT=post/features
 
-# 서랍을 열고 그 행의 y 를 읽는다. 결과: ROW_Y
-drawer_row_y() {  # drawer_row_y <persona> <title-regex>
-  run "$FEATURE_OUT" "$1" common/open_drawer_fresh.yaml -e "TITLE_RE=$2" || return 1
-  ROW_Y="$("$S/ui.sh" row-y "$2")" || { FAILURES+=("$FEATURE_OUT/$1/row-not-found:$2"); return 1; }
+# 앞 단계(행 위치 찾기 등)가 실패해 그 플로를 돌리지 못했다. 대시보드는 "<단계>/<묶음>/<플로>:skipped:<이유>" 를
+# 그 플로의 test case 에 FAIL 로 붙인다(미실행으로 보이지 않게).
+skipped() { FAILURES+=("$FEATURE_OUT/$1/$(basename "$2" .yaml):skipped:$3"); log "SKIPPED: $FEATURE_OUT/$1/$2 ($3)"; }
+
+# 서랍을 열고 그 행의 y 를 읽는다. 결과: ROW_Y. 못 찾으면 <flow> 를 건너뛴 것으로 남긴다.
+drawer_row_y() {  # drawer_row_y <persona> <title-regex> <flow>
+  run "$FEATURE_OUT" "$1" common/open_drawer_fresh.yaml -e "TITLE_RE=$2"
+  ROW_Y="$("$S/ui.sh" row-y "$2")" || { skipped "$1" "$3" "서랍에서 시간표 행 '$2' 을 찾지 못함"; return 1; }
 }
 
 # 서랍 행 동작. 각 호출 전에 서랍을 새로 열고 위치를 다시 읽는다(목록이 바뀌므로).
 # (set -e 아래라 실패해도 0 을 돌려준다. 실패는 run/drawer_row_y 가 FAILURES 에 남긴다.)
-tt_rename()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_rename.yaml -e "ROW_POINT=840,$ROW_Y" -e "OLD_TITLE_RE=$1" -e "NEW_TITLE=$2"; return 0; }
-tt_primary() { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_primary.yaml -e "ROW_POINT=840,$ROW_Y" -e "ACTION=$2" -e "EXPECT=$3"; return 0; }
-tt_copy()    { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_copy.yaml -e "COPY_POINT=735,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
-tt_theme()   { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_theme_drawer.yaml -e "ROW_POINT=840,$ROW_Y" -e "THEME_NAME=$2"; return 0; }
-tt_delete()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+tt_rename()  { drawer_row_y rich "$1" timetable_rename && run "$FEATURE_OUT" rich features/timetable_rename.yaml -e "ROW_POINT=840,$ROW_Y" -e "OLD_TITLE_RE=$1" -e "NEW_TITLE=$2"; return 0; }
+tt_primary() { drawer_row_y rich "$1" timetable_primary && run "$FEATURE_OUT" rich features/timetable_primary.yaml -e "ROW_POINT=840,$ROW_Y" -e "ACTION=$2" -e "EXPECT=$3"; return 0; }
+tt_copy()    { drawer_row_y rich "$1" timetable_copy && run "$FEATURE_OUT" rich features/timetable_copy.yaml -e "COPY_POINT=735,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+tt_theme()   { drawer_row_y rich "$1" timetable_theme_drawer && run "$FEATURE_OUT" rich features/timetable_theme_drawer.yaml -e "ROW_POINT=840,$ROW_Y" -e "THEME_NAME=$2"; return 0; }
+tt_delete()  { drawer_row_y rich "$1" timetable_delete && run "$FEATURE_OUT" rich features/timetable_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
 
 # 친구 서랍(친구 목록)을 열고 그 친구 행의 y 를 읽는다. 행 ⋮ 는 contentDescription 이 없어 x=840 고정. 결과: ROW_Y
-friend_row_y() {  # friend_row_y <persona> <nick-regex>
-  run "$FEATURE_OUT" "$1" common/friends_drawer.yaml -e "TAB_NAME=친구 목록" || return 1
-  ROW_Y="$("$S/ui.sh" row-y "$2")" || { FAILURES+=("$FEATURE_OUT/$1/friend-row-not-found:$2"); return 1; }
+friend_row_y() {  # friend_row_y <persona> <nick-regex> <flow>
+  run "$FEATURE_OUT" "$1" common/friends_drawer.yaml -e "TAB_NAME=친구 목록"
+  ROW_Y="$("$S/ui.sh" row-y "$2")" || { skipped "$1" "$3" "친구 목록에서 '$2' 을 찾지 못함"; return 1; }
 }
-friend_display_name() { friend_row_y rich "$1" && run "$FEATURE_OUT" rich features/friends_display_name.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_NICK_RE=$1" -e "DISPLAY_NAME=$2"; return 0; }
-friend_delete()       { friend_row_y rich "$1" && run "$FEATURE_OUT" rich features/friends_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_RE=$1"; return 0; }
+friend_display_name() { friend_row_y rich "$1" friends_display_name && run "$FEATURE_OUT" rich features/friends_display_name.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_NICK_RE=$1" -e "DISPLAY_NAME=$2"; return 0; }
+friend_delete()       { friend_row_y rich "$1" friends_delete && run "$FEATURE_OUT" rich features/friends_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_RE=$1"; return 0; }
 
 # 강의 일기장: 일기를 푸시(snutt://diary)로 열어 쓰고, 목록에서 펼쳐 그 일기의 휴지통(x=948 고정, 강의명 행의 y)을 눌러 지운다.
 diary_write_delete() {  # diary_write_delete <persona> <course-title> <keep-title>
   local who="$1" title="$2" keep="$3" id y
   id="$("$LAB" lecture-id "$who" 2026 3 "$title")" || true
-  [[ -n "$id" ]] || { FAILURES+=("$FEATURE_OUT/$who/diary-lecture-id-missing:$title"); return 0; }
+  [[ -n "$id" ]] || { skipped "$who" diary_write "랩 검색으로 '$title' 강의 id 를 얻지 못함"; skipped "$who" diary_delete "일기를 쓰지 못함"; return 0; }
   adbs shell am start -n "$APP_ID/com.wafflestudio.snutt2.RootActivity" -f 0x10008000 --es url_scheme "'snutt://diary?lectureId=$id&courseTitle=$title'" >/dev/null </dev/null
-  run "$FEATURE_OUT" "$who" features/diary_write.yaml -e "LECTURE_RE=$title" || return 0
-  run "$FEATURE_OUT" "$who" common/diary_history_open.yaml -e "LECTURE_RE=$title" || return 0
-  y="$("$S/ui.sh" row-y "$title")" || { FAILURES+=("$FEATURE_OUT/$who/diary-row-not-found:$title"); return 0; }
+  run "$FEATURE_OUT" "$who" features/diary_write.yaml -e "LECTURE_RE=$title"
+  run "$FEATURE_OUT" "$who" common/diary_history_open.yaml -e "LECTURE_RE=$title"
+  y="$("$S/ui.sh" row-y "$title")" || { skipped "$who" diary_delete "강의 일기장에서 '$title' 일기를 찾지 못함"; return 0; }
   run "$FEATURE_OUT" "$who" features/diary_delete.yaml -e "DELETE_POINT=948,$y" -e "LECTURE_RE=$title" -e "KEEP_RE=$keep"
   return 0
 }
@@ -148,7 +152,7 @@ stage_post_features() {
   run "$FEATURE_OUT" rich features/timetable_settings.yaml -e "PROFESSOR_RE=김운영"
   run "$FEATURE_OUT" rich features/display_mode.yaml
   run "$FEATURE_OUT" rich features/feedback_send.yaml -e "MESSAGE=E2E feedback $tag" \
-    && { "$LAB" feedback-contains "E2E feedback $tag" || FAILURES+=("$FEATURE_OUT/rich/feedback-not-received"); }
+    && { "$LAB" feedback-contains "E2E feedback $tag" || FAILURES+=("$FEATURE_OUT/rich/feedback_send:랩이 받은 피드백(GET /feedback)에 보낸 글이 없음"); }
   run "$FEATURE_OUT" rich features/social_link_state.yaml -e "EXPECT1=카카오 계정 연동" -e "EXPECT2=구글 계정 연동"
   run "$FEATURE_OUT" rich features/account_nickname.yaml -e "NEW_NICK=E2E$tag"
   # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동(NotificationsViewModel → DeeplinkParser)
