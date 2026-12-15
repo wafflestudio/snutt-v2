@@ -166,6 +166,7 @@ test('소셜 전용 계정: 아이디/비밀번호를 추가해 그것으로 로
   // 같은 호출을 해 옛 토큰이 8194 가 되는 것을 확인했다). 컷오버와 무관한 기존 동작이라 v1 과 같은지만 본다.
   diag.expectFailure('GET', /^\/v1\//, [403], { errcode: 8194, after: Date.now() });
   const newId = `cut${created.run}`.slice(0, 20);
+  await wc.gotoMyPage();
   const res = await wc.addIdPassword(newId, NEW_PASSWORD);
   expect(res.ok(), `아이디 추가 응답 ${res.status()}`).toBe(true);
   expect(((await res.json()) as { token?: string }).token, '응답에 새 토큰').toBeTruthy();

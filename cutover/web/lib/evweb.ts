@@ -86,6 +86,9 @@ export class EvWeb {
         expect(res.status(), '0 으로 시작하는 코드는 v1 과 같이 거절된다').toBe(400);
         test.info().annotations.push({ type: 'known-v1-bug', description: `인증코드 ${code}: 웹이 숫자로 보내 앞자리 0 이 빠져 거절됨 → 다시 요청` });
         await this.id('verify-code-input').fill('');
+        // v2 는 인증 메일을 1분에 한 번만 보낸다(40017). 사용자처럼 1분 기다렸다 다시 요청한다.
+        test.setTimeout(test.info().timeout + 70_000);
+        await this.page.waitForTimeout(61_000);
         continue;
       }
       expect(res.ok(), `코드 확인 응답 ${res.status()} (보낸 본문 ${res.request().postData()}, 메일 코드 ${code})`).toBe(true);
