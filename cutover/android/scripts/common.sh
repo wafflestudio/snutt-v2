@@ -90,7 +90,9 @@ maestro_run() {
   local tag; tag="$(printf '%03d' "$n")-$name"
   log "maestro: $name -> ${outdir#$REPORTS_DIR/} ($tag)"
   local rc=0
+  # 콘솔 출력도 파일로 남긴다: 드라이버가 아예 뜨지 못하면(AndroidDriverTimeoutException) junit 이 만들어지지 않아 콘솔로만 알 수 있다.
   (
+    set -o pipefail
     cd "$outdir"
     JAVA_HOME="$JAVA_HOME_ANDROID" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true \
     maestro --device "$SERIAL" test \
@@ -98,18 +100,25 @@ maestro_run() {
       --test-output-dir "$outdir/out-$tag" --debug-output "$outdir/debug-$tag" --flatten-debug-output \
       -e APP_ID="$APP_ID" \
       -e RUN_TAG="$(state_get RUN_TAG)" \
-      "$@" "$flow" < /dev/null
+      "$@" "$flow" < /dev/null 2>&1 | tee "$outdir/$tag.console.log"
   ) || rc=$?
   # takeScreenshot 은 debug 출력 아래(<debug>/<flow>/takeScreenshot/)에 떨어진다. 비교하기 쉽게 out-subdir 로 복사한다.
   find "$outdir/debug-$tag" -path '*takeScreenshot/*.png' -exec cp {} "$outdir/" \; 2>/dev/null || true
   (( rc == 0 )) || log "  FAILED $tag: $(grep -o 'message="[^"]*"' "$outdir/$tag-junit.xml" 2>/dev/null | head -1)"
-  # Maestro 가 에뮬레이터 쪽 서버를 잃으면(DeviceServerDiedException) 앱과 무관하게 플로가 실패한다. 몇 초 뒤 다시 붙으므로
-  # 한 번만 다시 돈다(새 순번). 이 실패 결과는 debug-<tag> 와 junit 에 남는다.
-  if (( rc != 0 )) && [[ -z "${MAESTRO_RETRIED:-}" ]] && grep -q 'DeviceServerDiedException' "$outdir/$tag-junit.xml" 2>/dev/null; then
-    log "  $tag: Maestro device server died → 5초 뒤 한 번 다시"
-    mv "$outdir/$tag-junit.xml" "$outdir/$tag-junit.xml.device-died"
-    sleep 5
-    MAESTRO_RETRIED=1 maestro_run "$outdir" "$flow" "$@"
+  # Maestro 가 에뮬레이터 쪽 드라이버를 잃거나(DeviceServerDiedException) 띄우지 못하면(AndroidDriverTimeoutException)
+  # 앱과 무관하게 플로가 실패한다. 20261215-202454 에서는 이 상태가 35초쯤 이어져 뒤 플로 6개가 연달아 75ms 만에 죽었다.
+  # 기기 쪽 드라이버 앱을 내리고 5초, 15초, 30초 뒤 세 번까지 다시 돈다(새 순번). 실패한 시도의 결과는 debug-<tag>,
+  # <tag>.console.log, <tag>-junit.xml.device-died 에 남는다.
+  local attempt="${MAESTRO_DRIVER_ATTEMPT:-0}"
+  if (( rc != 0 && attempt < 3 )) && grep -qsE 'DeviceServerDiedException|AndroidDriverTimeoutException|driver did not start up in time' \
+      "$outdir/$tag-junit.xml" "$outdir/$tag.console.log"; then
+    local wait; wait="$(( attempt == 0 ? 5 : attempt == 1 ? 15 : 30 ))"
+    log "  $tag: Maestro 드라이버 장애 → 드라이버를 내리고 ${wait}초 뒤 다시($(( attempt + 1 ))/3)"
+    [[ -f "$outdir/$tag-junit.xml" ]] && mv "$outdir/$tag-junit.xml" "$outdir/$tag-junit.xml.device-died"
+    adbs shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1 || true
+    adbs shell am force-stop dev.mobile.maestro >/dev/null 2>&1 || true
+    sleep "$wait"
+    MAESTRO_DRIVER_ATTEMPT=$(( attempt + 1 )) maestro_run "$outdir" "$flow" "$@"
     return $?
   fi
   return $rc
