@@ -1,0 +1,19 @@
+# 홈에서 검색 탭 → QUERY 검색 → 결과의 LECTURE_RE 를 눌러 펼친다(자세히, 강의평, 관심강좌, 빈자리알림, 추가하기/삭제하기).
+# QUERY 는 강의명과 같지 않게 준다(교수명 등): 같으면 검색창 글자도 LECTURE_RE 와 맞아 그것을 누른다.
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: tab.yaml
+    env:
+      TAB: search
+- tapOn: "검색어를 입력하세요\\."
+- inputText: ${QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 15000
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "자세히"
+    timeout: 10000

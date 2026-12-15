@@ -1,0 +1,11 @@
+# 더보기 → 시간표 테마(커스텀 테마, 담은 테마, 제공 테마).
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: settings_row.yaml
+    env:
+      ROW: "시간표 테마"
+- extendedWaitUntil:
+    visible: "커스텀 테마"
+    timeout: 10000

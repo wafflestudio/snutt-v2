@@ -13,7 +13,7 @@
 # (RootActivity.onCreate → InitializeHomeUseCase 실패 → performLogout) down 실험은 보관본을 되돌린 복사본에서 하고,
 # 생존 확인은 down 실험 뒤 다시 되돌린 인스턴스로 한다. 그 인스턴스는 down 동안 콜드 스타트되지 않는다.
 #
-# 사용법: run-cutover.sh [all|pre|down|post|post-survival|post-features|post-links|post-fresh]   (기본 all)
+# 사용법: run-cutover.sh [all|pre|down|post|post-survival|post-features|post-links|post-fresh|flow]   (기본 all)
 #   APP_VERSION 으로 APK 를 고른다(.build/apk/snutt-<버전>.apk, 기본 3.13.2). REPORTS_DIR 기본 reports/<버전>-<시각>.
 #   상태(RUN_TAG, APP_VERSION)는 $REPORTS_DIR/state.env 에 남는다. 이어서 돌리려면 같은 REPORTS_DIR 을 준다.
 #   빌드는 따로: scripts/build-app.sh <ref>. 랩·에뮬레이터는 없으면 띄운다(KEEP_RUNNING=1 이면 끝나도 둔다).
@@ -281,14 +281,20 @@ stage_post() {
 }
 
 trap 'log "중단됨"' INT
-case "${1:-all}" in
+MODE="${1:-all}"
+case "$MODE" in
   pre) stage_pre ;;
   down) stage_down ;;
   post) stage_post ;;
   post-survival) stage_post_survival ;;
   post-features|post-links|post-fresh) "stage_${1//-/_}" ;;
   all) stage_pre; stage_down; stage_post ;;
+  # 플로 하나만(작성·디버깅용): flow <보관본|-> <persona> <flow.yaml> [-e K=V ...]. 보관본을 되돌리고 앱을 띄운 뒤 돈다.
+  flow)
+    shift; st="$1" who="$2" f="$3"; shift 3
+    [[ "$st" == - ]] || { "$APPST" restore "$st"; run dev "$who" common/launch.yaml; }
+    run dev "$who" "$f" "$@" ;;
   *) sed -n '2,25p' "$0"; exit 2 ;;
 esac
-log "done: ${1:-all} ($REPORTS_DIR)"
+log "done: $MODE ($REPORTS_DIR)"
 finish 0

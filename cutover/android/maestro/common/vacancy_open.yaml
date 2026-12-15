@@ -1,0 +1,17 @@
+# 더보기 → 빈자리 알림 목록. 처음 열면 뜨는 안내 대화상자(닫기 X, FRAGILE 좌표 81%,34%)를 닫는다.
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: settings_row.yaml
+    env:
+      ROW: "빈자리 알림"
+- runFlow:
+    when:
+      visible: "add arrow"
+    commands:
+      - tapOn:
+          point: "81%,34%"
+- extendedWaitUntil:
+    visible: "수강신청 사이트"
+    timeout: 10000

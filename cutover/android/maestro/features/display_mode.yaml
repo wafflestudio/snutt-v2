@@ -1,0 +1,19 @@
+# 더보기 → 화면 모드 → 다크 모드 → 더보기 행 값이 "다크" → 다시 자동.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "화면 모드"
+- tapOn: "다크 모드"
+- back
+- extendedWaitUntil:
+    visible: "다크"
+    timeout: 5000
+- tapOn: "화면 모드"
+- tapOn: "자동"
+- back
+- extendedWaitUntil:
+    visible: "자동"
+    timeout: 5000

@@ -1,0 +1,13 @@
+# 홈 → 시간표 탭 오른쪽 위 책갈피(FRAGILE 좌표 84%,6%) → 관심강좌 목록.
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: tab.yaml
+    env:
+      TAB: timetable
+- tapOn:
+    point: "84%,6%"
+- extendedWaitUntil:
+    visible: "관심강좌"
+    timeout: 10000

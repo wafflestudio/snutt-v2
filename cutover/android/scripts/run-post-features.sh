@@ -16,7 +16,29 @@ drawer_row_y() {  # drawer_row_y <persona> <title-regex>
 tt_rename()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_rename.yaml -e "ROW_POINT=840,$ROW_Y" -e "OLD_TITLE_RE=$1" -e "NEW_TITLE=$2"; return 0; }
 tt_primary() { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_primary.yaml -e "ROW_POINT=840,$ROW_Y" -e "ACTION=$2" -e "EXPECT=$3"; return 0; }
 tt_copy()    { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_copy.yaml -e "COPY_POINT=735,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+tt_theme()   { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_theme_drawer.yaml -e "ROW_POINT=840,$ROW_Y" -e "THEME_NAME=$2"; return 0; }
 tt_delete()  { drawer_row_y rich "$1" && run "$FEATURE_OUT" rich features/timetable_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+
+# 친구 서랍(친구 목록)을 열고 그 친구 행의 y 를 읽는다. 행 ⋮ 는 contentDescription 이 없어 x=840 고정. 결과: ROW_Y
+friend_row_y() {  # friend_row_y <persona> <nick-regex>
+  run "$FEATURE_OUT" "$1" common/friends_drawer.yaml -e "TAB_NAME=친구 목록" || return 1
+  ROW_Y="$("$S/ui.sh" row-y "$2")" || { FAILURES+=("$FEATURE_OUT/$1/friend-row-not-found:$2"); return 1; }
+}
+friend_display_name() { friend_row_y rich "$1" && run "$FEATURE_OUT" rich features/friends_display_name.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_NICK_RE=$1" -e "DISPLAY_NAME=$2"; return 0; }
+friend_delete()       { friend_row_y rich "$1" && run "$FEATURE_OUT" rich features/friends_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_RE=$1"; return 0; }
+
+# 강의 일기장: 일기를 푸시(snutt://diary)로 열어 쓰고, 목록에서 펼쳐 그 일기의 휴지통(x=948 고정, 강의명 행의 y)을 눌러 지운다.
+diary_write_delete() {  # diary_write_delete <persona> <course-title> <keep-title>
+  local who="$1" title="$2" keep="$3" id y
+  id="$("$LAB" lecture-id "$who" 2026 3 "$title")" || true
+  [[ -n "$id" ]] || { FAILURES+=("$FEATURE_OUT/$who/diary-lecture-id-missing:$title"); return 0; }
+  adbs shell am start -n "$APP_ID/com.wafflestudio.snutt2.RootActivity" -f 0x10008000 --es url_scheme "'snutt://diary?lectureId=$id&courseTitle=$title'" >/dev/null </dev/null
+  run "$FEATURE_OUT" "$who" features/diary_write.yaml -e "LECTURE_RE=$title" || return 0
+  run "$FEATURE_OUT" "$who" common/diary_history_open.yaml -e "LECTURE_RE=$title" || return 0
+  y="$("$S/ui.sh" row-y "$title")" || { FAILURES+=("$FEATURE_OUT/$who/diary-row-not-found:$title"); return 0; }
+  run "$FEATURE_OUT" "$who" features/diary_delete.yaml -e "DELETE_POINT=948,$y" -e "LECTURE_RE=$title" -e "KEEP_RE=$keep"
+  return 0
+}
 
 stage_post_features() {
   ensure_env
@@ -52,10 +74,17 @@ stage_post_features() {
   # 친구: v1 에서 받은 multi 의 요청 수락, v1 에서 맺은 친구 보기
   has multi && run "$FEATURE_OUT" rich features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re multi)"
   has friend && run "$FEATURE_OUT" rich features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re friend)"
+  # 친구 이름 설정(v1 에서 맺은 friend), 친구 삭제(컷오버 뒤 위에서 맺은 unverified), 새 친구 요청(google 이 아래에서 거절)
+  has friend && friend_display_name "$(nick_re friend)" "E2E친구$tag"
+  has unverified && friend_delete "$(nick_re unverified)"
+  local google=""
+  [[ " ${SOCIAL[*]} " == *" google "* ]] && google="$(p google nickname)"
+  [[ -n "$google" ]] && run "$FEATURE_OUT" rich features/friend_request.yaml -e "FRIEND_NICK=$google"
   # v1 에서 만든 데이터 확인
   run "$FEATURE_OUT" rich features/bookmarks_verify.yaml
   run "$FEATURE_OUT" rich features/vacancy_verify.yaml
   run "$FEATURE_OUT" rich features/diary_list.yaml
+  run "$FEATURE_OUT" rich features/diary_detail.yaml -e "LECTURE_RE=운영체제" -e "COMMENT_RE=랩 일기"
   run "$FEATURE_OUT" rich features/notifications.yaml
   run "$FEATURE_OUT" rich features/lecture_detail.yaml -e "LECTURE_RE=운영체제"
   # pre 가 이 앱으로 만든 것: 직접 만든 강의 확인·수정·삭제
@@ -67,6 +96,27 @@ stage_post_features() {
   # 검색(필터), 추가, 제거
   run "$FEATURE_OUT" rich features/search_add_remove.yaml \
     -e "QUERY=대학 글쓰기" -e "LECTURE_RE=대학 글쓰기 1" -e "FILTER_CAT=학점" -e "FILTER_OPT=2학점"
+  # 강의 검색: 강의 상세, 필터(학년, 분류), 빈 결과. QUERY 는 강의명과 다르게(교수명·줄임말) 준다(common/search_open.yaml).
+  run "$FEATURE_OUT" rich features/search_lecture_detail.yaml -e "QUERY=박구조" -e "LECTURE_RE=컴퓨터구조" -e "COURSE_NUMBER=4190\\.308"
+  run "$FEATURE_OUT" rich features/search_filter.yaml -e "QUERY=컴공" -e "FILTER_CAT=학년" -e "FILTER_OPT=2학년" -e "EXPECT_RE=자료구조" -e "ABSENT_RE=운영체제"
+  run "$FEATURE_OUT" rich features/search_filter.yaml -e "QUERY=컴공" -e "FILTER_CAT=분류" -e "FILTER_OPT=전필" -e "EXPECT_RE=운영체제" -e "ABSENT_RE=자료구조"
+  run "$FEATURE_OUT" rich features/search_no_result.yaml
+  # 시간표 작성: 겹치는 강의 추가는 서버가 막고 앱이 덮어쓰기를 묻는다(취소), 강의 비고·색 고치기
+  run "$FEATURE_OUT" rich features/lecture_time_conflict.yaml -e "QUERY=박구조" -e "LECTURE_RE=컴퓨터구조" -e "CONFLICT_RE=운영체제"
+  run "$FEATURE_OUT" rich features/lecture_remark_edit.yaml -e "LECTURE_RE=자료구조" -e "REMARK=E2E비고$tag"
+  run "$FEATURE_OUT" rich features/lecture_color_edit.yaml -e "LECTURE_RE=자료구조"
+  # 관심강좌: 검색에서 담기 → 목록에서 시간표에 추가·삭제 → 목록에서 빼기(v1 에서 담은 인공지능 개론은 남는다)
+  run "$FEATURE_OUT" rich features/bookmark_add.yaml -e "QUERY=박구조" -e "LECTURE_RE=컴퓨터구조"
+  run "$FEATURE_OUT" rich features/bookmark_to_timetable.yaml -e "LECTURE_RE=대학 글쓰기 1"
+  run "$FEATURE_OUT" rich features/bookmark_remove.yaml -e "LECTURE_RE=컴퓨터구조" -e "KEEP_RE=인공지능 개론"
+  # 빈자리 알림: 검색에서 신청 → 편집으로 해제(v1 에서 신청한 인공지능 개론은 남는다)
+  run "$FEATURE_OUT" rich features/vacancy_add.yaml -e "QUERY=박구조" -e "LECTURE_RE=컴퓨터구조"
+  run "$FEATURE_OUT" rich features/vacancy_remove.yaml -e "LECTURE_RE=컴퓨터구조" -e "KEEP_RE=인공지능 개론"
+  # 강의 리마인더: 강의 상세에서 바꾸기(v1 값 10분 전으로 끝낸다), 리마인더 화면의 다른 선택지
+  run "$FEATURE_OUT" rich features/reminder_from_lecture.yaml -e "LECTURE_RE=운영체제"
+  run "$FEATURE_OUT" rich features/reminders_options.yaml -e "LECTURE_RE=운영체제"
+  # 강의 일기장: 새로 쓰고 지우기(v1 에서 쓴 운영체제 일기는 남는다)
+  diary_write_delete rich 자료구조 운영체제
   # 시간표: pre 의 E2E표 이름 변경 → 대표 지정/해제 → 복사 → 복사본 삭제 → 삭제, 새로 만들기·삭제, 가을 메인 대표 복구
   local t1="E2E표$tag" t2="E2E표${tag}R" t3="E2E새표$tag"
   tt_rename "$t1" "$t2"
@@ -78,18 +128,40 @@ stage_post_features() {
   run "$FEATURE_OUT" rich features/timetable_create.yaml -e "NEW_TITLE=$t3" -e "TITLE_RE=가을 메인"
   tt_delete "$t3"
   tt_primary "가을 메인" "학기 대표 시간표로 지정" "학기 대표 시간표 해제"
+  # 다른 학기 시간표로 바꿨다가 돌아오기, 현재 시간표 테마 바꾸기(서랍 메뉴)
+  run "$FEATURE_OUT" rich features/select_timetable.yaml -e "TITLE_RE=봄 학기" -e "SEMESTER_LABEL=2026년 1학기"
   run "$FEATURE_OUT" rich features/select_timetable.yaml
+  tt_theme "가을 메인" "랩 테마"
   # 테마, 설정 화면들
   run "$FEATURE_OUT" rich features/theme_custom.yaml -e "THEME_NAME=E2ET$tag" -e "THEME_NAME2=E2EU$tag"
+  # 커스텀 테마: v1 에서 만든 랩 테마(색 2개) 상세·복제·색 추가, v1 에서 담은 테마 상세, 제공 테마 적용
+  run "$FEATURE_OUT" rich features/theme_v1_detail.yaml -e "THEME_NAME=랩 테마" -e "COLOR_COUNT=2"
+  run "$FEATURE_OUT" rich features/theme_duplicate.yaml -e "THEME_NAME=랩 테마"
+  run "$FEATURE_OUT" rich features/theme_color_add.yaml -e "THEME_NAME=랩 테마" -e "COLOR_COUNT=2"
+  run "$FEATURE_OUT" rich features/theme_downloaded_detail.yaml -e "THEME_NAME=밥의 공개 테마"
+  run "$FEATURE_OUT" rich features/theme_builtin_apply.yaml -e "THEME_NAME=가을"
   run "$FEATURE_OUT" rich features/push_prefs.yaml
   run "$FEATURE_OUT" rich features/reminders.yaml
   run "$FEATURE_OUT" rich features/settings_pages.yaml
+  # 설정: 내 계정 정보, 시간표 설정(교수 표시), 화면 모드, 개발자 괴롭히기(피드백이 랩에 닿는지)
+  run "$FEATURE_OUT" rich features/my_account.yaml
+  run "$FEATURE_OUT" rich features/timetable_settings.yaml -e "PROFESSOR_RE=김운영"
+  run "$FEATURE_OUT" rich features/display_mode.yaml
+  run "$FEATURE_OUT" rich features/feedback_send.yaml -e "MESSAGE=E2E feedback $tag" \
+    && { "$LAB" feedback-contains "E2E feedback $tag" || FAILURES+=("$FEATURE_OUT/rich/feedback-not-received"); }
   run "$FEATURE_OUT" rich features/social_link_state.yaml -e "EXPECT1=카카오 계정 연동" -e "EXPECT2=구글 계정 연동"
   run "$FEATURE_OUT" rich features/account_nickname.yaml -e "NEW_NICK=E2E$tag"
   # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동(NotificationsViewModel → DeeplinkParser)
   notif_taps "$FEATURE_OUT"
   web_views "$FEATURE_OUT" download
   "$APPST" save post-rich-walk
+  # rich 가 위에서 보낸 친구 요청을 google(소셜 전용)이 거절한다. rich 는 기능 워크 끝에서 닉네임을 E2E<tag> 로 바꿨다.
+  if [[ -n "$google" ]]; then
+    "$APPST" restore post-google
+    run "$FEATURE_OUT" google common/launch.yaml
+    run "$FEATURE_OUT" google features/friends_decline.yaml -e "REQUESTER_NICK_RE=E2E$tag#[0-9]+"
+    "$APPST" save post-google
+  fi
   logcat_save "$FEATURE_OUT"
   "$S/check-traffic.sh" v2 post-features || FAILURES+=("traffic/post-features")
 }
@@ -137,6 +209,11 @@ web_views() {
   fi
   run "$stage" rich features/reviews_web.yaml
   run "$stage" rich features/review_from_lecture.yaml -e "LECTURE_RE=운영체제"
+  if [[ "$mode" == download ]]; then
+    # 강의평: 강의평 탭 검색 → 강의 강의평, 강의 검색 결과의 강의평 시트
+    run "$stage" rich features/reviews_search.yaml -e "QUERY=운영체제" -e "LECTURE_RE=운영체제" -e "PROFESSOR_RE=김운영"
+    run "$stage" rich features/review_from_search.yaml -e "QUERY=김운영" -e "LECTURE_RE=운영체제"
+  fi
   if [[ "$mode" == download ]]; then
     # 웹 E2E 의 webrich 가 올린 테마(시드의 "랩 공개 테마", 웹 pre 가 올린 "컷오버 android <run>"). rich 는 아직 담지 않았다.
     # 담기 전 rich 의 담은 테마는 "밥의 공개 테마" 하나뿐이라 둘 중 하나가 보이면 담은 것이 반영된 것이다.

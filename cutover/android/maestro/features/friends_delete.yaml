@@ -1,0 +1,13 @@
+# 친구 목록 행의 ⋮(ROW_POINT) → 친구 목록에서 삭제 → friend_delete_dialog_message "정말로 친구를 삭제하시겠습니까?" → 삭제 → 목록에서 사라진다.
+appId: ${APP_ID}
+---
+- tapOn:
+    point: ${ROW_POINT}
+- tapOn: "친구 목록에서 삭제"
+- extendedWaitUntil:
+    visible: "정말로 친구를 삭제하시겠습니까\\?"
+    timeout: 5000
+- tapOn: "삭제"
+- extendedWaitUntil:
+    notVisible: ${FRIEND_RE}
+    timeout: 10000

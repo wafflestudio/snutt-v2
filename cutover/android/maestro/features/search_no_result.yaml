@@ -1,0 +1,14 @@
+# 검색 탭: 어떤 강의에도 없는 검색어 → search_result_empty "검색 결과가 없습니다." (오류 대화상자가 아니라 빈 결과)
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: search
+- tapOn: "검색어를 입력하세요\\."
+- inputText: "없는강의E2E"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "검색 결과가 없습니다\\."
+    timeout: 15000

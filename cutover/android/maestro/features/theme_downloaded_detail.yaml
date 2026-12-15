@@ -1,0 +1,16 @@
+# 담은 테마(v1 에서 받은 THEME_NAME) → 상세 보기 → 이름과 색상 1 이 보인다 → 취소.
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- assertVisible: "담은 테마"
+- tapOn: ${THEME_NAME}
+- tapOn: "상세 보기"
+- extendedWaitUntil:
+    visible: "색 조합"
+    timeout: 10000
+- assertVisible: ${THEME_NAME}
+- assertVisible: "색상 1"
+- tapOn: "취소"
+- extendedWaitUntil:
+    visible: "커스텀 테마"
+    timeout: 10000

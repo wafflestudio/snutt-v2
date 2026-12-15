@@ -1,0 +1,20 @@
+# v1 에서 만든 THEME_NAME → 테마 복제 → "THEME_NAME (1)" 이 생긴다 → 그것을 테마 삭제 → 확인 → 사라지고 원본은 남는다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- tapOn: ${THEME_NAME}
+- tapOn: "테마 복제"
+- extendedWaitUntil:
+    visible: "${THEME_NAME} \\(1\\)"
+    timeout: 10000
+- tapOn: "${THEME_NAME} \\(1\\)"
+- tapOn: "테마 삭제"
+- extendedWaitUntil:
+    visible: "테마를 삭제하시겠습니까\\?.*"
+    timeout: 5000
+- tapOn: "확인"
+- extendedWaitUntil:
+    notVisible: "${THEME_NAME} \\(1\\)"
+    timeout: 10000
+- assertVisible: ${THEME_NAME}
+- back

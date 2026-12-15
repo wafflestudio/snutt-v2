@@ -1,0 +1,20 @@
+# 제공 테마 THEME_NAME → 현재 시간표에 적용 → 시트가 닫히고 오류 대화상자가 없다. 상세 보기는 제공 테마 화면.
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- scrollUntilVisible:
+    element: ${THEME_NAME}
+    direction: DOWN
+    timeout: 10000
+- tapOn: ${THEME_NAME}
+- tapOn: "상세 보기"
+- extendedWaitUntil:
+    visible: "제공 테마"
+    timeout: 10000
+- back
+- tapOn: ${THEME_NAME}
+- tapOn: "현재 시간표에 적용"
+- extendedWaitUntil:
+    notVisible: "현재 시간표에 적용"
+    timeout: 10000
+- assertVisible: "커스텀 테마"

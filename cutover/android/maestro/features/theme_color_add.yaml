@@ -1,0 +1,35 @@
+# v1 에서 만든 THEME_NAME → 상세 수정 → + 색상 추가 → 색상 COLOR_COUNT+1 → 저장(현재 시간표 적용은 아니요)
+# → 다시 열면 색상 COLOR_COUNT+1 이 남아 있다 → 취소.
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- tapOn: ${THEME_NAME}
+- tapOn: "상세 수정"
+- extendedWaitUntil:
+    visible: "색 조합"
+    timeout: 10000
+- tapOn: "\\+ 색상 추가"
+- extendedWaitUntil:
+    visible: "색상 ${Number(COLOR_COUNT) + 1}"
+    timeout: 5000
+- tapOn: "저장"
+- runFlow:
+    when:
+      visible: "테마를 현재 시간표에 적용하시겠습니까\\?"
+    commands:
+      - tapOn: "아니요"
+- extendedWaitUntil:
+    visible: "커스텀 테마"
+    timeout: 10000
+- tapOn: ${THEME_NAME}
+- tapOn: "상세 수정"
+- extendedWaitUntil:
+    visible: "색 조합"
+    timeout: 10000
+- assertVisible: "색상 ${Number(COLOR_COUNT) + 1}"
+- tapOn: "취소"
+- runFlow:
+    when:
+      visible: "테마 편집을 취소하시겠습니까\\?"
+    commands:
+      - tapOn: "확인"

@@ -1,0 +1,28 @@
+# 시간표 강의 상세(LECTURE_RE) → 편집 → 비고 REMARK → 완료 → 보기 화면에 REMARK → 앱을 다시 띄워 열어도 남아 있다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/timetable_lecture_open.yaml
+- tapOn: "편집"
+- scrollUntilVisible:
+    element: "비고를 입력해주세요"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "비고를 입력해주세요"
+- inputText: ${REMARK}
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "편집"
+    timeout: 10000
+- scrollUntilVisible:
+    element: ${REMARK}
+    direction: DOWN
+    timeout: 10000
+- back
+- back
+- runFlow: ../common/timetable_lecture_open.yaml
+- scrollUntilVisible:
+    element: ${REMARK}
+    direction: DOWN
+    timeout: 10000
+- back
+- back

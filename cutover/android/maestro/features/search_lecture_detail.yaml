@@ -1,0 +1,15 @@
+# 검색 탭: QUERY 검색 → LECTURE_RE 펼치기 → 자세히 → 강의 상세(수강편람 강의). 강좌번호 COURSE_NUMBER 가 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/search_open.yaml
+- tapOn: "자세히"
+- extendedWaitUntil:
+    visible: "강의 상세 보기"
+    timeout: 10000
+- assertVisible: ${LECTURE_RE}
+- scrollUntilVisible:
+    element: ${COURSE_NUMBER}
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "강의계획서"
+- back

@@ -1,0 +1,26 @@
+# 더보기 → 시간표 설정: 강의 정보의 교수 스위치(라벨 오른쪽, contentDescription 없음, FRAGILE 89%,44%)를 켜면 미리보기에
+# PROFESSOR_RE 가 보이고, 다시 끄면 사라진다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "시간표 설정"
+- extendedWaitUntil:
+    visible: "시간표 미리보기"
+    timeout: 10000
+- assertVisible: "시간표 자동 정렬"
+- assertVisible: "꽉 찬 시간표"
+- assertNotVisible: ${PROFESSOR_RE}
+- tapOn:
+    point: "89%,44%"
+- extendedWaitUntil:
+    visible: ${PROFESSOR_RE}
+    timeout: 5000
+- tapOn:
+    point: "89%,44%"
+- extendedWaitUntil:
+    notVisible: ${PROFESSOR_RE}
+    timeout: 5000
+- back

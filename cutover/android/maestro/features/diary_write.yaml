@@ -1,0 +1,22 @@
+# (스크립트가 snutt://diary?lectureId=…&courseTitle=LECTURE_RE 푸시 탭을 흉내 낸 뒤) 일기 쓰기:
+# 오늘 무엇을 했나요 → 수업 진행 → 완료 → 오늘 수업은 어땠나요 → 좋았어요 → 다음 → "강의일기가 등록되었습니다." → 홈으로.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "오늘 수강한 '${LECTURE_RE}' 에 대한 의견을 남겨보세요\\."
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "수업 진행"
+    timeout: 10000
+- tapOn: "수업 진행"
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "좋았어요"
+    timeout: 10000
+- tapOn: "좋았어요"
+- tapOn: "다음"
+- extendedWaitUntil:
+    visible: "강의일기가 등록되었습니다\\."
+    timeout: 10000
+- tapOn: "홈으로"
+- runFlow: ../common/assert_home.yaml

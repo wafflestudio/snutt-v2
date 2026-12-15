@@ -15,6 +15,8 @@
 #   lab.sh expected-timetable <name>     pre 가 현재 시간표로 고를 시간표(덤프 페르소나는 앱이 여는 가장 최근에 고친 시간표, 아니면 대표, 없으면 기본 이름이 아닌 것, 없으면 첫 시간표): "제목\t첫 강의명\t학기 이름(2026년 2학기)"
 #   lab.sh mail-code <email> [len]       그 주소로 온 가장 최근 코드(len=8 이면 html 의 8자 토큰)
 #   lab.sh mail-contains <email> <text>
+#   lab.sh feedback-contains <text>      랩이 받은 앱 피드백에 그 글자가 있으면 0
+#   lab.sh lecture-id <persona> <year> <semester> <title>  그 학기 강의의 v1 _id(검색 API)
 #   lab.sh friend-token <issuer>         v1 이 발급한 친구 초대 requestToken
 #   lab.sh notification-links <name>     v1 시절 알림 deeplink(컷오버 직전에 다시 읽은 값)
 #   lab.sh trigger <path> [k=v ...]      POST /trigger/<path>
@@ -118,6 +120,16 @@ case "$cmd" in
     fi ;;
   mail-contains)
     get "/mail?to=$(urlenc "${1:?email}")" | jq -r '.[] | ((.subject // "") + "\n" + (.html // ""))' | grep -qF -- "${2:?text}" ;;
+  # 피드백 캡처(GET /feedback, 앱의 POST /v1/feedback 이 랩 스텁으로 간 것)에 그 글자가 있는가
+  feedback-contains) get /feedback | jq -r '.[] | .body.body // ""' | grep -qF -- "${1:?text}" ;;
+  # 그 페르소나 토큰으로 강의 검색(POST /v1/search_query, 구앱 v1 경로)을 불러 제목이 같은 첫 강의의 _id. 랩 트래픽에는 e2e-script 로 남는다.
+  lecture-id)
+    st="$(get /status)"
+    curl -fsS --max-time 20 -X POST "http://127.0.0.1:${LAB_FRONT_PORT:-18080}/v1/search_query" \
+      -H "x-access-apikey: $(jq -r .apiKeys.android <<<"$st")" -H "x-access-token: $(jq -r --arg name "${1:?persona}" "$JQ_PERSONA | .token" <<<"$st")" \
+      -H "x-cutover-client: e2e-script" -H 'content-type: application/json' \
+      -d "$(jq -cn --argjson y "${2:?year}" --argjson s "${3:?semester}" --arg t "${4:?title}" '{year: $y, semester: $s, title: $t}')" \
+      | jq -r --arg t "$4" 'map(select(.course_title == $t)) | first | ._id // empty' ;;
   friend-token) get /status | jq -r --arg issuer "${1:?issuer}" '.links.friendLinkTokens[$issuer] // empty' ;;
   notification-links) get /status | jq -r --arg name "${1:?name}" '.links.notificationDeeplinks[$name][]?' ;;
   trigger)
@@ -147,5 +159,5 @@ case "$cmd" in
       select(.phase == $phase and .client == $client and .seq > ($ENV.LAB_SINCE_SEQ // "0" | tonumber))
       | select(("\(.method) \(.template) -> \(.status)") | test($re))
       | {ts, method, path, query, status, errcode, note, requestBody, responseBody: ((.responseBody // "") | .[0:400])}' "$f" ;;
-  *) sed -n '2,24p' "$0"; exit 2 ;;
+  *) sed -n '2,26p' "$0"; exit 2 ;;
 esac

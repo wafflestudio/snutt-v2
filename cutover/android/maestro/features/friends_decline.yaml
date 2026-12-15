@@ -1,0 +1,26 @@
+# 친구 탭 → 서랍 → 친구 요청 → REQUESTER_NICK_RE 의 거절 → friend_decline_confirm_message "…님의 친구 요청을 거절하시겠습니까?" → 거절
+# → 요청 목록에서 사라지고 친구 목록에도 없다.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/friends_drawer.yaml
+    env:
+      TAB_NAME: "친구 요청"
+- extendedWaitUntil:
+    visible: ${REQUESTER_NICK_RE}
+    timeout: 10000
+- tapOn: "거절"
+- extendedWaitUntil:
+    visible: ".*님의 친구 요청을 거절하시겠습니까\\?"
+    timeout: 5000
+- tapOn:
+    text: "거절"
+    below:
+      text: ".*님의 친구 요청을 거절하시겠습니까\\?"
+- extendedWaitUntil:
+    notVisible: ${REQUESTER_NICK_RE}
+    timeout: 10000
+- tapOn: "친구 목록"
+- waitForAnimationToEnd
+- assertNotVisible: ${REQUESTER_NICK_RE}
+- tapOn: "탐색 메뉴 닫기"

@@ -1,0 +1,16 @@
+# 강의 일기장에서 펼친 LECTURE_RE 일기의 휴지통(contentDescription 없음, DELETE_POINT 는 스크립트가 ui.sh 로 읽은 "948,<y>")
+# → diary_delete_confirm_message "'LECTURE_RE' 강의일기를 삭제하시겠습니까?" → 확인 → 일기가 사라지고 KEEP_RE 는 남는다.
+appId: ${APP_ID}
+---
+- tapOn:
+    point: ${DELETE_POINT}
+- extendedWaitUntil:
+    visible: "'${LECTURE_RE}'\n강의일기를 삭제하시겠습니까\\?"
+    timeout: 5000
+- tapOn: "확인"
+- extendedWaitUntil:
+    notVisible: "'${LECTURE_RE}'\n강의일기를 삭제하시겠습니까\\?"
+    timeout: 5000
+- waitForAnimationToEnd
+- assertNotVisible: ${LECTURE_RE}
+- assertVisible: ".*${KEEP_RE}.*"

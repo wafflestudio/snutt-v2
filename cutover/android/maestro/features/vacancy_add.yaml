@@ -1,0 +1,11 @@
+# 검색 결과의 LECTURE_RE 를 빈자리알림에 담는다 → 더보기 → 빈자리 알림 목록에 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/search_open.yaml
+- tapOn: "빈자리알림"
+- waitForAnimationToEnd
+- runFlow: ../common/vacancy_open.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 10000
+- back

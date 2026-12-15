@@ -1,0 +1,14 @@
+# 친구 탭 → 서랍(친구 목록). TAB_NAME: 친구 목록 | 친구 요청
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: tab.yaml
+    env:
+      TAB: friends
+- tapOn: "서랍 메뉴"
+- extendedWaitUntil:
+    visible: "탐색 메뉴 닫기"
+    timeout: 10000
+- tapOn: ${TAB_NAME}
+- waitForAnimationToEnd

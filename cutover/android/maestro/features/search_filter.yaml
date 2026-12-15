@@ -1,0 +1,28 @@
+# 검색 탭: QUERY 검색 → 필터(FILTER_CAT 의 FILTER_OPT) 적용 → EXPECT_RE 는 남고 ABSENT_RE 는 빠진다.
+# 필터 아이콘은 contentDescription 이 없어 좌표(FRAGILE, 검색창 오른쪽 91%,6%).
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: search
+- tapOn: "검색어를 입력하세요\\."
+- inputText: ${QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ${ABSENT_RE}
+    timeout: 15000
+- assertVisible: ${EXPECT_RE}
+- tapOn:
+    point: "91%,6%"
+- extendedWaitUntil:
+    visible: "필터 적용"
+    timeout: 5000
+- tapOn: ${FILTER_CAT}
+- tapOn: ${FILTER_OPT}
+- tapOn: "필터 적용"
+- extendedWaitUntil:
+    visible: ${EXPECT_RE}
+    timeout: 15000
+- assertNotVisible: ${ABSENT_RE}
