@@ -1,0 +1,7 @@
+{
+  "id": "android:post:check:post/features/rich/row-not-found:가을 메인",
+  "중요도": "하",
+  "원인": "Maestro 드라이버(에뮬레이터 쪽 장치 서버)가 21:16:02에 뜨지 못한 랩 문제다(android-post.log: \"Maestro Android driver did not start up in time on emulator-5584\", 이어서 DeviceServerDiedException). 21:16:02~21:16:37에 돈 112~117번 플로가 앱에 닿기 전에 70ms 만에 모두 실패했고, 118번 select_timetable부터 다시 통과했다. 앞뒤의 같은 플로(106·108·110·120번 open_drawer_fresh)는 v2에서 통과했으므로 서버나 앱 문제로 볼 근거가 없다. 그 시각 logcat은 남아 있지 않아(features/logcat.txt.all이 21:28부터) 앱이 따로 죽었는지는 확인하지 않았다.\n- 이 판정은 서랍을 연 뒤 ui.sh row-y로 행 위치를 읽는 단계다. 서랍 열기(open_drawer_fresh)가 드라이버 장애로 실패해 화면 구조를 읽지 못했고, 그래서 행을 못 찾았다. 서버가 시간표를 잃은 것이 아니다. 이 때문에 가을 메인 대표 복구(tt_primary, 117번)을 돌리지 못했다.",
+  "조사한실패내용": "checks: ",
+  "조사회차": "20261215-202454"
+}
