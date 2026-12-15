@@ -100,6 +100,15 @@ maestro_run() {
   # takeScreenshot 은 debug 출력 아래(<debug>/<flow>/takeScreenshot/)에 떨어진다. 비교하기 쉽게 out-subdir 로 복사한다.
   find "$outdir/debug-$tag" -path '*takeScreenshot/*.png' -exec cp {} "$outdir/" \; 2>/dev/null || true
   (( rc == 0 )) || log "  FAILED $tag: $(grep -o 'message="[^"]*"' "$outdir/$tag-junit.xml" 2>/dev/null | head -1)"
+  # Maestro 가 에뮬레이터 쪽 서버를 잃으면(DeviceServerDiedException) 앱과 무관하게 플로가 실패한다. 몇 초 뒤 다시 붙으므로
+  # 한 번만 다시 돈다(새 순번). 이 실패 결과는 debug-<tag> 와 junit 에 남는다.
+  if (( rc != 0 )) && [[ -z "${MAESTRO_RETRIED:-}" ]] && grep -q 'DeviceServerDiedException' "$outdir/$tag-junit.xml" 2>/dev/null; then
+    log "  $tag: Maestro device server died → 5초 뒤 한 번 다시"
+    mv "$outdir/$tag-junit.xml" "$outdir/$tag-junit.xml.device-died"
+    sleep 5
+    MAESTRO_RETRIED=1 maestro_run "$outdir" "$flow" "$@"
+    return $?
+  fi
   return $rc
 }
 
