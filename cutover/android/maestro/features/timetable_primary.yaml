@@ -1,12 +1,12 @@
 # 서랍 → 행 메뉴 → ACTION("학기 대표 시간표로 지정" | "학기 대표 시간표 해제") → 다시 메뉴를 열어 EXPECT(반대 문구)가 보인다.
 appId: ${APP_ID}
 ---
-- runFlow: drawer_row_menu.yaml
+- runFlow: ../common/drawer_row_menu.yaml
 - tapOn: ${ACTION}
 - extendedWaitUntil:
     notVisible: "시간표 삭제"
     timeout: 10000
-- runFlow: drawer_row_menu.yaml
+- runFlow: ../common/drawer_row_menu.yaml
 - assertVisible: ${EXPECT}
 - tapOn: "시트 닫기"
 - extendedWaitUntil:

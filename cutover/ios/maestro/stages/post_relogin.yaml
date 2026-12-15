@@ -1,6 +1,0 @@
-# post(v2): 로그아웃 → 같은 계정으로 다시 로그인. env: USER_ID, USER_PW, TIMETABLE_TITLE_RE
-appId: ${APP_ID}
----
-- runFlow: ../common/logout.yaml
-- runFlow: ../common/login_local.yaml
-- runFlow: ../features/timetable_view.yaml

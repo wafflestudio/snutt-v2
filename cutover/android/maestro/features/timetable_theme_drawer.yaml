@@ -1,7 +1,7 @@
 # 서랍 → 현재 시간표 행 ⋮(ROW_POINT) → 시간표 테마 설정 → 시트에서 THEME_NAME → 적용 → 시트가 닫힌다(PUT /v1/tables/{id}/theme).
 appId: ${APP_ID}
 ---
-- runFlow: drawer_row_menu.yaml
+- runFlow: ../common/drawer_row_menu.yaml
 - tapOn: "시간표 테마 설정"
 - extendedWaitUntil:
     visible: "적용"
