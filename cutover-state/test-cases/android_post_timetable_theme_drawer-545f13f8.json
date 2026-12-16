@@ -1,0 +1,7 @@
+{
+  "id": "android:post:timetable_theme_drawer",
+  "중요도": "하",
+  "원인": "Maestro 드라이버(에뮬레이터 쪽 장치 서버)가 서랍을 연 직후 죽은 랩 문제다. 125번 open_drawer_fresh(TITLE_RE=가을 메인)는 21:38:19에 서랍에서 '가을 메인'이 보이는 것을 확인하고 통과했다. 그 뒤 행 위치를 읽는 ui.sh row-y(maestro hierarchy, stderr를 버림)가 빈 결과를 받아 'not found: 가을 메인'을 냈다. 바로 다음 126·127번 theme_custom이 앱에 닿기 전에 DeviceServerDiedException으로 70ms 만에 죽었고, 드라이버를 내린 뒤 128번에서 통과했다. 바로 앞 121번에서 같은 방법으로 '가을 메인' 행을 찾아 122번 timetable_primary가 통과했고, 124번 select_timetable도 '가을 메인'을 현재 시간표로 확인했다. 그러므로 v2나 이관이 시간표를 잃은 것도, 앞 플로가 이름을 바꾼 것도 아니다. ui.sh는 maestro_run과 달리 드라이버 장애를 다시 시도하지 않아, 드라이버 장애가 '행을 찾지 못함'으로 보인다. 그래서 테마 바꾸기(PUT /v1/tables/{id}/theme)를 서랍 메뉴로 확인하지 못했다. 사용자 영향 근거는 없다.\n- 확인하지 않은 것: 트래픽 기록(post-features.tsv, .evidence.jsonl)이 비어 있어 GET /v1/tables 응답 본문에 '가을 메인'이 있었는지는 직접 보지 않았다(요약에 서버 오류나 그 경로의 4xx는 없다). 21:38:19~24의 logcat이 남아 있지 않아 드라이버가 죽은 이유는 확인하지 않았다.",
+  "조사한실패내용": "features/rich: 앞 단계가 실패해 이 플로를 돌리지 못했다: 서랍에서 시간표 행 '가을 메인' 을 찾지 못함",
+  "조사회차": "20261216-205437-archlinux"
+}
