@@ -3,7 +3,8 @@
 // 의존성 없음. 사용법: node cutover/dashboard/server.mjs  →  http://localhost:18095
 //   DASHBOARD_PORT=18095  LAB_CONTROL_URL=http://127.0.0.1:18081  ADB=~/Android/Sdk/platform-tools/adb  ANDROID_SERIAL=(첫 에뮬레이터)
 //   SNUTT_DUMP_DIR=(운영 덤프 디렉터리, "운영 덤프로 실행"의 기본값. 없으면 ~/secure/snutt-prod-dump/ 아래 두 파일을 다 가진 가장 최근 디렉터리)
-// 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: cutover-state/test-cases/(사람이 정한 상태), 그리고 "시험 실행"(cutover/run-all.sh 를 띄우고 멈춘다).
+// 결과는 읽기만 한다. 바꾸는 것은 둘뿐이다: cutover-state/test-cases/(사람이 정한 상태), 그리고 단계별 실행
+// (1단계 ./gradlew cutoverTest, 2단계 cutover/run-all.sh, 3단계 claude -p /cutover-explore 를 하나씩 띄우고 멈춘다).
 // 모든 상태(시험 회차, 1·3단계 기록, test case 상태)는 저장소 루트의 cutover-state/ 에 파일로 남는다. git 에 올리는 범위는 cutover-state/.gitignore.
 // 랩 phase 를 직접 바꾸지 않는다(run-all.sh 가 한다).
 import http from 'node:http';
@@ -199,7 +200,16 @@ function runHeader(id) {
     }),
     byDashboard: !!runner,
     exitCode: runner?.exitCode ?? null,
+    // 회차 시작 시각과 그때의 커밋(대시보드가 띄운 회차만 커밋을 안다)
+    startedAt: (runner?.startedAt && Date.parse(runner.startedAt)) || idTime(id),
+    commit: runner?.commit ?? null,
   };
+}
+
+/** 회차 이름(<YYYYMMDD-HHMMSS>-<머신>)의 시각(로컬 시간). 모르면 null */
+function idTime(id) {
+  const m = String(id).match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
 }
 
 function parseSteps(dir) {
@@ -1193,6 +1203,8 @@ function buildModel(runId) {
     runs,
     run: run && { ...runHeader(run.id), migration: run.migration, summaryUrl: run.summaryUrl, logs: run.logs, gallery: run.gallery, iosGallery: run.iosGallery, reports: run.web.filter((r) => r.kind === 'report'), dumpPersonas: run.dumpPersonas, dumpProfileUrl: run.dumpProfileUrl },
     layer1: { ranAt: l1.suites[0].ranAt, reproRanAt: l1.suites[1].ranAt, replay: l1.findings && { run: l1.findings.run, total: l1.findings.total, report: l1.findings.report, downReport: l1.findings.downReport } },
+    // 3단계 결과는 고른 2단계 회차와 상관없이 가장 최근 시험이다. 화면이 "따로 돈 결과"로 표시하게 시각을 같이 낸다.
+    layer3: layer3Latest(),
     scenarios,
   };
 }
@@ -1401,6 +1413,7 @@ async function startRun(body) {
   await labStatus();
   const busy = listRuns().find((r) => r.running);
   if (busy) throw Object.assign(new Error(`이미 도는 시험이 있다: ${busy.id}`), { code: 409 });
+  await assertIdle();
 
   let d = new Date();
   while (exists(path.join(RUNS, stamp(d)))) d = new Date(d.getTime() + 1000);
@@ -1420,7 +1433,7 @@ async function startRun(body) {
   fs.closeSync(fd);
   const runnerFile = path.join(dir, 'runner.json');
   // 덤프 경로는 남기지 않는다(회차 디렉터리를 남에게 보여 줄 때 경로가 따라가지 않게). 덤프 모드였다는 것만.
-  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, dump: !!dumpDir, startedAt: new Date().toISOString(), exitCode: null };
+  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, dump: !!dumpDir, startedAt: new Date().toISOString(), commit: gitHead(), exitCode: null };
   fs.writeFileSync(runnerFile, JSON.stringify(info, null, 2) + '\n');
   child.on('exit', (code, signal) => {
     const cur = readJson(runnerFile) ?? info;
@@ -1448,6 +1461,335 @@ function stopRun(id) {
     }
   }, 180000).unref();
   return { ok: true };
+}
+
+// ---------- 단계별 실행: 1단계(./gradlew cutoverTest), 3단계(claude -p /cutover-explore). 2단계는 위 startRun(run-all.sh) ----------
+// 셋은 한 번에 하나만 돈다. 1단계는 포트(18180)가 따로지만 docker 의 v1 컨테이너와 CPU 를 같이 쓰고, 3단계는 2단계가 남긴 랩과 에뮬레이터를 쓴다.
+// 대시보드가 띄운 실행은 cutover-state/stage<N>-runs/<시각>-<머신>/ 에 runner.json(pid, 시작 커밋, 종료 코드)과 console.log 를 남긴다.
+// 명령을 bash -c 로 감싸 종료 코드를 exit-code 파일에도 쓴다. 대시보드가 그사이 꺼져도 종료 코드가 남고, 다시 띄우면 pid 로 이어서 본다.
+const STAGE_RUNS = { 1: path.join(STATE, 'stage1-runs'), 3: path.join(STATE, 'stage3-runs') };
+const EXPLORE_SH = path.join(CUT, 'explore', 'explore.sh');
+const EXPLORE_CURRENT = path.join(EXPLORE, 'current');
+const STAGE1_TASKS = [':parity:cutoverTest', ':parity:cutoverKnownFailureTest'];
+const claudeBin = () => process.env.CLAUDE_BIN || findCmd('claude', [path.join(os.homedir(), '.local/bin')]);
+
+function gitHead() {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 3000 }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** 이 머신의 프로세스 목록(pid, 명령줄). 터미널에서 띄운 실행을 찾는 데 쓴다. 2초 동안 기억한다. */
+let psCache = { at: 0, value: [] };
+function processes() {
+  if (Date.now() - psCache.at < 2000) return psCache.value;
+  let out = '';
+  try {
+    out = execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', timeout: 3000, maxBuffer: 16 << 20 });
+  } catch {}
+  const value = out
+    .split('\n')
+    .map((l) => l.trim().match(/^(\d+)\s+(.*)$/))
+    .filter(Boolean)
+    .map((m) => ({ pid: Number(m[1]), args: m[2] }))
+    .filter((p) => p.pid !== process.pid);
+  psCache = { at: Date.now(), value };
+  return value;
+}
+function argsOf(pid) {
+  try {
+    return execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000 }).trim();
+  } catch {
+    return '';
+  }
+}
+
+/** 대시보드가 띄운 N단계 실행 하나. 명령줄에 실행 디렉터리가 들어 있을 때만 살아 있다고 본다(재사용된 pid 를 거른다). */
+function stageRun(n, id) {
+  const dir = path.join(STAGE_RUNS[n], id);
+  const info = readJson(path.join(dir, 'runner.json'));
+  if (!info) return null;
+  const code = read(path.join(dir, 'exit-code'))?.trim();
+  const exitCode = info.exitCode ?? (code ? Number(code) : null);
+  const running = exitCode == null && !info.endedAt && pidAlive(info.pid) && argsOf(info.pid).includes(dir);
+  return { id, ...info, exitCode, running, startedAt: Date.parse(info.startedAt) || idTime(id), endedAt: (info.endedAt && Date.parse(info.endedAt)) || null };
+}
+function stageRuns(n) {
+  return ls(STAGE_RUNS[n])
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort()
+    .reverse()
+    .map((id) => stageRun(n, id))
+    .filter(Boolean);
+}
+
+/** 열린 3단계 기록(explore.sh start 뒤 finish·abort 전). 정한 시간 + 20분이 지났으면 끝내지 못하고 남은 기록(stale)이다. */
+function exploreOpen() {
+  const dir = read(EXPLORE_CURRENT)?.trim();
+  if (!dir) return null;
+  const s = readJson(path.join(dir, 'session.json')) ?? {};
+  const startedAt = s.startedEpoch ? s.startedEpoch * 1000 : mtime(EXPLORE_CURRENT);
+  return { id: path.basename(dir), startedAt, minutes: s.minutes ?? null, persona: s.persona ?? null, stale: Date.now() - startedAt > ((s.minutes ?? 25) + 20) * 60000 };
+}
+
+// 터미널에서 띄운 실행의 명령줄. 실행 파일 자리만 본다(그 글자를 인자로 가진 셸, grep 등은 거른다).
+const EXTERNAL = {
+  1: (a) => /^\S*java\s.*(GradleWrapperMain|gradle-wrapper\.jar|org\.gradle\.launcher\.GradleMain).*\bcutover(KnownFailure)?Test\b/.test(a),
+  2: (a) => /^(\S*\/)?bash\s+(\S*\/)?run-all\.sh(\s|$)/.test(a),
+  3: (a) => /^(\S*\/)?(claude|node)\s/.test(a) && /\bclaude\b/.test(a) && /cutover-explore/.test(a),
+};
+/** 지금 도는 단계들. 대시보드가 띄운 것을 먼저 보고, 없으면 터미널에서 띄운 것(명령줄, run-all 회차 로그, 열린 3단계 기록)을 찾는다. */
+async function stagesBusy() {
+  await labStatus();
+  const out = [];
+  const ps = processes();
+  const short = (a) => a.replace(/\s+/g, ' ').slice(0, 160);
+  const s1 = stageRuns(1).find((r) => r.running);
+  const s1ext = ps.find((p) => EXTERNAL[1](p.args));
+  if (s1) out.push({ stage: 1, byDashboard: true, id: s1.id, since: s1.startedAt });
+  else if (s1ext) out.push({ stage: 1, byDashboard: false, pid: s1ext.pid, what: short(s1ext.args) });
+  const s2 = listRuns().find((r) => r.running);
+  const s2ext = ps.find((p) => EXTERNAL[2](p.args));
+  if (s2) out.push({ stage: 2, byDashboard: s2.byDashboard, id: s2.id, since: s2.startedAt });
+  else if (s2ext) out.push({ stage: 2, byDashboard: false, pid: s2ext.pid, what: short(s2ext.args) });
+  const s3 = stageRuns(3).find((r) => r.running);
+  const s3ext = ps.find((p) => EXTERNAL[3](p.args));
+  const open = exploreOpen();
+  if (s3) out.push({ stage: 3, byDashboard: true, id: s3.id, since: s3.startedAt });
+  else if (s3ext) out.push({ stage: 3, byDashboard: false, pid: s3ext.pid, what: short(s3ext.args) });
+  else if (open && !open.stale) out.push({ stage: 3, byDashboard: false, id: open.id, since: open.startedAt, what: `열린 3단계 기록 cutover-state/explore/${open.id}(explore.sh start 뒤 finish 전)` });
+  return out;
+}
+async function assertIdle() {
+  const busy = await stagesBusy();
+  if (busy.length) throw Object.assign(new Error(`${busy.map((b) => `${b.stage}단계`).join(', ')}가 돌고 있다. 끝난 뒤 시작한다`), { code: 409 });
+}
+
+/** N단계 명령을 새 프로세스 그룹으로 띄운다. 출력은 console.log, 종료 코드는 exit-code 와 runner.json. */
+function spawnStage(n, cmd, extra) {
+  const base = STAGE_RUNS[n];
+  let d = new Date();
+  while (exists(path.join(base, stamp(d)))) d = new Date(d.getTime() + 1000);
+  const id = stamp(d);
+  const dir = path.join(base, id);
+  fs.mkdirSync(dir, { recursive: true });
+  const fd = fs.openSync(path.join(dir, 'console.log'), 'a');
+  const child = spawn('bash', ['-c', '"$@"; code=$?; echo "$code" > "$0/exit-code"; exit "$code"', dir, ...cmd], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ['ignore', fd, fd],
+    env: { ...process.env, PATH: [path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.maestro/bin'), process.env.PATH].join(path.delimiter), LAB_CONTROL_URL: LAB },
+  });
+  fs.closeSync(fd);
+  const runnerFile = path.join(dir, 'runner.json');
+  const info = { stage: n, pid: child.pid, cmd: cmd.map((a) => (path.isAbsolute(a) && a.startsWith(ROOT + path.sep) ? path.relative(ROOT, a) : a)), ...extra, startedAt: new Date().toISOString(), commit: gitHead(), exitCode: null };
+  fs.writeFileSync(runnerFile, JSON.stringify(info, null, 2) + '\n');
+  child.on('exit', (code, signal) => {
+    const cur = readJson(runnerFile) ?? info;
+    fs.writeFileSync(runnerFile, JSON.stringify({ ...cur, exitCode: code, signal, endedAt: new Date().toISOString() }, null, 2) + '\n');
+  });
+  child.on('error', (e) => fs.appendFileSync(path.join(dir, 'console.log'), `${n}단계를 띄우지 못했다: ${e.message}\n`));
+  return { stage: n, id, pid: child.pid };
+}
+
+async function startStage1(body) {
+  envCache.at = 0;
+  const envs = await environments();
+  const miss = envs.common.filter((c) => ['java', 'docker'].includes(c.name) && !c.ok);
+  if (miss.length) throw Object.assign(new Error(`이 머신에서 돌릴 수 없다: ${miss.map((c) => c.name).join(', ')} 없음`), { code: 400 });
+  await assertIdle();
+  // 재현 테스트(cutoverKnownFailureTest)는 차이가 남아 있으면 실패하는 테스트라 종료 코드가 0이 아닐 수 있다. --continue 로 둘 다 끝까지 돈다.
+  const tasks = body.repro === false ? STAGE1_TASKS.slice(0, 1) : STAGE1_TASKS;
+  return spawnStage(1, [path.join(ROOT, 'gradlew'), ...tasks, '--continue'], { tasks });
+}
+
+/** 3단계 전제: claude CLI, 랩 phase v2, cutover/android/config.env 의 에뮬레이터, 그 에뮬레이터의 앱. 5초 동안 기억한다. */
+let s3Cache = { at: 0, value: null };
+async function stage3Ready(fresh = false) {
+  if (!fresh && Date.now() - s3Cache.at < 5000 && s3Cache.value) return s3Cache.value;
+  const lab = await labStatus();
+  const andCfgFile = exists(path.join(CUT, 'android', 'config.env')) ? path.join(CUT, 'android', 'config.env') : path.join(CUT, 'android', 'config.example.env');
+  const cfg = envFile(andCfgFile);
+  const serial = `emulator-${cfgVal(cfg, 'EMU_PORT') || 5584}`;
+  const appId = cfgVal(cfg, 'APP_ID') || 'com.wafflestudio.snutt2.live';
+  const state = await sh(ADB, ['-s', serial, 'get-state'], { encoding: 'utf8', timeout: 3000 });
+  const device = !state.err && String(state.stdout ?? '').trim() === 'device';
+  let appVersion = null;
+  if (device) {
+    const d = await sh(ADB, ['-s', serial, 'shell', 'dumpsys', 'package', appId], { encoding: 'utf8', timeout: 5000 });
+    appVersion = String(d.stdout ?? '').match(/versionName=(\S+)/)?.[1] ?? null;
+  }
+  const claude = claudeBin();
+  const open = exploreOpen();
+  const item = (name, ok, hint) => ({ name, ok: !!ok, hint });
+  const checks = [
+    item('claude CLI', claude, claude ?? '~/.local/bin/claude 가 없다'),
+    item('랩이 v2', lab?.phase === 'v2', !lab ? `랩이 꺼져 있다(${LAB})` : lab.phase === 'v2' ? 'phase v2' : `지금 phase ${lab.phase}. 2단계를 "끝나도 랩과 에뮬레이터를 둔다"로 끝까지 돌리면 v2로 남는다`),
+    item('에뮬레이터', device, `${serial}${device ? '' : '. cutover/android/scripts/emu.sh boot'}`),
+    item('앱 설치', appVersion, appVersion ? `${appId} ${appVersion}` : `${serial}에 ${appId} 가 없다`),
+    item('열린 3단계 기록 없음', !open, open ? `cutover-state/explore/${open.id}${open.stale ? '(끝내지 못하고 남은 기록, 접기로 정리한다)' : '(진행 중)'}` : ''),
+  ];
+  s3Cache = { at: Date.now(), value: { ok: checks.every((c) => c.ok), checks, serial, appId, appVersion, phase: lab?.phase ?? null } };
+  return s3Cache.value;
+}
+
+async function startStage3(body) {
+  const persona = String(body.persona ?? 'rich').trim();
+  if (!/^[a-z][a-z0-9-]{0,40}$/.test(persona)) throw Object.assign(new Error('사용자는 페르소나 이름(영문 소문자, 숫자, -)'), { code: 400 });
+  const minutes = Number(body.minutes ?? 25);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) throw Object.assign(new Error('시간은 1~120분'), { code: 400 });
+  const ready = await stage3Ready(true);
+  if (!ready.ok) throw Object.assign(new Error(`3단계 전제가 맞지 않다: ${ready.checks.filter((c) => !c.ok).map((c) => `${c.name}(${c.hint})`).join('; ')}`), { code: 400 });
+  await assertIdle();
+  // 권한 프롬프트에 답할 사람이 없으므로 권한 검사를 끈다. skill 이 explore.sh 와 adb 만 쓰고 랩 단계를 바꾸지 않는다(.claude/skills/cutover-explore).
+  const prompt = `/cutover-explore 사용자 ${persona}, ${minutes}분`;
+  return spawnStage(3, [claudeBin(), '-p', prompt, '--dangerously-skip-permissions', '--output-format', 'stream-json', '--verbose'], { persona, minutes });
+}
+
+function stopStage(n) {
+  const run = stageRuns(n).find((r) => r.running);
+  if (!run) {
+    // 대시보드가 띄운 3단계가 없어도 끝내지 못하고 남은 기록은 접을 수 있다(explore.sh abort)
+    if (n === 3 && exploreOpen() && !processes().some((p) => EXTERNAL[3](p.args))) {
+      execFile('bash', [EXPLORE_SH, 'abort'], { cwd: ROOT, timeout: 30000 }, () => {});
+      return { ok: true, aborted: true };
+    }
+    throw Object.assign(new Error(`대시보드가 띄운 ${n}단계 실행이 돌고 있지 않다. 터미널에서 띄운 실행은 그 터미널에서 Ctrl+C 로 멈춘다`), { code: 409 });
+  }
+  const dir = path.join(STAGE_RUNS[n], run.id);
+  const runnerFile = path.join(dir, 'runner.json');
+  process.kill(-run.pid, 'SIGTERM');
+  fs.writeFileSync(runnerFile, JSON.stringify({ ...readJson(runnerFile), stopRequestedAt: new Date().toISOString() }, null, 2) + '\n');
+  if (n === 3) {
+    // agent 가 멈춘 뒤 판정하지 않고 기록을 접는다. result.json 은 invalid 로 남는다.
+    setTimeout(() => {
+      if (!exists(EXPLORE_CURRENT)) return;
+      execFile('bash', [EXPLORE_SH, 'abort'], { cwd: ROOT, timeout: 30000 }, (err, stdout, stderr) =>
+        fs.appendFileSync(path.join(dir, 'console.log'), `\n[대시보드] explore.sh abort${err ? ` 실패: ${err.message}` : ''}\n${stdout ?? ''}${stderr ?? ''}`),
+      );
+    }, 3000).unref();
+  }
+  setTimeout(() => {
+    if (pidAlive(run.pid)) {
+      try {
+        process.kill(-run.pid, 'SIGKILL');
+      } catch {}
+    }
+  }, 60000).unref();
+  return { ok: true };
+}
+
+/** 파일 끝 n 바이트만 읽는다(3단계 출력은 길다) */
+function readEnd(p, bytes = 256 << 10) {
+  if (!exists(p)) return '';
+  const size = fs.statSync(p).size;
+  const fd = fs.openSync(p, 'r');
+  try {
+    const buf = Buffer.alloc(Math.min(size, bytes));
+    fs.readSync(fd, buf, 0, buf.length, size - buf.length);
+    return buf.toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+/** claude -p --output-format stream-json 출력에서 agent 가 한 말과 부른 도구만 줄로 */
+function claudeTail(p, n) {
+  const out = [];
+  for (const line of readEnd(p).split('\n').filter(Boolean)) {
+    let j;
+    try {
+      j = JSON.parse(line);
+    } catch {
+      out.push(stripAnsi(line));
+      continue;
+    }
+    if (j.type === 'assistant') {
+      for (const c of j.message?.content ?? []) {
+        if (c.type === 'text' && c.text.trim()) out.push(c.text.trim().replace(/\s+/g, ' ').slice(0, 300));
+        if (c.type === 'tool_use') out.push(`> ${c.name} ${String(c.input?.command ?? c.input?.file_path ?? c.input?.skill ?? '').replace(/\s+/g, ' ').slice(0, 200)}`);
+      }
+    } else if (j.type === 'result') out.push(`[끝] ${j.subtype ?? ''} ${String(j.result ?? '').replace(/\s+/g, ' ').slice(0, 400)}`);
+  }
+  return out.slice(-n);
+}
+
+// 테스트가 낸 결과 그대로(사람이 정한 상태와 상관없이) 센다
+const countBy = (list) => ({ pass: list.filter((s) => (s.result ?? s.status) === 'passed').length, fail: list.filter((s) => (s.result ?? s.status) === 'failed').length, total: list.length });
+/** 그 시각을 덮는 대시보드 실행의 시작 커밋. 터미널에서 돈 결과면 null(모름) */
+function commitAt(n, at) {
+  if (!at) return null;
+  const r = stageRuns(n).find((x) => x.startedAt <= at && at <= (x.endedAt ?? Date.now()) + 5 * 60000);
+  return r?.commit ?? null;
+}
+function layer3Latest() {
+  const x = exploreSessions()[0];
+  return x ? { id: x.r.id, at: x.r.startedEpoch ? x.r.startedEpoch * 1000 : idTime(x.r.id), status: x.r.status } : null;
+}
+
+// 2단계 마지막 회차의 test case PASS/FAIL 수. 회차가 끝났으면 바뀌지 않으므로 기억한다.
+let s2Cache = { key: null, value: null };
+function stage2Result() {
+  const r = listRuns()[0];
+  if (!r) return null;
+  const key = `${r.id}:${r.finished}`;
+  if (s2Cache.key !== key || r.running) {
+    loadNotes();
+    const run = runDetail(r.id);
+    s2Cache = { key, value: countBy([...webScenarios(run), ...mobileScenarios(run)].map(finalize).filter((s) => s.status !== 'notrun')) };
+  }
+  return { id: r.id, at: r.startedAt, running: r.running, finished: r.finished, failures: r.failures, infraErrors: r.infraErrors, clients: r.clients, commit: r.commit, ...s2Cache.value };
+}
+
+async function stagesState() {
+  const busy = await stagesBusy();
+  const l1 = layer1();
+  l1.findingsList = l1.findings ? readJson(path.join(OUT, l1.findings.run, 'findings.json')) ?? [] : [];
+  const l1s = layer1Scenarios(l1);
+  const s1runs = stageRuns(1);
+  const s3runs = stageRuns(3);
+  const s1last = s1runs[0] ?? null;
+  const s3last = s3runs[0] ?? null;
+  const ex = exploreSessions()[0];
+  const exAt = ex && (ex.r.startedEpoch ? ex.r.startedEpoch * 1000 : idTime(ex.r.id));
+  const ranAt = l1.suites[0].ranAt;
+  return {
+    now: Date.now(),
+    busy,
+    s1: {
+      cmd: `./gradlew ${STAGE1_TASKS.join(' ')} --continue`,
+      active: s1runs.find((r) => r.running) ?? null,
+      last: s1last,
+      log: s1last ? tail(path.join(STAGE_RUNS[1], s1last.id, 'console.log'), 30) : [],
+      result: ranAt || l1.suites[1].ranAt
+        ? { at: ranAt, reproAt: l1.suites[1].ranAt, replay: l1.findings?.run ?? null, commit: commitAt(1, ranAt), ...countBy(l1s), repro: countBy(l1s.filter((s) => s.kind === 'repro')) }
+        : null,
+    },
+    s2: { result: stage2Result() },
+    s3: {
+      active: s3runs.find((r) => r.running) ?? null,
+      last: s3last,
+      log: s3last ? claudeTail(path.join(STAGE_RUNS[3], s3last.id, 'console.log'), 30) : [],
+      open: exploreOpen(),
+      ready: await stage3Ready(),
+      result: ex
+        ? {
+            id: ex.r.id,
+            at: exAt,
+            status: ex.r.status,
+            persona: ex.r.persona,
+            minutes: ex.r.minutes,
+            appVersion: ex.r.appVersion,
+            findings: (ex.r.findings ?? []).filter((f) => !f.allowed).length,
+            crashes: (ex.r.crashes ?? []).length,
+            actions: (ex.r.actions ?? []).length,
+            commit: commitAt(3, exAt),
+          }
+        : null,
+    },
+  };
 }
 
 /** 실행을 바꾸는 요청은 이 머신에서만, 그리고 다른 사이트가 보낼 수 없는 헤더가 있을 때만 받는다(CSRF). */
@@ -1523,6 +1865,19 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = await readBody(req);
         return send(res, 200, p.endsWith('start') ? await startRun(body) : stopRun(body.id));
+      } catch (e) {
+        return send(res, e.code === 409 ? 409 : 400, { error: e.message });
+      }
+    }
+    if (p === '/api/stages' && req.method === 'GET') return send(res, 200, await stagesState());
+    const sm = p.match(/^\/api\/stages\/([13])\/(start|stop)$/);
+    if (sm && req.method === 'POST') {
+      if (!runControlAllowed(req)) return send(res, 403, { error: '시험 실행은 대시보드를 띄운 머신의 브라우저에서만 한다(DASHBOARD_ALLOW_REMOTE_RUN=1 로 풀 수 있다)' });
+      try {
+        const body = await readBody(req);
+        const n = Number(sm[1]);
+        if (sm[2] === 'stop') return send(res, 200, stopStage(n));
+        return send(res, 200, n === 1 ? await startStage1(body) : await startStage3(body));
       } catch (e) {
         return send(res, e.code === 409 ? 409 : 400, { error: e.message });
       }

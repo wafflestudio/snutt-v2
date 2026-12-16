@@ -12,7 +12,7 @@ export const CLIENTS = [
   { id: 'theme-market', name: '테마 마켓 웹뷰', versions: 'theme-market-prod-26.11.08.1', how: '앱이 띄우는 웹뷰. 내 테마 인식(userId)까지 본다', ran: true },
 ];
 
-/** 시험 1회가 지나는 구간. 순서대로 돈다. 실제 출시 순서(스냅샷 → v1 중지 → 이관 → v2 기동)를 랩에서 그대로 재현한다. */
+/** 2단계 회차(run-all.sh 1회)가 지나는 구간. 순서대로 돈다. 실제 출시 순서(스냅샷 → v1 중지 → 이관 → v2 기동)를 랩에서 그대로 재현한다. 1단계는 자체 랩에서 같은 구간을 따로 돈다. */
 export const STAGES = [
   {
     id: 'pre',
@@ -118,7 +118,7 @@ export const LAYERS = [
     what: '앱 코드를 돌리지 않고, 앱별 API 목록(각 앱 소스에서 옮겨 적은 호출 목록)을 v1과 v2에 똑같이 보내 응답을 비교한다.',
     judge: '응답이 그 앱의 디코더 규칙(필드, 타입, 필수 여부)을 만족하는지, v1 응답과 같은지. 다른 곳이 하나라도 있으면 FAIL. 찾은 차이는 따로 떼어 재현 테스트로도 둔다.',
     covers: '모든 앱(iOS 포함 9개 클라이언트 버전), 모든 페르소나. 빠르고 넓다.',
-    run: './gradlew :parity:cutoverTest :parity:cutoverKnownFailureTest',
+    run: './gradlew :parity:cutoverTest :parity:cutoverKnownFailureTest (대시보드 "1단계 실행")',
   },
   {
     id: 2,
@@ -126,7 +126,7 @@ export const LAYERS = [
     what: '배포된 앱과 웹을 그대로 빌드해 랩에 붙이고 사람이 쓰듯 조작한다.',
     judge: '화면 단언, 컷오버 전후 글자와 스크린샷 비교, 저장된 토큰, 랩 트래픽 로그(5xx, 404/405, 인증 오류 0건).',
     covers: 'Android, PC 웹, 강의평 웹뷰와 테마 마켓 웹뷰. iOS는 스크립트만 있다.',
-    run: 'cutover/run-all.sh',
+    run: 'cutover/run-all.sh (대시보드 "2단계 실행". 1단계와 3단계는 돌리지 않는다)',
   },
   {
     id: 3,
@@ -134,7 +134,7 @@ export const LAYERS = [
     what: 'AI 에이전트가 정해진 순서 없이 정해진 시간 동안 앱을 자유롭게 써 본다.',
     judge: 'AI의 판단이 아니라 스크립트가 랩 트래픽 로그와 크래시 로그로만 판정한다.',
     covers: 'Android, 컷오버 뒤 v2.',
-    run: 'cutover/explore/explore.sh start → 앱 사용(agent skill /cutover-explore) → explore.sh finish',
+    run: 'claude -p "/cutover-explore": explore.sh start → 앱 사용 → explore.sh finish (대시보드 "3단계 실행")',
   },
 ];
 
@@ -157,7 +157,7 @@ export const STATUSES = [
   { id: 'known', name: 'KNOWN ISSUE', meaning: 'FAIL을 사람이 보고 알고 있는 문제로 정했다(고칠지는 중요도를 보고 따로 정한다)' },
   { id: 'accepted', name: '이슈 아님', meaning: 'FAIL을 사람이 보고 v1과 달라도 괜찮다고 정했다' },
   { id: 'observed', name: '기록용', meaning: '판정하지 않고 기록만 하는 흐름(예: v1에서도 실패하는 동작을 비교용으로 남김)' },
-  { id: 'notrun', name: '미실행', meaning: '정의됐지만 이 시험 회차에서 돌지 않았다(iOS 전부, 일부 클라이언트만 돌린 회차)' },
+  { id: 'notrun', name: '미실행', meaning: '정의됐지만 돌지 않았다. 2단계는 고른 회차에서(iOS 전부, 일부 클라이언트만 돌린 회차), 1·3단계는 가장 최근 실행에서' },
 ];
 
 export const ARCH = {
