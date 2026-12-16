@@ -1,0 +1,21 @@
+[20:54:37] 시험 회차 20261216-205437-archlinux: CLIENTS=web android ANDROID_VERSION=3.13.2 (Linux x86_64)
+[20:54:38] 랩이 이미 떠 있다 (http://127.0.0.1:18081, phase v2)
+[20:54:38] 랩이 v1 이 아니라 다시 시드한다
+[20:54:56] lab reset (phase v1)
+[20:55:00] 이미 떠 있다: emulator-5584
+[20:55:03] 부팅 완료: emulator-5584
+[20:55:03] == web pre: web_stage pre
+[20:55:58] == web pre exit=0 (55s)
+[20:55:58] == android pre: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh pre
+[21:06:10] == android pre exit=0 (612s)
+[21:06:10] == web down: web_stage down
+[21:07:21] == web down exit=0 (71s)
+[21:07:21] == android down: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh down
+[21:13:23] == android down exit=0 (362s)
+[21:13:27] 컷오버 완료: {"totalMs":4067,"migrationMs":811}
+[21:13:27] == android post: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh post
+[21:54:50] == android post exit=1 (2483s)
+[21:54:50] == web post-links SKIP: 웹에는 링크·푸시 단계가 없다(딥링크와 푸시는 앱 기능)
+[21:54:50] == web post: web_stage post
+[21:56:53] == web post exit=1 (123s)
+[21:56:53] 요약: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover-state/run-all/20261216-205437-archlinux/summary.md (exit 1)

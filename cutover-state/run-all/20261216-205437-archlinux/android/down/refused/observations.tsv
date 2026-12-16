@@ -1,0 +1,7 @@
+0-background-v1	other	present sha256:4a57ea178165	10533	Security & privacy notification: |Battery 100 percent.|At a glance|Wed, Dec 16|Wed, Dec 16|Gmail|Gmail|Photos|Photos|YouTube|YouTube|Home
+1-resume+3s	home	present sha256:4a57ea178165	10533	Security & privacy notification: |Battery 100 percent.|서랍 메뉴|가을 메인|(6 학점)|월|화|수|목|금|9|10
+2-resume+18s	home	present sha256:4a57ea178165	10533	Security & privacy notification: |Battery 100 percent.|서랍 메뉴|가을 메인|(6 학점)|월|화|수|목|금|9|10
+3-resume-after-navigation	home	present sha256:4a57ea178165	10533	Security & privacy notification: |Battery 100 percent.|서랍 메뉴|가을 메인|(6 학점)|월|화|수|목|금|9|10
+4-cold+5s	onboarding	empty	11602	SNUTT|SNUTT|로그인|회원가입|SNS 계정으로 계속하기|로그인/회원가입에 문제가 생겼나요?|Security & privacy notification: |Battery 100 percent.
+5-cold+25s	onboarding	empty	11602	Security & privacy notification: |Battery 100 percent.|SNUTT|SNUTT|로그인|회원가입|SNS 계정으로 계속하기|로그인/회원가입에 문제가 생겼나요?
+6-second-cold+15s	onboarding	empty	12030	Security & privacy notification: |Battery 100 percent.|SNUTT|SNUTT|로그인|회원가입|SNS 계정으로 계속하기|로그인/회원가입에 문제가 생겼나요?

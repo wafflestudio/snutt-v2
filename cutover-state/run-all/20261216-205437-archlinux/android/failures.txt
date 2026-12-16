@@ -1,0 +1,1 @@
+post/features/rich/timetable_theme_drawer:skipped:서랍에서 시간표 행 '가을 메인' 을 찾지 못함

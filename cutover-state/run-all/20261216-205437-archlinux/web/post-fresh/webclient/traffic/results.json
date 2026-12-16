@@ -1,0 +1,147 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/traffic/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "traffic",
+        "name": "traffic",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/traffic",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/traffic/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/traffic/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/traffic/traffic.spec.ts",
+      "file": "tests/traffic/traffic.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "web:http://localhost:15173: v2 단계 트래픽 (post-fresh)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "traffic",
+                  "description": "requests=88 5xx=0 404/405=0 auth=2 other4xx=3"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "traffic",
+              "projectName": "traffic",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 48,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:47.547Z",
+                  "annotations": [
+                    {
+                      "type": "traffic",
+                      "description": "requests=88 5xx=0 404/405=0 auth=2 other4xx=3"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "traffic-webclient.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJ0b3RhbCI6IDg4LAogICJmaXJzdFNlcSI6IDEyNDQ1LAogICJsYXN0U2VxIjogMTI1MzIsCiAgImdyb3VwcyI6IFsKICAgIHsKICAgICAgInBoYXNlIjogInYyIiwKICAgICAgImNsaWVudCI6ICJ3ZWI6aHR0cDovL2xvY2FsaG9zdDoxNTE3MyIsCiAgICAgICJyZXF1ZXN0cyI6IDg4LAogICAgICAic2VydmVyRXJyb3JzIjogW10sCiAgICAgICJub3RTZXJ2ZWQiOiBbXSwKICAgICAgImF1dGhFcnJvcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIndoYXQiOiAiR0VUIC92MS91c2Vycy9tZS9hdXRoLXByb3ZpZGVycyAtPiA0MDMgZXJyY29kZT04MTk0IiwKICAgICAgICAgICJjb3VudCI6IDEKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJ3aGF0IjogIkdFVCAvdjEvdXNlci9pbmZvIC0+IDQwMyBlcnJjb2RlPTgxOTQiLAogICAgICAgICAgImNvdW50IjogMQogICAgICAgIH0KICAgICAgXSwKICAgICAgIm90aGVyQ2xpZW50RXJyb3JzIjogWwogICAgICAgIHsKICAgICAgICAgICJ3aGF0IjogIlBPU1QgL3YxL2F1dGgvbG9naW5fbG9jYWwgLT4gNDAzIGVycmNvZGU9ODE5NiIsCiAgICAgICAgICAiY291bnQiOiAxCiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAid2hhdCI6ICJQT1NUIC92MS9hdXRoL3Bhc3N3b3JkL3Jlc2V0L2VtYWlsL3NlbmQgLT4gNDAwIGVycmNvZGU9NDAwMjEiLAogICAgICAgICAgImNvdW50IjogMQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIndoYXQiOiAiUE9TVCAvdjEvYXV0aC9sb2dpbl9sb2NhbCAtPiA0MDMgZXJyY29kZT04MTk3IiwKICAgICAgICAgICJjb3VudCI6IDEKICAgICAgICB9CiAgICAgIF0sCiAgICAgICJlbmRwb2ludHMiOiBbCiAgICAgICAgIkRFTEVURSAvdjEvdXNlci9hY2NvdW50IiwKICAgICAgICAiR0VUIC92MS9ib29rbWFya3MiLAogICAgICAgICJHRVQgL3YxL2NvdXJzZV9ib29rcyIsCiAgICAgICAgIkdFVCAvdjEvdGFibGVzIiwKICAgICAgICAiR0VUIC92MS90YWJsZXMve29pZH0iLAogICAgICAgICJHRVQgL3YxL3RhZ3Mve259L3tufSIsCiAgICAgICAgIkdFVCAvdjEvdXNlci9pbmZvIiwKICAgICAgICAiR0VUIC92MS91c2Vycy9tZS9hdXRoLXByb3ZpZGVycyIsCiAgICAgICAgIlBPU1QgL3YxL2F1dGgvaWQvZmluZCIsCiAgICAgICAgIlBPU1QgL3YxL2F1dGgvbG9naW5fbG9jYWwiLAogICAgICAgICJQT1NUIC92MS9hdXRoL3Bhc3N3b3JkL3Jlc2V0L2VtYWlsL2NoZWNrIiwKICAgICAgICAiUE9TVCAvdjEvYXV0aC9wYXNzd29yZC9yZXNldC9lbWFpbC9zZW5kIiwKICAgICAgICAiUE9TVCAvdjEvYXV0aC9yZWdpc3Rlcl9sb2NhbCIsCiAgICAgICAgIlBVVCAvdjEvdXNlci9wYXNzd29yZCIKICAgICAgXQogICAgfQogIF0KfQ=="
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "59087852a961bc7b7871-cb030ad168de733db1c0",
+          "file": "tests/traffic/traffic.spec.ts",
+          "line": 41,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-16T12:56:47.253Z",
+    "duration": 397.411,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

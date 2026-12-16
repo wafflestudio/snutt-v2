@@ -1,0 +1,14 @@
+{
+  "pid": 956250,
+  "clients": [
+    "web",
+    "android"
+  ],
+  "androidVersion": "3.13.2",
+  "keepRunning": true,
+  "dump": false,
+  "startedAt": "2026-12-16T11:54:37.952Z",
+  "exitCode": 1,
+  "signal": null,
+  "endedAt": "2026-12-16T12:56:53.295Z"
+}

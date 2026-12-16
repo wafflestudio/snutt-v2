@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="14.031" timestamp="2026-12-16T21:23:24">
+    <testcase id="friend_request" name="friend_request" classname="friend_request" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/friend_request.yaml" time="14.018" timestamp="2026-12-16T21:23:24" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
