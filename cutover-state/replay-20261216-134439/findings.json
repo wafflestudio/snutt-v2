@@ -1,0 +1,181 @@
+[ {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/tags/main",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":1,\"name\":\"main\",\"ordering\":-1,\"tags\":[{\"id\":1,\"name\":\"최신\",\"description\":\"최근 등록된 강의평\",\"ordering\":1},{\"id\":2,\"name\":\"추천\",\"description\":\"학우들의 추천 강의\",\"ordering\":2},{\"id\":3,\"name\":\"명강\",\"description\":",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/tags/main/1/evaluations",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":33009,\"user\":{\"id\":\"6b2295e668d84878bf93e15c\",\"email\":\"labwebrich@snu.ac.kr\",\"local_id\":\"labwebrich\"},\"content\":\"랩 사용자가 쓴 강의평입니다. 컷오버 뒤에도 그대로 보여야 합니다.\",\"grade_satisfaction\":4.0,\"teac",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/lectures/65000/evaluation-summary",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":65000,\"title\":\"운영체제\",\"instructor\":\"김운영\",\"department\":\"컴퓨터공학부\",\"course_number\":\"M1522.000800\",\"credit\":3,\"academic_year\":\"3학년\",\"category\":\"\",\"classification\":\"전필\",\"evaluation\":{\"avg_grade_satisfa",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/lectures/65000/evaluations?sort=recommended&include_mine=true",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":33008,\"user\":{\"id\":\"6b2295e668d84878bf93e15c\",\"email\":\"labwebrich@snu.ac.kr\",\"local_id\":\"labwebrich\"},\"content\":\"랩 사용자가 쓴 강의평입니다. 컷오버 뒤에도 그대로 보여야 합니다.\",\"grade_satisfaction\":4.0,\"teac",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/evaluations/users/me",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":33001,\"user\":{\"id\":\"6a866dc60000000000000016\",\"email\":\"carol@gmail.com\"},\"content\":\"시험이 어렵지만 교수님 설명이 친절해서 따라갈 만했습니다.\",\"grade_satisfaction\":0.0,\"teaching_skill\":0.0,\"gains\":0.0,\"life_",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/tags/search",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"tag_groups\":[{\"id\":6,\"name\":\"교양분류\",\"ordering\":5,\"tags\":[{\"id\":204,\"name\":\"과학적 사고와 실험\",\"ordering\":1},{\"id\":205,\"name\":\"대학과 리더쉽\",\"ordering\":2},{\"id\":206,\"name\":\"문화와 예술\",\"ordering\":3},{\"id\":207,\"name\":",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/lectures?query=%EC%88%98%ED%95%99&page=0&tags=1&tags=2",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":65003,\"title\":\"선형대수학\",\"instructor\":\"한선형\",\"department\":\"수리과학부\",\"course_number\":\"300.201\",\"credit\":3,\"academic_year\":\"2학년\",\"category\":\"\",\"classification\":\"전선\",\"evaluation\":{\"avg_rating",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "ios-4.4.0-beta",
+    "persona" : "seed-carol",
+    "request" : "GET /v1/ev-service/v1/lectures/65000/semester-lectures",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":65000,\"title\":\"운영체제\",\"instructor\":\"김운영\",\"department\":\"컴퓨터공학부\",\"course_number\":\"M1522.000800\",\"credit\":3,\"academic_year\":\"3학년\",\"category\":\"\",\"classification\":\"전필\",\"semester_lectures\":[{\"id\":21600",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/tags/main",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":1,\"name\":\"main\",\"ordering\":-1,\"tags\":[{\"id\":1,\"name\":\"최신\",\"description\":\"최근 등록된 강의평\",\"ordering\":1},{\"id\":2,\"name\":\"추천\",\"description\":\"학우들의 추천 강의\",\"ordering\":2},{\"id\":3,\"name\":\"명강\",\"description\":",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/tags/main/1/evaluations",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":33009,\"user\":{\"id\":\"6b2295e668d84878bf93e15c\",\"email\":\"labwebrich@snu.ac.kr\",\"local_id\":\"labwebrich\"},\"content\":\"랩 사용자가 쓴 강의평입니다. 컷오버 뒤에도 그대로 보여야 합니다.\",\"grade_satisfaction\":4.0,\"teac",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/tags/search",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"tag_groups\":[{\"id\":6,\"name\":\"교양분류\",\"ordering\":5,\"tags\":[{\"id\":204,\"name\":\"과학적 사고와 실험\",\"ordering\":1},{\"id\":205,\"name\":\"대학과 리더쉽\",\"ordering\":2},{\"id\":206,\"name\":\"문화와 예술\",\"ordering\":3},{\"id\":207,\"name\":",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/lectures?tags=1%2C5&query=%EC%BB%B4%ED%93%A8%ED%84%B0&page=1",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[],\"page\":1,\"size\":20,\"last\":true,\"total_count\":2}",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/lectures/65000/evaluation-summary",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":65000,\"title\":\"운영체제\",\"instructor\":\"김운영\",\"department\":\"컴퓨터공학부\",\"course_number\":\"M1522.000800\",\"credit\":3,\"academic_year\":\"3학년\",\"category\":\"\",\"classification\":\"전필\",\"evaluation\":{\"avg_grade_satisfa",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/lectures/65000/evaluations/users/me",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"evaluations\":[{\"id\":33001,\"user\":{\"id\":\"6a866dc60000000000000016\",\"email\":\"carol@gmail.com\"},\"content\":\"시험이 어렵지만 교수님 설명이 친절해서 따라갈 만했습니다.\",\"grade_satisfaction\":0.0,\"teaching_skill\":0.0,\"gains\":0.0,\"l",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/lectures/65000/evaluations",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":33008,\"user\":{\"id\":\"6b2295e668d84878bf93e15c\",\"email\":\"labwebrich@snu.ac.kr\",\"local_id\":\"labwebrich\"},\"content\":\"랩 사용자가 쓴 강의평입니다. 컷오버 뒤에도 그대로 보여야 합니다.\",\"grade_satisfaction\":4.0,\"teac",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/evaluations/users/me",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"content\":[{\"id\":33001,\"user\":{\"id\":\"6a866dc60000000000000016\",\"email\":\"carol@gmail.com\"},\"content\":\"시험이 어렵지만 교수님 설명이 친절해서 따라갈 만했습니다.\",\"grade_satisfaction\":0.0,\"teaching_skill\":0.0,\"gains\":0.0,\"life_",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/lectures/65000/semester-lectures",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":65000,\"title\":\"운영체제\",\"instructor\":\"김운영\",\"department\":\"컴퓨터공학부\",\"course_number\":\"M1522.000800\",\"credit\":3,\"academic_year\":\"3학년\",\"category\":\"\",\"classification\":\"전필\",\"semester_lectures\":[{\"id\":21600",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+}, {
+  "finding" : {
+    "check" : "status",
+    "client" : "web-ev",
+    "persona" : "seed-carol",
+    "request" : "GET /ev-service/v1/evaluations/33006",
+    "detail" : "v1 200 → v2 403 errcode=12305",
+    "v1" : "200 {\"id\":33006,\"user\":{\"id\":\"6b2295e468d84878bf93e148\",\"email\":\"labrich@snu.ac.kr\",\"local_id\":\"labrich\"},\"content\":\"랩 사용자가 쓴 강의평입니다. 컷오버 뒤에도 그대로 보여야 합니다.\",\"grade_satisfaction\":4.0,\"teaching_skill\":4.0,\"g",
+    "v2" : "403 {\"errcode\":12305,\"title\":\"이메일 인증 필요\",\"message\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\",\"displayMessage\":\"이메일 인증이 완료된 후 강의평을 확인할 수 있습니다\"}"
+  }
+} ]
