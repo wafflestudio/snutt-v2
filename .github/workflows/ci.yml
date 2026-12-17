@@ -40,7 +40,7 @@ jobs:
           cache: gradle
 
       - name: Run Tests
-        run: ./gradlew test
+        run: ./gradlew test :migration:bootJar
 
   deploy:
     runs-on: ubuntu-26.04-arm
@@ -48,8 +48,9 @@ jobs:
     if: github.event_name != 'pull_request'
 
     strategy:
+      fail-fast: false
       matrix:
-        module: [ api, batch ]
+        module: [ api, batch, migration ]
 
     concurrency:
       group: deploy-${{ matrix.module }}-${{ github.ref_name }}
@@ -67,18 +68,18 @@ jobs:
         run: echo "IMAGE_TAG=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
 
       - name: Login to OCIR
-        run: echo "${{ secrets.OCI_AUTH_TOKEN }}" | docker login $OCIR_REGISTRY -u ax1dvc8vmenm/members/snutt-deployer --password-stdin
+        env:
+          OCI_AUTH_TOKEN: ${{ secrets.OCI_AUTH_TOKEN }}
+        run: printf '%s' "$OCI_AUTH_TOKEN" | docker login "$OCIR_REGISTRY" -u ax1dvc8vmenm/members/snutt-deployer --password-stdin
 
       - name: Build and push image
         run: |
-          docker build \
-            -f ${{ matrix.module }}/Dockerfile \
-            -t $OCIR_REGISTRY/$OCIR_NAMESPACE/$OCIR_REPOSITORY:$IMAGE_TAG \
-            . \
-            --platform linux/arm64
-          docker push $OCIR_REGISTRY/$OCIR_NAMESPACE/$OCIR_REPOSITORY:$IMAGE_TAG
+          image="$OCIR_REGISTRY/$OCIR_NAMESPACE/$OCIR_REPOSITORY:$IMAGE_TAG"
+          docker build -f ${{ matrix.module }}/Dockerfile -t "$image" --platform linux/arm64 .
+          docker push "$image"
 
       - name: Update GitOps image tag
+        if: matrix.module != 'migration'
         uses: wafflestudio/waffle-world-oci/.github/actions/update-image@main
         with:
           image: ${{ env.OCIR_REGISTRY }}/${{ env.OCIR_NAMESPACE }}/${{ env.OCIR_REPOSITORY }}
