@@ -220,7 +220,7 @@ class MigrationIntegrationTest {
     }
 
     @Test
-    fun `사용자 테마 시간표 강의의 v1 colorIndex 와 color 를 함께 보존한다`() {
+    fun `사용자 테마 시간표 강의의 v1 colorIndex 와 color 를 함께 보존하고 팔레트 밖 번호는 팔레트 안의 0 아닌 번호로 접는다`() {
         fun row(title: String) =
             jdbc.queryForMap(
                 "SELECT custom_color->>'$.backgroundColor' AS bg, custom_color->>'$.foregroundColor' AS fg, " +
@@ -233,20 +233,33 @@ class MigrationIntegrationTest {
         val dataStructure = row("자료구조")
         assertEquals("#222222", dataStructure["bg"])
         assertEquals("#EEEEEE", dataStructure["fg"])
-        assertEquals(5, (dataStructure["legacy_color_index"] as Number).toInt())
+        // 두 색 테마에서 5는 팔레트 밖이라 1로 접는다.
+        assertEquals(1, (dataStructure["legacy_color_index"] as Number).toInt())
         assertEquals(0, (dataStructure["palette_index"] as Number).toInt())
 
         val writing = row("대학 글쓰기")
         assertEquals("#444444", writing["bg"])
         assertEquals("#DDDDDD", writing["fg"])
-        assertEquals(3, (writing["legacy_color_index"] as Number).toInt())
+        assertEquals(1, (writing["legacy_color_index"] as Number).toInt())
         assertEquals(0, (writing["palette_index"] as Number).toInt())
 
+        // 색이 비면 접은 번호의 테마 팔레트 색을 채운다.
         val colorless = row("색 없는 강의")
-        assertNull(colorless["bg"])
-        assertNull(colorless["legacy_color_index"])
+        assertEquals("#444444", colorless["bg"])
+        assertEquals(2, (colorless["legacy_color_index"] as Number).toInt())
         assertEquals(1, (colorless["palette_index"] as Number).toInt())
-        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE])
+
+        // PC 웹처럼 번호만 보내 color 가 {} 인 강의도 번호를 남긴다.
+        val emptyColor = row("빈 색 강의")
+        assertEquals("#444444", emptyColor["bg"])
+        assertEquals(2, (emptyColor["legacy_color_index"] as Number).toInt())
+        assertEquals(1, (emptyColor["palette_index"] as Number).toInt())
+
+        val emptyColorOutOfRange = row("빈 색 범위 밖 강의")
+        assertEquals("#222222", emptyColorOutOfRange["bg"])
+        assertEquals(1, (emptyColorOutOfRange["legacy_color_index"] as Number).toInt())
+        assertEquals(0, (emptyColorOutOfRange["palette_index"] as Number).toInt())
+        assertEquals(4L, context.resolutions[MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE])
     }
 
     @Test
@@ -508,6 +521,16 @@ class MigrationIntegrationTest {
                             .append("course_title", "색 없는 강의")
                             .append("class_time_json", listOf(classTime(5)))
                             .append("colorIndex", 4),
+                        Document("_id", ObjectId())
+                            .append("course_title", "빈 색 강의")
+                            .append("class_time_json", listOf(classTime(0)))
+                            .append("colorIndex", 2)
+                            .append("color", Document()),
+                        Document("_id", ObjectId())
+                            .append("course_title", "빈 색 범위 밖 강의")
+                            .append("class_time_json", listOf(classTime(6)))
+                            .append("colorIndex", 3)
+                            .append("color", Document()),
                     ),
                 ),
         )
