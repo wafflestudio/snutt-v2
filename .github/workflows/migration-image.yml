@@ -1,0 +1,46 @@
+name: Publish migration image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: First 12 characters of the API commit SHA on the selected branch
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04-arm
+    env:
+      REGISTRY: yny.ocir.io
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check release branch and tag
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/develop) stage=dev ;;
+            refs/heads/prod) stage=prod ;;
+            *) echo 'Select develop or prod.' >&2; exit 1 ;;
+          esac
+          if [[ "$TAG" != "${GITHUB_SHA:0:12}" ]]; then
+            echo "Expected tag ${GITHUB_SHA:0:12} for $GITHUB_REF" >&2
+            exit 1
+          fi
+          echo "IMAGE=$REGISTRY/ax1dvc8vmenm/snutt-$stage/snutt-migration:$TAG" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build migration image
+        run: docker build --platform linux/arm64 -f migration/Dockerfile -t "$IMAGE" .
+
+      - name: Push migration image to OCIR
+        env:
+          OCI_AUTH_TOKEN: ${{ secrets.OCI_AUTH_TOKEN }}
+        run: |
+          printf '%s' "$OCI_AUTH_TOKEN" | docker login "$REGISTRY" -u ax1dvc8vmenm/members/snutt-deployer --password-stdin
+          docker push "$IMAGE"

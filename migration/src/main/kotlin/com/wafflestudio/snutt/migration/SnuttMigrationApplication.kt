@@ -1,4 +1,4 @@
-package com.wafflestudio.snutt
+package com.wafflestudio.snutt.migration
 
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
