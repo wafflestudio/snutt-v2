@@ -9,6 +9,7 @@ interface PushClient {
     fun sendTopicMessage(
         topic: String,
         message: PushMessage,
+        pushId: String,
     )
 
     fun subscribeGlobalTopic(
@@ -48,9 +49,13 @@ data class LocalizedPushMessage(
         )
 }
 
+/**
+ * @property pushId 발송 1회를 식별하는 id. FCM data의 `push_id`로 전송되며 클라이언트(Android/iOS)가 이 key에 의존한다.
+ */
 data class TargetedPushMessage(
     val fcmRegistrationId: String,
     val message: PushMessage,
+    val pushId: String,
 )
 
 data class PushSendResult(

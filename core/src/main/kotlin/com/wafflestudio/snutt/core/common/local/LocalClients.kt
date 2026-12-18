@@ -10,6 +10,8 @@ import com.wafflestudio.snutt.core.common.push.TargetedPushMessage
 import com.wafflestudio.snutt.core.common.storage.FileUploadUri
 import com.wafflestudio.snutt.core.common.storage.StorageSource
 import com.wafflestudio.snutt.core.common.storage.UploadUriIssuer
+import com.wafflestudio.snutt.core.domain.notification.model.PushHistory
+import com.wafflestudio.snutt.core.domain.notification.service.PushHistoryRecorder
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
@@ -40,7 +42,8 @@ class LocalPushClient : PushClient {
     override fun sendTopicMessage(
         topic: String,
         message: PushMessage,
-    ) = log.info("push topic={} {}", topic, message)
+        pushId: String,
+    ) = log.info("push topic={} push_id={} {}", topic, pushId, message)
 
     override fun subscribeGlobalTopic(
         registrationId: String,
@@ -49,6 +52,12 @@ class LocalPushClient : PushClient {
     ) = Unit
 
     override fun unsubscribeGlobalTopic(registrationId: String) = Unit
+}
+
+@Component
+@Profile("local")
+class LocalPushHistoryRecorder : PushHistoryRecorder {
+    override fun record(pushHistory: PushHistory) = log.info("push history {}", pushHistory)
 }
 
 @Component

@@ -75,6 +75,10 @@ data class AdminDiaryQuestionResponse(
     val updatedAt: Long,
 )
 
+data class AdminDiaryClassDateBackfillResponse(
+    val count: Int,
+)
+
 internal fun ClientConfig.toResponse() =
     AdminConfigResponse(
         id = checkNotNull(id),

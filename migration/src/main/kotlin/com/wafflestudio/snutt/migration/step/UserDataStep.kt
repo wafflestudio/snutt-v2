@@ -21,6 +21,7 @@ import org.bson.types.ObjectId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.time.Instant
+import java.time.ZoneId
 
 @Component
 class UserDataStep(
@@ -258,6 +259,7 @@ class UserDataStep(
                 "lecture_id",
                 "course_title",
                 "comment",
+                "class_date",
                 "created_at",
                 "updated_at",
             ),
@@ -289,6 +291,8 @@ class UserDataStep(
                             doc.oid("lectureId")?.let(context.lectureIds::get),
                             doc.requireStr("courseTitle"),
                             doc.str("comment"),
+                            // 구 서버는 LocalDate 를 서버 시간대 자정의 Date 로 저장한다. UTC~KST 어느 쪽 자정이든 KST 로 보면 같은 날이다.
+                            doc.instant("classDate")?.atZone(KST)?.toLocalDate(),
                             createdAt,
                             createdAt,
                         )
@@ -314,6 +318,7 @@ class UserDataStep(
     }
 
     companion object {
+        private val KST: ZoneId = ZoneId.of("Asia/Seoul")
         private val FRIEND_PRIORITY =
             compareBy<Document> { it.bool("isAccepted") }
                 .thenBy(nullsFirst()) { it.instant("updatedAt") }

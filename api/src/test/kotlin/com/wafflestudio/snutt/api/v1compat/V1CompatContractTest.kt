@@ -28,6 +28,8 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
+import com.wafflestudio.snutt.core.domain.timetable.model.TimetableLecture
+import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableLectureRepository
 import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -84,6 +86,9 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
 
     @Autowired
     lateinit var timetableRepository: TimetableRepository
+
+    @Autowired
+    lateinit var timetableLectureRepository: TimetableLectureRepository
 
     @Autowired
     lateinit var transactionTemplate: TransactionTemplate
@@ -541,6 +546,89 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         assertEquals(200, questionnaire.statusCode.value(), "body=${questionnaire.body}")
         assertEquals(question.idV1, body(questionnaire)["questions"][0]["id"].asString())
         assertTrue(body(questionnaire)["questions"][0]["id"].isString)
+    }
+
+    @Test
+    fun `v1 강의 일기장 작성은 yyyy-MM-dd classDate 를 받아 저장하고 내 기록에 내려주며 잘못된 날짜는 40029 로 거절한다`() {
+        fun submit(classDate: String) =
+            v1Post(
+                "/v1/diary",
+                """{"lectureId":"$lectureId","dailyClassTypes":[],"questionAnswers":[],"comment":"","classDate":"$classDate"}""",
+                legacyToken,
+            )
+
+        // 2026-11-18 은 수요일 09:30 수업이 있는 날
+        val submitted = submit("2026-11-18")
+        assertEquals(200, submitted.statusCode.value(), "body=${submitted.body}")
+        assertEquals("2026-11-18", body(v1Get("/v1/diary/my", legacyToken))[0]["submissions"][0]["classDate"].asString())
+
+        val invalid = submit("2026-11-17")
+        assertEquals(400, invalid.statusCode.value())
+        assertEquals(40029, body(invalid)["errcode"].asInt())
+        val duplicate = submit("2026-11-18")
+        assertEquals(400, duplicate.statusCode.value())
+        assertEquals(40028, body(duplicate)["errcode"].asInt())
+        assertEquals("이미 이 수업의 강의 일기장을 작성했습니다", body(duplicate)["displayMessage"].asString())
+    }
+
+    @Test
+    fun `v1 강의 일기장 작성 대상 후보 목록은 클라이언트 스펙대로 응답한다`() {
+        val user = userRepository.findByLocalIdAndActiveTrue("v1user")!!
+        val timetable =
+            timetableRepository.findByUserIdAndYearAndSemesterAndIsPrimaryTrue(user.id!!, 2026, Semester.AUTUMN)
+                ?: timetableRepository.save(
+                    Timetable(userId = user.id!!, year = 2026, semester = Semester.AUTUMN, title = "대표", isPrimary = true),
+                )
+        val noClassTime =
+            lectureRepository.save(
+                Lecture(
+                    year = 2026,
+                    semester = Semester.AUTUMN,
+                    courseNumber = "4190.210",
+                    lectureNumber = "001",
+                    courseTitle = "자료구조",
+                    courseTitleEn = "Data Structures",
+                ),
+            )
+        timetableLectureRepository.save(TimetableLecture(timetableId = timetable.id!!, lectureId = noClassTime.id))
+
+        fun targets(language: Language?) =
+            v1Get("/v1/diary/targets?year=2026&semester=3", legacyToken, language).also {
+                assertEquals(200, it.statusCode.value(), "body=${it.body}")
+            }
+
+        val target = body(targets(null)).single()
+        assertEquals(noClassTime.idV1, target["lectureId"].asString())
+        assertEquals("자료구조", target["courseTitle"].asString())
+        assertEquals(false, target["heldToday"].asBoolean())
+        assertEquals(true, target["writable"].asBoolean())
+        assertNull(target["lastClassDate"])
+        assertEquals("Data Structures", body(targets(Language.EN)).single()["courseTitle"].asString())
+        assertEquals(200, v1Get("/diary/targets?year=2026&semester=3", legacyToken).statusCode.value())
+    }
+
+    @Test
+    fun `v1 어드민 강의 일기장 수업 날짜 백필은 채운 건수를 응답한다`() {
+        val user = userRepository.findByLocalIdAndActiveTrue("v1user")!!
+        user.isAdmin = true
+        userRepository.save(user)
+        diarySubmissionRepository.save(
+            DiarySubmission(
+                userId = user.id!!,
+                year = 2026,
+                semester = Semester.AUTUMN,
+                lectureId = lectureRepository.findAll().single().id!!,
+                courseTitle = "고급한국어",
+                comment = "",
+            ),
+        )
+
+        val backfill = v1Post("/v1/admin/diary/submissions/backfill-class-date", "", legacyToken)
+
+        assertEquals(200, backfill.statusCode.value(), "body=${backfill.body}")
+        assertEquals(1, body(backfill)["count"].asInt())
+        assertEquals(0, body(v1Post("/v1/admin/diary/submissions/backfill-class-date", "", legacyToken))["count"].asInt())
+        assertTrue(diarySubmissionRepository.findAll().single().classDate != null)
     }
 
     @Test

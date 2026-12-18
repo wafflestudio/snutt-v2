@@ -47,6 +47,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -370,6 +371,7 @@ data class LegacyDiarySubmissionRequest(
     val dailyClassTypes: List<String>,
     val questionAnswers: List<LegacyDiaryQuestionAnswer>,
     val comment: String,
+    val classDate: LocalDate? = null,
 )
 
 data class LegacyDiaryQuestionnaireResponse(
@@ -387,6 +389,15 @@ data class LegacyDiaryQuestionDto(
 data class LegacyDiaryTargetLectureDto(
     val lectureId: String?,
     val courseTitle: String,
+    val lastClassDate: LocalDate? = null,
+)
+
+data class LegacyDiaryTargetLectureCandidateDto(
+    val lectureId: String,
+    val courseTitle: String,
+    val heldToday: Boolean,
+    val writable: Boolean,
+    val lastClassDate: LocalDate?,
 )
 
 data class LegacyDiaryDailyClassTypeDto(
@@ -407,6 +418,7 @@ data class LegacyDiarySubmissionDto(
     val courseTitle: String,
     val shortQuestionReplies: List<LegacyDiaryShortQuestionReplyDto>,
     val comment: String,
+    val classDate: LocalDate?,
 )
 
 data class LegacyDiaryShortQuestionReplyDto(
@@ -443,8 +455,9 @@ class V1CompatDiaryController(
             nextLecture =
                 display.nextLecture?.let {
                     LegacyDiaryTargetLectureDto(
-                        lectureId = it.lectureId?.let { id -> v1Ids.v1Id(V1IdTable.LECTURE, id) },
-                        courseTitle = clientInfo.language.select(it.courseTitle, it.courseTitleEn),
+                        lectureId = it.lecture.lectureId?.let { id -> v1Ids.v1Id(V1IdTable.LECTURE, id) },
+                        courseTitle = clientInfo.language.select(it.lecture.courseTitle, it.lecture.courseTitleEn),
+                        lastClassDate = it.lastClassDate,
                     )
                 },
         )
@@ -464,6 +477,26 @@ class V1CompatDiaryController(
             lectureId = target.lectureId?.let { v1Ids.v1Id(V1IdTable.LECTURE, it) },
             courseTitle = clientInfo.language.select(target.courseTitle, target.courseTitleEn),
         )
+    }
+
+    @GetMapping("/targets")
+    fun getTargetLectureCandidates(
+        @V1CurrentUser user: User,
+        @RequestParam year: Int,
+        @RequestParam semester: Semester,
+        @CurrentClient clientInfo: ClientInfo,
+    ): List<LegacyDiaryTargetLectureCandidateDto> {
+        val candidates = diaryService.getDiaryTargetCandidates(user.id!!, year, semester)
+        val lectureIdsV1 = v1Ids.v1Ids(V1IdTable.LECTURE, candidates.mapNotNull { it.lecture.lectureId })
+        return candidates.map {
+            LegacyDiaryTargetLectureCandidateDto(
+                lectureId = lectureIdsV1.getValue(checkNotNull(it.lecture.lectureId)),
+                courseTitle = clientInfo.language.select(it.lecture.courseTitle, it.lecture.courseTitleEn),
+                heldToday = it.heldToday,
+                writable = it.writable,
+                lastClassDate = it.lastClassDate,
+            )
+        }
     }
 
     @GetMapping("/dailyClassTypes")
@@ -508,6 +541,7 @@ class V1CompatDiaryController(
                                         LegacyDiaryShortQuestionReplyDto(question = it.shortQuestion, answer = it.shortAnswer)
                                     },
                                 comment = submission.comment,
+                                classDate = submission.classDate,
                             )
                         },
                 )
@@ -532,6 +566,7 @@ class V1CompatDiaryController(
                         )
                     },
                 comment = body.comment,
+                classDate = body.classDate,
             ),
         )
         return LegacyOkResponse()

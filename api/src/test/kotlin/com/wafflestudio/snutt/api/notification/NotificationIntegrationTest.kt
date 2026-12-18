@@ -20,6 +20,7 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRep
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.model.NotificationType
+import com.wafflestudio.snutt.core.domain.notification.model.PushHistory
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
 import com.wafflestudio.snutt.core.domain.notification.service.PushService
 import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -115,11 +117,23 @@ class NotificationIntegrationTest : AbstractApiIntegrationTest() {
             NotificationType.COURSEBOOK,
         )
 
-        verify(pushClient).sendTopicMessage("global", PushMessage(title = "신규 수강편람", body = "2026년도 2학기 수강편람이 추가되었습니다."))
+        val pushIds = argumentCaptor<String>()
         verify(pushClient).sendTopicMessage(
-            "global_en",
-            PushMessage(title = "New course book", body = "The 2026 Fall course book has been added."),
+            eq("global"),
+            eq(PushMessage(title = "신규 수강편람", body = "2026년도 2학기 수강편람이 추가되었습니다.")),
+            pushIds.capture(),
         )
+        verify(pushClient).sendTopicMessage(
+            eq("global_en"),
+            eq(PushMessage(title = "New course book", body = "The 2026 Fall course book has been added.")),
+            pushIds.capture(),
+        )
+        val history = argumentCaptor<PushHistory>()
+        verify(pushHistoryRecorder).record(history.capture())
+        assertEquals(listOf(history.firstValue.pushId, history.firstValue.pushId), pushIds.allValues)
+        assertTrue(history.firstValue.isGlobal)
+        assertEquals("global", history.firstValue.topic)
+        assertEquals("신규 수강편람", history.firstValue.title)
 
         val saved = notificationRepository.findAll().single()
         assertEquals("신규 수강편람", saved.title)
@@ -159,6 +173,13 @@ class NotificationIntegrationTest : AbstractApiIntegrationTest() {
             mapOf("fcm-ios" to objectIdLink, "fcm-android" to objectIdLink),
             captor.firstValue.associate { it.fcmRegistrationId to it.message.urlScheme },
         )
+        val history = argumentCaptor<PushHistory>()
+        verify(pushHistoryRecorder).record(history.capture())
+        assertEquals(setOf(history.firstValue.pushId), captor.firstValue.map { it.pushId }.toSet())
+        assertEquals("lecture_update", history.firstValue.pushType)
+        assertEquals(1, history.firstValue.targetUserCount)
+        assertEquals(1, history.firstValue.sentUserCount)
+        assertEquals(2, history.firstValue.sentTokenCount)
         assertEquals(numericLink, notificationRepository.findAll().single().deeplink)
         assertEquals(numericLink, body(get("/v2/notifications", token))["content"][0]["deeplink"].asString())
     }

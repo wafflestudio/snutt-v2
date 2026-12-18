@@ -48,6 +48,8 @@ class MigrationIntegrationTest {
     private val userDupNew = ObjectId()
     private val userShareA = ObjectId()
     private val userShareB = ObjectId()
+    private val userEmailCaseOld = ObjectId()
+    private val userEmailCaseNew = ObjectId()
     private val lectureId = ObjectId()
     private val timetableCreatedAt = Instant.parse("2025-03-01T00:00:00Z")
     private val timetableId = ObjectId(Date.from(timetableCreatedAt))
@@ -65,6 +67,9 @@ class MigrationIntegrationTest {
     private val timetableWithOldDownload = ObjectId()
     private val duplicatedEntryId = ObjectId()
     private val longTitleTimetables = listOf(ObjectId(), ObjectId())
+    private val diaryClassDateUtcMidnight = ObjectId()
+    private val diaryClassDateKstMidnight = ObjectId()
+    private val diaryWithoutClassDate = ObjectId()
 
     @BeforeAll
     fun setUp() {
@@ -158,6 +163,30 @@ class MigrationIntegrationTest {
                 "SELECT local_pw FROM `user` WHERE id = ?",
                 String::class.java,
                 context.userIds[userDupOld.toHexString()],
+            ),
+        )
+    }
+
+    @Test
+    fun `이메일은 소문자로 정규화해 옮기고 대소문자만 다른 인증 이메일은 최종 로그인이 최신인 쪽만 인증을 남긴다`() {
+        fun row(id: ObjectId) =
+            jdbc.queryForMap(
+                "SELECT email, is_email_verified FROM `user` WHERE id = ?",
+                context.userIds[id.toHexString()],
+            )
+        val old = row(userEmailCaseOld)
+        val new = row(userEmailCaseNew)
+        assertEquals("case@snu.ac.kr", old["email"])
+        assertEquals(false, old["is_email_verified"])
+        assertEquals("case@snu.ac.kr", new["email"])
+        assertEquals(true, new["is_email_verified"])
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.VERIFIED_EMAIL_DUPLICATE])
+        assertEquals(
+            "case@gmail.com",
+            jdbc.queryForObject(
+                "SELECT email FROM user_social_auth WHERE user_id = ? AND provider = 'GOOGLE'",
+                String::class.java,
+                context.userIds[userEmailCaseOld.toHexString()],
             ),
         )
     }
@@ -425,6 +454,20 @@ class MigrationIntegrationTest {
     }
 
     @Test
+    fun `강의 일기장 기록의 수업 날짜는 구 서버 시간대와 관계없이 같은 날로 옮기고 없으면 null 로 둔다`() {
+        fun classDate(id: ObjectId) =
+            jdbc.queryForObject(
+                "SELECT CAST(class_date AS CHAR) FROM diary_submission WHERE idv1 = ?",
+                String::class.java,
+                id.toHexString(),
+            )
+
+        assertEquals("2026-11-18", classDate(diaryClassDateUtcMidnight))
+        assertEquals("2026-11-18", classDate(diaryClassDateKstMidnight))
+        assertEquals(null, classDate(diaryWithoutClassDate))
+    }
+
+    @Test
     fun `검색 태그는 큐레이션 그룹을 뺀 나머지만 옮긴다`() {
         val groups =
             jdbc.queryForList("SELECT DISTINCT group_name FROM legacy_search_tag", String::class.java)
@@ -447,6 +490,13 @@ class MigrationIntegrationTest {
                 userDocument(userDupNew, "dup-new", "hash-dup-new", localId = "dup", lastLogin = 2_000L),
                 userDocument(userShareA, "share-a", "hash-shared", localId = "share-a"),
                 userDocument(userShareB, "share-b", "hash-shared", localId = "share-b"),
+                userDocument(userEmailCaseOld, "case-old", "hash-case-old", lastLogin = 1_000L)
+                    .append("email", " Case@SNU.ac.kr ")
+                    .append("isEmailVerified", true)
+                    .also { (it["credential"] as Document).append("googleSub", "g-case").append("googleEmail", "Case@Gmail.com") },
+                userDocument(userEmailCaseNew, "case-new", "hash-case-new", lastLogin = 2_000L)
+                    .append("email", "case@snu.ac.kr")
+                    .append("isEmailVerified", true),
             ),
         )
         db.getCollection("friend").insertOne(
@@ -612,6 +662,13 @@ class MigrationIntegrationTest {
                     .append("created_at", Date()),
             ),
         )
+        db.getCollection("diarySubmission").insertMany(
+            listOf(
+                diarySubmission(diaryClassDateUtcMidnight, Date.from(Instant.parse("2026-11-18T00:00:00Z"))),
+                diarySubmission(diaryClassDateKstMidnight, Date.from(Instant.parse("2026-11-17T15:00:00Z"))),
+                diarySubmission(diaryWithoutClassDate, null),
+            ),
+        )
         db.getCollection("bookmarks").insertOne(
             Document("_id", ObjectId())
                 .append("user_id", userWithBoth)
@@ -620,6 +677,21 @@ class MigrationIntegrationTest {
                 .append("lectures", listOf(Document("_id", lectureId))),
         )
     }
+
+    private fun diarySubmission(
+        id: ObjectId,
+        classDate: Date?,
+    ) = Document("_id", id)
+        .append("userId", userWithBoth.toHexString())
+        .append("lectureId", lectureId.toHexString())
+        .append("courseTitle", "고급한국어")
+        .append("comment", "")
+        .append("dailyClassTypeIds", emptyList<String>())
+        .append("questionAnswers", emptyList<Document>())
+        .append("year", 2026)
+        .append("semester", 3)
+        .append("createdAt", Date.from(Instant.parse("2026-11-18T05:00:00Z")))
+        .apply { classDate?.let { append("classDate", it) } }
 
     private fun duplicateFriend(
         id: ObjectId,

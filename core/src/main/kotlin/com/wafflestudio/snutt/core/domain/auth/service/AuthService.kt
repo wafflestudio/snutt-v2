@@ -4,10 +4,12 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.util.PasswordPolicy
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.OAuth2Client
 import com.wafflestudio.snutt.core.domain.auth.OAuth2UserResponse
 import com.wafflestudio.snutt.core.domain.auth.authProvidersOf
+import com.wafflestudio.snutt.core.domain.auth.duplicateEmailException
 import com.wafflestudio.snutt.core.domain.auth.model.RefreshToken
 import com.wafflestudio.snutt.core.domain.auth.repository.RefreshTokenRepository
 import com.wafflestudio.snutt.core.domain.device.service.DeviceService
@@ -22,6 +24,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -62,12 +65,10 @@ class AuthService(
     ): User {
         if (!localId.matches(PasswordPolicy.localIdRegex)) throw SnuttException(ErrorType.INVALID_LOCAL_ID)
         if (!PasswordPolicy.isValidPassword(password)) throw SnuttException(ErrorType.INVALID_PASSWORD)
-        val normalizedEmail = email.trim()
+        val normalizedEmail = normalizeEmail(email)
         if (!normalizedEmail.matches(emailRegex)) throw SnuttException(ErrorType.INVALID_EMAIL)
         if (userRepository.existsByLocalIdAndActiveTrue(localId)) throw SnuttException(ErrorType.DUPLICATE_LOCAL_ID)
-        if (userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizedEmail) != null) {
-            throw SnuttException(ErrorType.DUPLICATE_EMAIL)
-        }
+        userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizedEmail)?.let { throw duplicateEmailOf(it) }
 
         val nickname = userNicknameService.generateUniqueRandomNickname()
         val user =
@@ -183,7 +184,7 @@ class AuthService(
         val user = getActiveUserForUpdate(userId)
         if (response.email != null) {
             val presentUser = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(response.email)
-            if (presentUser != null && presentUser.id != userId) throw SnuttException(ErrorType.DUPLICATE_EMAIL)
+            if (presentUser != null && presentUser.id != userId) throw duplicateEmailOf(presentUser)
         }
         if (userSocialAuthRepository.findByUserIdAndProvider(userId, provider) != null) {
             throw SnuttException(ErrorType.ALREADY_SOCIAL_ACCOUNT)
@@ -210,6 +211,20 @@ class AuthService(
         userSocialAuthRepository.deleteByUserIdAndProvider(userId, provider)
         revokeSessions(user)
         return user
+    }
+
+    /** [existing]이 이미 쓰는 이메일이라는 DUPLICATE_EMAIL 예외. 메시지는 [existing]의 로그인 수단을 안내한다. */
+    fun duplicateEmailOf(existing: User): SnuttException =
+        duplicateEmailException(authProvidersOf(existing, userSocialAuthRepository.findByUserId(existing.id!!).map { it.provider }))
+
+    /** 제약 위반으로 깨진 영속성 컨텍스트를 피해 새 트랜잭션에서 이메일을 선점한 사용자를 다시 찾는다. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    fun duplicateEmailAfterConflict(
+        email: String,
+        userId: Long,
+    ): SnuttException {
+        val present = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizeEmail(email))?.takeIf { it.id != userId }
+        return duplicateEmailOf(present ?: getActiveUser(userId))
     }
 
     @Transactional(readOnly = true)
@@ -249,7 +264,8 @@ class AuthService(
         token: String,
     ): OAuth2UserResponse {
         val oauth2Client = checkNotNull(oauth2Clients[provider]) { "unsupported provider: $provider" }
-        return oauth2Client.getMe(token) ?: throw SnuttException(ErrorType.SOCIAL_LOGIN_FAILED)
+        val response = oauth2Client.getMe(token) ?: throw SnuttException(ErrorType.SOCIAL_LOGIN_FAILED)
+        return response.copy(email = response.email?.let(::normalizeEmail))
     }
 
     private fun findBySocialResponse(
@@ -274,7 +290,7 @@ class AuthService(
     ): User {
         if (response.email != null) {
             val present = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(response.email)
-            if (present != null) throw SnuttException(ErrorType.DUPLICATE_EMAIL)
+            if (present != null) throw duplicateEmailOf(present)
         }
         val nickname = userNicknameService.generateUniqueRandomNickname()
         val user =

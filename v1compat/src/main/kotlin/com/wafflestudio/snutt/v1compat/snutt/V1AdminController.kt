@@ -3,6 +3,7 @@ package com.wafflestudio.snutt.v1compat.snutt
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.mail.UserMailType
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
+import com.wafflestudio.snutt.core.domain.diary.service.DiaryNotificationTrigger
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryService
 import com.wafflestudio.snutt.core.domain.maillog.model.MailLogStatus
 import com.wafflestudio.snutt.core.domain.maillog.service.MailLogService
@@ -11,8 +12,10 @@ import com.wafflestudio.snutt.core.domain.registrationperiod.model.SemesterRegis
 import com.wafflestudio.snutt.core.domain.registrationperiod.service.SemesterRegistrationPeriodService
 import com.wafflestudio.snutt.core.domain.user.service.UserService
 import com.wafflestudio.snutt.v1compat.auth.V1AdminOnly
+import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyOkResponse
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -91,6 +94,7 @@ class V1AdminController(
     private val userService: UserService,
     private val diaryService: DiaryService,
     private val mailLogService: MailLogService,
+    private val diaryNotificationTrigger: DiaryNotificationTrigger,
 ) {
     @GetMapping("/registrationPeriods")
     fun getSemesterRegistrationPeriods(): List<LegacyRegistrationPeriodDto> =
@@ -149,9 +153,19 @@ class V1AdminController(
             )
         }
 
+    @PostMapping("/diary/notifier/trigger")
+    fun triggerDiaryNotifier(): LegacyOkResponse {
+        diaryNotificationTrigger.sendDiaryNotificationsNow()
+        return LegacyOkResponse()
+    }
+
     @GetMapping("/diary/dailyClassTypes")
     fun getAllDiaryDailyClassTypes(): List<LegacyAdminDiaryClassTypeDto> =
         diaryService.getAllDailyClassTypes().map { LegacyAdminDiaryClassTypeDto(it.idV1, it.name, it.active, it.createdAt, it.updatedAt) }
+
+    // 수업 날짜 도입 전 강의일기 기록의 classDate 를 작성 시각 기준으로 채운다. 여러 번 호출해도 안전하다.
+    @PostMapping("/diary/submissions/backfill-class-date")
+    fun backfillDiarySubmissionClassDates(): Map<String, Int> = mapOf("count" to diaryService.backfillSubmissionClassDates())
 
     @GetMapping("/diary/questions")
     fun getDiaryQuestions(): List<LegacyAdminDiaryQuestionDto> =

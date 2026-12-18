@@ -76,6 +76,7 @@ class MailLogIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals("SENT", sent["status"].asString())
         assertTrue(sent["body"].asString().contains("mailuser"))
         assertEquals("NO_ACCOUNT", mailLogs("email=nobody@snu.ac.kr").single()["status"].asString())
+        assertEquals("NO_ACCOUNT", mailLogs("email=NoBody@SNU.ac.kr").single()["status"].asString())
         assertEquals("PASSWORD_RESET", mailLogs("localId=nobody").single()["type"].asString())
         assertEquals("NO_ACCOUNT", mailLogs("email=${longEmail.take(255)}").single()["status"].asString())
         assertEquals(
