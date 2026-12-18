@@ -1,0 +1,215 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "tm-android",
+        "name": "tm-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.pre.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "tm-ios",
+        "name": "tm-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.pre.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/theme-market/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/theme-market/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "all",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/theme-market/tm.pre.spec.ts",
+      "file": "tests/theme-market/tm.pre.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "내 테마 게시 후 기준 화면을 남긴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5915,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/tm-android/my-themes.png, writing actual.\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T13:37:25.572Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "my-themes.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOy7pOyKpO2FgCDthYzrp4gK7Lu37Jik67KEIO2FjOuniCBhbmRyb2lkIG14dDE5MGJ3CuueqSDthYzrp4gK642U67O06riwID4g7Luk7Iqk7YWAIO2FjOuniOyXkOyEnCDsg4jroZzsmrQg7YWM66eI66W8IOunjOuTpOqzoCwg6rCc67OEIOyLnOqwhO2RnOyXkOyEnCDsoIHsmqntlaAg7IiYIOyeiOyWtOyalC4="
+                    },
+                    {
+                      "name": "my-themes-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/tm-android/my-themes.png"
+                    },
+                    {
+                      "name": "my-themes-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/theme-market/ui/artifacts/tm.pre-내-테마-게시-후-기준-화면을-남긴다-tm-android/my-themes-actual.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L215P19yc2M9ZGxkN3UiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvbXk/X3JzYz0xazFhdyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxNTE3NS9zZWFyY2g/cXVlcnk9JUVDJUJCJUI3JUVDJTk4JUE0JUVCJUIyJTg0K2FuZHJvaWQrbXh0MTkwYncmX3JzYz13amJhMyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9CiAgXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5716,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/tm-ios/my-themes.png, writing actual.\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T13:37:31.810Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "my-themes.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOy7pOyKpO2FgCDthYzrp4gK7Lu37Jik67KEIO2FjOuniCBpb3MgbXh0MTk0eGsK7Lmc6rWsIO2FjOuniArrjZTrs7TquLAgPiDsu6TsiqTthYAg7YWM66eI7JeQ7IScIOyDiOuhnOyatCDthYzrp4jrpbwg66eM65Ok6rOgLCDqsJzrs4Qg7Iuc6rCE7ZGc7JeQ7IScIOyggeyaqe2VoCDsiJgg7J6I7Ja07JqULg=="
+                    },
+                    {
+                      "name": "my-themes-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/tm-ios/my-themes.png"
+                    },
+                    {
+                      "name": "my-themes-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/theme-market/ui/artifacts/tm.pre-내-테마-게시-후-기준-화면을-남긴다-tm-ios/my-themes-actual.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L215P19yc2M9ZGxkN3UiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvZG93bmxvYWQvYmVzdD9fcnNjPWRsZDd1IiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L215P19yc2M9MWsxYXciLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTUxNzUvc2VhcmNoP3F1ZXJ5PSVFQyVCQiVCNyVFQyU5OCVBNCVFQiVCMiU4NCtpb3MrbXh0MTk0eGsmX3JzYz13amJhMyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9CiAgXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e50553cbd78240f9d1b1-0c306cb679df896ed436",
+          "file": "tests/theme-market/tm.pre.spec.ts",
+          "line": 9,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-18T13:37:25.294Z",
+    "duration": 12319.404,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

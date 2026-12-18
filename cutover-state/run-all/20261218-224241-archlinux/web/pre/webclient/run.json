@@ -1,0 +1,29 @@
+{
+  "stage": "pre",
+  "apps": [
+    "webclient"
+  ],
+  "startedAt": "2026-12-18T13:43:05.093Z",
+  "lab": {
+    "apiUrl": "http://localhost:18080",
+    "controlUrl": "http://127.0.0.1:18081",
+    "phase": "v1"
+  },
+  "builds": {
+    "webclient": {
+      "app": "webclient",
+      "variant": "lab",
+      "ref": "snutt-webclient-prod-26.11.28-1",
+      "commit": "aebb9c66e1814bbd1d17231115203ec901690759",
+      "node": "v22.24.0",
+      "apiUrl": "http://localhost:18080",
+      "apiKeySha": "40af72b8d11e",
+      "builtAt": "2026-12-15T10:17:33Z"
+    }
+  },
+  "finishedAt": "2026-12-18T13:43:12.135Z",
+  "exitCode": {
+    "ui": 0,
+    "traffic": 0
+  }
+}

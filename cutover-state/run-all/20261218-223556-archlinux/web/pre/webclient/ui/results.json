@@ -1,0 +1,296 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.pre.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "all",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.pre.spec.ts",
+      "file": "tests/webclient/webclient.pre.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "web-main: 로그인 유지로 로그인하고 시간표·강의·관심강좌를 만든다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4281,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/main-default-timetable.png, writing actual.\n"
+                    },
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/main-created-timetable.png, writing actual.\n"
+                    },
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/mypage-web-main.png, writing actual.\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T13:36:43.683Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "main-default-tabs.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOyLnOqwhO2RnArqsIDsnYQg66mU7J24CuqwgOydhCDtlIzrnpxCCuy7t+yYpOuyhCDsgq3soJzsmqkgbXh0MTg0N20K7Lu37Jik67KEIG14dDE4NDdt"
+                    },
+                    {
+                      "name": "main-default-lectures.txt",
+                      "contentType": "text/plain",
+                      "body": "7LaU6rCA65CcIOqwleydmOqwgCDsl4bsirXri4jri6Qu"
+                    },
+                    {
+                      "name": "main-default-timetable-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/main-default-timetable.png"
+                    },
+                    {
+                      "name": "main-default-timetable-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/artifacts/webclient.pre-web-main-로그인-유지로-로그인하고-시간표·강의·관심강좌를-만든다-webclient/main-default-timetable-actual.png"
+                    },
+                    {
+                      "name": "main-created-tabs.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOyLnOqwhO2RnArqsIDsnYQg66mU7J24CuqwgOydhCDtlIzrnpxCCuy7t+yYpOuyhCDsgq3soJzsmqkgbXh0MTg0N20K7Lu37Jik67KEIG14dDE4NDdt"
+                    },
+                    {
+                      "name": "main-created-lectures.txt",
+                      "contentType": "text/plain",
+                      "body": "7Jq07JiB7LK07KCcCuq5gOyatOyYgSAvIDPtlZnsoJAK7IKt7KCcCuy7tO2TqO2EsOqzte2Vmeu2gCwgM+2VmeuFhArsm5QoMTA6MDB+MTE6MTUpLCDsiJgoMTA6MDB+MTE6MTUpCjMwMS0xMDEsIDMwMS0xMDEK6rCV7J2Y6rOE7ZqN7IScCuy7t+yYpOuyhCDsp4HsoJEg6rCV7J2YIG14dDE4NDdtCuy7t+yYpOuyhOueqSAvIDDtlZnsoJAK7IKt7KCcCi0K7YagKDA4OjAwfjA4OjMwKQozMDEtMTE4"
+                    },
+                    {
+                      "name": "main-created-timetable-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/main-created-timetable.png"
+                    },
+                    {
+                      "name": "main-created-timetable-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/artifacts/webclient.pre-web-main-로그인-유지로-로그인하고-시간표·강의·관심강좌를-만든다-webclient/main-created-timetable-actual.png"
+                    },
+                    {
+                      "name": "mypage-web-main.txt",
+                      "contentType": "text/plain",
+                      "body": "66eI7J207Y6Y7J207KeACuyLnOqwhO2RnCDrqqjrk5wK7Iuk7KCcIOyLnOqwhOycvOuhnCDrs7TquLAK67mE67CA67KI7Zi4IOq0gOumrArrs4Dqsr3tlZjquLAK7Y6Y7J207Iqk67aBCu2OmOydtOyKpOu2gSDsl7Drj5ntlZjquLAK6rWs6riACuq1rOq4gCDsl7Drj5ntlZjquLAK7Lm07Lm07JikCuy5tOy5tOyYpCDsl7Drj5ntlZjquLAK66Gc6re47JWE7JuDCuuhnOq3uOyVhOybg+2VmOq4sArtmozsm5Ag7YOI7Ye0Cu2DiO2HtO2VmOq4sA=="
+                    },
+                    {
+                      "name": "mypage-web-main-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/mypage-web-main.png"
+                    },
+                    {
+                      "name": "mypage-web-main-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/artifacts/webclient.pre-web-main-로그인-유지로-로그인하고-시간표·강의·관심강좌를-만든다-webclient/mypage-web-main-actual.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6a14815b229fe6cb5a8e-80545273749d3b6aa26e",
+          "file": "tests/webclient/webclient.pre.spec.ts",
+          "line": 12,
+          "column": 1
+        },
+        {
+          "title": "web-delete: 로그인 유지 없이 로그인한 탭(sessionStorage 토큰)을 남긴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 513,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T13:36:48.033Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6a14815b229fe6cb5a8e-6e54c923b039ce3e70bc",
+          "file": "tests/webclient/webclient.pre.spec.ts",
+          "line": 85,
+          "column": 1
+        },
+        {
+          "title": "web-social: 소셜 전용 계정(토큰만 있음)의 마이페이지 연동 상태를 남긴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 724,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/mypage-web-social.png, writing actual.\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T13:36:48.553Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "mypage-web-social.txt",
+                      "contentType": "text/plain",
+                      "body": "66eI7J207Y6Y7J207KeACuyLnOqwhO2RnCDrqqjrk5wK6r2JIOywrCDsi5zqsITtkZzroZwg67O06riwCuyVhOydtOuUlCDrp4zrk6TquLAK66eM65Ok6riwCu2OmOydtOyKpOu2gQrtjpjsnbTsiqTrtoEg7Jew64+Z7ZWY6riwCuq1rOq4gArqtazquIAg7Jew64+Z7ZWY6riwCuy5tOy5tOyYpArsubTsubTsmKQg7Jew64+ZIO2VtOyngO2VmOq4sArroZzqt7jslYTsm4MK66Gc6re47JWE7JuD7ZWY6riwCu2ajOybkCDtg4jth7QK7YOI7Ye07ZWY6riw"
+                    },
+                    {
+                      "name": "mypage-web-social-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/webclient/mypage-web-social.png"
+                    },
+                    {
+                      "name": "mypage-web-social-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/webclient/ui/artifacts/webclient.pre-web-social-소셜-전용-계정-토큰만-있음-의-마이페이지-연동-상태를-남긴다-webclient/mypage-web-social-actual.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbCiAgICAiU2VjdXJpdHlFcnJvcjogRmFpbGVkIHRvIHJlYWQgdGhlICdsb2NhbFN0b3JhZ2UnIHByb3BlcnR5IGZyb20gJ1dpbmRvdyc6IEFjY2VzcyBpcyBkZW5pZWQgZm9yIHRoaXMgZG9jdW1lbnQuIgogIF0sCiAgImZhaWxlZFJlcXVlc3RzIjogW10sCiAgImFwaUVycm9ycyI6IFtdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6a14815b229fe6cb5a8e-7dc71f794b0ec588aa4e",
+          "file": "tests/webclient/webclient.pre.spec.ts",
+          "line": 98,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-18T13:36:42.757Z",
+    "duration": 6580.4580000000005,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,9 @@
+[22:23:14] 시험 회차 20261218-222314-archlinux: CUTOVER_FLOW=down CLIENTS=web android ANDROID_VERSION=3.13.2 (Linux x86_64)
+[22:23:14] 랩이 이미 떠 있다 (http://127.0.0.1:18081, phase v2)
+[22:23:14] 랩이 v1 이 아니라 다시 시드한다
+[22:23:33] lab reset (phase v1)
+[22:23:37] emulator 기동 (SnuttCutoverE2E, port 5584, 2048MB)
+[22:24:04] 부팅 완료: emulator-5584
+[22:24:04] == web pre: web_stage pre
+[22:24:26] 중지 신호를 받았다
+[22:24:26] INFRA: 중지됨(신호)

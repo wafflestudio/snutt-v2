@@ -1,0 +1,16 @@
+{
+  "pid": 477336,
+  "clients": [
+    "web",
+    "android"
+  ],
+  "androidVersion": "3.13.2",
+  "keepRunning": true,
+  "dump": false,
+  "startedAt": "2026-12-18T13:23:14.734Z",
+  "commit": "5f0d49d5",
+  "exitCode": 2,
+  "stopRequestedAt": "2026-12-18T13:24:26.175Z",
+  "signal": null,
+  "endedAt": "2026-12-18T13:24:26.184Z"
+}

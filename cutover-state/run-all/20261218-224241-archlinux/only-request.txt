@@ -1,0 +1,5 @@
+web:tests/ev-web/ev.post-survival.spec.ts:기존 세션: 컷오버 전과 같은 화면이고 내 강의평·좋아요가 그대로다
+web:tests/theme-market/tm.post-survival.spec.ts:기존 세션: 내 테마가 컷오버 전과 같고(내 테마로 인식되고) 게시 상태가 남아 있다
+web:tests/webclient/webclient.post-features.spec.ts:pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다
+web:tests/webclient/webclient.post-survival.spec.ts:기존 로그인 유지 세션: 다시 로그인하지 않아도 로그인 상태이고, 컷오버 전과 같은 화면이다
+web:traffic:theme-market:post-survival

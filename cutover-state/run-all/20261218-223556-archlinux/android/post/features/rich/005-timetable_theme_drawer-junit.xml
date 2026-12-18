@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="9.876" timestamp="2026-12-18T22:40:08">
+    <testcase id="timetable_theme_drawer" name="timetable_theme_drawer" classname="timetable_theme_drawer" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/timetable_theme_drawer.yaml" time="9.869" timestamp="2026-12-18T22:40:08" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

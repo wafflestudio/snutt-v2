@@ -1,0 +1,172 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test",
+      "--grep=새 흐름: 비밀번호 재설정\\(메일 코드\\)"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.post-fresh.spec.ts",
+      "file": "tests/webclient/webclient.post-fresh.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "새 흐름: 비밀번호 재설정(메일 코드)",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 10409,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('login-reset-password-info')\nExpected: \u001b[32m\"\u001b[7m인증코드를 입력해주세요\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m아래 이메일로 인증코드를 전송합니다\u001b[27m.\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('login-reset-password-info')\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"sc-leSCGb jIlSnU\" data-testid=\"login-reset-password-info\">아래 이메일로 인증코드를 전송합니다.</p>\u001b[22m\n\u001b[2m       - unexpected value \"아래 이메일로 인증코드를 전송합니다.\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('login-reset-password-info')\nExpected: \u001b[32m\"\u001b[7m인증코드를 입력해주세요\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m아래 이메일로 인증코드를 전송합니다\u001b[27m.\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('login-reset-password-info')\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"sc-leSCGb jIlSnU\" data-testid=\"login-reset-password-info\">아래 이메일로 인증코드를 전송합니다.</p>\u001b[22m\n\u001b[2m       - unexpected value \"아래 이메일로 인증코드를 전송합니다.\"\u001b[22m\n\n    at WebClient.resetPassword (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts:81:24)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-fresh.spec.ts:86:3",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                      "column": 24,
+                      "line": 81
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mlib/webclient.ts:81\n\n  79 |     await expect(info).toHaveText('아래 이메일로 인증코드를 전송합니다.');\n  80 |     await cta.click();\n> 81 |     await expect(info).toHaveText('인증코드를 입력해주세요.');\n     |                        ^\n  82 |     await input.fill(await getCode());\n  83 |     await cta.click();\n  84 |     await expect(info).toHaveText('새 비밀번호를 입력해주세요.');"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                        "column": 24,
+                        "line": 81
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('login-reset-password-info')\nExpected: \u001b[32m\"\u001b[7m인증코드를 입력해주세요\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m아래 이메일로 인증코드를 전송합니다\u001b[27m.\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('login-reset-password-info')\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"sc-leSCGb jIlSnU\" data-testid=\"login-reset-password-info\">아래 이메일로 인증코드를 전송합니다.</p>\u001b[22m\n\u001b[2m       - unexpected value \"아래 이메일로 인증코드를 전송합니다.\"\u001b[22m\n\n\n   at lib/webclient.ts:81\n\n  79 |     await expect(info).toHaveText('아래 이메일로 인증코드를 전송합니다.');\n  80 |     await cta.click();\n> 81 |     await expect(info).toHaveText('인증코드를 입력해주세요.');\n     |                        ^\n  82 |     await input.fill(await getCode());\n  83 |     await cta.click();\n  84 |     await expect(info).toHaveText('새 비밀번호를 입력해주세요.');\n    at WebClient.resetPassword (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts:81:24)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-fresh.spec.ts:86:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T13:40:59.629Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts/webclient.post-fresh-새-흐름-비밀번호-재설정-메일-코드--webclient/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwMCAoQmFkIFJlcXVlc3QpIgogIF0sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogWwogICAgewogICAgICAibWV0aG9kIjogIlBPU1QiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvYXV0aC9wYXNzd29yZC9yZXNldC9lbWFpbC9zZW5kIiwKICAgICAgInN0YXR1cyI6IDQwMCwKICAgICAgImVycmNvZGUiOiA0MDAyMSwKICAgICAgImJvZHkiOiAie1wiZXJyY29kZVwiOjQwMDIxLFwidGl0bGVcIjpcIuyalOyyrSDsi6TtjKhcIixcIm1lc3NhZ2VcIjpcIuyVsSDrsoTsoITsnYQg7JeF642w7J207Yq47ZW07KO87IS47JqUXCIsXCJkaXNwbGF5TWVzc2FnZVwiOlwi7JWxIOuyhOyghOydhCDsl4XrjbDsnbTtirjtlbTso7zshLjsmpRcIn0iLAogICAgICAiYXQiOiAxNzk3NjAxMjYwMDAwCiAgICB9CiAgXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts/webclient.post-fresh-새-흐름-비밀번호-재설정-메일-코드--webclient/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts/webclient.post-fresh-새-흐름-비밀번호-재설정-메일-코드--webclient/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                    "column": 24,
+                    "line": 81
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-e405359cf75153163107",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 80,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-18T13:40:58.711Z",
+    "duration": 11465.46,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}
