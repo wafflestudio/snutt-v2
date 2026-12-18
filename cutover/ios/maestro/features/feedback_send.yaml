@@ -1,0 +1,30 @@
+# 설정 → 개발자 괴롭히기(feedback Settings Base:101, UserSupportScene.swift): 이메일 칸에 서버가 준 내 이메일(USER_EMAIL)이 채워져 있다
+# (UserSupportViewModel.swift:38-50 hasEmail) → 문의 내용 TextEditor(문의 내용 머리글 :104 아래)에 MESSAGE → 전송(:106, 툴바)
+# → 확인창 '피드백을 전송하시겠습니까?'(:109) → 전송 → 성공하면 화면이 닫힌다(UserSupportScene.swift:67-79).
+# 랩이 받은 피드백(GET /feedback)에 MESSAGE 가 있는지는 스크립트가 본다. env: USER_EMAIL, MESSAGE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '개발자 괴롭히기'
+- extendedWaitUntil:
+    visible: '문의 내용'
+    timeout: 10000
+- assertVisible: '(.*, )?${USER_EMAIL}'
+# TextEditor 는 레이블이 없어 머리글 아래 첫 요소로 고른다. FRAGILE
+- tapOn:
+    below: '문의 내용'
+- inputText: ${MESSAGE}
+- tapOn: '전송'
+- extendedWaitUntil:
+    visible: '피드백을 전송하시겠습니까\?'
+    timeout: 5000
+- tapOn:
+    text: '전송'
+    below: '피드백을 전송하시겠습니까\?'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '더보기'                               # settings (Settings Base:24): 화면이 닫히고 설정으로 돌아왔다
+    timeout: 10000

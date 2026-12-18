@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="10.021" timestamp="2026-12-15T21:31:42">
+    <testcase id="logout" name="logout" classname="logout" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/common/logout.yaml" time="10.008" timestamp="2026-12-15T21:31:42" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

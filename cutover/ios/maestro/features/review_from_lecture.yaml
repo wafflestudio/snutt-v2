@@ -1,0 +1,19 @@
+# 강의 상세(LECTURE_RE) → 강의평 버튼(lecture.action.review Timetable Base:130, LectureEditDetailScene.swift:292-294) → 강의평 시트
+# (reviewsUIProvider.makeReviewsScene, :138-145, 웹뷰). 시트 안 웹이 그 강의의 강의평 요약과 이 랩 사용자의 강의평을 그린다. FRAGILE(웹 글자)
+# '강의평' 탭 글자와 겹쳐 '강의계획서' 버튼 바로 아래 것을 누른다. env: LECTURE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/timetable_lecture_open.yaml
+- scrollUntilVisible:
+    element:
+      text: '강의계획서'
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    text: '강의평'
+    below: '강의계획서'
+- extendedWaitUntil:
+    visible: '.*[0-9]+개의 강의평.*'
+    timeout: 20000
+- assertVisible: '.*랩 사용자가 쓴 강의평입니다.*'
+- takeScreenshot: review_detail

@@ -1,0 +1,13 @@
+# 시간표 메뉴 → 행의 복사 버튼(menu.duplicate, TimetableMenuSectionRow.swift:84-106) → '<제목> (1)' 이 생긴다(사본 이름은 서버가 정한다).
+# env: TITLE_RE, SEMESTER_LABEL
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open_menu.yaml
+- tapOn:
+    text: ${output.sel.menuDuplicate}
+    rightOf: '${TITLE_RE}(, .*)?'                   # FRAGILE
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '${TITLE_RE} \(1\)(, .*)?'
+    timeout: 10000

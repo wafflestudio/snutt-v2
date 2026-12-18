@@ -1,0 +1,295 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.post-features.spec.ts",
+      "file": "tests/webclient/webclient.post-features.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 12622,
+                  "error": {
+                    "message": "Error: pre 에서 고른 색이 그대로여야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveAttribute\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('main-lecture-edit-form-color').filter({ hasText: /^\\s*SNUTT 3\\s*$/ })\nExpected: \u001b[32m\"\u001b[7mtru\u001b[27me\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mfals\u001b[27me\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - pre 에서 고른 색이 그대로여야 한다 with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-lecture-edit-form-color').filter({ hasText: /^\\s*SNUTT 3\\s*$/ })\u001b[22m\n\u001b[2m    24 × locator resolved to <label aria-selected=\"false\" class=\"sc-fXSgRJ bRmdUI\" data-testid=\"main-lecture-edit-form-color\">SNUTT 3</label>\u001b[22m\n\u001b[2m       - unexpected value \"false\"\u001b[22m\n",
+                    "stack": "Error: pre 에서 고른 색이 그대로여야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveAttribute\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('main-lecture-edit-form-color').filter({ hasText: /^\\s*SNUTT 3\\s*$/ })\nExpected: \u001b[32m\"\u001b[7mtru\u001b[27me\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mfals\u001b[27me\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - pre 에서 고른 색이 그대로여야 한다 with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-lecture-edit-form-color').filter({ hasText: /^\\s*SNUTT 3\\s*$/ })\u001b[22m\n\u001b[2m    24 × locator resolved to <label aria-selected=\"false\" class=\"sc-fXSgRJ bRmdUI\" data-testid=\"main-lecture-edit-form-color\">SNUTT 3</label>\u001b[22m\n\u001b[2m       - unexpected value \"false\"\u001b[22m\n\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts:38:83",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts",
+                      "column": 83,
+                      "line": 38
+                    },
+                    "snippet": "  36 |   await wc.openLecture(created.custom.title);\n  37 |   await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue(created.custom.instructor);\n> 38 |   await expect.soft(wc.color(created.custom.colorIndex), 'pre 에서 고른 색이 그대로여야 한다').toHaveAttribute('aria-selected', 'true');\n     |                                                                                   ^\n  39 |   await page.getByTestId('main-lecture-edit-form-instructor').fill('컷오버 뒤 교수');\n  40 |   await wc.submitLectureEdit();\n  41 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts",
+                        "column": 83,
+                        "line": 38
+                      },
+                      "message": "Error: pre 에서 고른 색이 그대로여야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveAttribute\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('main-lecture-edit-form-color').filter({ hasText: /^\\s*SNUTT 3\\s*$/ })\nExpected: \u001b[32m\"\u001b[7mtru\u001b[27me\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mfals\u001b[27me\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - pre 에서 고른 색이 그대로여야 한다 with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('main-lecture-edit-form-color').filter({ hasText: /^\\s*SNUTT 3\\s*$/ })\u001b[22m\n\u001b[2m    24 × locator resolved to <label aria-selected=\"false\" class=\"sc-fXSgRJ bRmdUI\" data-testid=\"main-lecture-edit-form-color\">SNUTT 3</label>\u001b[22m\n\u001b[2m       - unexpected value \"false\"\u001b[22m\n\n\n  36 |   await wc.openLecture(created.custom.title);\n  37 |   await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue(created.custom.instructor);\n> 38 |   await expect.soft(wc.color(created.custom.colorIndex), 'pre 에서 고른 색이 그대로여야 한다').toHaveAttribute('aria-selected', 'true');\n     |                                                                                   ^\n  39 |   await page.getByTestId('main-lecture-edit-form-instructor').fill('컷오버 뒤 교수');\n  40 |   await wc.submitLectureEdit();\n  41 |\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts:38:83"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts",
+                        "column": 123,
+                        "line": 48
+                      },
+                      "message": "Error: 색 7 로 바꾸기 응답 400 {\"errcode\":40002,\"title\":\"잘못된 요청\",\"message\":\"요청 바디 값 오류\",\"displayMessage\":\"요청 바디 값 오류\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\n  46 |   await page.getByTestId('main-lecture-edit-dialog-submit').click();\n  47 |   const colorResponse = await colorRes;\n> 48 |   expect.soft(colorResponse.ok(), `색 7 로 바꾸기 응답 ${colorResponse.status()} ${await colorResponse.text().catch(() => '')}`).toBe(true);\n     |                                                                                                                           ^\n  49 |   if (!colorResponse.ok()) {\n  50 |     await wc.id('error-dialog-confirm').getByRole('button').click().catch(() => {});\n  51 |     await page.getByTestId('main-lecture-edit-dialog-cancel').click();\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts:48:123"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:56:01.707Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts/webclient.post-features-pre-에서-만든-데이터가-보이고-고치고-지울-수-있다-webclient/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwMCAoQmFkIFJlcXVlc3QpIiwKICAgICJGYWlsZWQgdG8gbG9hZCByZXNvdXJjZTogdGhlIHNlcnZlciByZXNwb25kZWQgd2l0aCBhIHN0YXR1cyBvZiA0MDQgKE5vdCBGb3VuZCkiCiAgXSwKICAicGFnZUVycm9ycyI6IFtdLAogICJmYWlsZWRSZXF1ZXN0cyI6IFsKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvdXNlci9pbmZvIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE4MDgwL3YxL2Jvb2ttYXJrcz95ZWFyPTIwMjYmc2VtZXN0ZXI9MyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxODA4MC92MS90YWJsZXMiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvdGFibGVzLzZiMjEzODRkYjU0Y2FhMjZmYmMxNjdjNyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxODA4MC92MS90YWdzLzIwMjYvMyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9CiAgXSwKICAiYXBpRXJyb3JzIjogWwogICAgewogICAgICAibWV0aG9kIjogIlBVVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxODA4MC92MS90YWJsZXMvNmIyMTM4NGViNTRjYWEyNmZiYzE2N2M4L2xlY3R1cmUvNmIyMTM4NGViNTRjYWEyNmZiYzE2N2NhIiwKICAgICAgInN0YXR1cyI6IDQwMCwKICAgICAgImVycmNvZGUiOiA0MDAwMiwKICAgICAgImJvZHkiOiAie1wiZXJyY29kZVwiOjQwMDAyLFwidGl0bGVcIjpcIuyemOuqu+uQnCDsmpTssq1cIixcIm1lc3NhZ2VcIjpcIuyalOyyrSDrsJTrlJQg6rCSIOyYpOulmFwiLFwiZGlzcGxheU1lc3NhZ2VcIjpcIuyalOyyrSDrsJTrlJQg6rCSIOyYpOulmFwifSIsCiAgICAgICJhdCI6IDE3OTczMzkzNzI1OTIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE4MDgwL3YxL3RhYmxlcy82YjIxMzg0ZWI1NGNhYTI2ZmJjMTY3YzgiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiZXJyY29kZSI6IDQwNDAwLAogICAgICAiYm9keSI6ICJ7XCJlcnJjb2RlXCI6NDA0MDAsXCJ0aXRsZVwiOlwi7Iuc6rCE7ZGcIOyXhuydjFwiLFwibWVzc2FnZVwiOlwi7KG07J6s7ZWY7KeAIOyViuuKlCDsi5zqsITtkZzsnoXri4jri6RcIixcImRpc3BsYXlNZXNzYWdlXCI6XCLsobTsnqztlZjsp4Ag7JWK64qUIOyLnOqwhO2RnOyeheuLiOuLpFwifSIsCiAgICAgICJhdCI6IDE3OTczMzkzNzM5MDUKICAgIH0KICBdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts/webclient.post-features-pre-에서-만든-데이터가-보이고-고치고-지울-수-있다-webclient/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts/webclient.post-features-pre-에서-만든-데이터가-보이고-고치고-지울-수-있다-webclient/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts",
+                    "column": 83,
+                    "line": 38
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "6dfae6b0fdf08b1536c2-f9bda7071e9be59af40a",
+          "file": "tests/webclient/webclient.post-features.spec.ts",
+          "line": 19,
+          "column": 1
+        },
+        {
+          "title": "기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관심강좌·알림·피드백·시간표 모드·없는 주소",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2921,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:56:14.735Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "notifications.txt",
+                      "contentType": "text/plain",
+                      "body": "65Sl66eB7YGsIOyXhuuKlCDslYzrprwgMjAyNuuFhCAxMuyblCAxNeydvAotLS0K7Jik64qYIOyImOyXheydgCDslrTrlaDrgpjsmpQ/IDIwMjbrhYQgMTLsm5QgMTXsnbwKLS0tCuq0gOyLrCDqsJXsoozqsIAg67CU64CM7JeI7Iq164uI64ukIDIwMjbrhYQgMTLsm5QgMTXsnbwKLS0tCuy5nOq1rCDsmpTssq3snbQg7JmU7Iq164uI64ukIDIwMjbrhYQgMTLsm5QgMTXsnbwKLS0tCuyduOqzteyngOuKpSDqsJzroaDsl5Ag67mI7J6Q66as6rCAIOyDneqyvOyKteuLiOuLpCAyMDI264WEIDEy7JuUIDE17J28Ci0tLQrsmrTsmIHssrTsoJwg6rCV7J2Y7Iuk7J20IOuwlOuAjOyXiOyKteuLiOuLpCAyMDI264WEIDEy7JuUIDE17J28"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwNCAoTm90IEZvdW5kKSIKICBdLAogICJwYWdlRXJyb3JzIjogW10sCiAgImZhaWxlZFJlcXVlc3RzIjogWwogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2RldmVsb3BlcnMua2FrYW8uY29tL3Nkay9qcy9rYWthby5taW4uanMiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHBzOi8vY29ubmVjdC5mYWNlYm9vay5uZXQvZW5fVVMvc2RrLmpzIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0KICBdLAogICJhcGlFcnJvcnMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE4MDgwL3YxL3RhYmxlcy82YjIxMzhlZjI0ZTk4ZjA0ZDg5ZTIzMDMiLAogICAgICAic3RhdHVzIjogNDA0LAogICAgICAiZXJyY29kZSI6IDQwNDAwLAogICAgICAiYm9keSI6ICJ7XCJlcnJjb2RlXCI6NDA0MDAsXCJ0aXRsZVwiOlwi7Iuc6rCE7ZGcIOyXhuydjFwiLFwibWVzc2FnZVwiOlwi7KG07J6s7ZWY7KeAIOyViuuKlCDsi5zqsITtkZzsnoXri4jri6RcIixcImRpc3BsYXlNZXNzYWdlXCI6XCLsobTsnqztlZjsp4Ag7JWK64qUIOyLnOqwhO2RnOyeheuLiOuLpFwifSIsCiAgICAgICJhdCI6IDE3OTczMzkzNzcxODYKICAgIH0KICBdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6dfae6b0fdf08b1536c2-2acb580dc150629d9c95",
+          "file": "tests/webclient/webclient.post-features.spec.ts",
+          "line": 88,
+          "column": 1
+        },
+        {
+          "title": "소셜 전용 계정: 아이디/비밀번호를 추가해 그것으로 로그인할 수 있다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "timedOut",
+                  "duration": 90138,
+                  "error": {
+                    "message": "\u001b[31mTest timeout of 90000ms exceeded.\u001b[39m",
+                    "stack": "\u001b[31mTest timeout of 90000ms exceeded.\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "message": "\u001b[31mTest timeout of 90000ms exceeded.\u001b[39m"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                        "column": 48,
+                        "line": 323
+                      },
+                      "message": "Error: locator.fill: Target page, context or browser has been closed\nCall log:\n\u001b[2m  - waiting for getByTestId('mypage-add-id-password-id')\u001b[22m\n\n\n   at lib/webclient.ts:323\n\n  321 |\n  322 |   async addIdPassword(id: string, password: string) {\n> 323 |     await this.id('mypage-add-id-password-id').fill(id);\n      |                                                ^\n  324 |     await this.id('mypage-add-id-password-password').fill(password);\n  325 |     await this.id('mypage-add-id-password-password-confirm').fill(password);\n  326 |     const res = this.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/v1/user/password'));\n    at WebClient.addIdPassword (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts:323:48)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-features.spec.ts:169:24"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:56:17.709Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts/webclient.post-features-소셜-33a64-이디-비밀번호를-추가해-그것으로-로그인할-수-있다-webclient/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts/webclient.post-features-소셜-33a64-이디-비밀번호를-추가해-그것으로-로그인할-수-있다-webclient/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient/ui/artifacts/webclient.post-features-소셜-33a64-이디-비밀번호를-추가해-그것으로-로그인할-수-있다-webclient/trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "6dfae6b0fdf08b1536c2-99471098ff74b988208b",
+          "file": "tests/webclient/webclient.post-features.spec.ts",
+          "line": 157,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:56:01.437Z",
+    "duration": 106502.465,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,10 @@
+# 백그라운드에 있던 앱을 다시 앞으로(프로세스를 멈추지 않는다). 홈 화면에서 앱 아이콘을 누른 것과 같다.
+appId: ${APP_ID}
+---
+- runScript: selectors.js
+- launchApp:
+    appId: ${APP_ID}
+    stopApp: false
+    clearState: false
+    clearKeychain: false
+- runFlow: system_alerts.yaml

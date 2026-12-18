@@ -1,0 +1,25 @@
+# 새 로컬 계정 가입. env: NEW_ID, NEW_PW, NEW_EMAIL_LOCAL (@snu.ac.kr 앞부분, 앱이 도메인을 붙인다 RegisterLocalIDScene.swift:35)
+# 가입 성공 시 AuthUseCase.registerWithLocalID 가 토큰을 저장해 곧바로 메인 화면으로 바뀐다. 완료 경고창
+# ('완료', RegisterLocalIDScene.swift:115)은 화면 전환 때문에 안 보일 수 있어 선택 처리한다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/assert_onboarding.yaml
+- tapOn: '회원가입'                                 # onboard.signup.button (Auth Base:49), OnboardScene.swift:38
+- tapOn: '영문 혹은 숫자 4-32자 이내'               # signup.id.placeholder (Auth Base:55)
+- inputText: ${NEW_ID}
+- tapOn: '영문과 숫자 모두 포함 6-20자 이내'        # signup.password.placeholder (Auth Base:57)
+- inputText: ${NEW_PW}
+- tapOn: '비밀번호를 한번 더 입력하세요'            # signup.password.confirm.placeholder (Auth Base:59)
+- inputText: ${NEW_PW}
+- tapOn: '이메일을 입력하세요'                      # signup.email.placeholder (Auth Base:61)
+- inputText: ${NEW_EMAIL_LOCAL}
+- hideKeyboard
+- tapOn: '가입하기'                                 # signup.button (Auth Base:62), RegisterLocalIDScene.swift:106
+- runFlow:
+    when:
+      visible: '회원가입이 완료되었습니다\.'         # signup.completion.message (Auth Base:65)
+    commands:
+      - tapOn: '확인'
+- runFlow: ../common/system_alerts.yaml
+- runFlow: ../common/assert_home.yaml

@@ -5,3 +5,6 @@ out/
 .direnv/
 *.iml
 .kotlin/
+
+# 에이전트 도구 상태
+.omc/

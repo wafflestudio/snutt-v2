@@ -1,0 +1,25 @@
+# 설정 → 강의 리마인더: LECTURE_RE 행에서 10분 후 → 토스트 → 10분 전 → 토스트. 행은 강의명 Text 아래 segmented Picker
+# (LectureReminderSettingsScene.swift:122-142)라 강의명 아래 가장 가까운 선택지를 고른다. env: LECTURE_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '강의 리마인더'                          # service.lectureReminder (Settings Base:90)
+- extendedWaitUntil:
+    visible: '나의 리마인더'                        # reminder.settings.header (Timetable Base:177)
+    timeout: 10000
+- assertVisible: ${LECTURE_RE}
+- tapOn:
+    text: '10분 후'
+    below: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: '수업 시작 10분 후에 푸시 알림을 보내드립니다\.'   # reminder.toast.after10 (:172)
+    timeout: 10000
+- tapOn:
+    text: '10분 전'
+    below: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: '수업 시작 10분 전에 푸시 알림을 보내드립니다\.'   # reminder.toast.before10 (:170)
+    timeout: 10000

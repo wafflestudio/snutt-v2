@@ -1,0 +1,424 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test",
+      "--list"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {},
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "ev-android",
+        "name": "ev-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "ev-ios",
+        "name": "ev-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "tm-android",
+        "name": "tm-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "tm-ios",
+        "name": "tm-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/webclient+ev-web+theme-market/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.post-features.spec.ts",
+      "file": "tests/webclient/webclient.post-features.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "6dfae6b0fdf08b1536c2-f9bda7071e9be59af40a",
+          "file": "tests/webclient/webclient.post-features.spec.ts",
+          "line": 19,
+          "column": 1
+        },
+        {
+          "title": "기능 한 바퀴: 시간표·검색(필터)·강의·직접 강의·관심강좌·알림·피드백·시간표 모드·없는 주소",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "6dfae6b0fdf08b1536c2-2acb580dc150629d9c95",
+          "file": "tests/webclient/webclient.post-features.spec.ts",
+          "line": 88,
+          "column": 1
+        },
+        {
+          "title": "소셜 전용 계정: 아이디/비밀번호를 추가해 그것으로 로그인할 수 있다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "6dfae6b0fdf08b1536c2-99471098ff74b988208b",
+          "file": "tests/webclient/webclient.post-features.spec.ts",
+          "line": 157,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "tests/ev-web/ev.post-features.spec.ts",
+      "file": "tests/ev-web/ev.post-features.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "좋아요 취소·다시 좋아요, 신고",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-374489e8ec6778812bb8",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 16,
+          "column": 1
+        },
+        {
+          "title": "pre 에 쓴 강의평을 고치고 지우고, 새로 쓴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-f562304e82278b92231e",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 33,
+          "column": 1
+        },
+        {
+          "title": "검색(글자 + 태그) → 결과 → 상세, 최근 강의",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-8b51808e5db4e86470e9",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 58,
+          "column": 1
+        },
+        {
+          "title": "네이티브 다크/라이트 전환",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-05a05cbebe00b1c45d25",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 82,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "tests/theme-market/tm.post-features.spec.ts",
+      "file": "tests/theme-market/tm.post-features.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "내리기 → 다시 게시",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "924fe854dee392301e8d-6ea14f4964bb2cfef82d",
+          "file": "tests/theme-market/tm.post-features.spec.ts",
+          "line": 16,
+          "column": 1
+        },
+        {
+          "title": "다운로드 탭: Best·친구, 전체 보기, 남의 테마 담기",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "924fe854dee392301e8d-2e74fbfeea1d7800cf47",
+          "file": "tests/theme-market/tm.post-features.spec.ts",
+          "line": 32,
+          "column": 1
+        },
+        {
+          "title": "네이티브 다크/라이트 전환",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "924fe854dee392301e8d-9199a46c678921306a91",
+          "file": "tests/theme-market/tm.post-features.spec.ts",
+          "line": 54,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T10:15:29.299Z",
+    "duration": 112.22500000000002,
+    "expected": 0,
+    "skipped": 17,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

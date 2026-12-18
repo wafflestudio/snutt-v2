@@ -1,0 +1,10 @@
+# 서버 팝업(GET /v1/popups, Modules/Feature/Popup). 랩 데이터에 팝업이 있으면 닫는다.
+appId: ${APP_ID}
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: '당분간 보지 않기'      # popup.dontShowForWhile, Popup/Resources/Base.lproj:24 (PopupView.swift:44)
+    commands:
+      - tapOn: '닫기'                  # popup.dismiss, Popup/Resources/Base.lproj:25 (PopupView.swift:60)

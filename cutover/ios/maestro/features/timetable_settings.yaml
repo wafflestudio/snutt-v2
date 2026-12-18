@@ -1,0 +1,46 @@
+# 설정 → 시간표 설정: 강의 정보 표시의 '교수' 토글(display.table.instructor Settings Base:71, TimetableSettingView.swift:45-52)을 켜면
+# 미리보기(display.table.preview :74, :81-100)의 강의 블록에 PROFESSOR_RE 가 보이고, 다시 끄면 사라진다.
+# 블록 레이블은 '강의명, 장소, …, 교수'로 합쳐질 수 있어 .* 로 감싼다(TimetableLectureBlock.swift:53-60). 블록 높이가 모자라면
+# 교수 줄이 빠진다(adjustedVisibilityOptions :62-73). FRAGILE. env: PROFESSOR_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '시간표 설정'
+- extendedWaitUntil:
+    visible: '자동 맞춤'                            # display.table.autoFit (:65)
+    timeout: 10000
+- assertVisible: '꽉 찬 시간표'                     # display.table.nonCompact (:66)
+- scrollUntilVisible:
+    element:
+      text: '시간표 미리보기'
+    direction: DOWN
+    timeout: 10000
+- assertNotVisible: '.*${PROFESSOR_RE}.*'
+- scrollUntilVisible:
+    element:
+      text: '교수'
+    direction: UP
+    timeout: 10000
+- tapOn: '교수'
+- scrollUntilVisible:
+    element:
+      text: '.*${PROFESSOR_RE}.*'
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: '교수'
+    direction: UP
+    timeout: 10000
+- tapOn: '교수'
+- scrollUntilVisible:
+    element:
+      text: '시간표 미리보기'
+    direction: DOWN
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: '.*${PROFESSOR_RE}.*'

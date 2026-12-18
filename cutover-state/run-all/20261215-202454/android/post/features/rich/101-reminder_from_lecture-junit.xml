@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="27.101" timestamp="2026-12-15T21:12:16">
+    <testcase id="reminder_from_lecture" name="reminder_from_lecture" classname="reminder_from_lecture" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/reminder_from_lecture.yaml" time="27.086" timestamp="2026-12-15T21:12:16" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

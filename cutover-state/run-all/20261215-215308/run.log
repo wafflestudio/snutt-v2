@@ -1,0 +1,13 @@
+[21:53:08] 시험 회차 20261215-215308: CLIENTS=web ANDROID_VERSION=3.13.2 (Linux x86_64)
+[21:53:08] 랩이 이미 떠 있다 (http://127.0.0.1:18081, phase v2)
+[21:53:08] 랩이 v1 이 아니라 다시 시드한다
+[21:53:28] lab reset (phase v1)
+[21:53:32] == web pre: web_stage pre
+[21:54:27] == web pre exit=0 (55s)
+[21:54:27] == web down: web_stage down
+[21:55:37] == web down exit=0 (70s)
+[21:55:40] 컷오버 완료: {"totalMs":3044,"migrationMs":842}
+[21:55:40] == web post-links SKIP: 웹에는 링크·푸시 단계가 없다(딥링크와 푸시는 앱 기능)
+[21:55:40] == web post: web_stage post
+[21:59:05] == web post exit=1 (205s)
+[21:59:05] 요약: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/out/run-all/20261215-215308/summary.md (exit 1)

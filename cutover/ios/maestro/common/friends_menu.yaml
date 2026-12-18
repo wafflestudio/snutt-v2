@@ -1,0 +1,17 @@
+# 친구 탭 → 친구 메뉴(왼쪽 시트) → TAB_NAME 탭('친구 목록' | '친구 요청'). 처음 들어가면 뜨는 안내 팝업(FriendsScene.swift:26,66-79)을 닫는다.
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- tapOn: '친구'                                     # tab.friends (SNUTT Base.lproj:28)
+- runFlow: dismiss_guide_popup.yaml
+- extendedWaitUntil:
+    visible: '친구 시간표'                          # friend_timetable_title (Friends Base:52), FriendsScene.swift:187
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml
+- tapOn: ${output.sel.friendsMenu}                  # FriendsScene.swift:176-182 line.3.horizontal
+- extendedWaitUntil:
+    visible: '친구 목록'                            # friend_menu_tab_active (Friends Base:55), FriendMenuContentView.swift:67-73 세그먼트
+    timeout: 5000
+- tapOn: ${TAB_NAME}                                # friend_menu_tab_active / friend_menu_tab_requested (Friends Base:55-56)
+- waitForAnimationToEnd:
+    timeout: 3000

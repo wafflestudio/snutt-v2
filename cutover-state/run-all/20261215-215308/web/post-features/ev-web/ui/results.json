@@ -1,0 +1,394 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-android",
+        "name": "ev-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-ios",
+        "name": "ev-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-features.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/ev-web/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-features/ev-web/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/ev-web/ev.post-features.spec.ts",
+      "file": "tests/ev-web/ev.post-features.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "좋아요 취소·다시 좋아요, 신고",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 8196,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:57:49.506Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3167,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:14.623Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-374489e8ec6778812bb8",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 16,
+          "column": 1
+        },
+        {
+          "title": "pre 에 쓴 강의평을 고치고 지우고, 새로 쓴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 11642,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:57:57.757Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6116,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:17.841Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-f562304e82278b92231e",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 33,
+          "column": 1
+        },
+        {
+          "title": "검색(글자 + 태그) → 결과 → 상세, 최근 강의",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2439,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:09.406Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "note",
+                  "description": "지난 학기 수강 강의가 없어 /recent 는 보지 않았다"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2179,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:23.962Z",
+                  "annotations": [
+                    {
+                      "type": "note",
+                      "description": "지난 학기 수강 강의가 없어 /recent 는 보지 않았다"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-8b51808e5db4e86470e9",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 58,
+          "column": 1
+        },
+        {
+          "title": "네이티브 다크/라이트 전환",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2498,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:11.850Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1643,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:58:26.148Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3f4ad266a2c2e182ebbc-05a05cbebe00b1c45d25",
+          "file": "tests/ev-web/ev.post-features.spec.ts",
+          "line": 82,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:57:49.236Z",
+    "duration": 38592.455,
+    "expected": 8,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

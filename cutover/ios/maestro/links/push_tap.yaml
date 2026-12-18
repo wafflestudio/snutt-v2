@@ -1,0 +1,17 @@
+# `xcrun simctl push` 직후 앱이 앞에 있을 때 뜨는 배너를 누른다. 앱은 willPresent 에서 [.banner] 를 돌려준다
+# (AppDelegate+Notifications.swift willPresent). 배너는 SpringBoard UI 라 텍스트로 잡힐지 확실하지 않아
+# 제목(PUSH_TITLE_RE)이 보이면 그걸 누르고, 아니면 화면 상단을 누른다. FRAGILE
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: ${PUSH_TITLE_RE}
+    commands:
+      - tapOn: ${PUSH_TITLE_RE}
+- runFlow:
+    when:
+      notVisible: ${PUSH_TITLE_RE}
+    commands:
+      - tapOn:
+          point: 50%,7%
+- runFlow: expect.yaml

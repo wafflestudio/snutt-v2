@@ -1,0 +1,28 @@
+# 강의평 탭(웹뷰) → 웹 앱바의 검색 버튼 → 검색창(placeholder '검색어를 입력하세요', cutover/web/lib/evweb.ts:202)에 QUERY
+# → 결과의 PROFESSOR_RE → 강의 강의평 상세('N개의 강의평')에 이 랩 사용자의 강의평. 검색 버튼은 글자가 없어 좌표(앱바 오른쪽 끝,
+# 웹뷰는 상태 바 아래에서 시작한다 ReviewsWebScene.swift:38). FRAGILE. env: QUERY, LECTURE_RE, PROFESSOR_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '강의평'
+- extendedWaitUntil:
+    visible: '.*강의평 둘러보기.*'
+    timeout: 20000
+- tapOn:
+    point: 94%,9%
+- extendedWaitUntil:
+    visible: '.*SNUTT 검색 꿀팁.*'
+    timeout: 10000
+- tapOn: '검색어를 입력하세요'
+- inputText: ${QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: '.*${PROFESSOR_RE}.*'
+    timeout: 15000
+- tapOn: '.*${PROFESSOR_RE}.*'
+- extendedWaitUntil:
+    visible: '.*[0-9]+개의 강의평.*'
+    timeout: 15000
+- assertVisible: '.*${LECTURE_RE}.*'
+- assertVisible: '.*랩 사용자가 쓴 강의평입니다.*'
+- takeScreenshot: reviews_search_detail

@@ -1,0 +1,15 @@
+# 설정 → 테마 마켓(웹뷰, service.themeMarket Settings Base:92). THEME_WEB_URL 로 열고 x-access-token 등을 쿠키로 넣는다
+# (Themes/Sources/Presentation/ThemeMarketViewModel.swift:24-44). 웹(cutover/web 의 테마 마켓 빌드)이 공개 테마 목록을 그린다.
+# 글자는 웹 화면 글자라 Android features/theme_market.yaml 과 같다. FRAGILE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '테마 마켓'
+- extendedWaitUntil:
+    visible: '.*SNUTT 테마 마켓.*'
+    timeout: 20000
+- assertNotVisible: '.*다시 불러오기.*'
+- takeScreenshot: theme_market

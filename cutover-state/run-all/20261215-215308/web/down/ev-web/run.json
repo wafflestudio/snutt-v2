@@ -1,0 +1,29 @@
+{
+  "stage": "down",
+  "apps": [
+    "ev-web"
+  ],
+  "startedAt": "2026-12-15T12:55:02.743Z",
+  "lab": {
+    "apiUrl": "http://localhost:18080",
+    "controlUrl": "http://127.0.0.1:18081",
+    "phase": "down"
+  },
+  "builds": {
+    "ev-web": {
+      "app": "ev-web",
+      "variant": "lab",
+      "ref": "prod/26.10.15-1",
+      "commit": "bb62ca19fec7c8f96f0f18051631546c665bbc3b",
+      "node": "v22.24.0",
+      "apiUrl": "http://localhost:18080",
+      "apiKeySha": "",
+      "builtAt": "2026-12-14T23:07:45Z"
+    }
+  },
+  "finishedAt": "2026-12-15T12:55:29.135Z",
+  "exitCode": {
+    "ui": 0,
+    "traffic": 0
+  }
+}

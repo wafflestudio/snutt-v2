@@ -1,0 +1,109 @@
+# iOS 컷오버 E2E (cutover/ios). 수동 실행 전용이다. push 나 PR 로는 돌지 않는다.
+#
+# 랩은 Docker 가 필요해 리눅스 호스트에서 `./gradlew :parity:cutoverLab` 으로 따로 띄운다. 이 워크플로는 랩을 만들지 않는다.
+# macOS 러너가 랩에 닿아야 한다. 랩 앞단(18080)과 제어 API(18081, 기본 127.0.0.1 바인드, 인증 없음)를
+# 운영자가 러너에서 닿는 주소로 열어 두고(같은 사설망의 self-hosted 러너, 또는 운영자가 직접 만든 터널) 그 URL 을 입력으로 준다.
+# 제어 API 는 인증이 없으므로 공개 인터넷에 열지 않는다.
+#
+# 한 번도 실행해 보지 않았다. cutover/ios/README.md 의 "맥에서 먼저 확인할 것"을 먼저 본다.
+name: cutover-e2e-ios
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS 러너 레이블 (GitHub 호스트 또는 랩과 같은 망의 self-hosted)"
+        default: macos-latest
+        required: true
+      lab_api_url:
+        description: "랩 앞단 URL (예: http://10.0.0.5:18080)"
+        required: true
+      lab_control_url:
+        description: "랩 제어 API URL (예: http://10.0.0.5:18081)"
+        required: true
+      stage:
+        # GitHub 호스트 러너는 실행마다 새 VM 이라 시뮬레이터 상태가 남지 않는다. 단계를 나눠 돌리려면 self-hosted 러너가 필요하다.
+        description: "all | pre | down | post (나눠 돌리기는 self-hosted 러너에서만)"
+        default: all
+        required: true
+      ios_tag:
+        description: "snutt-ios 태그"
+        default: appstore/v4.3.3-fix-kakao-login
+        required: true
+      xcode_version:
+        description: "Xcode 버전 (태그의 배포 워크플로 XCODE_VERSION 과 같게)"
+        default: "26.2"
+        required: true
+      personas:
+        description: "랩 페르소나 이름(공백 구분)"
+        default: "rich friend multi newbie unverified"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cutover-e2e-ios
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: ${{ inputs.runner }}
+    # 이관(약 30분)과 페르소나 다섯 개의 플로를 포함한다.
+    timeout-minutes: 300
+    env:
+      LAB_API_UPSTREAM: ${{ inputs.lab_api_url }}
+      LAB_CONTROL_URL: ${{ inputs.lab_control_url }}
+      IOS_REPO: https://github.com/wafflestudio/snutt-ios.git
+      IOS_TAG: ${{ inputs.ios_tag }}
+      PERSONAS: ${{ inputs.personas }}
+      OUT_DIR: ${{ github.workspace }}/cutover/ios/out
+      MAESTRO_VERSION: "2.13.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ inputs.xcode_version }}
+
+      - name: Install tools
+        run: |
+          brew install bash jq caddy imagemagick mint mise
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+
+      - name: Check lab reachability
+        run: |
+          curl -fsS --max-time 10 "$LAB_CONTROL_URL/status" | jq '{phase, busy, personas: [.personas[].name]}'
+
+      - name: Ensure iOS runtime
+        run: |
+          xcrun simctl list runtimes
+          xcodebuild -downloadPlatform iOS || true
+
+      - name: Build app (release tag, config only)
+        if: inputs.stage == 'all' || inputs.stage == 'pre'
+        run: cutover/ios/scripts/build-app.sh
+
+      - name: Run cutover stages
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: cutover/ios/scripts/run-cutover.sh "$STAGE"
+
+      - name: Stop TLS proxy
+        if: always()
+        run: cutover/ios/scripts/tls-proxy.sh stop || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cutover-e2e-ios-${{ inputs.stage }}
+          path: |
+            cutover/ios/out
+            !cutover/ios/out/build/src
+            !cutover/ios/out/build/DerivedData
+            !cutover/ios/out/tls/*.key
+          retention-days: 14

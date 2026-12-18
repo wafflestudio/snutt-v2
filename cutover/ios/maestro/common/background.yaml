@@ -1,0 +1,7 @@
+# 앱을 백그라운드로 보낸다(홈 버튼). 프로세스는 살아 있다. down 단계의 재개 관찰과 컷오버를 넘기는 인스턴스에 쓴다
+# (Android 는 adb keyevent HOME).
+appId: ${APP_ID}
+---
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 2000

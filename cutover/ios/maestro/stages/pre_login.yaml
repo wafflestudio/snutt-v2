@@ -1,0 +1,17 @@
+# pre(v1): 설치 직후 첫 실행 → 로컬 로그인 → 컷오버 때 보고 있을 시간표를 고정. 모든 페르소나.
+# env: USER_ID, USER_PW, TITLE_RE, SEMESTER_LABEL
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    when:
+      visible: 'SNS 계정으로 계속하기'
+    commands:
+      - runFlow: ../common/login_local.yaml
+- runFlow: ../common/assert_home.yaml
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    when:
+      true: ${TITLE_RE !== '' && TITLE_RE !== '__none__'}
+    commands:
+      - runFlow: ../features/select_timetable.yaml

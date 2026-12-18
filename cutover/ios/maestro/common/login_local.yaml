@@ -1,0 +1,14 @@
+# 로컬 아이디/비밀번호 로그인. env: USER_ID, USER_PW
+appId: ${APP_ID}
+---
+- runFlow: assert_onboarding.yaml
+- tapOn: '로그인'                      # OnboardScene.swift:31 onboard.login.button (Auth Base.lproj:24). 첫 화면엔 하나뿐
+- tapOn: '아이디를 입력하세요'          # LoginScene.swift:33 onboard.login.localID.placeholder (Auth Base.lproj:28)
+- inputText: ${USER_ID}
+- tapOn: '비밀번호를 입력하세요'        # LoginScene.swift:42 onboard.login.localPassword.placeHolder (Auth Base.lproj:29)
+- inputText: ${USER_PW}
+# 로그인 화면에는 '로그인'이 두 번(내비게이션 제목 LoginScene.swift:70, 버튼 :62) 나온다.
+# 버튼 대신 비밀번호 칸의 return 키로 제출한다(LoginScene.swift:45 .onSubmit { submit() }).
+- pressKey: Enter
+- runFlow: system_alerts.yaml
+- runFlow: assert_home.yaml

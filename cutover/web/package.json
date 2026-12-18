@@ -1,0 +1,24 @@
+{
+  "name": "snutt-cutover-e2e-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash build/build.sh all lab",
+    "build:mock": "bash build/build.sh all mock",
+    "serve": "node build/serve.mjs",
+    "stage:pre": "node scripts/stage.mjs pre",
+    "stage:down": "node scripts/stage.mjs down",
+    "stage:post": "node scripts/stage.mjs post",
+    "stage:post-survival": "node scripts/stage.mjs post-survival",
+    "stage:post-features": "node scripts/stage.mjs post-features",
+    "stage:post-links": "node scripts/stage.mjs post-links",
+    "stage:post-fresh": "node scripts/stage.mjs post-fresh",
+    "mock": "node scripts/stage.mjs mock",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "22.10.2",
+    "typescript": "5.7.2"
+  }
+}

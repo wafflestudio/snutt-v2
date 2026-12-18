@@ -1,0 +1,28 @@
+# pre(v1) rich: 컷오버 뒤 post 가 확인·수정·삭제할 상태를 앱 UI 로 만든다(Android stages/pre_state_rich.yaml 과 같은 것).
+# 끝에 기대 시간표(가을 메인)를 현재 시간표로 둔다.
+#   - 시간표 E2E표<RUN_TAG> (기본 학기)          → post: 이름 변경, 대표 지정/해제, 복사, 삭제
+#   - 현재 시간표에 직접 만든 강의 E2E직접<RUN_TAG> → post: 목록 확인, 수정, 삭제
+#   - unverified 에게 친구 요청(FRIEND_NICK)      → post: unverified 가 수락
+# env: RUN_TAG, TITLE_RE, SEMESTER_LABEL, FRIEND_NICK
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../features/timetable_create.yaml
+    env:
+      NEW_TITLE: E2E표${RUN_TAG}
+- runFlow: ../features/select_timetable.yaml
+- runFlow:
+    file: ../features/custom_lecture_create.yaml
+    env:
+      LECTURE_NAME: E2E직접${RUN_TAG}
+- runFlow:
+    file: ../features/lecture_list_has.yaml
+    env:
+      LECTURE_RE: E2E직접${RUN_TAG}
+      SHOULD: visible
+- runFlow: ../features/friend_request.yaml
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/timetable_view.yaml
+    env:
+      TT_LECTURE_RE: __none__

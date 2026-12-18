@@ -1,0 +1,8 @@
+# 시간표 메뉴·친구 메뉴(왼쪽에서 나오는 시트)를 닫는다. 닫기 버튼은 Image(uiImage:)라 레이블이 없어
+# (TimetableMenuContentView.swift:78-81, FriendMenuContentView.swift:53-57) 시트 바깥(오른쪽 끝)을 누른다. FRAGILE
+appId: ${APP_ID}
+---
+- tapOn:
+    point: 95%,50%
+- waitForAnimationToEnd:
+    timeout: 3000

@@ -1,0 +1,51 @@
+# 검색 탭: QUERY 검색 → 필터(FILTER_CAT/FILTER_OPT) 적용 → LECTURE_RE 펼치기 → 추가하기 → 제거하기 → 추가하기.
+# 필터 시트: 왼쪽 분류 버튼(SearchFilterSheet.swift:40-57, search.filter.* Timetable Base:46-55), 오른쪽 항목(:73-85,
+# 학점은 '<n>학점' :416-427 search.predicate.credit.suffix), '필터 적용'(:87-98, search.filter.apply :56).
+# 추가/제거 버튼 글자는 lecture.action.add/remove '추가하기'/'제거하기' (Timetable Base:134-135). env: QUERY, LECTURE_RE, FILTER_CAT, FILTER_OPT
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '검색'
+- tapOn: '검색어를 입력하세요'
+- inputText: ${QUERY}
+- pressKey: Enter
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 15000
+- tapOn: ${output.sel.searchFilter}                 # LectureSearchScene.swift:103-109
+- extendedWaitUntil:
+    visible: '필터 적용'
+    timeout: 5000
+- tapOn: ${FILTER_CAT}
+- tapOn: ${FILTER_OPT}
+- tapOn: '필터 적용'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 15000
+- tapOn: ${LECTURE_RE}
+- tapOn:
+    text: '(.* )?추가하기'
+    below: ${LECTURE_RE}
+- runFlow:
+    when:
+      visible: '강제 추가'                          # 시간 겹침(LectureTimeConflictHandler.swift). 강제 추가는 하지 않는다
+    commands:
+      - tapOn: '취소'
+      - assertTrue: ${false}                        # 데이터 문제: LECTURE_RE 가 현재 시간표 강의와 겹친다
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible:
+      text: '(.* )?제거하기'
+      below: ${LECTURE_RE}
+    timeout: 10000
+- tapOn:
+    text: '(.* )?제거하기'
+    below: ${LECTURE_RE}
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible:
+      text: '(.* )?추가하기'
+      below: ${LECTURE_RE}
+    timeout: 10000

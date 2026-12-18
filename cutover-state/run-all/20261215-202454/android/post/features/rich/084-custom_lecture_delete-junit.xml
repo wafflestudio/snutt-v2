@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="32.225" timestamp="2026-12-15T21:03:34">
+    <testcase id="custom_lecture_delete" name="custom_lecture_delete" classname="custom_lecture_delete" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/custom_lecture_delete.yaml" time="32.21" timestamp="2026-12-15T21:03:34" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

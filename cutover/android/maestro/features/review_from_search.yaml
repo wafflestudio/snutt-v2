@@ -1,0 +1,11 @@
+# 검색 결과의 LECTURE_RE 펼치기 → 강의평 → 강의평 시트(웹뷰)가 그 강의의 강의평 요약과 이 랩 사용자의 강의평을 그린다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/search_open.yaml
+- tapOn: "강의평"
+- extendedWaitUntil:
+    visible: "[0-9]+개의 강의평"
+    timeout: 20000
+- assertVisible: "랩 사용자가 쓴 강의평입니다.*"
+- takeScreenshot: review_from_search
+- tapOn: "시트 닫기"

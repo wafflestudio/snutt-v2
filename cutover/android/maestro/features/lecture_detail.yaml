@@ -1,0 +1,23 @@
+# 시간표 탭 + → 현재 시간표 목록 → LECTURE_RE → 강의 상세(lecture_detail_app_bar_title "강의 상세 보기")
+# → 편집 → 편집 취소(lecture_detail_exit_edit_dialog_message) 없이 뒤로.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: timetable
+- tapOn:
+    point: "93%,6%"
+- tapOn: "현재 시간표 목록"
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "강의 상세 보기"
+    timeout: 10000
+- assertVisible: ${LECTURE_RE}
+- scrollUntilVisible:
+    element: "강좌번호"
+    direction: DOWN
+    timeout: 10000
+- back
+- back

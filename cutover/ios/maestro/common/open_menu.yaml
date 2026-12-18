@@ -1,0 +1,25 @@
+# 시간표 탭의 시간표 메뉴(Android 의 서랍)를 연다. env: TITLE_RE(이 행이 보일 때까지 기다린다, 선택), SEMESTER_LABEL(예 '2026년 2학기', 선택)
+# 메뉴는 학기 묶음(TimetableMenuSection)마다 접히고, 현재 시간표의 학기와 빈 학기만 처음부터 펼쳐진다
+# (TimetableMenuSection.swift:183-186). TITLE_RE 가 안 보이면 학기 머리글(timetable.quarter '%@년 %@', Timetable Base:26)을 눌러 펼친다.
+# 행 레이블은 제목과 '(n학점)'이 합쳐질 수 있어(TimetableMenuSectionRow.swift:56-68) 뒤를 열어 둔다.
+appId: ${APP_ID}
+---
+- tapOn: '시간표'                                   # tab.timetable (SNUTT Base.lproj:25)
+- tapOn: ${output.sel.timetableMenu}                # TimetableScene+Toolbar.swift:48-54 (iOS 26)
+- extendedWaitUntil:
+    visible: '나의 시간표'                          # timetable.menu.myTimetable (Timetable Base:25), TimetableMenuContentView.swift:94
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml
+- runFlow:
+    when:
+      true: ${typeof TITLE_RE !== 'undefined' && TITLE_RE !== '' && TITLE_RE !== '__none__' && typeof SEMESTER_LABEL !== 'undefined' && SEMESTER_LABEL !== '' && SEMESTER_LABEL !== '__none__'}
+      notVisible: '${TITLE_RE}(, .*)?'
+    commands:
+      - tapOn: ${SEMESTER_LABEL}                    # TimetableMenuSection.swift:148-170 머리글 버튼
+- runFlow:
+    when:
+      true: ${typeof TITLE_RE !== 'undefined' && TITLE_RE !== '' && TITLE_RE !== '__none__'}
+    commands:
+      - extendedWaitUntil:
+          visible: '${TITLE_RE}(, .*)?'
+          timeout: 10000

@@ -1,0 +1,26 @@
+# 더보기 → 강의 리마인더: 첫 강의 행에서 10분 후 → 안내 토스트 → 10분 전 → 안내 토스트.
+# (reminders 는 두 번째 행의 수업 시작 시/없음을 본다.)
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "강의 리마인더"
+- extendedWaitUntil:
+    visible: "나의 리마인더"
+    timeout: 10000
+- assertVisible: ${LECTURE_RE}
+- tapOn:
+    text: "10분 후"
+    index: 0
+- extendedWaitUntil:
+    visible: "수업 시작 10분 후에 푸시 알림을 보내드립니다\\."
+    timeout: 10000
+- tapOn:
+    text: "10분 전"
+    index: 0
+- extendedWaitUntil:
+    visible: "수업 시작 10분 전에 푸시 알림을 보내드립니다\\."
+    timeout: 10000
+- back

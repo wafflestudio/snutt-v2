@@ -1,0 +1,302 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test",
+      "--list"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {},
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "ev-android",
+        "name": "ev-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "ev-ios",
+        "name": "ev-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "tm-android",
+        "name": "tm-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {},
+        "id": "tm-ios",
+        "name": "tm-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient+ev-web+theme-market/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.post-fresh.spec.ts",
+      "file": "tests/webclient/webclient.post-fresh.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "새 흐름: 로그인 유지 없이 열어 둔 탭에서 탈퇴하면 그 계정으로 다시 로그인되지 않는다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-3ba3334537521e5626df",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 17,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 로그아웃 → 다시 로그인(로그인 유지)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-e2b787e6ce641c529029",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 39,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 회원가입하면 바로 로그인된다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-776865ca1f6e1e58f66f",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 54,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 아이디 찾기 메일",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-b16d6c75d512ee9f950e",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 64,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 비밀번호 재설정(메일 코드)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-e405359cf75153163107",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 80,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 마이페이지 비밀번호 변경 후 새 비밀번호로 로그인",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-eb0deccaca8e3efe11e0",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 91,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "tests/ev-web/ev.post-fresh.spec.ts",
+      "file": "tests/ev-web/ev.post-fresh.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "이메일 미인증 사용자: 메일 코드로 인증하고 메인으로 간다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [],
+              "status": "skipped"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "6b0b9f12e405e1f63816-1056efe0f693258bb38b",
+          "file": "tests/ev-web/ev.post-fresh.spec.ts",
+          "line": 11,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T10:15:30.374Z",
+    "duration": 91.899,
+    "expected": 0,
+    "skipped": 8,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

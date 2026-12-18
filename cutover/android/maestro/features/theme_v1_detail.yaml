@@ -1,0 +1,22 @@
+# 더보기 → 시간표 테마 → v1 에서 만든 THEME_NAME → 상세 수정: 이름과 v1 에서 정한 색 COLOR_COUNT 개(색상 1..N, N+1 은 없음) → 취소.
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- tapOn: ${THEME_NAME}
+- tapOn: "상세 수정"
+- extendedWaitUntil:
+    visible: "색 조합"
+    timeout: 10000
+- assertVisible: ${THEME_NAME}
+- assertVisible: "색상 ${COLOR_COUNT}"
+- assertNotVisible: "색상 ${Number(COLOR_COUNT) + 1}"
+- assertVisible: "\\+ 색상 추가"
+- tapOn: "취소"
+- runFlow:
+    when:
+      visible: "테마 편집을 취소하시겠습니까\\?"
+    commands:
+      - tapOn: "확인"
+- extendedWaitUntil:
+    visible: "커스텀 테마"
+    timeout: 10000

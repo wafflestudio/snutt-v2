@@ -1,0 +1,19 @@
+# post(v2): 실제 이관 뒤 앱 데이터를 그대로 둔 채 콜드 스타트(Android stages/post_survival.yaml). 로그인 화면 없이 메인,
+# pre 에서 고른 시간표와 첫 강의, 시간표 메뉴의 시간표 목록(서버), 설정 첫 행의 닉네임(서버 /v1/users/me), 오류 경고창 없음.
+# env: TITLE_RE, TT_LECTURE_RE, SEMESTER_LABEL, NICK_RE
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- assertNotVisible: 'SNS 계정으로 계속하기'
+- runFlow: ../common/assert_home.yaml
+- runFlow: ../common/timetable_view.yaml
+- runFlow: ../common/open_menu.yaml
+- runFlow: ../common/close_menu.yaml
+- runFlow: ../common/go_settings.yaml
+- extendedWaitUntil:
+    visible: '.*${NICK_RE}.*'
+    timeout: 10000
+- tapOn: '시간표'
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: ../common/assert_no_error_alert.yaml

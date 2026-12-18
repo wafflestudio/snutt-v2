@@ -1,0 +1,15 @@
+# 서랍 → 행 메뉴 → 이름 변경(home_drawer_table_title_change) → 새 이름 → 확인
+appId: ${APP_ID}
+---
+- runFlow: ../common/drawer_row_menu.yaml
+- tapOn: "이름 변경"
+- extendedWaitUntil:
+    visible: "이름 변경하기"
+    timeout: 5000
+- tapOn: ${OLD_TITLE_RE}
+- eraseText: 40
+- inputText: ${NEW_TITLE}
+- tapOn: "확인"
+- extendedWaitUntil:
+    visible: ${NEW_TITLE}
+    timeout: 10000

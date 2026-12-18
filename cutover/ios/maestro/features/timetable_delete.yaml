@@ -1,0 +1,14 @@
+# 시간표 메뉴 → 행 … → 시간표 삭제(sheet.ellipsis.delete Timetable Base:36). 4.3.3 은 확인창 없이 바로 지운다
+# (MenuEllipsisSheet.swift:278-283; Android 는 확인 대화상자가 있다). env: TITLE_RE, SEMESTER_LABEL
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open_menu.yaml
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: '${TITLE_RE}(, .*)?'                   # FRAGILE
+- tapOn: '시간표 삭제'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '${TITLE_RE}(, .*)?'
+    timeout: 10000

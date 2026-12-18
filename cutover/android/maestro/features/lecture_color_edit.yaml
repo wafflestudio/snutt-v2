@@ -1,0 +1,24 @@
+# 시간표 강의 상세(LECTURE_RE) → 편집 → 색상(강의 색상 선택) → 두 번째 색 → 뒤로 → 완료 → 보기 화면으로 돌아온다(편집 버튼).
+appId: ${APP_ID}
+---
+- runFlow: ../common/timetable_lecture_open.yaml
+- tapOn: "편집"
+# 색상 행(라벨만 눌러서는 열리지 않는다): 오른쪽 > (FRAGILE 93%,21%, 편집 화면 맨 위)
+- tapOn:
+    point: "93%,21%"
+- extendedWaitUntil:
+    visible: "강의 색상 선택"
+    timeout: 10000
+# 색 이름은 시간표 테마마다 다르다(SNUTT 1…, 가을 1…). 목록 두 번째 색(FRAGILE 50%,16%)을 고른다.
+- tapOn:
+    point: "50%,16%"
+- back
+- extendedWaitUntil:
+    visible: "완료"
+    timeout: 5000
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "편집"
+    timeout: 10000
+- back
+- back

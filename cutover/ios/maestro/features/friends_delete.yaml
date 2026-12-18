@@ -1,0 +1,26 @@
+# 친구 목록 행의 … → 친구 목록에서 삭제(friend_manage_delete Friends Base:40) → 확인창('친구 삭제' / '정말로 친구를 삭제하시겠습니까?' :48-49,
+# FriendManageOptionSheet.swift:41-54) → 같은 글자의 삭제 버튼 → 목록에서 사라진다. env: FRIEND_RE
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/friends_menu.yaml
+    env:
+      TAB_NAME: '친구 목록'
+- extendedWaitUntil:
+    visible: '.*${FRIEND_RE}.*'
+    timeout: 10000
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: '.*${FRIEND_RE}.*'                     # FRAGILE
+- tapOn: '친구 목록에서 삭제'
+- extendedWaitUntil:
+    visible: '정말로 친구를 삭제하시겠습니까\?'
+    timeout: 5000
+# 동작 시트의 항목과 확인창 버튼이 같은 글자라 확인창 문구 아래 것을 누른다.
+- tapOn:
+    text: '친구 목록에서 삭제'
+    below: '정말로 친구를 삭제하시겠습니까\?'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '.*${FRIEND_RE}.*'
+    timeout: 10000

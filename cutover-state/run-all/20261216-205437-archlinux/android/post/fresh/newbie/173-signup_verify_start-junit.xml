@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="3.87" timestamp="2026-12-16T21:50:24">
+    <testcase id="signup_verify_start" name="signup_verify_start" classname="signup_verify_start" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/signup_verify_start.yaml" time="3.864" timestamp="2026-12-16T21:50:24" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

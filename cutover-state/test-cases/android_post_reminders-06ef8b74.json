@@ -1,0 +1,7 @@
+{
+  "id": "android:post:reminders",
+  "중요도": "하",
+  "원인": "이번 학기에 대표 시간표가 없어 강의 리마인더 화면이 빈 상태(\"리마인더를 설정할 강의가 아직 없어요\", 스크린샷 step-030)로 나왔고, \"운영체제\" 행이 없었다. 앞 단계가 남긴 상태 때문으로 본다.\n- 시간표 워크에서 109번 tt_primary가 E2E표를 대표로 지정했고(그때 같은 학기의 가을 메인은 대표가 풀린다), 111번이 다시 해제했다. 가을 메인을 대표로 되돌리는 117번이 Maestro 드라이버 장애(21:16:02~21:16:37, open_drawer_fresh 참고)로 돌지 못했다. 그래서 대표 없는 상태가 그대로 남았다.\n- 같은 v2 서버를 쓴 20261215-080528 회차 post에서는 reminders가 통과했다. 이번 회차에서 같은 강의로 한 101번 reminder_from_lecture, 102번 reminders_options도 통과했다.\n- 대표 지정 요청의 순서는 트래픽 원본(post-features.tsv가 비어 있음)으로 확인하지 않았다. 위 설명은 플로 순서와 스크린샷에서 추정한 것이다.",
+  "조사한실패내용": "features/rich: Assertion is false: \"운영체제\" is visible failures.txt: post/features/rich/reminders",
+  "조사회차": "20261215-202454"
+}

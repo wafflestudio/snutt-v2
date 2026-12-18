@@ -1,0 +1,26 @@
+# 설정 → 강의 리마인더: 대표 시간표 강의 목록(운영체제, 자료구조). 자료구조를 '수업 시작 시'로 바꾸면 토스트, 다시 '없음'.
+# 목록이 비었거나 오류 화면(reminder.error.title)이면 실패.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '강의 리마인더'                          # service.lectureReminder (Settings Base:90)
+- extendedWaitUntil:
+    visible: '운영체제'                             # Text(lectureReminder.lectureTitle), LectureReminderSettingsScene.swift:124
+    timeout: 10000
+- assertNotVisible: '리마인더를 불러올 수 없어요'   # reminder.error.title (Timetable Base:180)
+- assertVisible: '자료구조'
+- tapOn:
+    text: '수업 시작 시'                            # reminder.option.onTime (:167)
+    below: '자료구조'
+- extendedWaitUntil:
+    visible: '수업이 시작하면 푸시 알림을 보내드립니다\.'   # reminder.toast.onTime (:171)
+    timeout: 10000
+- tapOn:
+    text: '없음'                                    # reminder.option.none (:165)
+    below: '자료구조'
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: ../common/assert_no_error_alert.yaml

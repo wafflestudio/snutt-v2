@@ -1,0 +1,10 @@
+# 시간표 탭 + 메뉴 → 강의 목록(현재 시간표의 강의, TimetableScene+Toolbar.swift:91-100 → LectureListScene).
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- tapOn: '시간표'                                   # tab.timetable (SNUTT Base.lproj:25)
+- tapOn: ${output.sel.timetableAddMenu}             # addLectureMenu label TimetableAsset.navPlus (+Toolbar.swift:124-126)
+- tapOn: '강의 목록'                                # timetable.addMenu.currentList (Timetable Base:40)
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: assert_no_error_alert.yaml

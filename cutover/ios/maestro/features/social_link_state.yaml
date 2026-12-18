@@ -1,0 +1,20 @@
+# 설정 → 내 계정 → SNS 계정 연동 및 해제: 제공자 행('카카오 계정', '구글 계정', social.link.account Auth Base:138) 오른쪽 버튼이
+# 연동되어 있으면 '연동 해제'(social.link.unlink.button :140), 아니면 '연동'(:139). (Auth SocialLoginSettingsScene.swift:17-86)
+# 상태를 보기만 하고 연동·해제는 누르지 않는다. env: KAKAO_STATE, GOOGLE_STATE('연동' | '연동 해제')
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: my_account.yaml
+- tapOn: 'SNS 계정 연동 및 해제'                    # account.sns (Settings Base:40)
+- extendedWaitUntil:
+    visible: '카카오 계정'
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible:
+      text: ${KAKAO_STATE}
+      rightOf: '카카오 계정'
+    timeout: 10000
+- assertVisible:
+    text: ${GOOGLE_STATE}
+    rightOf: '구글 계정'

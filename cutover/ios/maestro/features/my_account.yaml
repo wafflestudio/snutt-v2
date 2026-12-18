@@ -1,0 +1,26 @@
+# 설정 → 내 계정: 서버가 준 아이디(USER_ID)와 이메일(USER_EMAIL), 닉네임 변경·비밀번호 변경·SNS 연동 행이 보인다
+# (MyAccountScene.swift:18-90; account.* Settings Base:27-51). 설정 첫 행 레이블은 '내 계정'과 닉네임이 합쳐질 수 있다(SettingsScene.swift:26-31).
+appId: ${APP_ID}
+---
+- runFlow: ../common/go_settings.yaml
+- tapOn: '내 계정.*'
+- extendedWaitUntil:
+    visible: '닉네임 변경.*'                        # account.nickname.change (Settings Base:28)
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    when:
+      true: ${typeof USER_ID !== 'undefined' && USER_ID !== '' && USER_ID !== '__none__'}
+    commands:
+      - assertVisible: '(.*, )?${USER_ID}'          # 아이디 행 detail (:44-48)
+- assertVisible: '비밀번호 변경'                    # account.password.change (:38)
+- assertVisible: 'SNS 계정 연동 및 해제'            # account.sns (:40)
+- runFlow:
+    when:
+      true: ${typeof USER_EMAIL !== 'undefined' && USER_EMAIL !== '' && USER_EMAIL !== '__none__'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: '(.*, )?${USER_EMAIL}'            # 이메일 행 detail (:71-81)
+          direction: DOWN
+          timeout: 10000

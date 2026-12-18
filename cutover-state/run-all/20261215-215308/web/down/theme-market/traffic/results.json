@@ -1,0 +1,202 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/down/theme-market/traffic/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "traffic",
+        "name": "traffic",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/traffic",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/down/theme-market/traffic/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/down/theme-market/traffic/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/traffic/traffic.spec.ts",
+      "file": "tests/traffic/traffic.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "web:http://localhost:15175: down 단계 트래픽 (down)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "traffic",
+                  "description": "requests=0 5xx=0 404/405=0 auth=0 other4xx=0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "traffic",
+              "projectName": "traffic",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 14,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:55:37.808Z",
+                  "annotations": [
+                    {
+                      "type": "traffic",
+                      "description": "requests=0 5xx=0 404/405=0 auth=0 other4xx=0"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "traffic-theme-market.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJ0b3RhbCI6IDAsCiAgImZpcnN0U2VxIjogbnVsbCwKICAibGFzdFNlcSI6IG51bGwsCiAgImdyb3VwcyI6IFtdCn0="
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "59087852a961bc7b7871-400cef3844f43b6cee35",
+          "file": "tests/traffic/traffic.spec.ts",
+          "line": 41,
+          "column": 5
+        },
+        {
+          "title": "theme-market-ssr: down 단계 트래픽 (down)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "traffic",
+                  "description": "requests=4 5xx=2 404/405=0 auth=0 other4xx=0"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "traffic",
+              "projectName": "traffic",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-15T12:55:37.842Z",
+                  "annotations": [
+                    {
+                      "type": "traffic",
+                      "description": "requests=4 5xx=2 404/405=0 auth=0 other4xx=0"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "traffic-theme-market.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJ0b3RhbCI6IDQsCiAgImZpcnN0U2VxIjogNzcxMiwKICAibGFzdFNlcSI6IDc3MTUsCiAgImdyb3VwcyI6IFsKICAgIHsKICAgICAgInBoYXNlIjogImRvd24iLAogICAgICAiY2xpZW50IjogInRoZW1lLW1hcmtldC1zc3IiLAogICAgICAicmVxdWVzdHMiOiA0LAogICAgICAic2VydmVyRXJyb3JzIjogWwogICAgICAgIHsKICAgICAgICAgICJ3aGF0IjogIkdFVCAvdjEvdXNlcnMvbWUgLT4gNTAzIChkb3duOiBIVFRQIDUwMyB0ZXh0L3BsYWluIGBubyBoZWFsdGh5IHVwc3RyZWFtYCkiLAogICAgICAgICAgImNvdW50IjogMgogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIndoYXQiOiAiR0VUIC92MS90aGVtZXMvYmVzdCAtPiA1MDMgKGRvd246IEhUVFAgNTAzIHRleHQvcGxhaW4gYG5vIGhlYWx0aHkgdXBzdHJlYW1gKSIsCiAgICAgICAgICAiY291bnQiOiAyCiAgICAgICAgfQogICAgICBdLAogICAgICAibm90U2VydmVkIjogW10sCiAgICAgICJhdXRoRXJyb3JzIjogW10sCiAgICAgICJvdGhlckNsaWVudEVycm9ycyI6IFtdLAogICAgICAiZW5kcG9pbnRzIjogWwogICAgICAgICJHRVQgL3YxL3RoZW1lcy9iZXN0IiwKICAgICAgICAiR0VUIC92MS91c2Vycy9tZSIKICAgICAgXQogICAgfQogIF0KfQ=="
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "59087852a961bc7b7871-864d506bc80baf8cae68",
+          "file": "tests/traffic/traffic.spec.ts",
+          "line": 41,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-15T12:55:37.547Z",
+    "duration": 315.6720000000001,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

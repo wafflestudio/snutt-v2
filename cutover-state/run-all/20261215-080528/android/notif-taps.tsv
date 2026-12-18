@@ -1,0 +1,6 @@
+baseline	timetable-lecture	pass
+baseline	bookmarks	pass
+baseline	friends	pass
+check	timetable-lecture	pass
+check	bookmarks	pass
+check	friends	pass

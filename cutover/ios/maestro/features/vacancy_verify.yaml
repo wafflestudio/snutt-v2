@@ -1,0 +1,8 @@
+# 설정 → 빈자리 알림 목록에 v1 에서 신청한 강의가 있다(랩 시드 rich: 인공지능 개론).
+appId: ${APP_ID}
+---
+- runFlow: ../common/vacancy_open.yaml
+- extendedWaitUntil:
+    visible: '인공지능 개론'                        # VacancyLectureListCell Text(courseTitle) :68
+    timeout: 10000
+- assertNotVisible: '자세히 보기'                   # see_more (Vacancy Base:33) 는 빈 목록 화면(VacancyEmptyListView.swift:35)에만

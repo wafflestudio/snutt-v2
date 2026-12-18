@@ -1,0 +1,22 @@
+# 로그인이 되면 안 되는 경우(탈퇴한 계정 등). 로그인 버튼 뒤에도 홈으로 가지 않고 로그인 화면에 남는다.
+appId: ${APP_ID}
+---
+- runFlow: assert_onboarding.yaml
+- tapOn: "로그인"
+- tapOn: "아이디를 입력하세요"
+- inputText: ${USER_ID}
+- tapOn: "비밀번호를 입력하세요"
+- inputText: ${USER_PW}
+- tapOn:
+    text: "로그인"
+    index: 1
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible: "서랍 메뉴"
+- takeScreenshot: login_rejected
+- runFlow:
+    when:
+      visible: "확인"
+    commands:
+      - tapOn: "확인"
+- back

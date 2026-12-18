@@ -1,0 +1,12 @@
+# 설정 → 시간표 테마(커스텀 테마, 담은 테마, 제공 테마. ThemeSettingsScene.swift:18-64).
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- runFlow:
+    file: open_settings_row.yaml
+    env:
+      ROW: '시간표 테마'                            # display.theme (Settings Base:79), SettingsScene.swift:59-62
+- extendedWaitUntil:
+    visible: '커스텀 테마'                          # settings.custom (Themes Base:27), ThemeSettingsScene.swift:36
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml

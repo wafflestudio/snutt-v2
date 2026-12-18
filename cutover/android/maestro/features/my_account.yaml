@@ -1,0 +1,16 @@
+# 더보기 → 내 계정: 서버가 준 아이디(USER_ID)와 이메일(USER_EMAIL), 닉네임 변경·비밀번호 변경·SNS 연동 행이 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "내 계정"
+- extendedWaitUntil:
+    visible: "닉네임 변경"
+    timeout: 10000
+- assertVisible: ${USER_ID}
+- assertVisible: ${USER_EMAIL}
+- assertVisible: "비밀번호 변경"
+- assertVisible: "SNS 계정 연동 및 해제"
+- back

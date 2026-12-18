@@ -1,0 +1,18 @@
+# v1 에서 만든 THEME_NAME → 테마 복제(sheet.detail.duplicate Themes Base:53, ThemeDetailSheet.swift:42-49) → 'THEME_NAME (1)' 이 생긴다
+# (사본 이름은 서버) → 그것을 테마 삭제(확인창 없음) → 사라지고 원본은 남는다. env: THEME_NAME
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '테마 복제'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    visible: '${THEME_NAME} \(1\)'
+    timeout: 10000
+- tapOn: '${THEME_NAME} \(1\)'
+- tapOn: '테마 삭제'
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '${THEME_NAME} \(1\)'
+    timeout: 10000
+- assertVisible: ${THEME_NAME}

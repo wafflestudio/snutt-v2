@@ -1,0 +1,20 @@
+# 친구 목록 행의 ⋮(contentDescription 없음, ROW_POINT 는 스크립트가 ui.sh 로 읽은 "840,<y>") → 친구 이름 설정
+# → "나에게 표시될 친구 이름"(입력칸 좌표 FRAGILE 50%,87%) DISPLAY_NAME → 적용 → 목록에 DISPLAY_NAME 이 보인다.
+appId: ${APP_ID}
+---
+- tapOn:
+    point: ${ROW_POINT}
+- tapOn: "친구 이름 설정"
+- extendedWaitUntil:
+    visible: "나에게 표시될 친구 이름"
+    timeout: 5000
+- assertVisible: "친구 닉네임: ${FRIEND_NICK_RE}"
+- tapOn:
+    point: "50%,87%"
+- eraseText: 20
+- inputText: ${DISPLAY_NAME}
+- tapOn: "적용"
+- extendedWaitUntil:
+    visible: ${DISPLAY_NAME}
+    timeout: 10000
+- assertNotVisible: ${FRIEND_NICK_RE}

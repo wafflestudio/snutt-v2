@@ -1,0 +1,20 @@
+# 더보기 → 푸시알림 설정: 항목 세 개. 빈자리 알림 스위치(라벨 오른쪽, contentDescription 없음, FRAGILE 88%,17%)를 두 번 눌러 원래대로.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "푸시알림 설정"
+- extendedWaitUntil:
+    visible: "강의 업데이트"
+    timeout: 10000
+- assertVisible: "강의 일기장"
+- tapOn:
+    point: "88%,17%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "88%,17%"
+- waitForAnimationToEnd
+- assertVisible: "빈자리 알림"
+- back

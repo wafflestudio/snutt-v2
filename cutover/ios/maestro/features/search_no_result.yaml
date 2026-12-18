@@ -1,0 +1,13 @@
+# 검색 탭: 어떤 강의에도 없는 검색어 → 빈 결과 화면(search.result.empty.title '검색 결과가 존재하지 않습니다' Timetable Base:59,
+# SearchEmptyView.swift, LectureSearchResultScene.swift:36-41). 오류 경고창이 아니어야 한다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- tapOn: '검색'
+- tapOn: '검색어를 입력하세요'
+- inputText: '없는강의E2E'
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: '검색 결과가 존재하지 않습니다'
+    timeout: 15000
+- runFlow: ../common/assert_no_error_alert.yaml

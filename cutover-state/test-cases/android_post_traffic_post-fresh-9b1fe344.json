@@ -1,0 +1,7 @@
+{
+  "id": "android:post:traffic/post-fresh",
+  "중요도": "하",
+  "원인": "v1에서도 같다. 미인증 이메일 비밀번호 재설정 시험(run-cutover.sh reset_mail_probe)에서 unverified 페르소나의 labunverified@snu.ac.kr로 POST /v1/auth/password/reset/email/send를 보냈다. 같은 회차 pre(v1)도 404 errcode=16388을 줬다(pre.evidence.jsonl). v2는 V1CompatAuthController.sendResetPasswordCode에서 passwordResetService.requestReset이 false라 USER_NOT_FOUND를 낸다.\n- displayMessage(\"해당 정보로 가입된 사용자가 없습니다\")는 v1과 같다. title과 message만 다르다(v1 \"요청 실패\"/\"user가 없습니다\", v2 \"사용자 없음\"/\"해당 정보로 가입된 사용자가 없습니다\").\n- 앱 결과도 같다. reset-unverified-email.tsv에서 pre와 post/fresh 모두 메일이 오지 않았고 코드 입력 화면도 나오지 않았다(no/no-code-screen).\n- 의도한 시험 요청이 판정에 걸린 것이라 컷오버 회귀가 아니다.",
+  "조사한실패내용": "traffic: POST /v#/auth/password/reset/email/send -> # errcode=# ×#",
+  "조사회차": "20261215-202454"
+}

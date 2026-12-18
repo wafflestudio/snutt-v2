@@ -1,0 +1,24 @@
+# 시간표 메뉴 → 행 … → ACTION('학기 대표 시간표로 지정' | '학기 대표 시간표 해제', sheet.ellipsis.primary.enable/disable Timetable Base:32-33)
+# → 시트가 닫힌다(MenuEllipsisSheet.swift:252-264) → 다시 … 을 열어 EXPECT(반대 문구)가 보인다. env: TITLE_RE, ACTION, EXPECT, SEMESTER_LABEL
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/open_menu.yaml
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: '${TITLE_RE}(, .*)?'                   # FRAGILE
+- tapOn: ${ACTION}
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '시간표 삭제'                       # sheet.ellipsis.delete (Timetable Base:36): 동작 시트가 닫혔다
+    timeout: 10000
+- tapOn:
+    text: ${output.sel.menuEllipsis}
+    rightOf: '${TITLE_RE}(, .*)?'
+- extendedWaitUntil:
+    visible: ${EXPECT}
+    timeout: 10000
+- runFlow:
+    file: ../common/close_action_sheet.yaml
+    env:
+      MARK: '시간표 삭제'

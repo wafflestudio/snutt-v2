@@ -1,0 +1,11 @@
+push-v1-1-bookmarks	snutt://bookmarks?year=2026&semester=AUTUMN&lectureId=6a866dbe000000000000000e	pass
+push-v1-2-diary	snutt://diary?lectureId=6a866dba000000000000000a&courseTitle=운영체제	pass
+push-v1-3-friends	snutt://friends?openDrawer=true	pass
+push-v1-4-timetable-lecture	snutt://timetable-lecture?timetableId=6b227c0cce0a75495f85adbc&lectureId=6a866dba000000000000000a	pass
+push-v1-5-vacancy	snutt://vacancy	pass
+push-fixed-notifications	snutt://notifications	pass
+push-fixed-friends	snutt://friends	pass
+push-v2-1-vacancy	snutt://vacancy	pass
+push-v2-2-timetable-lecture	snutt://timetable-lecture?timetableId=6b227c0cce0a75495f85adbc&lectureId=6a866dba000000000000000a	pass
+push-v2-3-bookmarks	snutt://bookmarks?year=2026&semester=AUTUMN&lectureId=6a866dbd000000000000000d	pass
+push-v2-4-diary	snutt://diary?lectureId=6a866dba000000000000000a&courseTitle=%EC%9A%B4%EC%98%81%EC%B2%B4%EC%A0%9C	pass

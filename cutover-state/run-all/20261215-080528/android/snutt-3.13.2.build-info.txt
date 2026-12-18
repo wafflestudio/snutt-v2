@@ -1,0 +1,17 @@
+version=3.13.2
+ref=d81abb79
+commit=d81abb79b37608a1f837ac7813d53558003f1213
+variant=liveRelease
+applicationId=com.wafflestudio.snutt2.live
+apk_sha256=ff59174db044113114804a663e87847aed76ab7f61a797b6b2616ca4bf39b242
+built_at=2026-12-14T04:44:06+09:00
+api_server=http://10.0.2.2:18080/
+review_base_url=http://localhost:15174
+theme_market_base_url=http://localhost:15175/download
+api_key_sha256_12=7b7e8cb73b36
+differences_from_store_build:
+  - same build type as store (liveRelease: R8 + resource shrink, not debuggable, BuildConfig.DEBUG=false); signed with a test key (.build/signing), not the store key
+  - app/src/live strings: api_server, api_key, review_base_url, theme_market_base_url replaced with lab values; other keys as in APP_CONFIG_SRC
+  - app/src/liveRelease overlay: networkSecurityConfig permitting cleartext to 10.0.2.2/localhost/127.0.0.1; firebase analytics+crashlytics collection disabled
+  - gradle: -x uploadCrashlyticsMappingFileLiveRelease (no mapping upload)
+  - app source code: unchanged (git status clean at d81abb79b37608a1f837ac7813d53558003f1213)

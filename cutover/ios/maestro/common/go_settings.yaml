@@ -1,0 +1,8 @@
+# 설정 탭. 탭 제목은 '설정'(tab.settings, SNUTT/Resources/Base.lproj:29), 화면 제목은 '더보기'
+# (settings, Settings/Resources/Base.lproj:24, SettingsScene.swift:152).
+appId: ${APP_ID}
+---
+- tapOn: '설정'
+- extendedWaitUntil:
+    visible: '더보기'
+    timeout: 10000

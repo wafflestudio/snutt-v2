@@ -1,0 +1,7 @@
+{
+  "id": "android:post:settings_pages",
+  "중요도": "하",
+  "원인": "테스트 문제로 본다. 개발자 정보 페이지(v2 V1CompatStaticPageController의 /member)는 제대로 그려졌다. 스크린샷 step-064에 \"서울대학교 시간표 / SNUTT 개발팀\"과 연도별 명단이 보인다. 그런데 Maestro가 읽은 WebView 접근성 트리에서 머리말 블록([49,294][1029,719])에 글자 노드가 없어 15초 동안 \"SNUTT 개발팀\"을 찾지 못했다. 같은 트리에 \"2014~\"도 빠져 있어 WebView 접근성 트리가 덜 만들어진 상태로 보인다.\n- 같은 v2 페이지로 돈 20261215-080528 회차 post에서는 settings_pages가 통과했다. 그 사이 V1CompatStaticPageController는 바뀌지 않았다(마지막 변경 #40).\n- 왜 이번에만 트리가 비었는지는 확인하지 않았다. 사용자가 보는 화면에는 차이가 없다.",
+  "조사한실패내용": "features/rich: Assertion is false: \"SNUTT 개발팀\" is visible failures.txt: post/features/rich/settings_pages",
+  "조사회차": "20261215-202454"
+}

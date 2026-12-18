@@ -1,0 +1,18 @@
+# 친구 탭 → 친구 메뉴 → 친구 목록의 FRIEND_NICK_RE → 메뉴가 닫히고 그 친구의 대표 시간표(친구 시간표 화면, 머리글에 친구 이름
+# FriendsScene.swift:110-120). env: FRIEND_NICK_RE (이미 친구인 사용자)
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/friends_menu.yaml
+    env:
+      TAB_NAME: '친구 목록'                         # friend_menu_tab_active (Friends Base:55)
+- extendedWaitUntil:
+    visible: '.*${FRIEND_NICK_RE}.*'                # FriendNameLabel (FriendMenuComponents.swift:13-25)
+    timeout: 10000
+- tapOn: '.*${FRIEND_NICK_RE}.*'                    # ActiveFriendRow 선택 → 메뉴를 닫는다(FriendMenuContentView.swift:103-109)
+- runFlow: ../common/assert_no_error_alert.yaml
+- extendedWaitUntil:
+    notVisible: '친구 요청'                         # 메뉴의 세그먼트가 사라졌다
+    timeout: 10000
+- assertVisible: '친구 시간표'
+- assertVisible: '.*${FRIEND_NICK_RE}.*'

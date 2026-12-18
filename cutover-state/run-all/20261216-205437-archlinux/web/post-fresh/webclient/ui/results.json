@@ -1,0 +1,371 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webclient",
+        "name": "webclient",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-fresh.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/webclient/webclient.post-fresh.spec.ts",
+      "file": "tests/webclient/webclient.post-fresh.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "새 흐름: 로그인 유지 없이 열어 둔 탭에서 탈퇴하면 그 계정으로 다시 로그인되지 않는다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 823,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:31.374Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwMyAoRm9yYmlkZGVuKSIsCiAgICAiRmFpbGVkIHRvIGxvYWQgcmVzb3VyY2U6IHRoZSBzZXJ2ZXIgcmVzcG9uZGVkIHdpdGggYSBzdGF0dXMgb2YgNDAzIChGb3JiaWRkZW4pIiwKICAgICJGYWlsZWQgdG8gbG9hZCByZXNvdXJjZTogdGhlIHNlcnZlciByZXNwb25kZWQgd2l0aCBhIHN0YXR1cyBvZiA0MDMgKEZvcmJpZGRlbikiCiAgXSwKICAicGFnZUVycm9ycyI6IFtdLAogICJmYWlsZWRSZXF1ZXN0cyI6IFtdLAogICJhcGlFcnJvcnMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE4MDgwL3YxL3VzZXJzL21lL2F1dGgtcHJvdmlkZXJzIiwKICAgICAgInN0YXR1cyI6IDQwMywKICAgICAgImVycmNvZGUiOiA4MTk0LAogICAgICAiYm9keSI6ICJ7XCJlcnJjb2RlXCI6ODE5NCxcInRpdGxlXCI6XCLroZzqt7jsnbgg7Iuk7YyoXCIsXCJtZXNzYWdlXCI6XCLslbHsnYQg7JmE7KCE7Z6IIOyiheujjO2VnCDrkqQsIOuhnOq3uOyduOydhCDri6Tsi5wg7Iuc64+E7ZW0IOyjvOyLnOq4sCDrsJTrno3ri4jri6RcIixcImRpc3BsYXlNZXNzYWdlXCI6XCLslbHsnYQg7JmE7KCE7Z6IIOyiheujjO2VnCDrkqQsIOuhnOq3uOyduOydhCDri6Tsi5wg7Iuc64+E7ZW0IOyjvOyLnOq4sCDrsJTrno3ri4jri6RcIn0iLAogICAgICAiYXQiOiAxNzk3NDI1NzkyMDA3CiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxODA4MC92MS91c2VyL2luZm8iLAogICAgICAic3RhdHVzIjogNDAzLAogICAgICAiZXJyY29kZSI6IDgxOTQsCiAgICAgICJib2R5IjogIntcImVycmNvZGVcIjo4MTk0LFwidGl0bGVcIjpcIuuhnOq3uOyduCDsi6TtjKhcIixcIm1lc3NhZ2VcIjpcIuyVseydhCDsmYTsoITtnogg7KKF66OM7ZWcIOuSpCwg66Gc6re47J247J2EIOuLpOyLnCDsi5zrj4TtlbQg7KO87Iuc6riwIOuwlOuejeuLiOuLpFwiLFwiZGlzcGxheU1lc3NhZ2VcIjpcIuyVseydhCDsmYTsoITtnogg7KKF66OM7ZWcIOuSpCwg66Gc6re47J247J2EIOuLpOyLnCDsi5zrj4TtlbQg7KO87Iuc6riwIOuwlOuejeuLiOuLpFwifSIsCiAgICAgICJhdCI6IDE3OTc0MjU3OTIwMDcKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAgICJ1cmwiOiAiaHR0cDovL2xvY2FsaG9zdDoxODA4MC92MS9hdXRoL2xvZ2luX2xvY2FsIiwKICAgICAgInN0YXR1cyI6IDQwMywKICAgICAgImVycmNvZGUiOiA4MTk2LAogICAgICAiYm9keSI6ICJ7XCJlcnJjb2RlXCI6ODE5NixcInRpdGxlXCI6XCLroZzqt7jsnbgg7Iuk7YyoXCIsXCJtZXNzYWdlXCI6XCLrk7HroZ3rkJjsp4Ag7JWK7J2AIOyVhOydtOuUlOyeheuLiOuLpC4g64uk7IucIOyeheugpe2VtCDso7zshLjsmpRcIixcImRpc3BsYXlNZXNzYWdlXCI6XCLrk7HroZ3rkJjsp4Ag7JWK7J2AIOyVhOydtOuUlOyeheuLiOuLpC4g64uk7IucIOyeheugpe2VtCDso7zshLjsmpRcIn0iLAogICAgICAiYXQiOiAxNzk3NDI1NzkyMTY4CiAgICB9CiAgXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-3ba3334537521e5626df",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 17,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 로그아웃 → 다시 로그인(로그인 유지)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 952,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:32.255Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20vZ3NpL2NsaWVudCIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly90b29scy5hcHBsZW1lZGlhc2VydmljZXMuY29tL2FwaS9iYWRnZXMvZG93bmxvYWQtb24tdGhlLWFwcC1zdG9yZS9ibGFjay9rby1rcj9zaXplPTI1MHg4MyZyZWxlYXNlRGF0ZT0xNTExMDQ5NjAwIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0KICBdLAogICJhcGlFcnJvcnMiOiBbXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-e2b787e6ce641c529029",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 39,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 회원가입하면 바로 로그인된다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 536,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:33.213Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-776865ca1f6e1e58f66f",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 54,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 아이디 찾기 메일",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 367,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:33.755Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-b16d6c75d512ee9f950e",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 64,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 비밀번호 재설정(메일 코드)",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 10400,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('login-reset-password-info')\nExpected: \u001b[32m\"\u001b[7m인증코드를 입력해주세요\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m아래 이메일로 인증코드를 전송합니다\u001b[27m.\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('login-reset-password-info')\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"sc-leSCGb jIlSnU\" data-testid=\"login-reset-password-info\">아래 이메일로 인증코드를 전송합니다.</p>\u001b[22m\n\u001b[2m       - unexpected value \"아래 이메일로 인증코드를 전송합니다.\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('login-reset-password-info')\nExpected: \u001b[32m\"\u001b[7m인증코드를 입력해주세요\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m아래 이메일로 인증코드를 전송합니다\u001b[27m.\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('login-reset-password-info')\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"sc-leSCGb jIlSnU\" data-testid=\"login-reset-password-info\">아래 이메일로 인증코드를 전송합니다.</p>\u001b[22m\n\u001b[2m       - unexpected value \"아래 이메일로 인증코드를 전송합니다.\"\u001b[22m\n\n    at WebClient.resetPassword (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts:81:24)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-fresh.spec.ts:86:3",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                      "column": 24,
+                      "line": 81
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mlib/webclient.ts:81\n\n  79 |     await expect(info).toHaveText('아래 이메일로 인증코드를 전송합니다.');\n  80 |     await cta.click();\n> 81 |     await expect(info).toHaveText('인증코드를 입력해주세요.');\n     |                        ^\n  82 |     await input.fill(await getCode());\n  83 |     await cta.click();\n  84 |     await expect(info).toHaveText('새 비밀번호를 입력해주세요.');"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                        "column": 24,
+                        "line": 81
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('login-reset-password-info')\nExpected: \u001b[32m\"\u001b[7m인증코드를 입력해주세요\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m아래 이메일로 인증코드를 전송합니다\u001b[27m.\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('login-reset-password-info')\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"sc-leSCGb jIlSnU\" data-testid=\"login-reset-password-info\">아래 이메일로 인증코드를 전송합니다.</p>\u001b[22m\n\u001b[2m       - unexpected value \"아래 이메일로 인증코드를 전송합니다.\"\u001b[22m\n\n\n   at lib/webclient.ts:81\n\n  79 |     await expect(info).toHaveText('아래 이메일로 인증코드를 전송합니다.');\n  80 |     await cta.click();\n> 81 |     await expect(info).toHaveText('인증코드를 입력해주세요.');\n     |                        ^\n  82 |     await input.fill(await getCode());\n  83 |     await cta.click();\n  84 |     await expect(info).toHaveText('새 비밀번호를 입력해주세요.');\n    at WebClient.resetPassword (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts:81:24)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/webclient/webclient.post-fresh.spec.ts:86:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:34.128Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts/webclient.post-fresh-새-흐름-비밀번호-재설정-메일-코드--webclient/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwMCAoQmFkIFJlcXVlc3QpIgogIF0sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogWwogICAgewogICAgICAibWV0aG9kIjogIlBPU1QiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvYXV0aC9wYXNzd29yZC9yZXNldC9lbWFpbC9zZW5kIiwKICAgICAgInN0YXR1cyI6IDQwMCwKICAgICAgImVycmNvZGUiOiA0MDAyMSwKICAgICAgImJvZHkiOiAie1wiZXJyY29kZVwiOjQwMDIxLFwidGl0bGVcIjpcIuyalOyyrSDsi6TtjKhcIixcIm1lc3NhZ2VcIjpcIuyVsSDrsoTsoITsnYQg7JeF642w7J207Yq47ZW07KO87IS47JqUXCIsXCJkaXNwbGF5TWVzc2FnZVwiOlwi7JWxIOuyhOyghOydhCDsl4XrjbDsnbTtirjtlbTso7zshLjsmpRcIn0iLAogICAgICAiYXQiOiAxNzk3NDI1Nzk0NDU5CiAgICB9CiAgXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts/webclient.post-fresh-새-흐름-비밀번호-재설정-메일-코드--webclient/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-fresh/webclient/ui/artifacts/webclient.post-fresh-새-흐름-비밀번호-재설정-메일-코드--webclient/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/webclient.ts",
+                    "column": 24,
+                    "line": 81
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-e405359cf75153163107",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 80,
+          "column": 1
+        },
+        {
+          "title": "새 흐름: 마이페이지 비밀번호 변경 후 새 비밀번호로 로그인",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webclient",
+              "projectName": "webclient",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1573,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T12:56:44.944Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiB0aGUgc2VydmVyIHJlc3BvbmRlZCB3aXRoIGEgc3RhdHVzIG9mIDQwMyAoRm9yYmlkZGVuKSIKICBdLAogICJwYWdlRXJyb3JzIjogW10sCiAgImZhaWxlZFJlcXVlc3RzIjogWwogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9hY2NvdW50cy5nb29nbGUuY29tL2dzaS9jbGllbnQiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHBzOi8vdDEua2FrYW9jZG4ubmV0L2tha2FvX2pzX3Nkay92MS9rYWthby5taW4uanMiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvdXNlci9pbmZvIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfQUJPUlRFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE4MDgwL3YxL2NvdXJzZV9ib29rcyIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly90b29sYm94Lm1hcmtldGluZ3Rvb2xzLmFwcGxlLmNvbS9hcGkvYmFkZ2VzL2Rvd25sb2FkLW9uLXRoZS1hcHAtc3RvcmUvYmxhY2sva28ta3I/c2l6ZT0yNTB4ODMmcmVsZWFzZURhdGU9MTUxMTA0OTYwMCIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX0FCT1JURUQiCiAgICB9CiAgXSwKICAiYXBpRXJyb3JzIjogWwogICAgewogICAgICAibWV0aG9kIjogIlBPU1QiLAogICAgICAidXJsIjogImh0dHA6Ly9sb2NhbGhvc3Q6MTgwODAvdjEvYXV0aC9sb2dpbl9sb2NhbCIsCiAgICAgICJzdGF0dXMiOiA0MDMsCiAgICAgICJlcnJjb2RlIjogODE5NywKICAgICAgImJvZHkiOiAie1wiZXJyY29kZVwiOjgxOTcsXCJ0aXRsZVwiOlwi66Gc6re47J24IOyLpO2MqFwiLFwibWVzc2FnZVwiOlwi7J6Y66q765CcIOu5hOuwgOuyiO2YuOyeheuLiOuLpC4g64uk7IucIOyeheugpe2VtCDso7zshLjsmpRcIixcImRpc3BsYXlNZXNzYWdlXCI6XCLsnpjrqrvrkJwg67mE67CA67KI7Zi47J6F64uI64ukLiDri6Tsi5wg7J6F66Cl7ZW0IOyjvOyEuOyalFwifSIsCiAgICAgICJhdCI6IDE3OTc0MjU4MDYzMTcKICAgIH0KICBdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "20b6995d1b0cd2d3a66f-eb0deccaca8e3efe11e0",
+          "file": "tests/webclient/webclient.post-fresh.spec.ts",
+          "line": 91,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-16T12:56:30.392Z",
+    "duration": 16239.833999999999,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

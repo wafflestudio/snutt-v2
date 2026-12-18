@@ -1,0 +1,13 @@
+# 설정 → 강의 일기장: v1 에서 쓴 일기(랩 시드 rich: 운영체제)가 보인다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '강의 일기장'                            # service.lectureDiary (Settings Base:91)
+- extendedWaitUntil:
+    visible: '.*운영체제.*'                         # 묶음 머리글 Text(joinedLectureTitle), ExpandableDiarySummaryCell.swift:84
+    timeout: 10000
+- assertNotVisible: '강의일기장이 비어있어요\.'      # lecture_diary.empty.title (LectureDiary Base:10)
+- runFlow: ../common/assert_no_error_alert.yaml

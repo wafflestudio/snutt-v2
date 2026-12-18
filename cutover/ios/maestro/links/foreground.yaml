@@ -1,0 +1,16 @@
+# 링크를 열기 전에 앱을 앞에 띄워 둔다. 콜드 스타트 중 들어온 URL 은 보장하지 않으므로
+# (SceneDelegate.swift 의 willConnectTo 는 connectionOptions.urlContexts 를 보지 않는다) 실행 중에만 연다.
+# env: PRE_TAB (선택. 예: '친구' — 카카오 초대 링크는 친구 탭의 뷰모델이 먼저 떠 있어야 메시지를 받는다)
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/assert_home.yaml
+- runFlow:
+    when:
+      true: ${typeof PRE_TAB !== 'undefined' && PRE_TAB !== '' && PRE_TAB !== '__none__'}
+    commands:
+      - tapOn: ${PRE_TAB}
+      - runFlow: ../common/dismiss_guide_popup.yaml
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn: '시간표'                             # tab.timetable (SNUTT Base.lproj:25)

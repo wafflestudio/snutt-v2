@@ -1,0 +1,21 @@
+# 시간표 탭이 기대한 시간표를 보여 주는지. env: TITLE_RE, TT_LECTURE_RE(시간표 안의 강의명). 둘 다 선택('__none__' 이면 건너뜀)
+# iOS 26: 내비게이션 제목이 시간표 이름(TimetableScene.swift .navigationTitle(timetableTitle)),
+# 부제가 학점(timetable.toolbar.totalCredit '(%d학점)' (Timetable Base.lproj:24) 에서 괄호를 뗀 '9학점'). 제목과 부제가 레이블 하나로
+# 합쳐질 수 있어 뒤를 열어 둔다.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: '(.*, )?\(?\d+학점\)?'
+    timeout: 20000
+- runFlow:
+    when:
+      true: ${typeof TITLE_RE !== 'undefined' && TITLE_RE !== '' && TITLE_RE !== '__none__'}
+    commands:
+      - assertVisible: '${TITLE_RE}(, .*)?'
+# 강의 블록은 Button(TimetableLectureBlockGroup.swift:24)이라 레이블이 '강의명, 장소, ...' 처럼 합쳐질 수 있어 .* 로 감싼다
+# (TimetableLectureBlock.swift:53-60 강의명·장소·분반·교수).
+- runFlow:
+    when:
+      true: ${typeof TT_LECTURE_RE !== 'undefined' && TT_LECTURE_RE !== '' && TT_LECTURE_RE !== '__none__'}
+    commands:
+      - assertVisible: '.*${TT_LECTURE_RE}.*'

@@ -1,0 +1,18 @@
+# 설정 → 푸시알림 설정: 항목 세 개(PushNotificationSettingsView.swift:23-33, service.pushNotification.* Settings Base:86-88).
+# 빈자리 알림 토글을 두 번 눌러 원래대로(Android features/push_prefs.yaml 과 같은 항목).
+appId: ${APP_ID}
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/open_settings_row.yaml
+    env:
+      ROW: '푸시알림 설정'                          # service.pushNotification (Settings Base:85)
+- extendedWaitUntil:
+    visible: '강의 업데이트'
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml
+- assertVisible: '강의 일기장 알림'
+- tapOn: '빈자리 알림'
+- runFlow: ../common/assert_no_error_alert.yaml
+- tapOn: '빈자리 알림'
+- runFlow: ../common/assert_no_error_alert.yaml

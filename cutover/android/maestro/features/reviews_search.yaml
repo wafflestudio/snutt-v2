@@ -1,0 +1,31 @@
+# 강의평 탭(웹뷰) → 오른쪽 위 검색(FRAGILE 94%,6%) → 검색창(FRAGILE 50%,6%)에 QUERY → 결과의 LECTURE_RE → 강의 강의평 상세
+# ("N개의 강의평")에 이 랩 사용자의 강의평이 있다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: reviews
+- extendedWaitUntil:
+    visible: "강의평 둘러보기"
+    timeout: 20000
+- tapOn:
+    point: "94%,6%"
+- extendedWaitUntil:
+    visible: "SNUTT 검색 꿀팁.*"
+    timeout: 10000
+- tapOn:
+    point: "50%,6%"
+- inputText: ${QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ${PROFESSOR_RE}
+    timeout: 15000
+- tapOn: ${PROFESSOR_RE}
+- extendedWaitUntil:
+    visible: "[0-9]+개의 강의평"
+    timeout: 15000
+- assertVisible: ${LECTURE_RE}
+- assertVisible: "랩 사용자가 쓴 강의평입니다.*"
+- takeScreenshot: reviews_search_detail

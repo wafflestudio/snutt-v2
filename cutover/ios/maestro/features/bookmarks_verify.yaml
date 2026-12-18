@@ -1,0 +1,9 @@
+# 관심강좌(검색 탭 책갈피 토글)에 v1 에서 담은 강의가 있다(랩 시드 rich 북마크: 대학 글쓰기 1, 인공지능 개론).
+appId: ${APP_ID}
+---
+- runFlow: ../common/bookmarks_open.yaml
+- assertNotVisible: '추가한 관심강좌가 없습니다\.'  # search.bookmark.empty.title (Timetable Base:61), EmptyBookmarkView
+- extendedWaitUntil:
+    visible: '대학 글쓰기 1'                        # ExpandableLectureCell Text(courseTitle) :175
+    timeout: 10000
+- assertVisible: '인공지능 개론'

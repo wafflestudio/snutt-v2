@@ -1,0 +1,22 @@
+# 더보기 → 개발자 괴롭히기: 이메일 칸에 서버가 준 내 이메일(USER_EMAIL)이 채워져 있다 → 내용(입력칸 좌표 FRAGILE 50%,23%) MESSAGE
+# → 오른쪽 위 보내기(contentDescription 없음, FRAGILE 94%,6%) → feedback_send_success_message "전송하였습니다."
+# 랩이 받은 피드백(GET /feedback)에 MESSAGE 가 있는지는 스크립트가 본다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "개발자 괴롭히기"
+- extendedWaitUntil:
+    visible: "불편한 점이나 버그를 제보해주세요\\..*"
+    timeout: 10000
+- assertVisible: ${USER_EMAIL}
+- tapOn:
+    point: "50%,23%"
+- inputText: ${MESSAGE}
+- tapOn:
+    point: "94%,6%"
+- extendedWaitUntil:
+    visible: "전송하였습니다\\."
+    timeout: 10000

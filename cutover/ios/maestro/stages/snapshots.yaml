@@ -1,0 +1,25 @@
+# 읽기 전용 화면 스크린샷(pre 와 post 를 픽셀 비교한다, Android stages/snapshots.yaml 과 같은 화면). 시간표 격자는 텍스트가 아닌 내용이라
+# 이 비교로만 확인된다. KIND=basic: 시간표, 시간표 메뉴(Android 의 서랍), 설정. KIND=rich: + 관심강좌, 친구 탭, 시간표 테마, 빈자리 알림.
+# 상대 시각이 찍히는 알림함은 찍지 않는다. env: KIND, TITLE_RE, SEMESTER_LABEL, TT_LECTURE_RE
+appId: ${APP_ID}
+---
+# 같은 출발점(콜드 스타트 직후 시간표 탭)에서 찍는다.
+- runFlow: ../common/launch.yaml
+- runFlow: ../common/assert_home.yaml
+- runFlow: ../common/timetable_view.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: timetable
+- runFlow: ../common/open_menu.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: drawer
+- runFlow: ../common/close_menu.yaml
+- runFlow: ../common/go_settings.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: settings
+- runFlow:
+    when:
+      true: ${KIND == 'rich'}
+    file: snapshots_rich.yaml

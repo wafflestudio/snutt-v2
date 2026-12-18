@@ -1,0 +1,19 @@
+# down: 재개한 앱에서 탭을 옮겨 요청을 일으킨다. 판정 없음(관찰은 observe.sh).
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: search
+- waitForAnimationToEnd
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: friends
+- waitForAnimationToEnd
+- tapOn:
+    point: "90%,94%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "10%,94%"
+- waitForAnimationToEnd

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="9.416" timestamp="2026-12-15T08:47:42">
+    <testcase id="timetable_primary" name="timetable_primary" classname="timetable_primary" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/timetable_primary.yaml" time="9.407" timestamp="2026-12-15T08:47:42" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

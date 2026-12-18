@@ -1,0 +1,1491 @@
+client: ios-3.11.0
+platform: ios
+label: iOS 3.11.0
+source:
+  repo: wafflestudio/snutt-ios
+  ref: appstore/v3.11.0-release.4
+  files:
+    - SNUTT-2022/SNUTT/Repositories/Router/Router.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/AuthRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/BookmarkRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/BuildingRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/ConfigRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/CourseBookRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/EtcRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/LectureReminderRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/LectureRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/NotificationRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/PopupRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/PushRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/ReviewRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/SearchRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/SemesterRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/TagRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/ThemeRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/TimetableRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/UserRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/Router/VacancyRouter.swift
+    - SNUTT-2022/SNUTT/Repositories/NetworkConfiguration.swift
+    - SNUTT-2022/SNUTT/Repositories/NetworkUtils.swift
+    - SNUTT-2022/SNUTT/Repositories/*Repository.swift
+    - SNUTT-2022/SNUTT/Repositories/Dto/*.swift
+    - SNUTT-2022/SNUTT/Models/*.swift
+    - SNUTT-2022/SNUTT/Services/*.swift
+    - SNUTT-2022/SNUTT/AppState/AppEnvironment.swift
+    - SNUTT-2022/SNUTT/AppState/DeepLinkHandler.swift
+    - SNUTT-2022/SNUTT/AppState/States/ReviewState.swift
+    - SNUTT-2022/SNUTT/AppState/States/ThemeState.swift
+    - SNUTT-2022/SNUTT/Views/SNUTTApp.swift
+    - SNUTT-2022/SNUTT/Views/SNUTTView.swift
+    - SNUTT-2022/SNUTT/Views/AppDelegate.swift
+    - SNUTT-2022/SNUTT/Views/Scenes/FriendsScene.swift
+    - SNUTT-2022/SNUTT/Views/Scenes/MenuSheetScene.swift
+    - SNUTT-2022/SNUTT/Views/Scenes/PopupScene.swift
+    - SNUTT-2022/SNUTT/Views/Components/WebViews/WebViewType.swift
+    - SNUTT-2022/SNUTT/Views/Components/NotificationList.swift
+    - SNUTT-2022/SNUTT/Views/Components/PopupView.swift
+    - SNUTT-2022/SNUTT/ViewModels/FriendsViewModel.swift
+    - SNUTT-2022/SNUTT/Extensions/DateFormatter+Parse.swift
+    - SNUTT-2022/SNUTT/Info.plist
+    - .github/workflows/deploy-legacy.yml
+apiKeyPlatform: ios
+headers:
+  x-access-apikey: "@{apikey}"
+  x-access-token: "@{token}"
+  x-app-version: "3.11.0"
+  x-app-type: "release"
+  x-os-type: "ios"
+  x-os-version: "18.5"
+  x-build-number: "4"
+  x-device-id: "9C1B5E6A-3F2D-4B7A-8E1C-0A1B2C3D4E5F"
+  x-device-model: "iPhone15,2"
+tokenWhenLoggedOut: omit
+notes: |
+  기준 소스: 태그 appstore/v3.11.0-release.4 (커밋 588733d9), 디렉터리 SNUTT-2022 (SwiftUI 레거시 앱).
+
+  [기본 URL]
+  - NetworkConfiguration.swift:12-13: serverBaseURL = Info.plist의 API_SERVER_URL("https://${API_SERVER_URL}"), serverV1BaseURL = serverBaseURL + "/v1".
+  - API_SERVER_URL 값은 저장소에 없는 ReleaseConfig.xcconfig(시크릿)에 있다. 코드가 "/v1"을 직접 붙이고 /member 같은 웹 페이지도 같은 값에 붙이므로 값은 /v1 없는 호스트라는 것은 추정이다.
+  - Router.swift:22: URL = baseURL + path 문자열 이어붙이기. 라우터마다 baseURL이 다르다.
+    - /v1 붙는 라우터: Auth(/v1/auth), Bookmark(/v1/bookmarks), Building(/v1/buildings), Config(/v1/configs), LectureReminder(/v1/tables), Popup(/v1/popups), Push(/v1/push), Review(/v1/ev), Semester(/v1/semesters), Theme(/v1/themes), Timetable(/v1/tables), User(/v1/users 또는 /v1/user), Vacancy(/v1/vacancy-notifications).
+    - /v1 없는 라우터: CourseBook(/course_books), Etc(/feedback), Lecture(/tables/{id}/lecture...), Notification(/notification), Search(/search_query), Tag(/tags).
+  - 같은 시간표 리소스가 /v1/tables/{id}(조회·수정)와 /tables/{id}/lecture...(강의 추가·수정·삭제) 두 접두사로 나뉜다.
+
+  [인코딩]
+  - GET은 URLEncoding.default(쿼리 문자열, Bool은 1/0), 그 밖의 메서드(DELETE 포함)는 JSONEncoding.default(JSON 바디). 파라미터가 nil이면 바디와 Content-Type이 없다(Router.swift:26-31).
+  - JSON 바디가 있으면 Content-Type: application/json.
+
+  [헤더]
+  - Interceptor.adapt(NetworkUtils.swift:20-31)가 Alamofire Session의 모든 요청에 붙인다. 라우터의 shouldAddToken은 어디서도 읽지 않는 죽은 값이라, 로그인 상태면 /v1/auth/*, /v1/configs에도 토큰이 간다.
+  - x-access-token: setValue(String?)라서 로그아웃 상태(nil)면 헤더가 빠진다 → tokenWhenLoggedOut: omit.
+  - x-app-version = CFBundleShortVersionString(배포 워크플로가 태그에서 3.11.0으로 넣음), x-build-number = CFBundleVersion(태그 끝 숫자 4), x-app-type = Release 빌드에서 "release", x-os-type = "ios".
+  - x-os-version(UIDevice.systemVersion), x-device-id(identifierForVendor UUID, 대문자), x-device-model(uname machine, 예: iPhone15,2)은 기기 값이라 위 headers의 값은 예시다.
+  - x-access-apikey = Info.plist API_KEY(시크릿 xcconfig). ios용 apikey라는 것은 추정.
+  - 그 밖에 Alamofire 기본 헤더(User-Agent "SNUTT/3.11.0 (번들ID; build:4; iOS x.y.z) Alamofire/5.9.1", Accept-Encoding, Accept-Language)가 붙는다. 운영 번들 ID는 저장소에 없다.
+
+  [응답 판정: 상태 코드를 보지 않는다]
+  - 어떤 요청에도 .validate()가 없다. 모든 호출이 DataTask.handlingError()(NetworkUtils.swift:114-156)를 거친다.
+    1) URLError(networkConnectionLost / notConnectedToInternet / timedOut) → NO_NETWORK.
+    2) 바디가 ErrorDto로 디코드되면(상태 코드 무관, 200이어도) 에러. ErrorDto(Dto/ErrorDto.swift): errcode(int 필수), message(string 필수), displayMessage(string 선택), detail·ext([String: String] 선택). message가 없거나 detail/ext에 문자열 아닌 값이 있으면 ErrorDto로 읽지 못해 errcode를 못 본다.
+       displayMessage가 있으면 알림 본문으로 쓴다. 모르는 errcode는 SERVER_FAULT 제목으로 표시한다.
+    3) 그렇지 않으면 바디를 응답 DTO로 디코드한다. 성공하면 404/500이어도 성공이다.
+    4) 둘 다 실패하면 SERVER_FAULT: 알림 "서버 오류 / 서버에 문제가 있으니, 잠시 후 다시 시도해주세요".
+  - 따라서 엔드포인트의 success는 적지 않았다. 문자열로만 읽는 호출(feedback, 비밀번호 재설정 2개, 회원 탈퇴, 관심강좌 추가·삭제, 테마 삭제, 푸시 설정 저장)은 404/500의 에러 페이지도 errcode가 없으면 성공으로 본다. 특히 DELETE /v1/user/account가 그렇게 "성공"하면 로컬 로그아웃된다.
+  - 빈 바디: DTO 디코드 호출과 serializingString() 호출은 204/205에서만 허용한다(200 빈 바디는 SERVER_FAULT). emptyResponseCodes: [200]을 준 호출만 200 빈 바디를 받는다(엔드포인트 notes 참고).
+  - Empty.self 디코드 호출(대표 시간표 설정·해제, 빈자리 알림 추가·삭제)이 임의의 JSON 바디를 통과시킨다는 것은 추정(Alamofire Empty는 저장 프로퍼티가 없는 Codable).
+  - JSONDecoder는 Alamofire 기본값이다(dateDecodingStrategy 설정 없음, 키 변환 없음). DTO의 날짜는 전부 String으로 받아 디코드 단계에서는 형식을 검사하지 않는다. 날짜를 파싱하는 곳은 알림 created_at 하나뿐이다(getNotificationList notes).
+  - Int 필드는 정수 값이어야 하고, 배열 응답은 원소 하나만 실패해도 전체가 실패한다(부분 허용 없음).
+  - 열거형을 원시값으로 직접 디코드하는 DTO는 없다. 모두 String/Int로 받은 뒤 init?(rawValue:) ?? 기본값으로 바꾼다. 그래서 enum 제약은 하나도 적지 않았다.
+
+  [강의(LectureDto) 주의]
+  - 필수(null 불가): _id, course_title, credit, instructor, class_time_json, class_time_json[*].day/startMinute/endMinute/place. 커스텀 강의의 instructor·credit·place가 null이면 그 시간표(또는 목록) 전체가 디코드 실패한다.
+  - course_number가 없거나 빈 문자열이면 커스텀 강의로 본다(Dto/TimetableDto.swift:51).
+  - colorIndex가 0~9 밖이면 색을 고를 때 배열 범위를 벗어나 앱이 죽는다(BasicTheme.swift:37, Lecture.swift:72). 시간표의 theme가 0~5이고 themeId가 없는 경우에 해당한다.
+  - day가 0~6 밖이면 월요일로 처리한다(TimePlace.swift:77).
+  - 시간표의 semester가 1~4 밖이면 1학기로 처리한다.
+
+  [토큰 보관]
+  - UserDefaults(UserDefaultsRepository, 키 accessToken / userId / userDto / fcmToken / currentTimetable). 키체인 아님. 토큰 갱신(refresh) 개념이 없다.
+  - cold start 때 동기적으로 accessToken을 읽어(AuthService.swift:57-64) 비어 있지 않으면 바로 탭 화면, 없으면 온보딩(SNUTTView.swift:42, 178-181). 서버 확인 없이 화면을 정한다.
+
+  [로그아웃·잠금 트리거]
+  - 로컬 인증 정보 삭제는 clearUserInfo()(AuthService.swift:149-159) 하나뿐이다: accessToken, userId, userDto, fcmToken, currentTimetable을 지우고 온보딩 화면으로 바뀐다. 호출 지점은 세 곳.
+    1) GlobalUIService.swift:255-256: presentErrorAlert에 넘어온 에러의 errcode가 8194(0x2002 WRONG_USER_TOKEN) 또는 8193(0x2001 NO_USER_TOKEN)일 때. 알림 "로그인 실패 / 앱을 완전히 종료한 뒤, 로그인을 다시 시도해 주시기 바랍니다"(displayMessage가 있으면 그 문구). 오류를 presentErrorAlert로 넘기는 모든 호출이 해당하며 시작 호출 대부분이 그렇다. 상태 코드(401/403)는 보지 않고 errcode만 본다.
+    2) AuthService.swift:132-137: 설정에서 로그아웃(SettingViewModel.swift:67). 서버 호출 실패와 무관.
+    3) UserService.swift:111-114: 회원 탈퇴가 성공으로 판정될 때.
+  - 디코드 실패, 404/405/5xx, 타임아웃은 토큰을 지우지 않는다. 오류 알림 하나가 뜰 뿐이고(여러 개 실패해도 마지막 것 하나), 탭 화면은 유지된다.
+  - 오류를 삼키는 시작 호출: RN 번들 준비(SNUTTView.swift:282-288), FCM 기기 등록(AppEnvironment.swift:71-73).
+  - 401/403에 errcode 8193/8194가 없는 바디를 주면 앱은 로그아웃하지 않고 "서버 오류" 알림만 반복한다(사용자는 수동 로그아웃 후 재로그인해야 함).
+
+  [시작 호출: 로그인 상태 cold start]
+  - SNUTTView.onLoad(SNUTTView.swift:130-132): GET /v1/configs (공지 확인, 로그인 여부와 무관).
+  - TabView.onLoad의 TaskGroup(SNUTTView.swift:68-100), 병렬:
+    - GET /v1/themes
+    - GET /v1/tables → GET /v1/semesters/status → (조건부) GET /v1/tables/{id}/lecture/reminders (이 셋은 순차)
+    - GET /v1/tables/{캐시된 id} 또는 GET /v1/tables/recent
+    - GET /course_books
+    - GET /v1/configs (빈자리 배너)
+    - GET /v1/vacancy-notifications/lectures
+    - GET /v1/configs (RN 번들) → 번들 파일이 캐시에 없으면 reactNativeBundleFriends.src.ios URL에서 다운로드
+    - GET /notification/count
+    - GET /v1/bookmarks?year&semester (현재 시간표가 이미 있을 때만)
+  - MenuSheetScene.task: GET /v1/themes (두 번째). PopupScene.onLoad: GET /v1/popups.
+  - TabView.onAppear: 강의평 웹뷰 2개와 테마 마켓 웹뷰 1개를 미리 로드한다(API 호스트 아님).
+  - FCM 토큰 콜백: POST /v1/user/device/{fcmToken}.
+  - 시작 호출이 404/405/5xx(ErrorDto 아님)로 실패하면: "서버 오류" 알림 1개. 시간표는 캐시가 있으면 캐시가 보이고, 없으면 빈 시간표. 목록·테마·수강편람이 비어 메뉴와 검색이 동작하지 않지만 로그아웃되지는 않는다.
+  - 로그아웃 상태 cold start: GET /v1/configs 1회(토큰 헤더 없음)뿐.
+  - 탭을 처음 열 때: 검색 탭 GET /tags/{year}/{semester}, 설정 탭 GET /v1/users/me + /v1/users/me/social_providers + /v1/themes + /v1/push/preferences + 리마인더 목록, 친구 탭 /v1/configs(캐시).
+
+  [웹뷰·기타 HTTP]
+  - 강의평: SNUEV_WEB_URL(시크릿 xcconfig) 루트, 상세는 {SNUEV_WEB_URL}/detail/?id={evLectureId}&on_back=close (WebViewType.swift:42-45). 테마 마켓: {THEME_WEB_URL}/download.
+  - 두 웹뷰 모두 헤더가 아니라 쿠키로 인증 정보를 넣는다(NetworkConfiguration.swift:35-65): x-access-apikey, x-access-token, x-os-type, x-os-version, x-app-version, x-app-type, x-build-number (도메인 = 해당 웹 URL에서 https:// 제거, path=/). x-device-id, x-device-model은 쿠키에 없다. 추가로 theme 쿠키(light/dark)를 넣고 changeTheme('...') JS를 호출한다. 웹에서 window.webkit.messageHandlers.snutt로 메시지를 보내면 닫기 이벤트.
+  - 웹 페이지가 부르는 API는 이 저장소 밖이다(snutt-ev-web, 테마 마켓 웹).
+  - 친구 탭(React Native): GET /v1/configs의 reactNativeBundleFriends.src.ios URL을 AF.download(기본 세션, 공통 헤더 없음)로 받아 Caches/ReactNativeBundles/{URL 경로}에 저장하고 모듈 "friends"로 띄운다(FriendsService.swift:45-109). initialProperties로 x-access-token과 AppMetadata 전부(x-app-version, x-app-type, x-os-type, x-os-version, x-access-apikey, x-build-number, x-device-id, x-device-model), theme, allowFontScaling, feature: ["ASYNC_STORAGE"]를 넘긴다(FriendsScene.swift:62-69). 번들 안에서 부르는 친구 API는 이 저장소에 없어 확인하지 못했다.
+  - 팝업 이미지: content[*].imageUri를 AsyncImage로 받는다(헤더 없음). linkUrl은 UIApplication.open.
+  - 강의계획서: GET /course_books/official의 url을 웹뷰로 열고 sugang.snu.ac.kr를 직접 부른다(SyllabusWebView.swift).
+  - 빈자리 알림 화면: configs.vacancySugangSnuUrl.url을 외부 브라우저로 연다.
+
+  [딥링크·푸시]
+  - 스킴은 Info.plist의 $(URL_SCHEME)(시크릿 xcconfig, 값 미확인)와 kakao{KAKAO_APP_KEY}. 핸들러(DeepLinkHandler.swift:28-46)는 스킴을 검사하지 않고 host만 본다.
+    - {scheme}://notifications → 시간표 탭에서 알림 목록 열기. 파라미터 없음.
+    - {scheme}://vacancy → 설정 탭의 빈자리 알림 화면.
+    - {scheme}://friends → 친구 탭.
+    - {scheme}://timetable-lecture?timetableId={string}&lectureId={string} → GET /v1/tables/{timetableId} 후 lecture_list에서 lecture_id == lectureId인 강의를 찾는다(시간표 강의의 _id가 아니라 원본 강의 id, DeepLinkHandler.swift:75-76). 못 찾으면 "시간표에서 삭제된 강의입니다", 조회 실패면 "존재하지 않는 시간표입니다".
+    - {scheme}://bookmarks?year={int}&semester={1..4}&lectureId={string} → GET /v1/bookmarks?year&semester 후 lectures에서 _id == lectureId인 강의를 찾는다(DeepLinkHandler.swift:92-93). 못 찾으면 "관심강좌에서 삭제된 강의입니다".
+    - kakao{KAKAO_APP_KEY}://kakaolink?type=add-friend-kakao&requestToken={string} → 친구 탭으로 가서 RN에 이벤트 "add-friend-kakao" {requestToken}를 보낸다. requestToken을 받는 API는 RN 번들 쪽이다.
+  - id는 모두 문자열로 다루며 형식 검사는 없다. 이관 뒤에도 서버가 예전에 보낸 푸시·알림의 timetableId/lectureId가 그대로 조회되어야 한다.
+  - 푸시: 알림을 누르면 userInfo["url_scheme"] 문자열을 URL로 만들어 UIApplication.open한다(AppDelegate.swift:93-98). 앱 스킴이면 위 핸들러로 들어온다.
+  - 알림 목록: 항목을 누르면 응답의 deeplink 문자열을 같은 방식으로 연다(NotificationList.swift:18-22).
+  - 친구 초대 보내기: RN이 "add-friend-kakao" {requestToken} 이벤트를 주면 카카오톡 공유(FeedTemplate, 실행 파라미터 type/requestToken)를 띄운다(FriendsViewModel.swift:117-132).
+
+  [정의만 있고 호출되지 않는 라우트: endpoints에 넣지 않음]
+  - GET /course_books/recent (CourseBookRouter.getRecentCourseBook)
+  - GET /colors/vivid_ios (EtcRouter.getColor)
+  - GET /tags/{year}/{semester}/update_time (TagRouter.getLastUpdateTime)
+  - GET /v1/user/facebook (UserRouter.getFB)
+  - DELETE /v1/user/device/{fcmToken} (UserRouter.deleteDevice: 저장소·서비스 함수는 있으나 부르는 곳이 없음)
+  - GET /v1/tables/{timetableId}/lecture/{lectureId}/reminder (LectureReminderRouter.getReminderState: 서비스 함수는 있으나 부르는 곳이 없음)
+
+  [확인하지 못한 것]
+  - API_SERVER_URL, SNUEV_WEB_URL, THEME_WEB_URL, API_KEY, URL_SCHEME, 운영 번들 ID의 실제 값(ReleaseConfig.xcconfig).
+  - RN 친구 번들과 강의평·테마 웹이 부르는 API.
+  - SNUTTWidget 확장은 네트워크를 쓰지 않는 것으로 보인다(소스에 HTTP 호출 없음).
+endpoints:
+  - name: registerWithLocalId
+    method: POST
+    path: /v1/auth/register_local
+    auth: false
+    body: {id: "snuttuser", password: "password1", email: "user@example.com"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+    source: "AuthRepository.swift:35, Router/AuthRouter.swift:13"
+    notes: "성공하면 token·user_id를 UserDefaults에 저장하고, 저장된 FCM 토큰이 있으면 POST /v1/user/device/{fcmToken}을 이어서 부른다(AuthService.swift:45-55)."
+  - name: loginWithLocalId
+    method: POST
+    path: /v1/auth/login_local
+    auth: false
+    body: {id: "snuttuser", password: "password1"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+    source: "AuthRepository.swift:70, Router/AuthRouter.swift:13"
+    notes: "성공하면 token·user_id를 UserDefaults에 저장하고, 저장된 FCM 토큰이 있으면 POST /v1/user/device/{fcmToken}을 이어서 부른다(AuthService.swift:45-55)."
+  - name: loginWithFacebook
+    method: POST
+    path: /v1/auth/login/facebook
+    auth: false
+    body: {token: "facebook-access-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+    source: "AuthRepository.swift:49, Router/AuthRouter.swift:13"
+    notes: "성공하면 token·user_id를 UserDefaults에 저장하고, 저장된 FCM 토큰이 있으면 POST /v1/user/device/{fcmToken}을 이어서 부른다(AuthService.swift:45-55)."
+  - name: loginWithApple
+    method: POST
+    path: /v1/auth/login/apple
+    auth: false
+    body: {apple_token: "apple-identity-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+    source: "AuthRepository.swift:42, Router/AuthRouter.swift:13"
+    notes: "바디 키가 token이 아니라 apple_token이다. 성공하면 token·user_id를 UserDefaults에 저장하고, 저장된 FCM 토큰이 있으면 POST /v1/user/device/{fcmToken}을 이어서 부른다(AuthService.swift:45-55)."
+  - name: loginWithGoogle
+    method: POST
+    path: /v1/auth/login/google
+    auth: false
+    body: {token: "google-access-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+    source: "AuthRepository.swift:56, Router/AuthRouter.swift:13"
+    notes: "성공하면 token·user_id를 UserDefaults에 저장하고, 저장된 FCM 토큰이 있으면 POST /v1/user/device/{fcmToken}을 이어서 부른다(AuthService.swift:45-55)."
+  - name: loginWithKakao
+    method: POST
+    path: /v1/auth/login/kakao
+    auth: false
+    body: {token: "kakao-access-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+    source: "AuthRepository.swift:63, Router/AuthRouter.swift:13"
+    notes: "성공하면 token·user_id를 UserDefaults에 저장하고, 저장된 FCM 토큰이 있으면 POST /v1/user/device/{fcmToken}을 이어서 부른다(AuthService.swift:45-55)."
+  - name: findLocalId
+    method: POST
+    path: /v1/auth/id/find
+    auth: false
+    body: {email: "user@example.com"}
+    response:
+      fields:
+        - {path: "$.message", type: "string", required: true}
+    source: "AuthRepository.swift:77, Router/AuthRouter.swift:13"
+    notes: "에러 바디의 detail.socialProvider(LOCAL|FACEBOOK|APPLE|GOOGLE|KAKAO)를 읽어 안내 문구를 만든다(OnboardViewModel.swift:14-28). 같은 처리 함수를 다른 온보딩 호출도 쓰는지는 확인하지 않았다."
+  - name: getLinkedEmail
+    method: POST
+    path: /v1/auth/password/reset/email/check
+    auth: false
+    body: {user_id: "snuttuser"}
+    response:
+      fields:
+        - {path: "$.email", type: "string", required: true}
+    source: "AuthRepository.swift:84, Router/AuthRouter.swift:13"
+    notes: "바디의 user_id는 로컬 로그인 아이디다."
+  - name: sendPasswordResetVerificationCode
+    method: POST
+    path: /v1/auth/password/reset/email/send
+    auth: false
+    body: {email: "user@example.com"}
+    response:
+      fields:
+        - {path: "$.message", type: "string", required: true}
+    source: "AuthRepository.swift:91, Router/AuthRouter.swift:13"
+  - name: checkPasswordResetVerificationCode
+    method: POST
+    path: /v1/auth/password/reset/verification/code
+    auth: false
+    body: {user_id: "snuttuser", code: "123456"}
+    source: "AuthRepository.swift:98, Router/AuthRouter.swift:13"
+    notes: "serializingString(): 바디를 문자열로만 읽는다. ErrorDto 모양(errcode+message)이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공이다. 200에 빈 바디면 실패(빈 바디 허용은 204/205뿐)."
+  - name: resetPassword
+    method: POST
+    path: /v1/auth/password/reset
+    auth: false
+    body: {user_id: "snuttuser", password: "newpassword1", code: "123456"}
+    source: "AuthRepository.swift:105, Router/AuthRouter.swift:13"
+    notes: "serializingString(): 바디를 문자열로만 읽는다. ErrorDto 모양(errcode+message)이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공이다. 200에 빈 바디면 실패(빈 바디 허용은 204/205뿐)."
+  - name: logout
+    method: POST
+    path: /v1/auth/logout
+    auth: true
+    body: {registration_id: "fcm-registration-token"}
+    response:
+      fields:
+        - {path: "$.message", type: "string", required: true}
+    source: "AuthRepository.swift:112, Router/AuthRouter.swift:13"
+    notes: "호출 결과는 try?로 버린다. 성공·실패와 무관하게 로컬 토큰을 지운다(AuthService.swift:132-137). 저장된 FCM 토큰이 없으면 registration_id는 빈 문자열."
+  - name: getBookmark
+    method: GET
+    path: /v1/bookmarks
+    auth: true
+    startup: true
+    query: {year: 2026, semester: 1}
+    response:
+      fields:
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.lectures", type: "array", required: true}
+        - {path: "$.lectures[*]._id", type: "string", required: true}
+        - {path: "$.lectures[*].course_title", type: "string", required: true}
+        - {path: "$.lectures[*].credit", type: "int", required: true}
+        - {path: "$.lectures[*].instructor", type: "string", required: true}
+        - {path: "$.lectures[*].class_time_json", type: "array", required: true}
+        - {path: "$.lectures[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lectures[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lectures[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lectures[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lectures[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lectures[*].lecture_id", type: "string", required: false}
+        - {path: "$.lectures[*].classification", type: "string", required: false}
+        - {path: "$.lectures[*].department", type: "string", required: false}
+        - {path: "$.lectures[*].academic_year", type: "string", required: false}
+        - {path: "$.lectures[*].class_time", type: "string", required: false}
+        - {path: "$.lectures[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lectures[*].remark", type: "string", required: false}
+        - {path: "$.lectures[*].category", type: "string", required: false}
+        - {path: "$.lectures[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lectures[*].course_number", type: "string", required: false}
+        - {path: "$.lectures[*].lecture_number", type: "string", required: false}
+        - {path: "$.lectures[*].created_at", type: "string", required: false}
+        - {path: "$.lectures[*].updated_at", type: "string", required: false}
+        - {path: "$.lectures[*].color", type: "object", required: false}
+        - {path: "$.lectures[*].color.fg", type: "string", required: false}
+        - {path: "$.lectures[*].color.bg", type: "string", required: false}
+        - {path: "$.lectures[*].colorIndex", type: "int", required: false}
+        - {path: "$.lectures[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lectures[*].quota", type: "int", required: false}
+        - {path: "$.lectures[*].registrationCount", type: "int", required: false}
+        - {path: "$.lectures[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lectures[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lectures[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lectures[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lectures[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "LectureRepository.swift:108, Router/BookmarkRouter.swift:12"
+    notes: "시작 시에는 현재 시간표가 이미 상태에 있을 때만 나간다(캐시된 시간표가 있거나 시간표 호출이 먼저 끝난 경우, SearchService.swift:177-182). 강의 하나가 디코드에 실패하면 전체가 실패한다. bookmarks 딥링크는 lectures[*]._id를 lectureId 쿼리와 비교한다."
+  - name: bookmarkLecture
+    method: POST
+    path: /v1/bookmarks/lecture
+    auth: true
+    body: {lecture_id: "5f6a1b2c3d4e5f6a7b8c9d0e"}
+    source: "LectureRepository.swift:115, Router/BookmarkRouter.swift:12"
+    notes: "lecture_id는 lecture.lecture_id ?? lecture._id(LectureService.swift:191). serializingString(emptyResponseCodes: [200]): 200 빈 바디 허용. ErrorDto 모양이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공."
+  - name: undoBookmarkLecture
+    method: DELETE
+    path: /v1/bookmarks/lecture
+    auth: true
+    body: {lecture_id: "5f6a1b2c3d4e5f6a7b8c9d0e"}
+    source: "LectureRepository.swift:122, Router/BookmarkRouter.swift:12"
+    notes: "DELETE인데 JSON 바디로 lecture_id를 보낸다(쿼리 아님). serializingString(emptyResponseCodes: [200]): 200 빈 바디 허용. ErrorDto 모양이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공."
+  - name: getBuildingInfo
+    method: GET
+    path: /v1/buildings
+    auth: true
+    query: {places: "301-118,302-208"}
+    response:
+      fields:
+        - {path: "$.content", type: "array", required: true}
+        - {path: "$.totalCount", type: "int", required: true}
+        - {path: "$.content[*].id", type: "string", required: true}
+        - {path: "$.content[*].buildingNumber", type: "string", required: true}
+        - {path: "$.content[*].buildingNameKor", type: "string", required: true}
+        - {path: "$.content[*].buildingNameEng", type: "string", required: true}
+        - {path: "$.content[*].locationInDMS", type: "object", required: true}
+        - {path: "$.content[*].locationInDMS.latitude", type: "number", required: true}
+        - {path: "$.content[*].locationInDMS.longitude", type: "number", required: true}
+        - {path: "$.content[*].locationInDecimal", type: "object", required: true}
+        - {path: "$.content[*].locationInDecimal.latitude", type: "number", required: true}
+        - {path: "$.content[*].locationInDecimal.longitude", type: "number", required: true}
+        - {path: "$.content[*].campus", type: "string", required: true}
+    source: "LectureRepository.swift:76, Router/BuildingRouter.swift:12"
+    notes: "강의 상세 화면을 열 때마다 나간다. places는 강의의 class_time_json[*].place를 쉼표로 이은 값(빈 문자열일 수 있음). campus는 문자열로 받고 모르는 값은 GWANAK으로 처리한다(Building.swift:28). 원소 하나가 실패하면 전체 실패."
+  - name: getConfigs
+    method: GET
+    path: /v1/configs
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.vacancyNotificationBanner", type: "object", required: false}
+        - {path: "$.vacancyNotificationBanner.visible", type: "boolean", required: true}
+        - {path: "$.vacancySugangSnuUrl", type: "object", required: false}
+        - {path: "$.vacancySugangSnuUrl.url", type: "string", required: true}
+        - {path: "$.settingsBadge", type: "object", required: false}
+        - {path: "$.settingsBadge.new", type: "array", required: true}
+        - {path: "$.reactNativeBundleFriends", type: "object", required: false}
+        - {path: "$.reactNativeBundleFriends.src", type: "object", required: true}
+        - {path: "$.reactNativeBundleFriends.src.ios", type: "string", required: false}
+        - {path: "$.notice", type: "object", required: false}
+        - {path: "$.notice.title", type: "string", required: true}
+        - {path: "$.notice.content", type: "string", required: true}
+        - {path: "$.notice.visible", type: "boolean", required: true}
+        - {path: "$.disableMapFeature", type: "boolean", required: false}
+    source: "ConfigRepository.swift:24, Router/ConfigRouter.swift:12"
+    notes: "로그인 상태 cold start에서 최대 3번 나간다: 공지 확인(GlobalUIService.swift:234-237, 캐시 안 씀), 빈자리 배너와 RN 번들(VacancyService.swift:113-121의 캐시를 쓰지만 동시에 시작해 둘 다 나갈 수 있음). 최상위 키는 모두 선택이지만, 있는 객체의 내부 필수 필드가 하나라도 어긋나면 ConfigsDto 전체 디코드가 실패한다. vacancySugangSnuUrl.url은 Foundation URL로 디코드한다(빈 문자열이면 실패). reactNativeBundleFriends.src는 [String: String]이라 값이 모두 문자열이어야 한다. src.ios가 없거나 URL이 아니면 친구 탭이 뜨지 않는다(INVALID_RN_BUNDLE)."
+  - name: getConfigsLoggedOut
+    method: GET
+    path: /v1/configs
+    auth: false
+    startup: true
+    response:
+      fields:
+        - {path: "$.vacancyNotificationBanner", type: "object", required: false}
+        - {path: "$.vacancyNotificationBanner.visible", type: "boolean", required: true}
+        - {path: "$.vacancySugangSnuUrl", type: "object", required: false}
+        - {path: "$.vacancySugangSnuUrl.url", type: "string", required: true}
+        - {path: "$.settingsBadge", type: "object", required: false}
+        - {path: "$.settingsBadge.new", type: "array", required: true}
+        - {path: "$.reactNativeBundleFriends", type: "object", required: false}
+        - {path: "$.reactNativeBundleFriends.src", type: "object", required: true}
+        - {path: "$.reactNativeBundleFriends.src.ios", type: "string", required: false}
+        - {path: "$.notice", type: "object", required: false}
+        - {path: "$.notice.title", type: "string", required: true}
+        - {path: "$.notice.content", type: "string", required: true}
+        - {path: "$.notice.visible", type: "boolean", required: true}
+        - {path: "$.disableMapFeature", type: "boolean", required: false}
+    source: "ConfigRepository.swift:24, Views/SNUTTView.swift:130-132, Services/GlobalUIService.swift:234-237"
+    notes: "로그인 전 온보딩 화면에서도 공지 확인용으로 한 번 나간다. 토큰 헤더 없이 성공해야 한다. 실패하면 온보딩 위에 오류 알림이 뜬다. notice.visible이 true면 앱 전체가 공지 화면으로 막힌다."
+  - name: getCourseBookList
+    method: GET
+    path: /course_books
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$[*].year", type: "int", required: true}
+        - {path: "$[*].semester", type: "int", required: true}
+        - {path: "$[*].updated_at", type: "string", required: true}
+    source: "CourseBookRepository.swift:25, Router/CourseBookRouter.swift:12"
+    notes: "/v1 접두사 없음. semester가 1~4 밖이면 1학기로 처리한다(Quarter.swift:47)."
+  - name: getSyllabusURL
+    method: GET
+    path: /course_books/official
+    auth: true
+    query: {year: 2026, semester: 1, course_number: "M1522.000600", lecture_number: "001"}
+    response:
+      fields:
+        - {path: "$.url", type: "string", required: true}
+    source: "CourseBookRepository.swift:32, Router/CourseBookRouter.swift:12"
+    notes: "/v1 접두사 없음."
+  - name: sendFeedback
+    method: POST
+    path: /feedback
+    auth: true
+    body: {message: "문의 내용", email: "user@example.com"}
+    source: "EtcRepository.swift:24, Router/EtcRouter.swift:12"
+    notes: "/v1 접두사 없음. 공지 화면(NoticeView)에서는 로그인 전에도 토큰 없이 나갈 수 있다. serializingString(): 바디를 문자열로만 읽는다. ErrorDto 모양(errcode+message)이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공이다. 200에 빈 바디면 실패(빈 바디 허용은 204/205뿐)."
+  - name: getSemesterStatus
+    method: GET
+    path: /v1/semesters/status
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.next", type: "object", required: true}
+        - {path: "$.next.year", type: "int", required: true}
+        - {path: "$.next.semester", type: "int", required: true}
+        - {path: "$.current", type: "object", required: false}
+        - {path: "$.current.year", type: "int", required: true}
+        - {path: "$.current.semester", type: "int", required: true}
+    source: "EtcRepository.swift:30, Router/SemesterRouter.swift:12"
+    notes: "next는 null이면 디코드 실패. current ?? next 학기의 대표 시간표를 찾아 리마인더 목록을 부른다(LectureService.swift:162-173)."
+  - name: getLectureReminderList
+    method: GET
+    path: /v1/tables/{timetableId}/lecture/reminders
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$[*].timetableLectureId", type: "string", required: true}
+        - {path: "$[*].courseTitle", type: "string", required: true}
+        - {path: "$[*].option", type: "string", required: true}
+    source: "LectureRepository.swift:85, Router/LectureReminderRouter.swift:12"
+    notes: "시작 시 GET /v1/tables, GET /v1/semesters/status 다음에 나간다. current(없으면 next) 학기에 isPrimary 시간표가 있을 때만 호출한다. option은 NONE|TEN_MINUTES_BEFORE|ZERO_MINUTE|TEN_MINUTES_AFTER, 모르는 값은 NONE으로 처리한다(Lecture.swift:165)."
+  - name: changeLectureReminderState
+    method: PUT
+    path: /v1/tables/{timetableId}/lecture/{lectureId}/reminder
+    auth: true
+    body: {option: "TEN_MINUTES_BEFORE"}
+    response:
+      fields:
+        - {path: "$.timetableLectureId", type: "string", required: true}
+        - {path: "$.courseTitle", type: "string", required: true}
+        - {path: "$.option", type: "string", required: true}
+    source: "LectureRepository.swift:99, Router/LectureReminderRouter.swift:12"
+    notes: "lectureId는 시간표 안 강의의 _id(timetableLectureId). option은 NONE|TEN_MINUTES_BEFORE|ZERO_MINUTE|TEN_MINUTES_AFTER."
+  - name: addCustomLecture
+    method: POST
+    path: /tables/{timetableId}/lecture
+    auth: true
+    body: {course_title: "스터디", instructor: "", credit: 0, class_time_json: [{day: 0, startMinute: 540, endMinute: 630, place: "301-118"}], classification: "", department: "", academic_year: "", remark: "", category: "", categoryPre2025: "", course_number: "", lecture_number: "", created_at: "", updated_at: "", colorIndex: 1, color: {}, wasFull: false, quota: 0, freshmanQuota: 0, is_forced: false}
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "LectureRepository.swift:48, Router/LectureRouter.swift:12"
+    notes: "/v1 접두사 없음. LectureDto를 JSONEncoder로 직렬화한 뒤 _id·lecture_id를 빼고 is_forced를 더한 바디(nil 필드는 키가 빠진다, color는 fg/bg가 nil이면 빈 객체). 새 시간 블록에는 _id가 없다. errcode 12300(0x300C)이면 덮어쓰기 확인 후 is_forced: true로 다시 보낸다. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: addLecture
+    method: POST
+    path: /tables/{timetableId}/lecture/{lectureId}
+    auth: true
+    body: {is_forced: false}
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "LectureRepository.swift:41, Router/LectureRouter.swift:12"
+    notes: "/v1 접두사 없음. lectureId는 검색·관심강좌 응답 강의의 _id(LectureService.swift:63). errcode 12300(0x300C)이면 is_forced: true로 다시 보낸다. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: deleteLecture
+    method: DELETE
+    path: /tables/{timetableId}/lecture/{lectureId}
+    auth: true
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "LectureRepository.swift:55, Router/LectureRouter.swift:12"
+    notes: "/v1 접두사 없음. lectureId는 시간표 안 강의의 _id. 바디 없음. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: updateLecture
+    method: PUT
+    path: /tables/{timetableId}/lecture/{lectureId}
+    auth: true
+    body: {course_title: "바뀐 제목", class_time_json: [{_id: "5f6a1b2c3d4e5f6a7b8c9d0f", day: 0, startMinute: 540, endMinute: 630, place: "301-118"}], is_forced: false}
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "LectureRepository.swift:62, Router/LectureRouter.swift:12"
+    notes: "/v1 접두사 없음. 바뀐 최상위 키만 보낸다(LectureRouter.swift:80 extractModified). class_time_json이 바뀌면 배열 전체를 보내고, 색을 바꾸면 color {fg, bg}와 colorIndex가 간다. 항상 is_forced 포함. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: resetLecture
+    method: PUT
+    path: /tables/{timetableId}/lecture/{lectureId}/reset
+    auth: true
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "LectureRepository.swift:69, Router/LectureRouter.swift:12"
+    notes: "/v1 접두사 없음. 바디 없음. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: getNotificationList
+    method: GET
+    path: /notification
+    auth: true
+    query: {limit: 20, offset: 0, explicit: 1}
+    response:
+      fields:
+        - {path: "$[*].title", type: "string", required: true}
+        - {path: "$[*].message", type: "string", required: true}
+        - {path: "$[*].created_at", type: "string", required: true}
+        - {path: "$[*].type", type: "int", required: true}
+    source: "NotificationRepository.swift:24, Router/NotificationRouter.swift:13"
+    notes: "/v1 접두사 없음. Alamofire URLEncoding 기본값이라 Bool이 explicit=1 / explicit=0으로 간다(true/false 아님). 알림 화면에서는 항상 1. user_id·deeplink는 try?로 읽어 없거나 타입이 달라도 통과한다. type이 0~6 밖이면 일반 알림으로 처리한다. created_at은 디코드 뒤 DateFormatter \"yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX\"로 파싱하며(DateFormatter+Parse.swift:13) 밀리초 3자리와 오프셋(Z 포함)이 없으면 날짜가 빈칸으로 보인다(예외는 아님). 원소 하나가 실패하면 전체 실패."
+  - name: getNotificationCount
+    method: GET
+    path: /notification/count
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.count", type: "int", required: true}
+    source: "NotificationRepository.swift:31, Router/NotificationRouter.swift:13"
+    notes: "/v1 접두사 없음."
+  - name: getPopupList
+    method: GET
+    path: /v1/popups
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.content", type: "array", required: true}
+        - {path: "$.content[*].key", type: "string", required: true}
+        - {path: "$.content[*].imageUri", type: "string", required: true}
+        - {path: "$.content[*].linkUrl", type: "string", required: false}
+        - {path: "$.content[*].hiddenDays", type: "int", required: false}
+    source: "PopupRepository.swift:24, Router/PopupRouter.swift:12"
+    notes: "imageUri는 URL(string:)!로 강제 언래핑한다(PopupView.swift:15). 빈 문자열이나 URL로 못 읽는 값이면 팝업을 그릴 때 앱이 죽는다. 이미지는 AsyncImage가 헤더 없이 받는다."
+  - name: getPushPreference
+    method: GET
+    path: /v1/push/preferences
+    auth: true
+    response:
+      fields:
+        - {path: "$.pushPreferences", type: "array", required: true}
+        - {path: "$.pushPreferences[*].type", type: "string", required: true}
+        - {path: "$.pushPreferences[*].isEnabled", type: "boolean", required: true}
+    source: "PushRepository.swift:25, Router/PushRouter.swift:12"
+    notes: "설정 탭을 열 때 나간다. type은 LECTURE_UPDATE, VACANCY_NOTIFICATION만 보고 나머지는 무시한다."
+  - name: updatePushPreference
+    method: POST
+    path: /v1/push/preferences
+    auth: true
+    body: {pushPreferences: [{type: "LECTURE_UPDATE", isEnabled: true}, {type: "VACANCY_NOTIFICATION", isEnabled: true}]}
+    source: "PushRepository.swift:33, Router/PushRouter.swift:12"
+    notes: "serializingString(emptyResponseCodes: [200]): 200 빈 바디 허용. ErrorDto 모양이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공."
+  - name: getEvLectureInfo
+    method: GET
+    path: /v1/ev/lectures/{lectureId}/summary
+    auth: true
+    response:
+      fields:
+        - {path: "$.evLectureId", type: "int", required: true}
+        - {path: "$.avgRating", type: "number", required: false}
+        - {path: "$.evaluationCount", type: "int", required: false}
+    source: "ReviewRepository.swift:23, Router/ReviewRouter.swift:12"
+    notes: "lectureId는 lecture.lecture_id ?? lecture._id(LectureService.swift:125). 강의 상세에서 커스텀 강의가 아니면 나간다. 실패는 조용히 무시한다(LectureDetailViewModel.swift:124-131). evLectureId는 강의평 웹뷰 /detail/?id={evLectureId}에 쓰인다."
+  - name: searchLectures
+    method: POST
+    path: /search_query
+    auth: true
+    body: {title: "컴퓨터", year: 2026, semester: 1, offset: 0, limit: 20, classification: [], category: [], categoryPre2025: [], credit: [], department: [], academic_year: [], sortCriteria: ""}
+    response:
+      fields:
+        - {path: "$[*]._id", type: "string", required: true}
+        - {path: "$[*].course_title", type: "string", required: true}
+        - {path: "$[*].credit", type: "int", required: true}
+        - {path: "$[*].instructor", type: "string", required: true}
+        - {path: "$[*].class_time_json", type: "array", required: true}
+        - {path: "$[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$[*].lecture_id", type: "string", required: false}
+        - {path: "$[*].classification", type: "string", required: false}
+        - {path: "$[*].department", type: "string", required: false}
+        - {path: "$[*].academic_year", type: "string", required: false}
+        - {path: "$[*].class_time", type: "string", required: false}
+        - {path: "$[*].class_time_mask", type: "array", required: false}
+        - {path: "$[*].remark", type: "string", required: false}
+        - {path: "$[*].category", type: "string", required: false}
+        - {path: "$[*].categoryPre2025", type: "string", required: false}
+        - {path: "$[*].course_number", type: "string", required: false}
+        - {path: "$[*].lecture_number", type: "string", required: false}
+        - {path: "$[*].created_at", type: "string", required: false}
+        - {path: "$[*].updated_at", type: "string", required: false}
+        - {path: "$[*].color", type: "object", required: false}
+        - {path: "$[*].color.fg", type: "string", required: false}
+        - {path: "$[*].color.bg", type: "string", required: false}
+        - {path: "$[*].colorIndex", type: "int", required: false}
+        - {path: "$[*].wasFull", type: "boolean", required: false}
+        - {path: "$[*].quota", type: "int", required: false}
+        - {path: "$[*].registrationCount", type: "int", required: false}
+        - {path: "$[*].freshmanQuota", type: "int", required: false}
+        - {path: "$[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "SearchRepository.swift:32, Router/SearchRouter.swift:12"
+    notes: "/v1 접두사 없음. etc는 비어 있으면 키를 뺀다(있으면 [\"E\", \"MO\"]). credit은 정수 배열, sortCriteria는 문자열(선택 안 하면 빈 문자열). 시간 필터를 쓰면 times / timesToExclude: [{day, startMinute, endMinute}]가 붙는다. 응답은 최상위 배열이고 강의 하나가 실패하면 전체 실패."
+  - name: getTags
+    method: GET
+    path: /tags/{year}/{semester}
+    auth: true
+    response:
+      fields:
+        - {path: "$.sortCriteria", type: "array", required: true}
+        - {path: "$.classification", type: "array", required: true}
+        - {path: "$.department", type: "array", required: true}
+        - {path: "$.academic_year", type: "array", required: true}
+        - {path: "$.credit", type: "array", required: true}
+        - {path: "$.category", type: "array", required: true}
+        - {path: "$.categoryPre2025", type: "array", required: true}
+        - {path: "$.etc", type: "array", required: false}
+        - {path: "$.updated_at", type: "int", required: true}
+    source: "SearchRepository.swift:25, Router/TagRouter.swift:13"
+    notes: "/v1 접두사 없음. 검색 탭을 처음 열 때와 현재 시간표의 연도가 바뀔 때 나간다. 배열은 모두 문자열 배열(credit 포함, 예: \"3학점\"). updated_at은 Int64 숫자다(문자열이면 실패)."
+  - name: getThemeList
+    method: GET
+    path: /v1/themes
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$[*].theme", type: "int", required: true}
+        - {path: "$[*].name", type: "string", required: true}
+        - {path: "$[*].isDefault", type: "boolean", required: true}
+        - {path: "$[*].isCustom", type: "boolean", required: true}
+        - {path: "$[*].status", type: "string", required: true}
+        - {path: "$[*].id", type: "string", required: false}
+        - {path: "$[*].colors", type: "array", required: false}
+        - {path: "$[*].colors[*].bg", type: "string", required: true}
+        - {path: "$[*].colors[*].fg", type: "string", required: true}
+        - {path: "$[*].origin", type: "object", required: false}
+        - {path: "$[*].origin.originId", type: "string", required: true}
+        - {path: "$[*].origin.authorId", type: "string", required: true}
+        - {path: "$[*].publishInfo", type: "object", required: false}
+        - {path: "$[*].publishInfo.publishName", type: "string", required: true}
+        - {path: "$[*].publishInfo.authorName", type: "string", required: true}
+        - {path: "$[*].publishInfo.downloads", type: "int", required: true}
+    source: "ThemeRepository.swift:28, Router/ThemeRouter.swift:12"
+    notes: "시작 시 두 번 나간다(SNUTTView.swift:71, MenuSheetScene.swift:53-55). status는 BASIC|DOWNLOADED|PUBLISHED로 읽지만 모르는 값은 nil 처리. theme가 0~5 밖이면 기본 테마 없음으로 처리. 원소 하나가 실패하면 전체 실패."
+  - name: addTheme
+    method: POST
+    path: /v1/themes
+    auth: true
+    body: {name: "새 테마", colors: [{bg: "#1BD0C8", fg: "#FFFFFF"}]}
+    response:
+      fields:
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.name", type: "string", required: true}
+        - {path: "$.isDefault", type: "boolean", required: true}
+        - {path: "$.isCustom", type: "boolean", required: true}
+        - {path: "$.status", type: "string", required: true}
+        - {path: "$.id", type: "string", required: false}
+        - {path: "$.colors", type: "array", required: false}
+        - {path: "$.colors[*].bg", type: "string", required: true}
+        - {path: "$.colors[*].fg", type: "string", required: true}
+        - {path: "$.origin", type: "object", required: false}
+        - {path: "$.origin.originId", type: "string", required: true}
+        - {path: "$.origin.authorId", type: "string", required: true}
+        - {path: "$.publishInfo", type: "object", required: false}
+        - {path: "$.publishInfo.publishName", type: "string", required: true}
+        - {path: "$.publishInfo.authorName", type: "string", required: true}
+        - {path: "$.publishInfo.downloads", type: "int", required: true}
+    source: "ThemeRepository.swift:35, Router/ThemeRouter.swift:12"
+  - name: updateTheme
+    method: PATCH
+    path: /v1/themes/{themeId}
+    auth: true
+    body: {name: "새 테마", colors: [{bg: "#1BD0C8", fg: "#FFFFFF"}]}
+    response:
+      fields:
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.name", type: "string", required: true}
+        - {path: "$.isDefault", type: "boolean", required: true}
+        - {path: "$.isCustom", type: "boolean", required: true}
+        - {path: "$.status", type: "string", required: true}
+        - {path: "$.id", type: "string", required: false}
+        - {path: "$.colors", type: "array", required: false}
+        - {path: "$.colors[*].bg", type: "string", required: true}
+        - {path: "$.colors[*].fg", type: "string", required: true}
+        - {path: "$.origin", type: "object", required: false}
+        - {path: "$.origin.originId", type: "string", required: true}
+        - {path: "$.origin.authorId", type: "string", required: true}
+        - {path: "$.publishInfo", type: "object", required: false}
+        - {path: "$.publishInfo.publishName", type: "string", required: true}
+        - {path: "$.publishInfo.authorName", type: "string", required: true}
+        - {path: "$.publishInfo.downloads", type: "int", required: true}
+    source: "ThemeRepository.swift:42, Router/ThemeRouter.swift:12"
+  - name: copyTheme
+    method: POST
+    path: /v1/themes/{themeId}/copy
+    auth: true
+    response:
+      fields:
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.name", type: "string", required: true}
+        - {path: "$.isDefault", type: "boolean", required: true}
+        - {path: "$.isCustom", type: "boolean", required: true}
+        - {path: "$.status", type: "string", required: true}
+        - {path: "$.id", type: "string", required: false}
+        - {path: "$.colors", type: "array", required: false}
+        - {path: "$.colors[*].bg", type: "string", required: true}
+        - {path: "$.colors[*].fg", type: "string", required: true}
+        - {path: "$.origin", type: "object", required: false}
+        - {path: "$.origin.originId", type: "string", required: true}
+        - {path: "$.origin.authorId", type: "string", required: true}
+        - {path: "$.publishInfo", type: "object", required: false}
+        - {path: "$.publishInfo.publishName", type: "string", required: true}
+        - {path: "$.publishInfo.authorName", type: "string", required: true}
+        - {path: "$.publishInfo.downloads", type: "int", required: true}
+    source: "ThemeRepository.swift:49, Router/ThemeRouter.swift:12"
+  - name: deleteTheme
+    method: DELETE
+    path: /v1/themes/{themeId}
+    auth: true
+    source: "ThemeRepository.swift:56, Router/ThemeRouter.swift:12"
+    notes: "serializingString(emptyResponseCodes: [200]): 200 빈 바디 허용. ErrorDto 모양이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공."
+  - name: getTimetableList
+    method: GET
+    path: /v1/tables
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$[*]._id", type: "string", required: true}
+        - {path: "$[*].year", type: "int", required: true}
+        - {path: "$[*].semester", type: "int", required: true}
+        - {path: "$[*].title", type: "string", required: true}
+        - {path: "$[*].updated_at", type: "string", required: true}
+        - {path: "$[*].total_credit", type: "int", required: true}
+        - {path: "$[*].isPrimary", type: "boolean", required: false}
+    source: "TimetableRepository.swift:48, Router/TimetableRouter.swift:12"
+    notes: "원소 하나가 실패하면 전체 실패."
+  - name: getTimetable
+    method: GET
+    path: /v1/tables/{id}
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "TimetableRepository.swift:33, Router/TimetableRouter.swift:12"
+    notes: "시작 시: UserDefaults에 캐시된 시간표(currentTimetable)가 있고 그 user_id가 저장된 userId와 같으면 /recent 대신 캐시된 _id로 이 경로를 부른다(TimetableService.swift:55-63). 실패해도 /recent로 넘어가지 않고 오류 알림만 뜨며 캐시된 시간표가 계속 보인다. 이관 뒤 시간표 _id와 user_id가 그대로여야 한다. timetable-lecture 딥링크도 이 경로를 쓴다. 강의 하나가 실패하면 전체 실패. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: createTimetable
+    method: POST
+    path: /v1/tables
+    auth: true
+    body: {title: "나의 시간표", year: 2026, semester: 1}
+    response:
+      fields:
+        - {path: "$[*]._id", type: "string", required: true}
+        - {path: "$[*].year", type: "int", required: true}
+        - {path: "$[*].semester", type: "int", required: true}
+        - {path: "$[*].title", type: "string", required: true}
+        - {path: "$[*].updated_at", type: "string", required: true}
+        - {path: "$[*].total_credit", type: "int", required: true}
+        - {path: "$[*].isPrimary", type: "boolean", required: false}
+    source: "TimetableRepository.swift:55, Router/TimetableRouter.swift:12"
+    notes: "응답은 시간표 목록 전체. 이어서 GET /v1/tables/recent(또는 캐시가 있으면 GET /v1/tables/{id})를 부른다(MenuSheetViewModel.swift:260-261)."
+  - name: updateTimetableTitle
+    method: PUT
+    path: /v1/tables/{id}
+    auth: true
+    body: {title: "바뀐 이름"}
+    response:
+      fields:
+        - {path: "$[*]._id", type: "string", required: true}
+        - {path: "$[*].year", type: "int", required: true}
+        - {path: "$[*].semester", type: "int", required: true}
+        - {path: "$[*].title", type: "string", required: true}
+        - {path: "$[*].updated_at", type: "string", required: true}
+        - {path: "$[*].total_credit", type: "int", required: true}
+        - {path: "$[*].isPrimary", type: "boolean", required: false}
+    source: "TimetableRepository.swift:62, Router/TimetableRouter.swift:12"
+  - name: setPrimaryTimetable
+    method: POST
+    path: /v1/tables/{id}/primary
+    auth: true
+    source: "TimetableRepository.swift:69, Router/TimetableRouter.swift:12"
+    notes: "바디 없음. 이어서 GET /v1/tables를 부른다. serializingDecodable(Empty.self, emptyResponseCodes: [200]): 200 빈 바디 허용. 바디가 있으면 JSON으로 파싱되어야 한다."
+  - name: unsetPrimaryTimetable
+    method: DELETE
+    path: /v1/tables/{id}/primary
+    auth: true
+    source: "TimetableRepository.swift:76, Router/TimetableRouter.swift:12"
+    notes: "바디 없음. 이어서 GET /v1/tables를 부른다. serializingDecodable(Empty.self, emptyResponseCodes: [200]): 200 빈 바디 허용. 바디가 있으면 JSON으로 파싱되어야 한다."
+  - name: deleteTimetable
+    method: DELETE
+    path: /v1/tables/{id}
+    auth: true
+    response:
+      fields:
+        - {path: "$[*]._id", type: "string", required: true}
+        - {path: "$[*].year", type: "int", required: true}
+        - {path: "$[*].semester", type: "int", required: true}
+        - {path: "$[*].title", type: "string", required: true}
+        - {path: "$[*].updated_at", type: "string", required: true}
+        - {path: "$[*].total_credit", type: "int", required: true}
+        - {path: "$[*].isPrimary", type: "boolean", required: false}
+    source: "TimetableRepository.swift:83, Router/TimetableRouter.swift:12"
+    notes: "현재 시간표를 지웠으면 응답 목록에서 고른 _id로 GET /v1/tables/{id}를 부른다. 응답 목록이 비어 있으면 인덱스 -1 접근으로 앱이 죽는다(TimetableService.swift:127-130)."
+  - name: getRecentTimetable
+    method: GET
+    path: /v1/tables/recent
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "TimetableRepository.swift:41, Router/TimetableRouter.swift:12"
+    notes: "시작 시: 캐시된 시간표가 없거나 그 user_id가 저장된 userId와 다를 때(첫 로그인 직후 등)만 나간다(TimetableService.swift:55-68). 강의 하나가 실패하면 전체 실패. 응답 TimetableDto를 그대로 UserDefaults(currentTimetable)에 캐시하고 현재 시간표로 쓴다."
+  - name: copyTimetable
+    method: POST
+    path: /v1/tables/{id}/copy
+    auth: true
+    response:
+      fields:
+        - {path: "$[*]._id", type: "string", required: true}
+        - {path: "$[*].year", type: "int", required: true}
+        - {path: "$[*].semester", type: "int", required: true}
+        - {path: "$[*].title", type: "string", required: true}
+        - {path: "$[*].updated_at", type: "string", required: true}
+        - {path: "$[*].total_credit", type: "int", required: true}
+        - {path: "$[*].isPrimary", type: "boolean", required: false}
+    source: "TimetableRepository.swift:90, Router/TimetableRouter.swift:12"
+    notes: "바디 없음."
+  - name: updateTimetableTheme
+    method: PUT
+    path: /v1/tables/{id}/theme
+    auth: true
+    body: {theme: 1, themeId: null}
+    response:
+      fields:
+        - {path: "$._id", type: "string", required: true}
+        - {path: "$.user_id", type: "string", required: true}
+        - {path: "$.year", type: "int", required: true}
+        - {path: "$.semester", type: "int", required: true}
+        - {path: "$.title", type: "string", required: true}
+        - {path: "$.theme", type: "int", required: true}
+        - {path: "$.updated_at", type: "string", required: true}
+        - {path: "$.isPrimary", type: "boolean", required: false}
+        - {path: "$.themeId", type: "string", required: false}
+        - {path: "$.lecture_list", type: "array", required: true}
+        - {path: "$.lecture_list[*]._id", type: "string", required: true}
+        - {path: "$.lecture_list[*].course_title", type: "string", required: true}
+        - {path: "$.lecture_list[*].credit", type: "int", required: true}
+        - {path: "$.lecture_list[*].instructor", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json", type: "array", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lecture_list[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_id", type: "string", required: false}
+        - {path: "$.lecture_list[*].classification", type: "string", required: false}
+        - {path: "$.lecture_list[*].department", type: "string", required: false}
+        - {path: "$.lecture_list[*].academic_year", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time", type: "string", required: false}
+        - {path: "$.lecture_list[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lecture_list[*].remark", type: "string", required: false}
+        - {path: "$.lecture_list[*].category", type: "string", required: false}
+        - {path: "$.lecture_list[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lecture_list[*].course_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].lecture_number", type: "string", required: false}
+        - {path: "$.lecture_list[*].created_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].updated_at", type: "string", required: false}
+        - {path: "$.lecture_list[*].color", type: "object", required: false}
+        - {path: "$.lecture_list[*].color.fg", type: "string", required: false}
+        - {path: "$.lecture_list[*].color.bg", type: "string", required: false}
+        - {path: "$.lecture_list[*].colorIndex", type: "int", required: false}
+        - {path: "$.lecture_list[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lecture_list[*].quota", type: "int", required: false}
+        - {path: "$.lecture_list[*].registrationCount", type: "int", required: false}
+        - {path: "$.lecture_list[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lecture_list[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lecture_list[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "TimetableRepository.swift:97, Router/TimetableRouter.swift:12"
+    notes: "기본 테마면 theme에 0~5, 커스텀 테마면 themeId에 테마 id를 넣고 나머지 하나는 nil이다. nil이 JSON null로 직렬화된다는 것은 추정(Optional.none as Any → NSNull 브리징, TimetableRouter.swift:98)."
+  - name: getUser
+    method: GET
+    path: /v1/users/me
+    auth: true
+    response:
+      fields:
+        - {path: "$.isAdmin", type: "boolean", required: true}
+        - {path: "$.regDate", type: "string", required: true}
+        - {path: "$.nickname", type: "object", required: true}
+        - {path: "$.nickname.nickname", type: "string", required: true}
+        - {path: "$.nickname.tag", type: "string", required: true}
+        - {path: "$.notificationCheckedAt", type: "string", required: false}
+        - {path: "$.email", type: "string", required: false}
+        - {path: "$.localId", type: "string", required: false}
+        - {path: "$.fbName", type: "string", required: false}
+    source: "UserRepository.swift:41, Router/UserRouter.swift:12"
+    notes: "설정 탭을 열 때, 그리고 토큰이 바뀌는 계정 연동·비밀번호 호출 뒤에 나간다. cold start 호출은 아니다(저장된 UserDto를 읽어 쓴다). 응답 UserDto를 UserDefaults(userDto)에 저장한다."
+  - name: getSocialProvider
+    method: GET
+    path: /v1/users/me/social_providers
+    auth: true
+    response:
+      fields:
+        - {path: "$.local", type: "boolean", required: true}
+        - {path: "$.facebook", type: "boolean", required: true}
+        - {path: "$.google", type: "boolean", required: true}
+        - {path: "$.kakao", type: "boolean", required: true}
+        - {path: "$.apple", type: "boolean", required: true}
+    source: "UserRepository.swift:48, Router/UserRouter.swift:12"
+    notes: "설정 탭을 열 때 나간다."
+  - name: changeNickname
+    method: PATCH
+    path: /v1/users/me
+    auth: true
+    body: {nickname: "새닉네임"}
+    response:
+      fields:
+        - {path: "$.isAdmin", type: "boolean", required: true}
+        - {path: "$.regDate", type: "string", required: true}
+        - {path: "$.nickname", type: "object", required: true}
+        - {path: "$.nickname.nickname", type: "string", required: true}
+        - {path: "$.nickname.tag", type: "string", required: true}
+        - {path: "$.notificationCheckedAt", type: "string", required: false}
+        - {path: "$.email", type: "string", required: false}
+        - {path: "$.localId", type: "string", required: false}
+        - {path: "$.fbName", type: "string", required: false}
+    source: "UserRepository.swift:55, Router/UserRouter.swift:12"
+  - name: changePassword
+    method: PUT
+    path: /v1/user/password
+    auth: true
+    body: {old_password: "password1", new_password: "newpassword1"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:118, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: addLocalId
+    method: POST
+    path: /v1/user/password
+    auth: true
+    body: {id: "snuttuser", password: "password1"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:125, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: connectKakao
+    method: POST
+    path: /v1/user/kakao
+    auth: true
+    body: {token: "kakao-access-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:62, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: disconnectKakao
+    method: DELETE
+    path: /v1/user/kakao
+    auth: true
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:69, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: connectGoogle
+    method: POST
+    path: /v1/user/google
+    auth: true
+    body: {token: "google-access-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:76, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: disconnectGoogle
+    method: DELETE
+    path: /v1/user/google
+    auth: true
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:83, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: connectApple
+    method: POST
+    path: /v1/user/apple
+    auth: true
+    body: {token: "apple-identity-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:90, Router/UserRouter.swift:12"
+    notes: "로그인(apple_token)과 달리 바디 키가 token이다. 응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: disconnectApple
+    method: DELETE
+    path: /v1/user/apple
+    auth: true
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:97, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: connectFacebook
+    method: POST
+    path: /v1/user/facebook
+    auth: true
+    body: {fb_id: "1234567890", fb_token: "facebook-access-token"}
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:104, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: disconnectFacebook
+    method: DELETE
+    path: /v1/user/facebook
+    auth: true
+    response:
+      fields:
+        - {path: "$.token", type: "string", required: true}
+    source: "UserRepository.swift:111, Router/UserRouter.swift:12"
+    notes: "응답의 token으로 저장된 토큰을 교체한 뒤 곧바로 GET /v1/users/me를 부른다(UserService.swift:145-149)."
+  - name: addDevice
+    method: POST
+    path: /v1/user/device/{fcmToken}
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.message", type: "string", required: true}
+    source: "UserRepository.swift:132, Router/UserRouter.swift:12"
+    notes: "바디 없음. Firebase가 등록 토큰을 넘겨줄 때(AppDelegate.swift:102-112 → AppEnvironment.swift:67-75) 로그인 상태면 나가고, 로그인 직후에도 나간다. 매 cold start마다 나간다는 것은 추정(FCM SDK 동작에 달림). 시작 시 호출은 Task 안에서 오류를 버린다."
+  - name: deleteUser
+    method: DELETE
+    path: /v1/user/account
+    auth: true
+    source: "UserRepository.swift:146, Router/UserRouter.swift:12"
+    notes: "성공으로 판정되면 로컬 토큰을 지운다(UserService.swift:111-114). serializingString(): 바디를 문자열로만 읽는다. ErrorDto 모양(errcode+message)이 아닌 비어 있지 않은 바디는 상태 코드와 무관하게 성공이다. 200에 빈 바디면 실패(빈 바디 허용은 204/205뿐)."
+  - name: sendEmailVerificationCode
+    method: POST
+    path: /v1/user/email/verification
+    auth: true
+    body: {email: "user@example.com"}
+    response:
+      fields:
+        - {path: "$.message", type: "string", required: true}
+    source: "UserRepository.swift:152, Router/UserRouter.swift:12"
+    notes: "회원가입 직후 이메일 인증 화면에서 쓴다."
+  - name: submitEmailVerificationCode
+    method: POST
+    path: /v1/user/email/verification/code
+    auth: true
+    body: {code: "123456"}
+    response:
+      fields:
+        - {path: "$.is_email_verified", type: "boolean", required: true}
+    source: "UserRepository.swift:158, Router/UserRouter.swift:12"
+  - name: getVacancyLectures
+    method: GET
+    path: /v1/vacancy-notifications/lectures
+    auth: true
+    startup: true
+    response:
+      fields:
+        - {path: "$.lectures", type: "array", required: true}
+        - {path: "$.lectures[*]._id", type: "string", required: true}
+        - {path: "$.lectures[*].course_title", type: "string", required: true}
+        - {path: "$.lectures[*].credit", type: "int", required: true}
+        - {path: "$.lectures[*].instructor", type: "string", required: true}
+        - {path: "$.lectures[*].class_time_json", type: "array", required: true}
+        - {path: "$.lectures[*].class_time_json[*].day", type: "int", required: true}
+        - {path: "$.lectures[*].class_time_json[*].startMinute", type: "int", required: true}
+        - {path: "$.lectures[*].class_time_json[*].endMinute", type: "int", required: true}
+        - {path: "$.lectures[*].class_time_json[*].place", type: "string", required: true}
+        - {path: "$.lectures[*].class_time_json[*]._id", type: "string", required: false}
+        - {path: "$.lectures[*].lecture_id", type: "string", required: false}
+        - {path: "$.lectures[*].classification", type: "string", required: false}
+        - {path: "$.lectures[*].department", type: "string", required: false}
+        - {path: "$.lectures[*].academic_year", type: "string", required: false}
+        - {path: "$.lectures[*].class_time", type: "string", required: false}
+        - {path: "$.lectures[*].class_time_mask", type: "array", required: false}
+        - {path: "$.lectures[*].remark", type: "string", required: false}
+        - {path: "$.lectures[*].category", type: "string", required: false}
+        - {path: "$.lectures[*].categoryPre2025", type: "string", required: false}
+        - {path: "$.lectures[*].course_number", type: "string", required: false}
+        - {path: "$.lectures[*].lecture_number", type: "string", required: false}
+        - {path: "$.lectures[*].created_at", type: "string", required: false}
+        - {path: "$.lectures[*].updated_at", type: "string", required: false}
+        - {path: "$.lectures[*].color", type: "object", required: false}
+        - {path: "$.lectures[*].color.fg", type: "string", required: false}
+        - {path: "$.lectures[*].color.bg", type: "string", required: false}
+        - {path: "$.lectures[*].colorIndex", type: "int", required: false}
+        - {path: "$.lectures[*].wasFull", type: "boolean", required: false}
+        - {path: "$.lectures[*].quota", type: "int", required: false}
+        - {path: "$.lectures[*].registrationCount", type: "int", required: false}
+        - {path: "$.lectures[*].freshmanQuota", type: "int", required: false}
+        - {path: "$.lectures[*].snuttEvLecture", type: "object", required: false}
+        - {path: "$.lectures[*].snuttEvLecture.evLectureId", type: "int", required: true}
+        - {path: "$.lectures[*].snuttEvLecture.avgRating", type: "number", required: false}
+        - {path: "$.lectures[*].snuttEvLecture.evaluationCount", type: "int", required: false}
+    source: "VacancyRepository.swift:26, Router/VacancyRouter.swift:12"
+    notes: "강의 하나가 실패하면 전체 실패."
+  - name: addVacancyLecture
+    method: POST
+    path: /v1/vacancy-notifications/lectures/{lectureId}
+    auth: true
+    source: "VacancyRepository.swift:33, Router/VacancyRouter.swift:12"
+    notes: "lectureId는 lecture.lecture_id ?? lecture._id. 바디 없음. 이어서 GET /v1/vacancy-notifications/lectures. serializingDecodable(Empty.self, emptyResponseCodes: [200]): 200 빈 바디 허용. 바디가 있으면 JSON으로 파싱되어야 한다."
+  - name: deleteVacancyLecture
+    method: DELETE
+    path: /v1/vacancy-notifications/lectures/{lectureId}
+    auth: true
+    source: "VacancyRepository.swift:40, Router/VacancyRouter.swift:12"
+    notes: "lectureId는 lecture.lecture_id ?? lecture._id. 바디 없음. serializingDecodable(Empty.self, emptyResponseCodes: [200]): 200 빈 바디 허용. 바디가 있으면 JSON으로 파싱되어야 한다."
+  - name: webDeveloperInfo
+    method: GET
+    path: /member
+    auth: false
+    source: "Views/Components/WebViews/WebViewType.swift:36-37, DeveloperInfoView.swift:12"
+    notes: "/v1 접두사 없음. WKWebView가 URLRequest(url:)만으로 연다(SingleWebView.swift:14-20). 공통 헤더·토큰·쿠키를 붙이지 않는다. HTML을 그대로 보여 주므로 디코더 없음."
+  - name: webTermsOfService
+    method: GET
+    path: /terms_of_service
+    auth: false
+    source: "Views/Components/WebViews/WebViewType.swift:38-39, TermsOfServiceView.swift:12"
+    notes: "/v1 접두사 없음. WKWebView가 URLRequest(url:)만으로 연다(SingleWebView.swift:14-20). 공통 헤더·토큰·쿠키를 붙이지 않는다. HTML을 그대로 보여 주므로 디코더 없음."
+  - name: webPrivacyPolicy
+    method: GET
+    path: /privacy_policy
+    auth: false
+    source: "Views/Components/WebViews/WebViewType.swift:40-41, PrivacyPolicyView.swift:12"
+    notes: "/v1 접두사 없음. WKWebView가 URLRequest(url:)만으로 연다(SingleWebView.swift:14-20). 공통 헤더·토큰·쿠키를 붙이지 않는다. HTML을 그대로 보여 주므로 디코더 없음."

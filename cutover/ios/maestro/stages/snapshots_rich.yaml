@@ -1,0 +1,33 @@
+# rich 전용 읽기 전용 화면. snapshots.yaml 이 부른다.
+appId: ${APP_ID}
+---
+# 관심강좌(검색 탭의 책갈피 토글). v1 에서 담은 강의가 보일 때 찍는다(랩 시드 rich 북마크 writing, online).
+- runFlow: ../common/bookmarks_open.yaml
+- extendedWaitUntil:
+    visible: '인공지능 개론'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: bookmarks
+# 친구 탭: 친구 시간표(friend_timetable_title, FriendsScene.swift:187)
+- runFlow: ../common/launch.yaml
+- tapOn: '친구'
+- runFlow: ../common/dismiss_guide_popup.yaml
+- extendedWaitUntil:
+    visible: '친구 시간표'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: friends
+# 시간표 테마 목록, 빈자리 알림 목록
+- runFlow: ../common/theme_config.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: theme_config
+- runFlow: ../common/vacancy_open.yaml
+- extendedWaitUntil:
+    visible: '인공지능 개론'                        # VacancyLectureListCell Text(courseTitle) :68
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: vacancy

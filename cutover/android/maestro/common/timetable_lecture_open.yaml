@@ -1,0 +1,15 @@
+# 시간표 탭 + → 현재 시간표 목록 → LECTURE_RE → 강의 상세 보기.
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: tab.yaml
+    env:
+      TAB: timetable
+- tapOn:
+    point: "93%,6%"
+- tapOn: "현재 시간표 목록"
+- tapOn: ${LECTURE_RE}
+- extendedWaitUntil:
+    visible: "강의 상세 보기"
+    timeout: 10000

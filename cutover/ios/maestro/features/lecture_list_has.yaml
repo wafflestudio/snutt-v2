@@ -1,0 +1,20 @@
+# 시간표 탭 + → 강의 목록에 LECTURE_RE 가 있다(SHOULD=visible) 또는 없다(SHOULD=absent).
+appId: ${APP_ID}
+---
+- runFlow: ../common/lecture_list_open.yaml
+- runFlow:
+    when:
+      true: ${SHOULD == 'visible'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${LECTURE_RE}                     # LectureHeaderRow Text(courseTitle), ExpandableLectureCell.swift:175
+          direction: DOWN
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${SHOULD == 'absent'}
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - assertNotVisible: ${LECTURE_RE}

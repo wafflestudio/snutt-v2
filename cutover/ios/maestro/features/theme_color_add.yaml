@@ -1,0 +1,27 @@
+# v1 에서 만든 THEME_NAME → 상세 수정 → 색상 추가 → '색상 COLOR_COUNT+1' → 저장 → 다시 열면 색상 COLOR_COUNT+1 이 남아 있다.
+# (ThemeEditDetailScene.swift:86-109 addColor, :31-42 저장 후 닫힘) env: THEME_NAME, COLOR_COUNT
+appId: ${APP_ID}
+---
+- runFlow: ../common/theme_config.yaml
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 수정'
+- extendedWaitUntil:
+    visible: '색 조합'
+    timeout: 10000
+- tapOn: '(.* )?색상 추가'
+- extendedWaitUntil:
+    visible: '색상 ${Number(COLOR_COUNT) + 1}'
+    timeout: 5000
+- tapOn: '저장'
+- runFlow: ../common/assert_no_error_alert.yaml
+- runFlow:
+    file: ../common/close_action_sheet.yaml
+    env:
+      MARK: '상세 수정'
+- runFlow: ../common/theme_config.yaml
+- tapOn: '.*${THEME_NAME}.*'
+- tapOn: '상세 수정'
+- extendedWaitUntil:
+    visible: '색 조합'
+    timeout: 10000
+- assertVisible: '색상 ${Number(COLOR_COUNT) + 1}'

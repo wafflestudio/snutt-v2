@@ -1,0 +1,19 @@
+{
+  "stage": 1,
+  "pid": 1293558,
+  "cmd": [
+    "gradlew",
+    ":parity:cutoverTest",
+    ":parity:cutoverKnownFailureTest",
+    "--continue"
+  ],
+  "tasks": [
+    ":parity:cutoverTest",
+    ":parity:cutoverKnownFailureTest"
+  ],
+  "startedAt": "2026-12-16T13:44:12.185Z",
+  "commit": "77505235",
+  "exitCode": 1,
+  "signal": null,
+  "endedAt": "2026-12-16T13:47:09.338Z"
+}

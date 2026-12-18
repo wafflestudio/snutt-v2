@@ -1,0 +1,22 @@
+# 알림함에서 컷오버 전에 만들어진 알림 NOTIF_TEXT_RE 를 눌러 EXPECT_RE 화면으로 간다(NotificationsViewModel → DeeplinkParser).
+# REJECT_RE(실패 문구)는 보이면 안 된다(__none__ 이면 건너뜀).
+appId: ${APP_ID}
+---
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/settings_row.yaml
+    env:
+      ROW: "알림"
+- extendedWaitUntil:
+    visible: ${NOTIF_TEXT_RE}
+    timeout: 10000
+- tapOn: ${NOTIF_TEXT_RE}
+- extendedWaitUntil:
+    visible: ${EXPECT_RE}
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${REJECT_RE != '__none__'}
+    commands:
+      - assertNotVisible: ${REJECT_RE}
+- takeScreenshot: notification_tap

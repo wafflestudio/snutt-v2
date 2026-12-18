@@ -1,0 +1,19 @@
+# 딥링크/푸시를 연 뒤 도착 화면 확인. 앱은 이미 떠 있어야 한다(launchApp 하지 않는다).
+# env: EXPECT_RE(보여야 할 문구), REJECT_RE(보이면 실패할 문구, 선택)
+# 실패 토스트 문구(Timetable Base.lproj:157-160, MainContentViewModel+URLScheme.swift):
+#   '시간표에서 삭제된 강의입니다.' '존재하지 않는 시간표입니다.' '관심강좌에서 삭제된 강의입니다.' '올바르지 않은 정보입니다.'
+appId: ${APP_ID}
+---
+- runScript: ../common/selectors.js
+- runFlow: ../common/system_alerts.yaml
+- extendedWaitUntil:
+    visible: ${EXPECT_RE}
+    timeout: 15000
+- runFlow:
+    when:
+      true: ${typeof REJECT_RE !== 'undefined' && REJECT_RE !== '' && REJECT_RE !== '__none__'}
+    commands:
+      - assertNotVisible: ${REJECT_RE}
+- runFlow: ../common/assert_no_error_alert.yaml
+# 도착 화면이 시트(일기장)나 푸시된 상세일 수 있어 탭 바 대신 첫 화면이 아님만 본다.
+- assertNotVisible: 'SNS 계정으로 계속하기'

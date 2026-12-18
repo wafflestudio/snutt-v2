@@ -1,0 +1,22 @@
+# 강의 상세(LECTURE_RE, 이번 학기 대표 시간표의 강의)의 강의 리마인더(reminder.title Timetable Base:163, LectureEditDetailScene.swift:171-204):
+# 10분 후 → 토스트 → 수업 시작 시 → 토스트 → 10분 전(시드가 v1 에서 정한 값)으로 되돌린다.
+# 선택지는 segmented Picker(LectureReminderPicker.swift, reminder.option.* :165-168), 토스트는 reminder.toast.* (:170-172).
+appId: ${APP_ID}
+---
+- runFlow: ../common/timetable_lecture_open.yaml
+- extendedWaitUntil:
+    visible: '강의 리마인더'
+    timeout: 10000
+- tapOn: '10분 후'
+- extendedWaitUntil:
+    visible: '수업 시작 10분 후에 푸시 알림을 보내드립니다\.'
+    timeout: 10000
+- tapOn: '수업 시작 시'
+- extendedWaitUntil:
+    visible: '수업이 시작하면 푸시 알림을 보내드립니다\.'
+    timeout: 10000
+- tapOn: '10분 전'
+- extendedWaitUntil:
+    visible: '수업 시작 10분 전에 푸시 알림을 보내드립니다\.'
+    timeout: 10000
+- runFlow: ../common/assert_no_error_alert.yaml

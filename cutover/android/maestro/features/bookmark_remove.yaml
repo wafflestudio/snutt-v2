@@ -1,0 +1,22 @@
+# 관심강좌 목록의 LECTURE_RE 펼치기 → 관심강좌 → bookmark_remove_check_message "강의를 관심강좌 목록에서 제외하시겠습니까?" → 삭제
+# → 목록에서 사라지고 KEEP_RE 는 남는다.
+appId: ${APP_ID}
+---
+- runFlow: ../common/bookmarks_open.yaml
+- extendedWaitUntil:
+    visible: ${LECTURE_RE}
+    timeout: 10000
+- tapOn: ${LECTURE_RE}
+# 화면 제목도 "관심강좌"라 두 번째(펼친 행의 버튼)를 누른다.
+- tapOn:
+    text: "관심강좌"
+    index: 1
+- extendedWaitUntil:
+    visible: "강의를 관심강좌 목록에서 제외하시겠습니까\\?"
+    timeout: 5000
+- tapOn: "삭제"
+- extendedWaitUntil:
+    notVisible: ${LECTURE_RE}
+    timeout: 10000
+- assertVisible: ${KEEP_RE}
+- back

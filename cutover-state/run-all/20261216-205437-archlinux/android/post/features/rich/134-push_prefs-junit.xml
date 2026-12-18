@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="10.344" timestamp="2026-12-16T21:42:10">
+    <testcase id="push_prefs" name="push_prefs" classname="push_prefs" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/push_prefs.yaml" time="10.328" timestamp="2026-12-16T21:42:11" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

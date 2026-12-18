@@ -1,0 +1,10 @@
+# 검색 탭 → 관심강좌 보기(툴바 책갈피 토글, LectureSearchScene.swift:111-121). 제목이 '관심강좌'로 바뀐다(:127-133).
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+- tapOn: '검색'                                     # tab.search (SNUTT Base.lproj:26)
+- tapOn: ${output.sel.searchBookmarkToggle}
+- extendedWaitUntil:
+    visible: '관심강좌'                             # search.bookmark.title (Timetable Base:70)
+    timeout: 10000
+- runFlow: assert_no_error_alert.yaml

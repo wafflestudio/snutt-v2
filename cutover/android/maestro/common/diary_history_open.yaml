@@ -1,0 +1,15 @@
+# 더보기 → 강의 일기장 → 날짜 묶음(강의명 목록 "…LECTURE_RE…")을 눌러 펼친다.
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- runFlow:
+    file: settings_row.yaml
+    env:
+      ROW: "강의 일기장"
+- extendedWaitUntil:
+    visible: ".*${LECTURE_RE}.*"
+    timeout: 10000
+- tapOn: ".*${LECTURE_RE}.*"
+- extendedWaitUntil:
+    visible: "수업 만족도"
+    timeout: 10000

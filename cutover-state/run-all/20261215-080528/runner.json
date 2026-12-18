@@ -1,0 +1,13 @@
+{
+  "pid": 2526957,
+  "clients": [
+    "android"
+  ],
+  "androidVersion": "3.13.2",
+  "keepRunning": true,
+  "dump": false,
+  "startedAt": "2026-12-14T23:05:28.298Z",
+  "exitCode": 1,
+  "signal": null,
+  "endedAt": "2026-12-15T00:06:07.799Z"
+}

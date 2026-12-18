@@ -1,0 +1,14 @@
+[20:24:54] 시험 회차 20261215-202454: CLIENTS=android ANDROID_VERSION=3.13.2 (Linux x86_64)
+[20:24:54] 랩이 이미 떠 있다 (http://127.0.0.1:18081, phase v2)
+[20:24:54] 랩이 v1 이 아니라 다시 시드한다
+[20:25:13] lab reset (phase v1)
+[20:25:17] 이미 떠 있다: emulator-5584
+[20:25:20] 부팅 완료: emulator-5584
+[20:25:20] == android pre: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh pre
+[20:40:24] == android pre exit=0 (904s)
+[20:40:24] == android down: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh down
+[20:47:22] == android down exit=0 (418s)
+[20:47:25] 컷오버 완료: {"totalMs":3357,"migrationMs":808}
+[20:47:25] == android post: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh post
+[21:38:32] == android post exit=1 (3067s)
+[21:38:32] 요약: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/out/run-all/20261215-202454/summary.md (exit 1)
