@@ -33,9 +33,13 @@ fun authProvidersOf(
         addAll(socialProviders.distinct().sortedBy { it.ordinal })
     }
 
+private val DUPLICATE_EMAIL_PROVIDER_ORDER =
+    listOf(AuthProvider.FACEBOOK, AuthProvider.GOOGLE, AuthProvider.KAKAO, AuthProvider.APPLE)
+
 /** 이메일을 이미 쓰는 계정의 로그인 수단을 안내하는 DUPLICATE_EMAIL 예외. */
 fun duplicateEmailException(existingProviders: List<AuthProvider>): SnuttException {
-    val social = existingProviders.filter { it != AuthProvider.LOCAL }
+    // 구 서버(getAttachedAuthProviders)와 같은 나열 순서로 안내한다.
+    val social = DUPLICATE_EMAIL_PROVIDER_ORDER.filter { it in existingProviders }
     val message =
         if (social.isNotEmpty()) {
             LocalizedMessage(
