@@ -395,7 +395,8 @@ enum class ErrorType(
     ),
     DUPLICATE_EMAIL(
         HttpStatus.CONFLICT,
-        LocalizedMessage(ko = "이미 사용 중인 이메일입니다", en = "That email is already in use"),
+        // 기존 계정의 로그인 수단에 따라 문구가 달라 duplicateEmailException()이 메시지를 채운다
+        LocalizedMessage(ko = "%s", en = "%s"),
         LocalizedMessage(ko = "회원가입 실패", en = "Sign-up failed"),
     ),
     DUPLICATE_FRIEND(
