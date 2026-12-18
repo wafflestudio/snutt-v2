@@ -163,6 +163,10 @@ class V1AdminController(
     fun getAllDiaryDailyClassTypes(): List<LegacyAdminDiaryClassTypeDto> =
         diaryService.getAllDailyClassTypes().map { LegacyAdminDiaryClassTypeDto(it.idV1, it.name, it.active, it.createdAt, it.updatedAt) }
 
+    // 수업 날짜 도입 전 강의일기 기록의 classDate 를 작성 시각 기준으로 채운다. 여러 번 호출해도 안전하다.
+    @PostMapping("/diary/submissions/backfill-class-date")
+    fun backfillDiarySubmissionClassDates(): Map<String, Int> = mapOf("count" to diaryService.backfillSubmissionClassDates())
+
     @GetMapping("/diary/questions")
     fun getDiaryQuestions(): List<LegacyAdminDiaryQuestionDto> =
         diaryService.getActiveQuestions().map {

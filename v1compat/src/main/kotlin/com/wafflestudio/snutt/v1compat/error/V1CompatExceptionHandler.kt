@@ -63,6 +63,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.INVALID_EVALUATION_SORT -> V1Error(HttpStatus.BAD_REQUEST, 40034)
             ErrorType.INVALID_CURSOR -> V1Error(HttpStatus.BAD_REQUEST, 40035)
             ErrorType.DIARY_SUBMISSION_TOO_FREQUENT -> V1Error(HttpStatus.BAD_REQUEST, 40028)
+            ErrorType.DIARY_CLASS_DATE_INVALID -> V1Error(HttpStatus.BAD_REQUEST, 40029)
             ErrorType.SOCIAL_LOGIN_FAILED -> V1Error(HttpStatus.UNAUTHORIZED, 40100)
             ErrorType.INVALID_APPLE_LOGIN_TOKEN -> V1Error(HttpStatus.UNAUTHORIZED, 40101)
             ErrorType.EXPIRED_ACCESS_TOKEN -> V1Error(HttpStatus.UNAUTHORIZED, 40102)

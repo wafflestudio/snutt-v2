@@ -156,8 +156,13 @@ enum class ErrorType(
     ),
     DIARY_SUBMISSION_TOO_FREQUENT(
         HttpStatus.BAD_REQUEST,
-        LocalizedMessage(ko = "오늘 이미 강의 일기장을 작성했습니다", en = "You've already written a course diary entry today"),
+        LocalizedMessage(ko = "이미 이 수업의 강의 일기장을 작성했습니다", en = "You've already written a course diary entry for this class"),
         LocalizedMessage(ko = "강의 일기장 작성 불가", en = "Can't write course diary"),
+    ),
+    DIARY_CLASS_DATE_INVALID(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(ko = "강의 일기장 수업 날짜가 유효하지 않습니다", en = "That course diary class date isn't valid"),
+        LocalizedMessage(ko = "올바르지 않은 수업 날짜", en = "Invalid class date"),
     ),
     SOCIAL_LOGIN_FAILED(
         HttpStatus.UNAUTHORIZED,

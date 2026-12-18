@@ -26,6 +26,11 @@ object SemesterCalendar {
         return YearAndSemester(date.year + 1, Semester.SPRING)
     }
 
+    fun dateRange(
+        year: Int,
+        semester: Semester,
+    ): ClosedRange<LocalDate> = ranges(year).first { it.first == semester }.second.let { it.first..it.second }
+
     private fun ranges(year: Int): List<Pair<Semester, Pair<LocalDate, LocalDate>>> =
         listOf(
             Semester.SPRING to (LocalDate.of(year, 3, 2) to LocalDate.of(year, 6, 23)),

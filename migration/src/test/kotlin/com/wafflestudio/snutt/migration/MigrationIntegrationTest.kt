@@ -65,6 +65,9 @@ class MigrationIntegrationTest {
     private val timetableWithOldDownload = ObjectId()
     private val duplicatedEntryId = ObjectId()
     private val longTitleTimetables = listOf(ObjectId(), ObjectId())
+    private val diaryClassDateUtcMidnight = ObjectId()
+    private val diaryClassDateKstMidnight = ObjectId()
+    private val diaryWithoutClassDate = ObjectId()
 
     @BeforeAll
     fun setUp() {
@@ -412,6 +415,20 @@ class MigrationIntegrationTest {
     }
 
     @Test
+    fun `강의 일기장 기록의 수업 날짜는 구 서버 시간대와 관계없이 같은 날로 옮기고 없으면 null 로 둔다`() {
+        fun classDate(id: ObjectId) =
+            jdbc.queryForObject(
+                "SELECT CAST(class_date AS CHAR) FROM diary_submission WHERE idv1 = ?",
+                String::class.java,
+                id.toHexString(),
+            )
+
+        assertEquals("2026-11-18", classDate(diaryClassDateUtcMidnight))
+        assertEquals("2026-11-18", classDate(diaryClassDateKstMidnight))
+        assertEquals(null, classDate(diaryWithoutClassDate))
+    }
+
+    @Test
     fun `검색 태그는 큐레이션 그룹을 뺀 나머지만 옮긴다`() {
         val groups =
             jdbc.queryForList("SELECT DISTINCT group_name FROM legacy_search_tag", String::class.java)
@@ -589,6 +606,13 @@ class MigrationIntegrationTest {
                     .append("created_at", Date()),
             ),
         )
+        db.getCollection("diarySubmission").insertMany(
+            listOf(
+                diarySubmission(diaryClassDateUtcMidnight, Date.from(Instant.parse("2026-11-18T00:00:00Z"))),
+                diarySubmission(diaryClassDateKstMidnight, Date.from(Instant.parse("2026-11-17T15:00:00Z"))),
+                diarySubmission(diaryWithoutClassDate, null),
+            ),
+        )
         db.getCollection("bookmarks").insertOne(
             Document("_id", ObjectId())
                 .append("user_id", userWithBoth)
@@ -597,6 +621,21 @@ class MigrationIntegrationTest {
                 .append("lectures", listOf(Document("_id", lectureId))),
         )
     }
+
+    private fun diarySubmission(
+        id: ObjectId,
+        classDate: Date?,
+    ) = Document("_id", id)
+        .append("userId", userWithBoth.toHexString())
+        .append("lectureId", lectureId.toHexString())
+        .append("courseTitle", "고급한국어")
+        .append("comment", "")
+        .append("dailyClassTypeIds", emptyList<String>())
+        .append("questionAnswers", emptyList<Document>())
+        .append("year", 2026)
+        .append("semester", 3)
+        .append("createdAt", Date.from(Instant.parse("2026-11-18T05:00:00Z")))
+        .apply { classDate?.let { append("classDate", it) } }
 
     private fun duplicateFriend(
         id: ObjectId,
