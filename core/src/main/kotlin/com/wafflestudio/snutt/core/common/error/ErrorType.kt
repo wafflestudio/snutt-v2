@@ -189,6 +189,11 @@ enum class ErrorType(
         LocalizedMessage(ko = "내 강의평이 아닙니다", en = "This isn't your course review"),
         LocalizedMessage(ko = "권한 없음", en = "No permission"),
     ),
+    NOT_ALLOWED_IN_PROD(
+        HttpStatus.FORBIDDEN,
+        LocalizedMessage(ko = "프로덕션 환경에서는 사용할 수 없는 기능입니다", en = "This feature isn't available in production"),
+        LocalizedMessage(ko = "요청 실패", en = "Request failed"),
+    ),
     WRONG_API_KEY(
         HttpStatus.FORBIDDEN,
         LocalizedMessage(ko = "API 키가 잘못되었습니다", en = "The API key is invalid"),
