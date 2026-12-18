@@ -366,6 +366,25 @@ node cutover/dashboard/server.mjs       # 또는 대시보드 "시험 1회 흐�
 
 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL이 없다, 1 = 그런 FAIL이 있다(`node cutover/dashboard/server.mjs --check <시각>`이 정한다), 2 = 인프라 오류(lab, 빌드, 서버, 에뮬레이터, 이관).
 
+### 선택 실행
+
+실패하거나 돌지 않은 test case 몇 개만 다시 볼 때 쓴다. 전체(약 1시간) 대신 고른 것과 그것이 기대는 준비만 돈다.
+
+```bash
+ONLY_FILE=ids.txt cutover/run-all.sh       # 대시보드 test case id 를 한 줄에 하나씩
+ONLY="$(printf '%s\n' 'android:post:timetable_theme_drawer' 'web:traffic:theme-market:post-survival')" cutover/run-all.sh
+```
+
+id는 대시보드 test case id다(`web:<spec 경로>:<테스트 이름>`, `web:traffic:<앱>:<단계>`, `android:<구간>:<플로>`, `android:<구간>:check:<스크립트 판정>`, `android:<구간>:traffic/<단계>`). 웹 테스트 이름에 쉼표가 있어 쉼표가 아니라 줄로 나눈다. 대시보드 2단계 카드의 "실패·미실행만 다시 돌리기"도 같은 것을 띄운다.
+
+- lab은 전체 실행처럼 처음 상태로 다시 시드하고 phase도 같은 순서(v1 → down(503) → 이관 → v2)로 바꾼다. 시드 lab, 기본 흐름(`CUTOVER_FLOW=down`)에서만 돈다.
+- 고른 것이 없는 클라이언트는 붙이지 않는다(웹만 고르면 에뮬레이터를 켜지 않는다).
+- 웹: 고른 테스트가 있는 앱의 pre 스펙 전체(post·down 스펙이 그 상태와 기준 화면을 읽는다), 그다음 고른 테스트만(Playwright `--grep`). 트래픽 판정(`web:traffic:…`)을 고르면 그 앱·단계의 화면 스펙 전체를 돈다(그 구간 요청을 다 봐야 판정이 뜻이 있다). 화면 스펙 일부만 돈 단계의 트래픽 판정도 `stage.mjs` 가 같이 내지만 고르지 않은 것이라 판정에 넣지 않는다.
+- Android(`run-cutover.sh` 의 `ANDROID_ONLY`): pre는 고른 플로가 쓰는 페르소나만 로그인·데이터 만들기·보관한다(rich는 늘. 친구·연동 플로는 그 상대 페르소나도). 기준 스크린샷·웹뷰·알림함 기준선은 그것을 쓰는 것을 골랐을 때만. 생존 확인을 고르지 않았으면 pre 보관본을 post 보관본으로 쓴다(기능 워크는 보관본을 되돌린 뒤 콜드 스타트로 시작한다). 기능 워크는 고른 플로와 앞 플로(`only_deps`: 예를 들어 `timetable_delete` 는 이름 변경·복사·만들기, `friends_decline` 은 친구 요청·닉네임 변경)만, 서랍 행 동작은 그 플로의 서랍 열기·행 찾기만 돈다. pre·down 플로, 생존 확인(`post_survival`, `post_resume`, `snapshots`), 트래픽 판정, 링크(`expect`), 스크립트 판정을 고르면 그 하위 단계를 통째로 돈다. 하위 단계 일부만 돌면 그 단계 트래픽 판정은 하지 않는다.
+- down: 고른 down test case 가 없으면 건너뛴다. Android 생존 확인(`post_resume`)을 고르면 모드 실험 없이 생존 확인용 인스턴스만 넘긴다.
+- 못 도는 것은 이유와 함께 SKIP 한다: iOS(전체 실행으로), 운영 덤프 전용(`android:post:post_expect_logout`), 단계적 컷오버 전용(`android:freeze:…`), 1·3단계.
+- 회차 디렉터리에 `only.txt`(고른 id), `only-skipped.tsv`(id, 이유)를 남기고 run.log 와 summary.md "선택 실행" 절에 적는다. 대시보드에서 띄우면 `runner.json` 의 `only` 에도 남는다. 대시보드는 고르지 않은 2단계 test case 를 "고르지 않음"으로 흐리게 보이고 집계·`--check`(종료 코드)에서 뺀다.
+
 ### 운영 덤프 모드
 
 ```bash

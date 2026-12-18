@@ -7,6 +7,7 @@
 - 단계적 컷오버(run-all.sh CUTOVER_FLOW=staged): <run>/staged/<단계>.tsv 의 FAIL 줄, Android traffic/freeze.tsv
 - 운영 덤프 모드(run-all.sh DUMP_DIR): dump-personas.json(이름, 선정 설명, 기대), skipped.tsv(돌리지 않은 클라이언트·단계),
   dump-profile.md(분포 리포트, 집계값)를 읽어 페르소나별 pre/post 결과와 이관 해소 건수를 적는다. 선정 설명은 적지 않는다.
+- 선택 실행(run-all.sh ONLY): only.txt(고른 test case id), only-skipped.tsv(id, 돌지 못한 이유)를 "선택 실행" 절로 적는다.
 - 실패를 분류하지 않고 모두 적는다. 실패를 어떻게 볼지(KNOWN ISSUE, 이슈 아님)는 사람이 대시보드에서 정하고,
   run-all.sh 의 종료 코드는 대시보드의 check 모드(node cutover/dashboard/server.mjs --check <시험 회차>)가 정한다.
 """
@@ -100,6 +101,16 @@ infra = run / "infra-errors.txt"
 if infra.exists() and infra.read_text().strip():
     print("- **인프라 오류**: " + "; ".join(infra.read_text().splitlines()))
 print(f"- 결과: 실패 {len(rows)}건\n")
+only = run / "only.txt"
+if only.exists():
+    ids = [line for line in only.read_text(encoding="utf-8").splitlines() if line.strip()]
+    only_skips = dict(line.split("\t", 1) for line in (run / "only-skipped.tsv").read_text(encoding="utf-8").splitlines() if "\t" in line) if (run / "only-skipped.tsv").exists() else {}
+    print(f"## 선택 실행 ({len(ids)}개)\n")
+    print("고른 test case 와 그것이 기대는 준비(pre, 앞 플로)만 돌았다. 아래 실패 표에는 준비로 같이 돈 것의 실패도 있지만,"
+          " 판정(상태를 정하지 않은 FAIL, 종료 코드)은 고른 test case 만 본다.\n")
+    for i in ids:
+        print(f"- {i}" + (f" — SKIP: {only_skips[i]}" if i in only_skips else ""))
+    print()
 dump = json.loads((run / "dump-personas.json").read_text(encoding="utf-8")) if (run / "dump-personas.json").exists() else None
 if dump is not None:
     print("## 운영 덤프\n")

@@ -18,6 +18,10 @@
 #                                                  → verify(내부 v2) → switch(조회 v2, 쓰기 503) → open(v2). 이관 결과와 기존 사용자 생존만 본다
 #                                                  (API 확인 cutover/staged/check-api.sh, Android freeze·post-survival, 웹 post-survival). iOS·덤프 모드는 안 된다
 #   CUTOVER_MACHINE=<이름>                         회차 이름 뒤에 붙는 머신 이름(기본 hostname). 여러 사람의 회차가 겹치지 않게 한다
+#   ONLY=<test case id 줄들> | ONLY_FILE=<파일>    선택 실행: 대시보드 test case id(한 줄에 하나. 웹 테스트 이름에 쉼표가 있어 줄로 나눈다)만 다시 돈다.
+#                                                  고른 것이 기대는 준비만 돈다(웹은 그 앱의 pre 스펙 전체, Android 는 필요한 페르소나 로그인·보관과
+#                                                  앞 플로). 고른 down 이 없으면 down 구간을 건너뛴다. 못 도는 것(iOS, 운영 덤프 전용, 단계적 컷오버 전용)은
+#                                                  이유와 함께 only-skipped.tsv 에 남긴다. 고른 목록은 회차의 only.txt 와 run.log 에 남는다. 시드 랩·기본 흐름(down)에서만
 # 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL 없음, 1 = 그런 FAIL 이 있음(cutover-state/test-cases/), 2 = 인프라 오류(랩, 빌드, 에뮬레이터, 서버)
 #
 # 순서와 페르소나: 웹은 webrich·newbie·kakao·multi·friend·unverified·admin, Android 는 rich 와 그 밖의 페르소나,
@@ -64,6 +68,18 @@ if [[ "$FLOW" == staged ]]; then
   done
   CLIENTS=("${kept[@]+"${kept[@]}"}")
 fi
+# 선택 실행(ONLY, ONLY_FILE): 대시보드 test case id 를 한 줄에 하나씩
+ONLY_IDS=()
+if [[ -n "${ONLY_FILE:-}" ]]; then
+  [[ -f "$ONLY_FILE" ]] || { echo "ONLY_FILE 이 없다: $ONLY_FILE" >&2; exit 2; }
+  while IFS= read -r x || [[ -n "$x" ]]; do x="${x%$'\r'}"; [[ -n "$x" ]] && ONLY_IDS+=("$x"); done < "$ONLY_FILE"
+fi
+while IFS= read -r x; do [[ -n "$x" ]] && ONLY_IDS+=("$x"); done <<<"${ONLY:-}"
+ONLY_MODE=0; (( ${#ONLY_IDS[@]} )) && ONLY_MODE=1
+if (( ONLY_MODE )); then
+  [[ -z "${DUMP_DIR:-}" ]] || { echo "선택 실행(ONLY)은 시드 랩에서만 돈다(DUMP_DIR 없이)" >&2; exit 2; }
+  [[ "$FLOW" == down ]] || { echo "선택 실행(ONLY)은 기본 흐름(CUTOVER_FLOW=down)에서만 돈다" >&2; exit 2; }
+fi
 has() { [[ " ${CLIENTS[*]+"${CLIENTS[*]}"} " == *" $1 "* ]]; }
 IS_MAC=0; [[ "$(uname -s)" == Darwin ]] && IS_MAC=1
 STATE="$ROOT/cutover-state"
@@ -93,6 +109,68 @@ for c in "${SKIPPED[@]+"${SKIPPED[@]}"}"; do
   if [[ "$FLOW" == staged ]]; then skip "$c" all "단계적 컷오버(CUTOVER_FLOW=staged)는 웹·Android 만 붙였다"
   else skip "$c" all "운영 덤프 모드: 시드 페르소나 로그인에 묶여 있어 돌 수 없다"; fi
 done
+
+# ---- 선택 실행: 고른 test case 를 클라이언트·구간으로 나눈다 ----------------------------------------
+# WEB_SEL: "<단계>\t<앱>\t<테스트 이름 | *(그 단계 전체: 트래픽 판정은 그 구간 화면 스펙이 다 돌아야 뜻이 있다)>"
+# ANDROID_ONLY: id 의 "android:" 뒤(run-cutover.sh 가 앞 플로·페르소나를 정한다)
+WEB_SEL=(); ANDROID_ONLY=""; ONLY_SKIPS="$OUT/only-skipped.tsv"
+only_skip() { printf '%s\t%s\n' "$1" "$2" >> "$ONLY_SKIPS"; log "선택 실행 SKIP: $1 ($2)"; }
+if (( ONLY_MODE )); then
+  printf '%s\n' "${ONLY_IDS[@]}" > "$OUT/only.txt"; : > "$ONLY_SKIPS"
+  log "선택 실행(ONLY) ${#ONLY_IDS[@]}개:"; printf '  %s\n' "${ONLY_IDS[@]}" | tee -a "$LOG" >&2
+  want_clients=()
+  for id in "${ONLY_IDS[@]}"; do
+    if [[ "$id" =~ ^web:traffic:(webclient|ev-web|theme-market):(pre|down|post-survival|post-features|post-fresh)$ ]]; then
+      c=web; sel="${BASH_REMATCH[2]}"$'\t'"${BASH_REMATCH[1]}"$'\t*'
+    elif [[ "$id" =~ ^web:(tests/(webclient|ev-web|theme-market)/[^/:]+\.(pre|down|post-survival|post-features|post-fresh)\.spec\.ts):(.+)$ ]]; then
+      [[ -f "$WEB/${BASH_REMATCH[1]}" ]] || { only_skip "$id" "웹 스펙 파일이 없다"; continue; }
+      c=web; sel="${BASH_REMATCH[3]}"$'\t'"${BASH_REMATCH[2]}"$'\t'"${BASH_REMATCH[4]}"
+    elif [[ "$id" == android:post:post_expect_logout ]]; then
+      only_skip "$id" "운영 덤프 전용: 이관 규칙상 v2 로 토큰을 옮기지 않는 덤프 페르소나(dump-guest)에만 돈다. 시드 랩에는 그런 사용자가 없다"; continue
+    elif [[ "$id" == android:freeze:* ]]; then
+      only_skip "$id" "단계적 컷오버(CUTOVER_FLOW=staged) 전용 구간이다. 선택 실행은 기본 흐름에서만 돈다"; continue
+    elif [[ "$id" =~ ^android:(pre|down|post):.+$ ]]; then
+      c=android; sel="${id#android:}"
+    elif [[ "$id" == ios:* ]]; then
+      only_skip "$id" "선택 실행은 웹·Android 만 한다(iOS 는 맥에서 CLIENTS=ios 전체 실행으로)"; continue
+    elif [[ "$id" =~ ^l[13]: ]]; then
+      only_skip "$id" "2단계 test case 가 아니다(1·3단계는 대시보드 단계별 실행으로 돌린다)"; continue
+    else
+      only_skip "$id" "모르는 test case id"; continue
+    fi
+    has "$c" || { only_skip "$id" "CLIENTS 에 $c 가 없다"; continue; }
+    if [[ "$c" == web ]]; then WEB_SEL+=("$sel"); else ANDROID_ONLY+="$sel"$'\n'; fi
+    [[ " ${want_clients[*]-} " == *" $c "* ]] || want_clients+=("$c")
+  done
+  # 고른 것이 없는 클라이언트는 붙이지 않는다(빌드 검사, 에뮬레이터 기동, 단계 모두 건너뛴다)
+  CLIENTS=(); for c in web android; do [[ " ${want_clients[*]-} " == *" $c "* ]] && CLIENTS+=("$c"); done
+  printf '%s\n' "${CLIENTS[@]+"${CLIENTS[@]}"}" > "$OUT/clients.txt"
+  export ANDROID_ONLY
+  if (( ${#CLIENTS[@]} == 0 )); then
+    log "선택 실행: 돌 수 있는 test case 가 없다"
+    python3 -I "$CUT/summarize-run.py" "$OUT" > "$OUT/summary.md"
+    node "$CUT/dashboard/server.mjs" --check "$TS" >> "$OUT/summary.md"
+    exit $?
+  fi
+  log "선택 실행: CLIENTS=${CLIENTS[*]}"
+fi
+# web_only <단계> <앱>: 선택 실행에서 이 앱의 이 단계를 어떻게 돌지. "*" = 전체, 정규식 = 그 테스트만(--grep), 빈 값 = 돌지 않는다.
+# pre 는 고른 것이 하나라도 있는 앱의 pre 스펙 전체다(post·down 스펙이 그 상태·기준 화면을 읽는다).
+web_only() {
+  local s="$1" app="$2" line st a t re=""
+  for line in "${WEB_SEL[@]+"${WEB_SEL[@]}"}"; do
+    IFS=$'\t' read -r st a t <<<"$line"
+    [[ "$a" == "$app" ]] || continue
+    [[ "$s" == pre || ( "$st" == "$s" && "$t" == '*' ) ]] && { echo '*'; return; }
+    [[ "$st" == "$s" ]] || continue
+    re+="${re:+|}$(printf '%s' "$t" | sed -e 's/[][\.^$|?*+(){}/]/\\&/g')"
+  done
+  printf '%s' "$re"
+}
+web_has() {  # web_has <단계>...: 이 단계들에서 돌 웹 테스트가 있는가(전체 실행이면 늘 참)
+  (( ONLY_MODE )) || return 0
+  local s a; for s; do for a in webclient ev-web theme-market; do [[ -n "$(web_only "$s" "$a")" ]] && return 0; done; done; return 1
+}
 # step <client> <stage> <command...>: 결과를 steps.tsv 에 "client\tstage\texit\t초" 로 남긴다.
 step() {
   local client="$1" stage="$2"; shift 2
@@ -250,12 +328,20 @@ if has android; then "$AND/scripts/emu.sh" boot >> "$LOG" 2>&1 || { infra "에�
 web_stage() {  # <stage>: 앱별로 나눠 돈다(메모리). 리포트를 OUT/web 으로 복사한다.
   # post 는 Android·iOS 와 같은 하위 단계(post-survival → post-features → post-links → post-fresh)를 차례로 돈다.
   # 웹에는 post-links 스펙이 없어 stage.mjs 가 건너뛴다(skipped.tsv 에 남긴다).
-  local stage="$1" rc=0 first=1 apps s subs=("$1")
+  # 선택 실행이면 고른 테스트가 있는 앱만, 고른 테스트만(--grep) 돈다(web_only).
+  local stage="$1" rc=0 first=1 apps s sel args subs=("$1")
   [[ "$stage" == post ]] && subs=(post-survival post-features post-links post-fresh)
   for s in "${subs[@]}"; do
     rm -rf "$WEB/reports/$s"  # 손으로 돌린 이전 실행의 리포트(예: 앱 묶음 하나로 돈 것)가 이 회차에 섞이지 않게 한다
     for apps in webclient ev-web theme-market; do
-      (cd "$WEB" && KEEP_STATE=$((1 - first)) APPS="$apps" node scripts/stage.mjs "$s") || rc=1
+      args=()
+      if (( ONLY_MODE )); then
+        sel="$(web_only "$s" "$apps")"
+        [[ -n "$sel" ]] || continue
+        [[ "$sel" == '*' ]] || args=("--grep=$sel")
+        log "선택 실행: 웹 $s $apps ${args[*]:-(스펙 전체)}"
+      fi
+      (cd "$WEB" && KEEP_STATE=$((1 - first)) APPS="$apps" node scripts/stage.mjs "$s" ${args[@]+"${args[@]}"}) || rc=1
       first=0
     done
     [[ -d "$WEB/reports/$s" ]] || continue
@@ -310,10 +396,14 @@ fi
 
 # ---- 5. down ----------------------------------------------------------------
 curl -fsS -X POST "$LAB_CONTROL_URL/phase/down?mode=503" >/dev/null || infra "down 전환 실패"
-has web && step web down web_stage down
+# 선택 실행: 고른 down test case 가 없으면 그 클라이언트의 down 을 건너뛴다(Android 는 생존 확인 post_resume 이 쓸 인스턴스가 필요하면 그것만 넘긴다)
+android_needs() { (( ! ONLY_MODE )) || "$AND/scripts/run-cutover.sh" only-needs "$1" 2>/dev/null; }
+if has web && web_has down; then step web down web_stage down
+elif has web; then log "선택 실행: 웹 down 은 고른 것이 없어 건너뛴다"; fi
 # Android down 은 모드마다 v1 ↔ down 을 오가고 down(503) 으로 끝난다. rich 로 하므로 덤프 모드에서는 돌지 않는다.
 if has android && (( DUMP )); then skip android down "rich 전용 단계(덤프 랩에는 rich 가 없다)"
-elif has android; then step android down "$AND/scripts/run-cutover.sh" down; fi
+elif has android && android_needs down; then step android down "$AND/scripts/run-cutover.sh" down
+elif has android; then log "선택 실행: Android down 은 고른 것이 없어 건너뛴다"; fi
 has ios && step ios down ios_stage down
 
 # ---- 6. 컷오버 ----------------------------------------------------------------
@@ -328,8 +418,10 @@ log "컷오버 완료: $(jq -c '{totalMs, migrationMs}' <<<"$report")"
 if has android && (( DUMP )); then step android post "$AND/scripts/run-cutover.sh" post-survival
 elif has android; then step android post "$AND/scripts/run-cutover.sh" post; fi
 has ios && step ios post ios_stage post
-has web && skip web post-links "웹에는 링크·푸시 단계가 없다(딥링크와 푸시는 앱 기능)"
-has web && step web post web_stage post
+if has web && web_has post-survival post-features post-fresh; then
+  skip web post-links "웹에는 링크·푸시 단계가 없다(딥링크와 푸시는 앱 기능)"
+  step web post web_stage post
+fi
 
 # ---- 8. 요약 ----------------------------------------------------------------
 python3 -I "$CUT/summarize-run.py" "$OUT" > "$OUT/summary.md"

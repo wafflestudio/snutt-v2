@@ -85,6 +85,8 @@ scripts/emu.sh stop; scripts/lab.sh stop
 | 설정 | 푸시 설정, 약관·개인정보·개발자 정보(웹), 시간표 설정(교수 표시), 화면 모드, 내 계정(아이디·이메일), SNS 연동 상태(multi: 카카오·구글 연동 해제 표시), 닉네임 변경, 개발자 괴롭히기(랩 `/feedback` 에 닿는지) |
 | 알림 | 알림함, 알림함에서 컷오버 전 알림 탭 |
 
+고른 test case 만 pre → post 로 다시 돌리려면 `cutover/run-all.sh` 의 `ONLY`(docs/cutover-e2e.md "선택 실행")를 쓴다. run-all 이 `ANDROID_ONLY` 로 넘기면 `run-cutover.sh` 가 필요한 페르소나, 보관본, 앞 플로(`only_deps`)만 돈다.
+
 플로 하나만 다시 돌리려면 `scripts/run-cutover.sh flow <보관본|-> <persona> features/<플로>.yaml [-e K=V ...]`(보관본을 되돌리고 앱을 띄운 뒤 돈다).
 
 웹뷰(pre·post): 강의평 탭(앱이 심은 쿠키로 인증된 둘러보기·"내가 남긴 강의평"), 강의 상세 → 강의평 시트, 테마 마켓.

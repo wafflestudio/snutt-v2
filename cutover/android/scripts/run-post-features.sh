@@ -15,25 +15,26 @@ drawer_row_y() {  # drawer_row_y <persona> <title-regex> <flow>
   ROW_Y="$("$S/ui.sh" row-y "$2")" || { (( $? == 3 )) && skipped "$1" "$3" "Maestro 드라이버 장애로 화면을 읽지 못함(세 번 다시 읽음)" || skipped "$1" "$3" "서랍에서 시간표 행 '$2' 을 찾지 못함"; return 1; }
 }
 
-# 서랍 행 동작. 각 호출 전에 서랍을 새로 열고 위치를 다시 읽는다(목록이 바뀌므로).
+# 서랍 행 동작. 각 호출 전에 서랍을 새로 열고 위치를 다시 읽는다(목록이 바뀌므로). 선택 실행이면 고른 플로만 서랍을 연다.
 # (set -e 아래라 실패해도 0 을 돌려준다. 실패는 run/drawer_row_y 가 FAILURES 에 남긴다.)
-tt_rename()  { drawer_row_y rich "$1" timetable_rename && run "$FEATURE_OUT" rich features/timetable_rename.yaml -e "ROW_POINT=840,$ROW_Y" -e "OLD_TITLE_RE=$1" -e "NEW_TITLE=$2"; return 0; }
-tt_primary() { drawer_row_y rich "$1" timetable_primary && run "$FEATURE_OUT" rich features/timetable_primary.yaml -e "ROW_POINT=840,$ROW_Y" -e "ACTION=$2" -e "EXPECT=$3"; return 0; }
-tt_copy()    { drawer_row_y rich "$1" timetable_copy && run "$FEATURE_OUT" rich features/timetable_copy.yaml -e "COPY_POINT=735,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
-tt_theme()   { drawer_row_y rich "$1" timetable_theme_drawer && run "$FEATURE_OUT" rich features/timetable_theme_drawer.yaml -e "ROW_POINT=840,$ROW_Y" -e "THEME_NAME=$2"; return 0; }
-tt_delete()  { drawer_row_y rich "$1" timetable_delete && run "$FEATURE_OUT" rich features/timetable_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+tt_rename()  { want sub:features post:timetable_rename || return 0; drawer_row_y rich "$1" timetable_rename && run "$FEATURE_OUT" rich features/timetable_rename.yaml -e "ROW_POINT=840,$ROW_Y" -e "OLD_TITLE_RE=$1" -e "NEW_TITLE=$2"; return 0; }
+tt_primary() { want sub:features post:timetable_primary || return 0; drawer_row_y rich "$1" timetable_primary && run "$FEATURE_OUT" rich features/timetable_primary.yaml -e "ROW_POINT=840,$ROW_Y" -e "ACTION=$2" -e "EXPECT=$3"; return 0; }
+tt_copy()    { want sub:features post:timetable_copy || return 0; drawer_row_y rich "$1" timetable_copy && run "$FEATURE_OUT" rich features/timetable_copy.yaml -e "COPY_POINT=735,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
+tt_theme()   { want sub:features post:timetable_theme_drawer || return 0; drawer_row_y rich "$1" timetable_theme_drawer && run "$FEATURE_OUT" rich features/timetable_theme_drawer.yaml -e "ROW_POINT=840,$ROW_Y" -e "THEME_NAME=$2"; return 0; }
+tt_delete()  { want sub:features post:timetable_delete || return 0; drawer_row_y rich "$1" timetable_delete && run "$FEATURE_OUT" rich features/timetable_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "TITLE_RE=$1"; return 0; }
 
 # 친구 서랍(친구 목록)을 열고 그 친구 행의 y 를 읽는다. 행 ⋮ 는 contentDescription 이 없어 x=840 고정. 결과: ROW_Y
 friend_row_y() {  # friend_row_y <persona> <nick-regex> <flow>
   run "$FEATURE_OUT" "$1" common/friends_drawer.yaml -e "TAB_NAME=친구 목록"
   ROW_Y="$("$S/ui.sh" row-y "$2")" || { (( $? == 3 )) && skipped "$1" "$3" "Maestro 드라이버 장애로 화면을 읽지 못함(세 번 다시 읽음)" || skipped "$1" "$3" "친구 목록에서 '$2' 을 찾지 못함"; return 1; }
 }
-friend_display_name() { friend_row_y rich "$1" friends_display_name && run "$FEATURE_OUT" rich features/friends_display_name.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_NICK_RE=$1" -e "DISPLAY_NAME=$2"; return 0; }
-friend_delete()       { friend_row_y rich "$1" friends_delete && run "$FEATURE_OUT" rich features/friends_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_RE=$1"; return 0; }
+friend_display_name() { want sub:features post:friends_display_name || return 0; friend_row_y rich "$1" friends_display_name && run "$FEATURE_OUT" rich features/friends_display_name.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_NICK_RE=$1" -e "DISPLAY_NAME=$2"; return 0; }
+friend_delete()       { want sub:features post:friends_delete || return 0; friend_row_y rich "$1" friends_delete && run "$FEATURE_OUT" rich features/friends_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_RE=$1"; return 0; }
 
 # 강의 일기장: 일기를 푸시(snutt://diary)로 열어 쓰고, 목록에서 펼쳐 그 일기의 휴지통(x=948 고정, 강의명 행의 y)을 눌러 지운다.
 diary_write_delete() {  # diary_write_delete <persona> <course-title> <keep-title>
   local who="$1" title="$2" keep="$3" id y
+  want sub:features post:diary_write post:diary_delete || return 0
   id="$("$LAB" lecture-id "$who" 2026 3 "$title")" || true
   [[ -n "$id" ]] || { skipped "$who" diary_write "랩 검색으로 '$title' 강의 id 를 얻지 못함"; skipped "$who" diary_delete "일기를 쓰지 못함"; return 0; }
   adbs shell am start -n "$APP_ID/com.wafflestudio.snutt2.RootActivity" -f 0x10008000 --es url_scheme "'snutt://diary?lectureId=$id&courseTitle=$title'" >/dev/null </dev/null
@@ -45,6 +46,8 @@ diary_write_delete() {  # diary_write_delete <persona> <course-title> <keep-titl
 }
 
 stage_post_features() {
+  # 선택 실행: 기능 워크의 플로를 고르지 않았으면 건너뛴다. 고른 플로가 있으면 그 플로의 페르소나 묶음만 돈다(run() 이 고르지 않은 플로를 건너뛴다)
+  only_features || return 0
   ensure_env
   [[ "$("$LAB" phase)" == v2 ]] || die "post 기능 워크는 랩이 v2 일 때"
   "$LAB" mark "android post features $RUN_TAG" >/dev/null
@@ -52,20 +55,20 @@ stage_post_features() {
   local SOFT=1 tag="$RUN_TAG"
 
   # 컷오버를 넘긴 친구 요청: rich 가 pre 에 이 앱으로 v1 에 보낸 요청을 unverified 가 수락
-  if has unverified && has rich; then
+  if has unverified && has rich && want sub:features post:friends_accept; then
     "$APPST" restore post-unverified
     run "$FEATURE_OUT" unverified common/launch.yaml
     run "$FEATURE_OUT" unverified features/friends_accept.yaml -e "REQUESTER_NICK_RE=$(nick_re rich)"
     "$APPST" save post-unverified
   fi
   # v1 에서 맺은 친구의 시간표
-  if has friend && has rich; then
+  if has friend && has rich && want sub:features post:friends_view; then
     "$APPST" restore post-friend
     run "$FEATURE_OUT" friend common/launch.yaml
     run "$FEATURE_OUT" friend features/friends_view.yaml -e "FRIEND_NICK_RE=$(nick_re rich)"
     "$APPST" save post-friend
   fi
-  if has multi; then
+  if has multi && want sub:features post:social_link_state; then
     "$APPST" restore post-multi
     run "$FEATURE_OUT" multi common/launch.yaml
     run "$FEATURE_OUT" multi features/social_link_state.yaml -e "EXPECT1=카카오 계정 연동 해제" -e "EXPECT2=구글 계정 연동 해제"
@@ -151,22 +154,24 @@ stage_post_features() {
   run "$FEATURE_OUT" rich features/my_account.yaml
   run "$FEATURE_OUT" rich features/timetable_settings.yaml -e "PROFESSOR_RE=김운영"
   run "$FEATURE_OUT" rich features/display_mode.yaml
-  run "$FEATURE_OUT" rich features/feedback_send.yaml -e "MESSAGE=E2E feedback $tag" \
+  want sub:features post:feedback_send && run "$FEATURE_OUT" rich features/feedback_send.yaml -e "MESSAGE=E2E feedback $tag" \
     && { "$LAB" feedback-contains "E2E feedback $tag" || FAILURES+=("$FEATURE_OUT/rich/feedback_send:랩이 받은 피드백(GET /feedback)에 보낸 글이 없음"); }
   run "$FEATURE_OUT" rich features/social_link_state.yaml -e "EXPECT1=카카오 계정 연동" -e "EXPECT2=구글 계정 연동"
   run "$FEATURE_OUT" rich features/account_nickname.yaml -e "NEW_NICK=E2E$tag"
   # 컷오버 전에 만들어진 알림을 알림함에서 눌러 이동(NotificationsViewModel → DeeplinkParser)
-  notif_taps "$FEATURE_OUT"
+  want sub:features post:notification_tap && notif_taps "$FEATURE_OUT"
   web_views "$FEATURE_OUT" download
   "$APPST" save post-rich-walk
   # rich 가 위에서 보낸 친구 요청을 google(소셜 전용)이 거절한다. rich 는 기능 워크 끝에서 닉네임을 E2E<tag> 로 바꿨다.
-  if [[ -n "$google" ]]; then
+  if [[ -n "$google" ]] && want sub:features post:friends_decline; then
     "$APPST" restore post-google
     run "$FEATURE_OUT" google common/launch.yaml
     run "$FEATURE_OUT" google features/friends_decline.yaml -e "REQUESTER_NICK_RE=E2E$tag#[0-9]+"
     "$APPST" save post-google
   fi
   logcat_save "$FEATURE_OUT"
+  # 선택 실행에서 기능 워크 일부만 돌았으면 트래픽 판정은 하지 않는다(하위 단계 전체를 돌지 않아 판정이 그 test case 와 맞지 않는다)
+  want sub:features || return 0
   "$S/check-traffic.sh" v2 post-features || FAILURES+=("traffic/post-features")
 }
 
@@ -229,6 +234,7 @@ web_views() {
 }
 
 stage_post_links() {
+  want sub:links || return 0
   ensure_env
   [[ "$("$LAB" phase)" == v2 ]] || die "post 링크는 랩이 v2 일 때"
   has rich || return 0
@@ -291,6 +297,8 @@ stage_post_links() {
 }
 
 stage_post_fresh() {
+  # 선택 실행: 고른 플로가 든 묶음(kakao 초대 링크, unverified 재설정 메일, 새 가입 사용자, rich 찾기·재설정)만 돈다
+  only_fresh_kakao || only_fresh_unverified || only_fresh_newbie || only_fresh_rich || return 0
   ensure_env
   [[ "$("$LAB" phase)" == v2 ]] || die "post 새 흐름은 랩이 v2 일 때"
   "$LAB" mark "android post fresh $RUN_TAG" >/dev/null
@@ -298,7 +306,7 @@ stage_post_fresh() {
   local SOFT=1 tag="$RUN_TAG" st=post/fresh
   # kakao(소셜 전용): rich 가 v1 에서 발급한 카카오 초대 링크를 연다 → rich 와 친구가 된다.
   # (newbie 는 같은 랩의 웹 E2E 가 post 에서 탈퇴시키므로 건드리지 않는다.)
-  if has rich && [[ " ${SOCIAL[*]} " == *" kakao "* ]]; then
+  if has rich && [[ " ${SOCIAL[*]-} " == *" kakao "* ]] && only_fresh_kakao; then
     local token
     "$APPST" restore post-kakao
     run "$st" kakao common/launch.yaml
@@ -312,7 +320,7 @@ stage_post_fresh() {
     fi
   fi
   # 미인증 이메일로 비밀번호 재설정 메일: v1 기준선(pre)과 같아야 한다
-  if has unverified; then
+  if has unverified && only_fresh_unverified; then
     "$APPST" restore post-unverified
     reset_mail_probe "$st"
     # 메일이 왔는지와 앱이 코드 입력 화면으로 넘어갔는지를 v1 기준선과 비교한다(v1: 404 16388 로 막아 오류, 메일 없음).
@@ -323,26 +331,27 @@ stage_post_fresh() {
   fi
   # 새 가입 → 이메일 인증(랩 메일 코드) → 홈. 새 사용자의 새 휴대폰이라 앱 데이터를 지우고 시작한다.
   # (결과 디렉터리 이름은 newbie 지만 새로 만든 계정이다.)
-  local nid="e2e${tag}new" npw="E2e${tag}pw4"
-  adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; grant_notifications
-  run "$st" newbie common/launch.yaml
-  run "$st" newbie features/signup.yaml -e "NEW_ID=$nid" -e "NEW_PW=$npw" -e "NEW_EMAIL_LOCAL=$nid"
-  run "$st" newbie features/signup_verify_start.yaml
-  sleep 3
-  local code; code="$("$LAB" mail-code "$nid@snu.ac.kr" 8 || true)"; [[ -n "$code" ]] || code="$("$LAB" mail-code "$nid@snu.ac.kr" || true)"
-  if [[ -n "$code" ]]; then run "$st" newbie features/signup_verify_code.yaml -e "CODE=$code"
-  else FAILURES+=("$st/signup-mail-code-missing"); fi
-  # 새 사용자: 비밀번호 변경 → 콜드 스타트 유지 → 로그아웃 → 새 비밀번호 로그인 → 탈퇴 → 탈퇴 계정 로그인 거부
-  local npw2="E2e${tag}pw5" U=(-e "USER_ID=$nid")
-  run "$st" newbie features/change_password.yaml "${U[@]}" -e "USER_PW=$npw" -e "NEW_PW=$npw2"
-  run "$st" newbie common/launch.yaml
-  run "$st" newbie common/assert_home.yaml
-  run "$st" newbie common/logout.yaml
-  run "$st" newbie common/login_local.yaml "${U[@]}" -e "USER_PW=$npw2"
-  run "$st" newbie features/delete_account.yaml
-  run "$st" newbie common/login_local_expect_fail.yaml "${U[@]}" -e "USER_PW=$npw2"
+  local nid="e2e${tag}new" npw="E2e${tag}pw4" npw2="E2e${tag}pw5" U=(-e "USER_ID=e2e${tag}new") code
+  if only_fresh_newbie; then
+    adbs shell pm clear "$APP_ID" >/dev/null; "$S/emu.sh" locale; grant_notifications
+    run "$st" newbie common/launch.yaml
+    run "$st" newbie features/signup.yaml -e "NEW_ID=$nid" -e "NEW_PW=$npw" -e "NEW_EMAIL_LOCAL=$nid"
+    run "$st" newbie features/signup_verify_start.yaml
+    sleep 3
+    code="$("$LAB" mail-code "$nid@snu.ac.kr" 8 || true)"; [[ -n "$code" ]] || code="$("$LAB" mail-code "$nid@snu.ac.kr" || true)"
+    if [[ -n "$code" ]]; then run "$st" newbie features/signup_verify_code.yaml -e "CODE=$code"
+    else FAILURES+=("$st/signup-mail-code-missing"); fi
+    # 새 사용자: 비밀번호 변경 → 콜드 스타트 유지 → 로그아웃 → 새 비밀번호 로그인 → 탈퇴 → 탈퇴 계정 로그인 거부
+    run "$st" newbie features/change_password.yaml "${U[@]}" -e "USER_PW=$npw" -e "NEW_PW=$npw2"
+    run "$st" newbie common/launch.yaml
+    run "$st" newbie common/assert_home.yaml
+    run "$st" newbie common/logout.yaml
+    run "$st" newbie common/login_local.yaml "${U[@]}" -e "USER_PW=$npw2"
+    run "$st" newbie features/delete_account.yaml
+    run "$st" newbie common/login_local_expect_fail.yaml "${U[@]}" -e "USER_PW=$npw2"
+  fi
   # rich: 로그아웃 → 아이디 찾기(메일에 아이디) → 비밀번호 재설정(메일 코드) → 새 비밀번호로 로그인
-  if has rich; then
+  if has rich && only_fresh_rich; then
     local email id pw3
     email="$(p rich email)"; id="$(p rich localId)"; pw3="E2e${tag}pw3"
     "$APPST" restore post-rich-walk 2>/dev/null || "$APPST" restore post-rich
@@ -363,5 +372,6 @@ stage_post_fresh() {
     else FAILURES+=("$st/reset-mail-code-missing"); fi
   fi
   logcat_save "$st"
+  want sub:fresh || return 0
   "$S/check-traffic.sh" v2 post-fresh || FAILURES+=("traffic/post-fresh")
 }

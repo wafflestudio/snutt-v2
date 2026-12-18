@@ -158,6 +158,7 @@ export const STATUSES = [
   { id: 'accepted', name: '이슈 아님', meaning: 'FAIL을 사람이 보고 v1과 달라도 괜찮다고 정했다' },
   { id: 'observed', name: '기록용', meaning: '판정하지 않고 기록만 하는 흐름(예: v1에서도 실패하는 동작을 비교용으로 남김)' },
   { id: 'notrun', name: '미실행', meaning: '정의됐지만 돌지 않았다. 2단계는 고른 회차에서(iOS 전부, 일부 클라이언트만 돌린 회차), 1·3단계는 가장 최근 실행에서' },
+  { id: 'unselected', name: '고르지 않음', meaning: '선택 실행 회차(run-all.sh ONLY)에서 고르지 않은 2단계 test case. 준비로 같이 돌았어도 집계와 판정에 넣지 않는다' },
 ];
 
 export const ARCH = {

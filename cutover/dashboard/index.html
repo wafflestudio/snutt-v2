@@ -56,13 +56,14 @@
   .cause { white-space: pre-line; }
   .triage { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .s-observed, .s-notrun, .s-skipped, .s-off { color: var(--idle); background: var(--idle-bg); }
+  .s-unselected { color: var(--muted); background: transparent; border: 1px dashed var(--line); }
   .s-running { color: var(--run); background: var(--run-bg); }
   .tag { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); white-space: nowrap; }
 
   /* 결과 막대 */
   .bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--idle-bg); min-width: 100px; }
   .bar span { display: block; height: 100%; }
-  .bar .b-passed { background: var(--pass); } .bar .b-known { background: #d79a2b; } .bar .b-accepted { background: #8fae9b; } .bar .b-failed { background: var(--fail); } .bar .b-observed, .bar .b-skipped { background: #a8afba; } .bar .b-notrun { background: #d6dae0; }
+  .bar .b-passed { background: var(--pass); } .bar .b-known { background: #d79a2b; } .bar .b-accepted { background: #8fae9b; } .bar .b-failed { background: var(--fail); } .bar .b-observed, .bar .b-skipped { background: #a8afba; } .bar .b-notrun { background: #d6dae0; } .bar .b-unselected { background: #eceef1; }
   .bar-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; }
   .bar-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
 
@@ -200,6 +201,13 @@
   .card .t { font-size: 13px; line-height: 1.35; }
   .card .m { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
   .card.notrun .t { color: var(--muted); }
+  .card.unselected { opacity: 0.55; border-style: dashed; }
+  /* 2단계 카드: 실패·미실행만 다시 돌리기 */
+  .rerun { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .rerun-list { list-style: none; padding: 0; margin: 6px 0; max-height: 320px; overflow: auto; font-size: 12px; }
+  .rerun-list li { padding: 3px 0; }
+  .rerun-list li.off { color: var(--muted); }
+  .rerun-list code { font-size: 11px; color: var(--muted); word-break: break-all; }
   .empty-col { font-size: 12px; color: var(--muted); padding: 6px 4px; }
 
   /* 상세 패널 */
@@ -253,11 +261,14 @@ const fmtMs = (ms) => (ms == null || isNaN(ms) ? '' : ms < 1000 ? `${Math.round(
 const fmtTime = (t) => (t ? new Date(t).toLocaleString('ko-KR', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '기록 없음');
 const runLabel = (id) => (id ?? '').replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/, '$2/$3 $4:$5');
 
-const ST = { passed: 'PASS', failed: 'FAIL', known: 'KNOWN ISSUE', accepted: '이슈 아님', observed: '기록용', skipped: '건너뜀', notrun: '미실행', running: '진행 중', off: '꺼짐' };
+const ST = { passed: 'PASS', failed: 'FAIL', known: 'KNOWN ISSUE', accepted: '이슈 아님', observed: '기록용', skipped: '건너뜀', notrun: '미실행', unselected: '고르지 않음', running: '진행 중', off: '꺼짐' };
 const st = (s, text) => `<span class="st s-${esc(s)}">${esc(text ?? ST[s] ?? s)}</span>`;
 const CLIENT = { android: 'Android', ios: 'iOS', webclient: 'PC 웹', 'ev-web': '강의평 웹뷰', 'theme-market': '테마 마켓 웹뷰', all: '공통(모든 앱)', web: '웹' };
 const CLIENT_ORDER = ['all', 'android', 'ios', 'webclient', 'ev-web', 'theme-market'];
-const STATUS_ORDER = ['failed', 'known', 'accepted', 'passed', 'observed', 'skipped', 'notrun'];
+const STATUS_ORDER = ['failed', 'known', 'accepted', 'passed', 'observed', 'skipped', 'notrun', 'unselected'];
+/** 이 회차에서 돈 결과인가(미실행, 선택 실행에서 고르지 않음이 아닌 것) */
+const ran = (s) => !['notrun', 'unselected'].includes(s.status);
+const onlyTag = (run) => (run?.only ? ` ${st('observed', `선택 실행 ${run.only.length}개`)}` : '');
 const SEV_ORDER = ['상', '중', '하'];
 const TRIAGE_OPTIONS = ['KNOWN ISSUE', '이슈 아님'];
 /** 결과 기록의 이름표: 웹은 브라우저 설정, Android 는 묶음/사용자 경로 그대로 */
@@ -417,7 +428,7 @@ function stageLastHtml(n, d) {
   if (n === 2) {
     const r = d.s2?.result;
     if (!r) return '<span class="muted">회차 없음. 아직 돌리지 않았다</span>';
-    return `마지막 회차 <span class="when">${esc(fmtTime(r.at))}</span> <span class="muted">(${esc(ago(r.at))})</span>${r.running ? ` ${st('running')}` : ''}<br>${counts(r)} <span class="small muted">${esc((r.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))}${r.infraErrors ? ', 인프라 오류' : ''}</span><br><span class="small">${commit(r.commit)} · <code>${esc(r.id)}</code></span>`;
+    return `마지막 회차 <span class="when">${esc(fmtTime(r.at))}</span> <span class="muted">(${esc(ago(r.at))})</span>${r.running ? ` ${st('running')}` : ''}${r.only ? ` ${st('observed', `선택 실행 ${r.only}개`)}` : ''}<br>${counts(r)} <span class="small muted">${esc((r.clients ?? []).map((c) => ENV_NAME[c] ?? c).join(', '))}${r.infraErrors ? ', 인프라 오류' : ''}</span><br><span class="small">${commit(r.commit)} · <code>${esc(r.id)}</code></span>`;
   }
   const r = d.s3?.result;
   if (!r) return '<span class="muted">결과 없음. 아직 돌리지 않았다</span>';
@@ -427,10 +438,10 @@ function stageLastHtml(n, d) {
 function selectedRunHtml() {
   const run = state.model.run;
   if (!run) return '<span class="muted">회차 없음</span>';
-  const list = state.model.scenarios.filter((s) => s.layer === 2 && s.status !== 'notrun');
+  const list = state.model.scenarios.filter((s) => s.layer === 2 && ran(s));
   const pass = list.filter((s) => s.result === 'passed').length;
   const fail = list.filter((s) => s.result === 'failed').length;
-  return `회차 <span class="when">${esc(fmtTime(run.startedAt))}</span> <span class="muted">(${esc(ago(run.startedAt))})</span>${run.running ? ` ${st('running')}` : ''}<br>${st('passed', `PASS ${pass}`)} ${st(fail ? 'failed' : 'passed', `FAIL ${fail}`)}<br><span class="small">커밋 <code>${esc(run.commit ?? '모름')}</code> · <code>${esc(run.id)}</code></span>`;
+  return `회차 <span class="when">${esc(fmtTime(run.startedAt))}</span> <span class="muted">(${esc(ago(run.startedAt))})</span>${run.running ? ` ${st('running')}` : ''}${onlyTag(run)}<br>${st('passed', `PASS ${pass}`)} ${st(fail ? 'failed' : 'passed', `FAIL ${fail}`)}<br><span class="small">커밋 <code>${esc(run.commit ?? '모름')}</code> · <code>${esc(run.id)}</code></span>`;
 }
 
 // ================= 개요 =================
@@ -439,7 +450,7 @@ function renderOverview() {
   const g = m.guide;
   const S = m.scenarios;
   const run = m.run;
-  const ran = S.filter((s) => s.status !== 'notrun');
+  const ranList = S.filter(ran);
   const failed = S.filter((s) => s.result === 'failed');
   const open = failed.filter((s) => !s.상태);
   const sev = (xs) => SEV_ORDER.map((v) => [v, xs.filter((s) => s.중요도 === v).length]).filter(([, n]) => n).map(([v, n]) => `${v} ${n}개`).join(', ');
@@ -451,9 +462,9 @@ function renderOverview() {
     <div class="verdict">
       <div class="big ${open.length ? 'bad' : 'ok'}">${open.length}<small>상태를 정하지 않은 FAIL</small></div>
       <div>
-        <p><b>test case ${S.length}개 중 ${ran.length}개를 돌렸고 ${failed.length}개가 FAIL이다.</b>
+        <p><b>test case ${S.length}개 중 ${ranList.length}개를 돌렸고 ${failed.length}개가 FAIL이다.</b>
         ${failed.length - open.length ? `그중 ${failed.length - open.length}개는 사람이 KNOWN ISSUE 또는 이슈 아님으로 정했다. ` : ''}${open.length ? `나머지 ${open.length}개는 아직 아무도 상태를 정하지 않았다${sev(open) ? `(agent가 제안한 중요도: ${esc(sev(open))})` : ''}. test case를 열어 원인을 보고 상태를 정한다.` : ''}
-        돌리지 않은 ${S.length - ran.length}개는 대부분 iOS다(맥 필요).</p>
+        돌리지 않은 ${S.length - ranList.length}개는 대부분 iOS다(맥 필요).${run?.only ? ` 이 회차는 선택 실행이라 고른 ${run.only.length}개 밖의 2단계 test case 는 "고르지 않음"으로 보이고 세지 않는다.` : ''}</p>
         <div style="max-width:560px">${bar(S)}</div>
         <p class="muted small" style="margin-top:6px">이 숫자는 따로 돈 세 실행의 결과를 합친 것이다. 2단계는 고른 회차 ${esc(runLabel(run?.id))}${run?.appVersion ? `(Android ${esc(run.appVersion)})` : ''}, 1단계와 3단계는 회차와 상관없이 가장 최근 실행이다(아래 결과 출처). 2단계 회차는 오른쪽 위 '볼 2단계 회차'에서 바꾼다.
         ${open.length ? `<button class="link" id="go-open">상태를 정하지 않은 FAIL ${open.length}개 보기</button>` : ''}</p>
@@ -600,7 +611,7 @@ function lanes(run) {
     <table style="margin-top:6px"><thead><tr><th style="width:40px">순서</th><th>클라이언트</th><th>구간</th><th>결과</th><th class="num">시간</th><th>test case</th></tr></thead><tbody>${blocks
       .map((b, i) => {
         const stg = b.c === 'lab' ? 'cutover' : b.label.split(' ')[0];
-        const list = state.model.scenarios.filter((x) => x.layer === 2 && x.stage === stg && (b.c === 'lab' ? false : b.c === 'android' || b.c === 'ios' ? x.client === b.c : ['webclient', 'ev-web', 'theme-market'].includes(x.client)) && x.status !== 'notrun');
+        const list = state.model.scenarios.filter((x) => x.layer === 2 && x.stage === stg && (b.c === 'lab' ? false : b.c === 'android' || b.c === 'ios' ? x.client === b.c : ['webclient', 'ev-web', 'theme-market'].includes(x.client)) && ran(x));
         const res = { passed: st('passed'), failed: st('failed', 'FAIL'), running: st('running'), pending: st('notrun', '대기') }[b.cls];
         return `<tr><td class="num">${i + 1}</td><td>${names[b.c]}</td><td>${esc(b.c === 'lab' ? '컷오버(이관)' : stg)}</td><td>${res}</td><td class="num">${b.cls === 'pending' || b.cls === 'running' ? '' : fmtMs(b.secs * 1000)}</td><td style="width:240px">${list.length ? bar(list, { legend: false }) + `<span class="small muted">${list.length}개</span>` : ''}</td></tr>`;
       })
@@ -649,11 +660,12 @@ function renderRun() {
   <section class="panel"><div class="section-head"><h2>랩 트래픽</h2><p class="muted">지금 서버 구간의 클라이언트별 요청과 이상 응답. v2에서는 5xx, 404/405, 인증 오류가 없어야 한다.</p></div><div id="traffic"></div></section>
   <section class="panel">
     <div class="section-head"><h2>2단계 회차 ${esc(runLabel(run?.id))}</h2>
-      <div class="meta-line muted">${run?.clients?.length ? `<span>환경 ${esc(run.clients.map((c) => ({ web: '웹', android: 'Android', ios: 'iOS' })[c] ?? c).join(', '))}</span>` : ''}${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}${run?.iosVersion ? `<span>iOS ${esc(run.iosVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.failures}건` : '끝나지 않음'}</span>
+      <div class="meta-line muted">${run?.clients?.length ? `<span>환경 ${esc(run.clients.map((c) => ({ web: '웹', android: 'Android', ios: 'iOS' })[c] ?? c).join(', '))}</span>` : ''}${run?.appVersion ? `<span>Android ${esc(run.appVersion)}</span>` : ''}${run?.iosVersion ? `<span>iOS ${esc(run.iosVersion)}</span>` : ''}<span>${run?.running ? '진행 중' : run?.finished ? `끝남, FAIL ${run.failures}건` : '끝나지 않음'}</span>${onlyTag(run)}
       ${run?.summaryUrl ? `<a href="${run.summaryUrl}" target="_blank">summary.md</a>` : ''}
       ${(run?.reports ?? []).length ? `<span>웹 리포트 ${run.reports.map((r) => `<a href="${r.url}" target="_blank">${esc(r.app)} ${esc(r.stage)}</a>`).join(' ')}</span>` : ''}</div></div>
     ${run?.infraErrors ? `<p>${st('failed', '인프라 오류')} ${esc(run.infraErrors)}</p>` : ''}
     ${run?.dump ? dumpHtml(run, '이 회차는 운영 덤프 lab에서 돌았다') : ''}
+    ${run?.only ? `<details class="small"><summary>선택 실행: 고른 test case ${run.only.length}개(고른 것과 그 준비만 돌았다. 나머지는 "고르지 않음")</summary><ul>${run.only.map((id) => `<li><code>${esc(id)}</code>${run.onlySkipped?.[id] ? ` ${st('skipped', 'SKIP')} ${esc(run.onlySkipped[id])}` : ''}</li>`).join('')}</ul></details>` : ''}
     ${(run?.skipped ?? []).length ? `<p class="small">${run.skipped.map((x) => `${st('skipped', 'SKIP')} ${esc(ENV_NAME[x.client] ?? x.client)} ${esc(x.stage === 'all' ? '전체' : x.stage)}: ${esc(x.why)}`).join('<br>')}</p>` : ''}
     <div id="lanes">${lanes(run)}</div>
     ${(run?.logs ?? []).length ? `<div class="meta-line small muted" style="margin-top:8px"><span>로그</span>${run.logs.map((l) => `<a href="${l.url}" target="_blank">${esc(l.name)}</a>`).join('')}</div>` : ''}
@@ -858,6 +870,7 @@ function updateRunStart() {
   b.title = busy ? `${busy.stage}단계가 돌고 있다` : '';
   const why = $('#run-blocked');
   if (why) why.textContent = busy ? `${busy.stage}단계가 돌고 있어 시작할 수 없다.` : '';
+  updateRerunStart();
 }
 
 async function stageAction(n, action, question, body = {}) {
@@ -907,7 +920,7 @@ function drawRunner() {
   if (!d || !el) return;
   const active = d.active;
   // 입력 중인 폼을 다시 그리지 않도록, 고를 수 있는 환경이나 진행 상태가 바뀔 때만 폼을 새로 그린다
-  const key = JSON.stringify([active?.id ?? null, d.envs.map((e) => e.ok), d.commonOk]);
+  const key = JSON.stringify([active?.id ?? null, d.envs.map((e) => e.ok), d.commonOk, state.run]);
   if (key !== runner.key) {
     runner.key = key;
     el.innerHTML = active ? activeHtml(d) : formHtml(d);
@@ -966,7 +979,76 @@ function formHtml(d) {
     </div>
     <p class="small muted" style="margin-top:8px">이미 떠 있는 랩은 처음 상태로 다시 시드한다. 처음 빌드(웹 앱, APK, iOS 앱)는 수십 분 걸리고, 그다음부터는 재사용한다.</p>
     <p class="small" id="runner-status" style="margin-top:6px"></p>
-    <details><summary class="small">마지막 실행 로그</summary><pre id="runner-tail"></pre></details>`;
+    <details><summary class="small">마지막 실행 로그</summary><pre id="runner-tail"></pre></details>
+    ${rerunHtml(d)}`;
+}
+
+// ---- 실패·미실행만 다시 돌리기(run-all.sh ONLY) ----
+/** 보고 있는 회차의 FAIL·미실행 2단계 test case 와, 다시 돌릴 수 없으면 그 이유 */
+function rerunCandidates(d) {
+  const envOk = Object.fromEntries(d.envs.map((e) => [e.id, e.ok]));
+  return (state.model?.scenarios ?? [])
+    .filter((s) => s.layer === 2 && ['failed', 'notrun'].includes(s.status))
+    .map((s) => {
+      const client = s.id.split(':')[0];
+      return { s, why: s.rerunBlock ?? (envOk[client] === false ? `이 머신에서 ${ENV_NAME[client] ?? client} 를 돌릴 수 없다` : null) };
+    })
+    .sort((a, b) => !!a.why - !!b.why || STATUS_ORDER.indexOf(a.s.status) - STATUS_ORDER.indexOf(b.s.status) || a.s.id.localeCompare(b.s.id));
+}
+function rerunHtml(d) {
+  const run = state.model?.run;
+  if (!run || pick.dump) return '';
+  const list = rerunCandidates(d);
+  const head = `<h4 style="margin:0 0 4px">실패·미실행만 다시 돌리기</h4>`;
+  if (!list.length) return `<div class="rerun">${head}<p class="small muted">보고 있는 회차(${esc(runLabel(run.id))})에 FAIL·미실행 test case 가 없다.</p></div>`;
+  const n = (k) => list.filter((x) => x.s.status === k).length;
+  return `<div class="rerun">${head}
+    <p class="small muted">보고 있는 회차 <code>${esc(run.id)}</code> 의 FAIL ${n('failed')}개, 미실행 ${n('notrun')}개. 고른 것과 그것이 기대는 준비만 돈다: 랩을 다시 시드하고 웹은 그 앱의 pre 스펙 전체,
+      Android 는 필요한 페르소나 로그인·보관과 앞 플로. 고른 down 이 없으면 down 을 건너뛰고 컷오버로 간다. 위 Android 버전과 "끝나도 둔다"를 그대로 쓴다.</p>
+    <div class="run-opts"><button class="link" id="rerun-all">모두 고르기</button><button class="link" id="rerun-none">모두 해제</button></div>
+    <ul class="rerun-list">${list
+      .map(({ s, why }) => `<li class="${why ? 'off' : ''}"><label><input type="checkbox" name="rerun" value="${esc(s.id)}" ${why ? 'disabled' : 'checked'}> ${st(s.status)} ${esc(CLIENT[s.client] ?? s.client)} · ${esc(s.title)}${why ? ` <span class="small">(${esc(why)})</span>` : ''}<br><code>${esc(s.id)}</code></label></li>`)
+      .join('')}</ul>
+    <div class="run-opts"><button class="btn primary" id="rerun-start">고른 test case 다시 돌리기</button></div></div>`;
+}
+const rerunBoxes = () => [...document.querySelectorAll('#runner input[name="rerun"]:not(:disabled)')];
+/** 다시 돌리기 버튼: 하나라도 골랐고 다른 단계가 돌지 않을 때만 */
+function updateRerunStart() {
+  const b = $('#rerun-start');
+  if (!b) return;
+  const k = rerunBoxes().filter((x) => x.checked).length;
+  const busy = (state.stages?.busy ?? [])[0];
+  b.textContent = `고른 ${k}개 다시 돌리기`;
+  b.disabled = !k || !!busy;
+  b.title = busy ? `${busy.stage}단계가 돌고 있다` : '';
+}
+function bindRerunPicker() {
+  const boxes = rerunBoxes;
+  const update = updateRerunStart;
+  $('#rerun-all')?.addEventListener('click', () => { boxes().forEach((x) => (x.checked = true)); update(); });
+  $('#rerun-none')?.addEventListener('click', () => { boxes().forEach((x) => (x.checked = false)); update(); });
+  boxes().forEach((x) => x.addEventListener('change', update));
+  update();
+  $('#rerun-start')?.addEventListener('click', async () => {
+    const only = boxes().filter((x) => x.checked).map((x) => x.value);
+    if (!only.length) return;
+    const clients = ['web', 'android'].filter((c) => only.some((id) => id.startsWith(`${c}:`)));
+    if (!confirm(`고른 test case ${only.length}개를 다시 돌린다(${clients.map((c) => ENV_NAME[c]).join(', ')}). 랩을 처음 상태로 다시 시드하고, 고른 것과 그 준비만 돈다. 1단계와 3단계는 돌지 않는다.`)) return;
+    $('#rerun-start').disabled = true;
+    runner.msg = '시작하는 중';
+    drawRunner();
+    try {
+      const r = await runnerPost('/api/runner/start', { clients, androidVersion: pick.androidVersion, keepRunning: pick.keepRunning, only });
+      runner.msg = '';
+      state.run = r.id;
+      await load();
+      render();
+    } catch (e) {
+      runner.msg = e.message;
+      drawRunner();
+      update();
+    }
+  });
 }
 
 function activeHtml(d) {
@@ -1032,6 +1114,7 @@ function bindRunner() {
       }
     });
   }
+  bindRerunPicker();
   $('#run-stop')?.addEventListener('click', async () => {
     if (!confirm('도는 2단계 회차를 멈춘다. 정리(에뮬레이터, 랩 끄기)에 1~2분 걸릴 수 있다.')) return;
     try {
@@ -1132,7 +1215,7 @@ const sevTag = (v) => (v ? `<span class="sev sev-${esc(v)}" title="중요도(age
 function card(s) {
   const n = s.instances.length;
   const unit = s.kind?.startsWith('web') ? '브라우저 설정' : s.layer === 3 ? '동작' : '페르소나별 결과';
-  return `<button class="card ${s.status === 'notrun' ? 'notrun' : ''}" data-id="${esc(s.id)}" aria-current="${state.sel === s.id}">
+  return `<button class="card ${s.status === 'notrun' ? 'notrun' : s.status === 'unselected' ? 'unselected' : ''}" data-id="${esc(s.id)}" aria-current="${state.sel === s.id}">
     <span class="t">${esc(s.title)}</span>
     <span class="m">${st(s.status)}<span class="tag">${s.layer}단계</span>${s.layer === 2 ? '' : srcBadge(s.layer, true)}${sevTag(s.중요도)}${n > 1 ? `<span>${unit} ${n}개</span>` : ''}</span></button>`;
 }
@@ -1162,7 +1245,10 @@ function renderDrawer() {
   const list = (xs, ordered) => (xs?.length ? `<${ordered ? 'ol' : 'ul'}>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>` : '<p class="muted">없음</p>');
   const c = count(s.instances);
   const summary = s.instances.length ? `${s.instances.length}번 중 ${STATUS_ORDER.filter((k) => c[k]).map((k) => `${ST[k]} ${c[k]}`).join(', ')}` : '';
-  const actual = s.instances.length
+  const actual = s.status === 'unselected'
+    ? `<p>${st('unselected', '이 회차에서 고르지 않음')} <span class="muted">선택 실행 회차라 이 test case 를 고르지 않았다. 집계와 판정에 넣지 않는다.${s.instances.length ? ' 준비로 같이 돈 결과가 아래에 있지만 참고만 한다.' : ''}</span></p>` +
+      s.instances.map((i) => `<div class="inst"><div class="top">${st(i.status)}<b>${esc(INSTANCE[i.label] ?? i.label)}</b><span class="muted small">${fmtMs(i.ms)}</span></div>${i.error ? `<pre>${esc(i.error)}</pre>` : ''}</div>`).join('')
+    : s.instances.length
     ? `<p>${st(s.result)} <span class="muted">${esc(summary)}</span></p>` +
       s.instances
         .map((i) => {

@@ -28,6 +28,8 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 
 - 환경을 여러 개 고른다: 웹(Playwright), Android(에뮬레이터), iOS(시뮬레이터, 맥만). 대시보드가 이 머신에서 필요한 명령과 설정(docker, java, fnm, Android SDK, maestro, Xcode, caddy, bash 4 등)을 확인해 모자란 환경은 고를 수 없게 하고 무엇이 없는지 보여 준다.
 - "2단계(클라이언트 E2E) 실행"은 `CLIENTS=<고른 것> ANDROID_VERSION=… KEEP_RUNNING=… cutover/run-all.sh` 를 새 프로세스 그룹으로 띄운다. 이미 떠 있는 랩은 처음 상태로 다시 시드한다. 출력은 회차 디렉터리(`cutover-state/run-all/<시각>-<머신>/`)의 `console.log`.
+- "실패·미실행만 다시 돌리기": 보고 있는 회차("볼 2단계 회차")의 FAIL·미실행 2단계 test case 를 체크박스 목록으로 보여 준다. 기본으로 모두 체크하고, 다시 돌릴 수 없는 것(iOS, 운영 덤프 전용, 단계적 컷오버 전용, 이 머신에서 못 도는 환경)은 끄고 이유를 붙인다. 누르면 고른 id 를 회차 디렉터리의 `only-request.txt` 에 쓰고 `ONLY_FILE=… cutover/run-all.sh` 를 띄운다(docs/cutover-e2e.md "선택 실행"). 클라이언트는 고른 id 에서 정하고, Android 버전과 "끝나도 둔다"는 위 폼 값을 쓴다. 시작·중지, 동시에 하나만, `runControlAllowed` 규칙은 같다.
+- 선택 실행 회차를 고르면 고르지 않은 2단계 test case 는 "고르지 않음"으로 흐리게 보이고 PASS·FAIL 집계와 `--check` 에서 빠진다. 골랐지만 돌지 못한 것은 "건너뜀"과 이유로 보인다.
 - "2단계 중지"는 프로세스 그룹에 SIGTERM 을 보낸다. run-all.sh 가 정리하고 끝나며, 3분 안에 끝나지 않으면 SIGKILL 을 보낸다.
 - 데이터를 "운영 덤프로 실행"으로 바꾸면 덤프 디렉터리(`snutt.archive.gz`, `snutt-ev.sql.gz`가 있는 절대 경로)를 적는다. 서버가 두 파일이 있는지 보고 없으면 400을 준다. `DUMP_DIR=<경로>`로 run-all.sh 를 띄우고(docs/cutover-e2e.md "운영 덤프 모드"), 웹·iOS는 고를 수 없다(run-all.sh 도 SKIP 으로 남긴다). `runner.json`에는 경로 없이 `"dump": true`만 남는다.
 - 덤프 lab이 떠 있으면 머리글에 "운영 덤프 lab"이, "실행과 2단계 회차" 탭에 dump 페르소나 목록(이름, 선정 설명, 기대)과 분포 리포트 링크가 보인다. 덤프 회차를 고르면 그 회차의 `dump-personas.json`, `dump-profile.md`, SKIP 한 클라이언트를 보여 준다. 토큰·이메일·닉네임·시간표 제목은 API 가 내지 않는다(`/api/live`의 `lab`, `/api/model`의 `run`). 그래도 회차 디렉터리의 스크린샷과 로그(`/files/…`)에는 실제 사용자 화면이 있으므로 대시보드를 127.0.0.1 밖에 열지 않는다.
@@ -55,7 +57,7 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 | `POST /api/stages/1/stop` | 대시보드가 띄운 1단계를 멈춘다 |
 | `POST /api/stages/3/start` | 3단계를 띄운다. 바디 `{"persona": "rich", "minutes": 25}`. 전제가 맞지 않으면 400 |
 | `POST /api/stages/3/stop` | 대시보드가 띄운 3단계를 멈추고 기록을 접는다. 대시보드가 띄운 것이 없으면 열린 기록만 접는다 |
-| `GET /api/runner`, `POST /api/runner/start`, `POST /api/runner/stop` | 2단계(run-all.sh). 환경 확인, 시작(`{clients, androidVersion, keepRunning, dump, dumpDir}`), 중지(`{id}`) |
+| `GET /api/runner`, `POST /api/runner/start`, `POST /api/runner/stop` | 2단계(run-all.sh). 환경 확인, 시작(`{clients, androidVersion, keepRunning, dump, dumpDir, only}`, `only` 는 선택 실행할 2단계 test case id 배열), 중지(`{id}`) |
 
 시작이 다른 단계와 겹치면 409, 입력이나 전제가 맞지 않으면 400, `runControlAllowed`(이 머신, `x-dashboard: run`)를 통과하지 못하면 403 이다.
 
@@ -71,7 +73,7 @@ node cutover/dashboard/server.mjs        # http://localhost:18095
 
 ## 상태, 중요도, 원인
 
-- 테스트가 낸 결과(PASS, FAIL, 기록용, 건너뜀, 미실행)를 그대로 보여 준다. Android·iOS 의 `failures.txt` 에 `<단계>/<묶음>/<플로>:<이유>` 로 남은 판정은 그 플로의 FAIL 로 붙는다. `…:skipped:<이유>` 는 앞 단계(행 위치 찾기 등)가 실패해 그 플로를 돌리지 못한 것으로, 미실행이 아니라 FAIL 로 보인다. 1단계 앱별 응답 비교는 v1과 다른 곳이 하나라도 있으면 FAIL이다.
+- 테스트가 낸 결과(PASS, FAIL, 기록용, 건너뜀, 미실행)를 그대로 보여 준다. 선택 실행 회차에서 고르지 않은 2단계 test case 는 "고르지 않음"이다. 다른 플로가 runFlow 로만 부르는 하위 플로(`snapshots_rich` 등)는 부모 플로 안에서 돌아 따로 test case 로 두지 않는다. Android·iOS 의 `failures.txt` 에 `<단계>/<묶음>/<플로>:<이유>` 로 남은 판정은 그 플로의 FAIL 로 붙는다. `…:skipped:<이유>` 는 앞 단계(행 위치 찾기 등)가 실패해 그 플로를 돌리지 못한 것으로, 미실행이 아니라 FAIL 로 보인다. 1단계 앱별 응답 비교는 v1과 다른 곳이 하나라도 있으면 FAIL이다.
 - KNOWN ISSUE와 이슈 아님은 사람이 FAIL인 test case를 열어 "상태"에서 고른다. 고르면 `cutover-state/test-cases/<id>.json`(test case 마다 파일 하나)에 `"상태"`, 그때의 `"실패내용"`(실패한 결과마다 이름표와 오류 문구, 숫자는 #), `"회차"`가 저장된다.
 - 다음 회차에 실패 내용이 달라지면 상태가 풀려 다시 FAIL로 보인다(상세에 "상태 풀림"과 정할 때의 실패 내용이 나온다).
 - `run-all.sh`는 끝에 `node cutover/dashboard/server.mjs --check <시각>`을 불러 상태를 정하지 않은 2단계 FAIL을 `summary.md`에 붙이고, 하나라도 있으면 종료 코드 1을 낸다.

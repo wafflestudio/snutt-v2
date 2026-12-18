@@ -200,6 +200,14 @@ function runHeader(id) {
     }),
     byDashboard: !!runner,
     exitCode: runner?.exitCode ?? null,
+    // 선택 실행(run-all.sh ONLY): 고른 test case id 와, 그중 돌지 못한 것의 이유
+    only: exists(path.join(dir, 'only.txt')) ? (read(path.join(dir, 'only.txt')) ?? '').split('\n').filter(Boolean) : null,
+    onlySkipped: Object.fromEntries(
+      (read(path.join(dir, 'only-skipped.tsv')) ?? '')
+        .split('\n')
+        .filter((l) => l.includes('\t'))
+        .map((l) => [l.slice(0, l.indexOf('\t')), l.slice(l.indexOf('\t') + 1)]),
+    ),
     // 회차 시작 시각과 그때의 커밋(대시보드가 띄운 회차만 커밋을 안다)
     startedAt: (runner?.startedAt && Date.parse(runner.startedAt)) || idTime(id),
     commit: runner?.commit ?? null,
@@ -865,11 +873,13 @@ function mobileScenarios(run) {
     out.get(id).instances.push({ label: r.group, status: effStatus(r.status), ms: r.ms, error: r.error, shots: r.shots ?? [] });
   }
   }
-  // 이 실행에서 안 돈 흐름
+  // 이 실행에서 안 돈 흐름. 다른 플로가 runFlow 로만 부르는 하위 플로(snapshots.yaml 이 KIND=rich 일 때 부르는 snapshots_rich 등)는
+  // 부모 플로 안에서 돌고 결과도 부모(JUnit)에 붙으므로 따로 test case 로 두지 않는다.
   for (const [platform, list] of [['android', cat.android], ['ios', cat.ios]]) {
     const ranFlows = new Set((run?.[platform] ?? []).map((r) => r.flow));
+    const subs = subflowsOnly(platform);
     for (const f of list) {
-      if (ranFlows.has(f.name)) continue;
+      if (ranFlows.has(f.name) || subs.has(f.name)) continue;
       const stage = flowStage(f.group, f.name);
       const id = `${platform}:${stage}:${f.name}`;
       if (out.has(id)) continue;
@@ -889,6 +899,40 @@ function mobileScenarios(run) {
     }
   }
   return [...out.values()];
+}
+
+/** 다른 플로가 runFlow 로 부르기만 하고 스크립트(cutover/<platform>/scripts)가 직접 돌리지 않는 플로 이름 */
+function subflowsOnly(platform) {
+  const base = path.join(CUT, platform, 'maestro');
+  const scripts = walk(path.join(CUT, platform, 'scripts'), (p) => p.endsWith('.sh')).map((p) => read(p) ?? '').join('\n');
+  const out = new Set();
+  for (const f of walk(base, (p) => p.endsWith('.yaml'))) {
+    for (const m of (read(f) ?? '').matchAll(/(?:runFlow:|file:)\s*["']?([^\s"']+\.yaml)/g)) {
+      const name = path.basename(m[1], '.yaml');
+      if (!m[1].includes('common/') && !scripts.includes(`${name}.yaml`)) out.add(name);
+    }
+  }
+  return out;
+}
+
+/** 선택 실행으로 다시 돌릴 수 없는 2단계 test case 의 이유(run-all.sh ONLY 의 SKIP 과 같은 규칙). 돌릴 수 있으면 null */
+function rerunBlock(id) {
+  if (id === 'android:post:post_expect_logout') return '운영 덤프 전용(시드 랩에는 토큰을 옮기지 않는 사용자가 없다)';
+  if (id.startsWith('android:freeze:')) return '단계적 컷오버 전용 구간';
+  if (id.startsWith('ios:')) return '선택 실행은 웹·Android 만 한다(iOS 는 맥에서 전체 실행)';
+  return /^(web|android):/.test(id) ? null : '2단계 test case 가 아니다';
+}
+
+/** 선택 실행 회차: 고르지 않은 2단계 test case 는 "고르지 않음"(집계와 판정에서 뺀다), 골랐지만 돌지 못한 것은 이유와 함께 건너뜀 */
+function applyOnly(s, run) {
+  if (s.layer !== 2 || !run?.only) return s;
+  if (!run.only.includes(s.id)) {
+    Object.assign(s, { status: 'unselected', result: 'unselected', 상태: null, 풀린상태: null, 중요도: null, 원인: null });
+  } else if (run.onlySkipped?.[s.id] && !s.instances.length) {
+    s.instances.push({ label: '선택 실행', status: 'skipped', error: run.onlySkipped[s.id], shots: [] });
+    s.status = s.result = 'skipped';
+  }
+  return s;
 }
 
 function layer3Scenarios() {
@@ -1197,7 +1241,11 @@ function buildModel(runId) {
   const runs = listRuns();
   const id = runId && runs.some((r) => r.id === runId) ? runId : runs.find((r) => r.finished && r.steps.length >= 6)?.id ?? runs[0]?.id;
   const run = id ? runDetail(id) : null;
-  const scenarios = [...layer1Scenarios(l1), ...webScenarios(run), ...mobileScenarios(run), ...layer3Scenarios()].map(finalize).map((x) => addGwt(x, run));
+  const scenarios = [...layer1Scenarios(l1), ...webScenarios(run), ...mobileScenarios(run), ...layer3Scenarios()]
+    .map(finalize)
+    .map((x) => applyOnly(x, run))
+    .map((x) => addGwt(x, run))
+    .map((x) => (x.layer === 2 ? { ...x, rerunBlock: rerunBlock(x.id) } : x));
   return {
     guide: GUIDE,
     runs,
@@ -1410,6 +1458,15 @@ async function startRun(body) {
     const why = (e) => [...envs.common, ...e.checks].filter((c) => !c.ok).map((c) => c.name).join(', ');
     throw Object.assign(new Error(`이 머신에서 돌릴 수 없다: ${blocked.map((e) => `${e.label}(${why(e)} 없음)`).join('; ')}`), { code: 400 });
   }
+  // 선택 실행: 고른 2단계 test case id(run-all.sh ONLY_FILE). 고른 것의 클라이언트가 clients 에 있어야 돈다(없으면 run-all.sh 가 SKIP)
+  let only = null;
+  if (body.only != null) {
+    if (!Array.isArray(body.only) || !body.only.length || body.only.length > 500) throw Object.assign(new Error('only 는 test case id 1~500개'), { code: 400 });
+    only = [...new Set(body.only.map(String))];
+    const bad = only.filter((x) => !x || x.length > 500 || /[\r\n\t]/.test(x) || !/^(web|android|ios):/.test(x));
+    if (bad.length) throw Object.assign(new Error(`2단계 test case id 가 아니다: ${bad.slice(0, 3).join(', ')}`), { code: 400 });
+    if (dumpDir) throw Object.assign(new Error('선택 실행은 시드 랩에서만 돈다'), { code: 400 });
+  }
   await labStatus();
   const busy = listRuns().find((r) => r.running);
   if (busy) throw Object.assign(new Error(`이미 도는 시험이 있다: ${busy.id}`), { code: 409 });
@@ -1420,6 +1477,9 @@ async function startRun(body) {
   const id = stamp(d);
   const dir = path.join(RUNS, id);
   fs.mkdirSync(dir, { recursive: true });
+  // 고른 목록은 파일로 넘긴다(웹 테스트 이름에 쉼표가 있다). run-all.sh 가 회차의 only.txt 로 다시 남긴다
+  const onlyFile = only && path.join(dir, 'only-request.txt');
+  if (onlyFile) fs.writeFileSync(onlyFile, only.join('\n') + '\n');
   const fd = fs.openSync(path.join(dir, 'console.log'), 'a');
   // order 대로가 아니라 run-all.sh 가 정한 순서로 돈다(같은 사용자를 동시에 바꾸지 않게)
   const ordered = ENV_IDS.filter((c) => clients.includes(c));
@@ -1428,19 +1488,19 @@ async function startRun(body) {
     detached: true,
     stdio: ['ignore', fd, fd],
     // 대시보드가 maestro 를 찾은 곳을 run-all.sh 와 그 아래 스크립트도 보게 한다
-    env: { ...process.env, PATH: [path.join(os.homedir(), '.maestro/bin'), path.join(os.homedir(), '.maestro/maestro/bin'), process.env.PATH].join(path.delimiter), CLIENTS: ordered.join(' '), ANDROID_VERSION: androidVersion, KEEP_RUNNING: body.keepRunning ? '1' : '0', RUN_TS: id, LAB_CONTROL_URL: LAB, DUMP_DIR: dumpDir },
+    env: { ...process.env, PATH: [path.join(os.homedir(), '.maestro/bin'), path.join(os.homedir(), '.maestro/maestro/bin'), process.env.PATH].join(path.delimiter), CLIENTS: ordered.join(' '), ANDROID_VERSION: androidVersion, KEEP_RUNNING: body.keepRunning ? '1' : '0', RUN_TS: id, LAB_CONTROL_URL: LAB, DUMP_DIR: dumpDir, ONLY: '', ONLY_FILE: onlyFile ?? '' },
   });
   fs.closeSync(fd);
   const runnerFile = path.join(dir, 'runner.json');
   // 덤프 경로는 남기지 않는다(회차 디렉터리를 남에게 보여 줄 때 경로가 따라가지 않게). 덤프 모드였다는 것만.
-  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, dump: !!dumpDir, startedAt: new Date().toISOString(), commit: gitHead(), exitCode: null };
+  const info = { pid: child.pid, clients: ordered, androidVersion, keepRunning: !!body.keepRunning, dump: !!dumpDir, ...(only ? { only } : {}), startedAt: new Date().toISOString(), commit: gitHead(), exitCode: null };
   fs.writeFileSync(runnerFile, JSON.stringify(info, null, 2) + '\n');
   child.on('exit', (code, signal) => {
     const cur = readJson(runnerFile) ?? info;
     fs.writeFileSync(runnerFile, JSON.stringify({ ...cur, exitCode: code, signal, endedAt: new Date().toISOString() }, null, 2) + '\n');
   });
   child.on('error', (e) => fs.appendFileSync(path.join(dir, 'console.log'), `run-all.sh 를 띄우지 못했다: ${e.message}\n`));
-  return { id, pid: child.pid, clients: ordered, dump: !!dumpDir };
+  return { id, pid: child.pid, clients: ordered, dump: !!dumpDir, only };
 }
 
 function stopRun(id) {
@@ -1738,9 +1798,9 @@ function stage2Result() {
   if (s2Cache.key !== key || r.running) {
     loadNotes();
     const run = runDetail(r.id);
-    s2Cache = { key, value: countBy([...webScenarios(run), ...mobileScenarios(run)].map(finalize).filter((s) => s.status !== 'notrun')) };
+    s2Cache = { key, value: countBy([...webScenarios(run), ...mobileScenarios(run)].map(finalize).map((x) => applyOnly(x, run)).filter((s) => !['notrun', 'unselected'].includes(s.status))) };
   }
-  return { id: r.id, at: r.startedAt, running: r.running, finished: r.finished, failures: r.failures, infraErrors: r.infraErrors, clients: r.clients, commit: r.commit, ...s2Cache.value };
+  return { id: r.id, at: r.startedAt, running: r.running, finished: r.finished, failures: r.failures, infraErrors: r.infraErrors, clients: r.clients, commit: r.commit, only: r.only?.length ?? null, ...s2Cache.value };
 }
 
 async function stagesState() {

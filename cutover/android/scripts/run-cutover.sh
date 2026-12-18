@@ -16,6 +16,7 @@
 # 생존 확인은 down 실험 뒤 다시 되돌린 인스턴스로 한다. 그 인스턴스는 down 동안 콜드 스타트되지 않는다.
 #
 # 사용법: run-cutover.sh [all|pre|down|freeze|post|post-survival|post-features|post-links|post-fresh|flow]   (기본 all)
+#   ANDROID_ONLY 를 주면 고른 test case 와 그것이 기대는 것만 돈다(cutover/run-all.sh ONLY, 아래 "선택 실행").
 #   APP_VERSION 으로 APK 를 고른다(.build/apk/snutt-<버전>.apk, 기본 3.13.2). REPORTS_DIR 기본 reports/<버전>-<시각>.
 #   상태(RUN_TAG, APP_VERSION)는 $REPORTS_DIR/state.env 에 남는다. 이어서 돌리려면 같은 REPORTS_DIR 을 준다.
 #   빌드는 따로: scripts/build-app.sh <ref>. 랩·에뮬레이터는 없으면 띄운다(KEEP_RUNNING=1 이면 끝나도 둔다).
@@ -39,6 +40,81 @@ read -r -a PERSONAS <<<"${PERSONAS-rich friend multi newbie unverified}"
 # (appstate.sh inject-token). 생존 확인만 한다.
 read -r -a SOCIAL <<<"${SOCIAL_PERSONAS-kakao google apple facebook}"
 has() { [[ " ${PERSONAS[*]} " == *" $1 "* ]]; }
+
+# 선택 실행(cutover/run-all.sh ONLY): ANDROID_ONLY 에 대시보드 test case id 의 "android:" 뒤(<구간>:<플로>, <구간>:check:<줄>,
+# <구간>:traffic/<이름>)를 한 줄에 하나씩 준다. 비면 전체를 돈다. 고른 플로와 그 플로가 기대는 앞 플로·페르소나·보관본만 돈다.
+#   WANT: post:<플로>(post 기능 워크·새 흐름의 플로 하나), sub:<pre|down|survival|features|links|fresh>(그 하위 단계 전체)
+#   pre·down 플로, 생존 확인(post_survival·post_resume·snapshots), 트래픽 판정, 스크립트 판정은 하위 단계를 통째로 돈다.
+ONLY=(); WANT=()
+while IFS= read -r x; do [[ -n "$x" ]] && ONLY+=("$x"); done <<<"${ANDROID_ONLY:-}"
+want() {  # want <WANT 항목>... 하나라도 고른 것이면 참. 전체 실행이면 늘 참
+  (( ${#ONLY[@]} )) || return 0
+  local x; for x; do [[ " ${WANT[*]-} " == *" $x "* ]] && return 0; done; return 1
+}
+# 앞 플로가 만든 상태에 기대는 post 플로(run-post-features.sh 의 순서)
+only_deps() {
+  case "$1" in
+    friends_decline) echo "friend_request account_nickname" ;;  # rich 가 보낸 요청을, 바꾼 닉네임(E2E<tag>)으로 찾아 거절
+    friends_delete) echo friends_accept ;;                      # 컷오버 뒤 unverified 가 수락해 맺은 친구를 지운다
+    friends_view) echo account_nickname ;;                      # post-fresh 의 kakao 가 바꾼 닉네임으로 rich 를 찾는다
+    timetable_primary|timetable_copy) echo timetable_rename ;;
+    timetable_delete) echo "timetable_rename timetable_copy timetable_create" ;;
+    lecture_list_has) echo "custom_lecture_delete custom_lecture_create" ;;
+    bookmark_remove) echo bookmark_add ;;
+    vacancy_remove) echo vacancy_add ;;
+    diary_delete) echo diary_write ;;
+  esac
+}
+if (( ${#ONLY[@]} )); then
+  for x in "${ONLY[@]}"; do
+    case "$x" in
+      pre:*) WANT+=(sub:pre) ;;
+      down:*) WANT+=(sub:down) ;;
+      post:traffic/post-*) WANT+=("sub:${x#post:traffic/post-}") ;;
+      post:check:post/links/*) WANT+=(sub:links) ;;
+      post:check:post/fresh/*) WANT+=(sub:fresh) ;;
+      post:check:post/features/notif-*) WANT+=(post:notification_tap) ;;
+      post:check:post/features/*) WANT+=(sub:features) ;;
+      post:check:*) WANT+=(sub:survival) ;;  # post/<페르소나>/token, post/shots/…/compare, post/survival/…
+      # snapshots_rich 는 snapshots.yaml(KIND=rich) 안에서 도는 하위 플로다
+      post:post_survival|post:post_resume|post:snapshots|post:snapshots_rich) WANT+=(sub:survival) ;;
+      post:expect) WANT+=(sub:links post:expect) ;;  # 링크 탭(links.sh). post-fresh 의 카카오 초대 링크도 이 플로다
+      post:*)
+        WANT+=("$x")
+        for d in $(only_deps "${x#post:}"); do WANT+=("post:$d"); done ;;
+      *) log "선택 실행: 모르는 Android test case '$x' 는 건너뛴다" ;;
+    esac
+  done
+  # pre 전체나 생존 확인 전체를 고르면 모든 페르소나가 필요하다. 아니면 고른 플로가 쓰는 페르소나만 pre 에서 로그인·보관한다.
+  if ! want sub:pre sub:survival; then
+    need=(rich); need_social=()
+    want sub:features post:friends_accept post:friends_delete && need+=(unverified multi)
+    want sub:features post:friends_view && need+=(friend)
+    want sub:features post:social_link_state && need+=(multi)
+    want sub:fresh post:reset_password_request && need+=(unverified)
+    want sub:features post:friend_request post:friends_decline && need_social+=(google)
+    want sub:fresh post:friends_view post:expect && need_social+=(kakao)
+    kept=(); for x in "${PERSONAS[@]}"; do [[ " ${need[*]} " == *" $x "* ]] && kept+=("$x"); done; PERSONAS=("${kept[@]+"${kept[@]}"}")
+    kept=(); for x in "${SOCIAL[@]}"; do [[ " ${need_social[*]-} " == *" $x "* ]] && kept+=("$x"); done; SOCIAL=("${kept[@]+"${kept[@]}"}")
+  fi
+fi
+# 선택 실행에서 이 하위 단계에 돌 것이 있는가
+only_features() {  # post 기능 워크의 플로를 하나라도 골랐는가
+  (( ${#ONLY[@]} )) || return 0
+  want sub:features && return 0
+  local x
+  for x in "${WANT[@]}"; do
+    case "$x" in
+      post:expect|post:signup|post:signup_verify_start|post:signup_verify_code|post:change_password|post:delete_account|post:find_id|post:reset_password_request|post:reset_password_complete) ;;
+      post:*) return 0 ;;
+    esac
+  done
+  return 1
+}
+only_fresh_kakao() { want sub:fresh post:friends_view post:expect; }
+only_fresh_newbie() { want sub:fresh post:signup post:signup_verify_start post:signup_verify_code post:change_password post:delete_account; }
+only_fresh_rich() { want sub:fresh post:find_id post:reset_password_request post:reset_password_complete; }
+only_fresh_unverified() { want sub:fresh post:reset_password_request; }
 
 [[ -n "$(state_get RUN_TAG)" ]] || state_set RUN_TAG "$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 4)"
 state_set APP_VERSION "$APP_VERSION"
@@ -71,6 +147,8 @@ FAILURES=()
 # run <stage-subdir> <persona> <flow> [extra -e ...]  실패하면 기록하고 계속한다(SOFT=1) 또는 중단한다.
 run() {
   local stage="$1" name="$2" flow="$3"; shift 3
+  # 선택 실행: post 기능 워크에서는 고른 플로와 준비 플로(common/)만 돈다
+  if [[ "$stage" == post/features ]] && (( ${#ONLY[@]} )) && [[ "$flow" != common/* ]] && ! want sub:features "post:$(basename "$flow" .yaml)"; then return 0; fi
   persona_env "$name"
   if maestro_run "$REPORTS_DIR/$stage/$name" "$MAESTRO_DIR/$flow" "${ENV_ARGS[@]}" "$@"; then return 0; fi
   FAILURES+=("$stage/$name/$(basename "$flow" .yaml)")
@@ -122,11 +200,14 @@ stage_pre() {
   for name in "${PERSONAS[@]}"; do [[ "$name" == rich ]] || order+=("$name"); done
   local first=1
   # 토큰 주입 페르소나는 서로 독립이라(각자 주입·보관) 하나가 실패해도 나머지를 돌린다(SOFT=1).
-  for name in "${SOCIAL[@]}"; do
+  # 선택 실행: pre 전체나 생존 확인(pre 화면과 비교)을 고르지 않았으면 로그인·데이터 만들기·보관만 하고 기준 화면·웹뷰는 건너뛴다
+  local full=1; want sub:pre sub:survival || full=0
+  (( full )) || log "선택 실행: pre 는 페르소나(${PERSONAS[*]-} ${SOCIAL[*]-}) 로그인·데이터 만들기·보관만 한다"
+  for name in "${SOCIAL[@]+"${SOCIAL[@]}"}"; do
     "$APPST" inject-token "$name"
     SOFT=1 run pre "$name" common/launch.yaml
     SOFT=1 run pre "$name" common/assert_home.yaml
-    SOFT=1 run pre/shots "$name" stages/snapshots.yaml -e "KIND=basic"
+    (( full )) && SOFT=1 run pre/shots "$name" stages/snapshots.yaml -e "KIND=basic"
     token_check pre "$name"
     "$APPST" save "pre-$name"
     first=0
@@ -138,19 +219,20 @@ stage_pre() {
     run pre "$name" stages/pre_login.yaml
     if [[ "$name" == rich ]]; then
       run pre rich stages/pre_state_rich.yaml -e "FRIEND_NICK=$(p unverified nickname)" -e "FRIEND_NICK_RE=$(nick_re unverified)"
-      web_views pre/webviews view
+      (( full )) && web_views pre/webviews view
     fi
     local kind=basic; [[ "$name" == rich ]] && kind=rich
-    run pre/shots "$name" stages/snapshots.yaml -e "KIND=$kind"
+    (( full )) && run pre/shots "$name" stages/snapshots.yaml -e "KIND=$kind"
     # 알림함 탭의 v1 기준선(post 와 같은 확인). 앱 자체 동작과 컷오버 차이를 가르려고 결과만 남긴다.
-    if [[ "$name" == rich ]]; then notif_taps pre/baseline baseline; fi
+    if [[ "$name" == rich ]] && want sub:pre sub:survival post:notification_tap; then notif_taps pre/baseline baseline; fi
     token_check pre "$name"
     "$APPST" save "pre-$name"
     # unverified 의 이메일은 등록만 하고 인증하지 않았다(랩 시드). v1 이 그 주소로 비밀번호 재설정 메일을 보내는지 기준선을 남긴다.
-    if [[ "$name" == unverified ]]; then reset_mail_probe pre; fi
+    if [[ "$name" == unverified ]] && want sub:pre sub:survival sub:fresh post:reset_password_request; then reset_mail_probe pre; fi
   done
   logcat_save pre
-  "$S/check-traffic.sh" v1 pre
+  (( full )) && "$S/check-traffic.sh" v1 pre
+  return 0
 }
 
 # 비밀번호 재설정 메일: 미인증 이메일(unverified). 결과 "<stage>\t<코드 있음|없음>" 을 reset-unverified-email.tsv 에.
@@ -182,8 +264,10 @@ rich_background_on_v1() {
 
 stage_down() {
   ensure_env
-  local mode out
-  for mode in ${DOWN_MODES:-503 refused reset}; do
+  local mode out modes="${DOWN_MODES:-503 refused reset}"
+  # 선택 실행: down 플로를 고르지 않았으면 모드 실험은 건너뛰고, 생존 확인(post_resume)에 쓸 인스턴스만 넘긴다
+  want sub:down || { modes=""; log "선택 실행: down 모드 실험은 건너뛰고 생존 확인용 인스턴스만 넘긴다"; }
+  for mode in $modes; do
     out="$REPORTS_DIR/down/$mode"
     logcat_mark
     rich_background_on_v1 "down/$mode"
@@ -208,7 +292,7 @@ stage_down() {
     sleep 15; "$S/observe.sh" "$out" "6-second-cold+15s"
     logcat_save "down/$mode"
   done
-  "$S/check-traffic.sh" down down
+  [[ -z "$modes" ]] || "$S/check-traffic.sh" down down
 
   # 생존 확인용 인스턴스: v1 에서 홈을 띄워 둔 채 down(503) 으로 둔다. post 가 이 프로세스를 재개한다.
   logcat_mark
@@ -257,6 +341,17 @@ stage_post_survival() {
   ensure_env
   # 단계적 컷오버면 조회만 v2 로 넘긴 switch 단계에서도 돈다(쓰기는 아직 503). 그 밖에는 기존처럼 down → 이관 → v2.
   case "$("$LAB" phase)" in v2|switch) ;; *) "$LAB" set-phase v2 503 ;; esac
+  if ! want sub:survival; then
+    # 선택 실행: 생존 확인을 고르지 않았다. 뒤 하위 단계가 되돌릴 post-<페르소나> 보관본만 pre 보관본에서 만든다
+    # (기능 워크·링크·새 흐름은 그 보관본을 되돌린 뒤 콜드 스타트로 시작한다).
+    log "선택 실행: 생존 확인은 건너뛰고 pre 보관본을 post 보관본으로 쓴다(${PERSONAS[*]-} ${SOCIAL[*]-})"
+    local name
+    for name in "${PERSONAS[@]+"${PERSONAS[@]}"}" "${SOCIAL[@]+"${SOCIAL[@]}"}"; do
+      "$APPST" restore "pre-$name"
+      "$APPST" save "post-$name"
+    done
+    return 0
+  fi
   local traffic_phase; traffic_phase="$("$LAB" phase)"
   "$LAB" mark "android post start $RUN_TAG" >/dev/null
   logcat_mark
@@ -317,6 +412,15 @@ stage_post() {
   stage_post_fresh
 }
 
+# 선택 실행에서 이 구간을 돌아야 하는가(cutover/run-all.sh 가 묻는다). 0 = 돈다
+only_needs() {
+  case "$1" in
+    pre|post) return 0 ;;  # 고른 Android test case 가 있으면 pre(로그인·보관)와 post 는 늘 돈다
+    down) want sub:down sub:survival ;;
+    *) return 1 ;;
+  esac
+}
+
 trap 'log "중단됨"' INT
 MODE="${1:-all}"
 case "$MODE" in
@@ -326,6 +430,7 @@ case "$MODE" in
   post) stage_post ;;
   post-survival) stage_post_survival ;;
   post-features|post-links|post-fresh) "stage_${1//-/_}" ;;
+  only-needs) only_needs "${2:?pre|down|post}"; exit ;;
   all) stage_pre; stage_down; stage_post ;;
   # 플로 하나만(작성·디버깅용): flow <보관본|-> <persona> <flow.yaml> [-e K=V ...]. 보관본을 되돌리고 앱을 띄운 뒤 돈다.
   flow)
