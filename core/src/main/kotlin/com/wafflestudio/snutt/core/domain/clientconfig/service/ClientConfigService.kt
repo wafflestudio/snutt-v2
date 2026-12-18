@@ -67,6 +67,34 @@ class ClientConfigService(
 
     fun getConfigsByName(name: String): List<ClientConfig> = clientConfigRepository.findByNameOrderByCreatedAtDesc(name)
 
+    /**
+     * v1 설정 하나는 iOS·Android 두 행으로 옮겨졌다(값·생성 시각이 같다). 그런 두 행을 다시 한 묶음으로 짝짓는다.
+     * 짝이 없는 행(v2에서 OS 하나로 만든 설정 등)은 혼자 한 묶음이다. 최근에 만든 것부터 돌려준다.
+     */
+    fun getV1ConfigGroups(name: String): List<List<ClientConfig>> =
+        getConfigsByName(name)
+            .groupBy { it.createdAt to it.value }
+            .values
+            .flatMap { sameOrigin ->
+                val ios = sameOrigin.filter { it.osType == OsType.IOS }.sortedBy { it.id }
+                val android = sameOrigin.filter { it.osType == OsType.ANDROID }.sortedBy { it.id }
+                val pairs = ios.zip(android) { i, a -> listOf(i, a) }
+                pairs + (ios.drop(pairs.size) + android.drop(pairs.size)).map { listOf(it) }
+            }
+
+    /** [getV1ConfigGroups]에서 [configId]가 속한 묶음을 지운다. */
+    @Transactional
+    fun deleteV1ConfigGroup(
+        name: String,
+        configId: Long,
+    ) {
+        val group =
+            getV1ConfigGroups(name).firstOrNull { group -> group.any { it.id == configId } }
+                ?: throw SnuttException(ErrorType.CONFIG_NOT_FOUND)
+        clientConfigRepository.deleteAll(group)
+        evictAfterCommit()
+    }
+
     @Transactional
     fun postConfig(
         name: String,
