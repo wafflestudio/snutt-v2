@@ -244,6 +244,16 @@ class DiaryService(
 
     fun getActiveQuestions(): List<DiaryQuestion> = diaryQuestionRepository.findAllByActiveTrue()
 
+    /** 질문 id → 대상 수업 유형 id 목록 */
+    fun getQuestionTargetDailyClassTypeIds(questionIds: Collection<Long>): Map<Long, List<Long>> =
+        if (questionIds.isEmpty()) {
+            emptyMap()
+        } else {
+            diaryQuestionTargetRepository
+                .findByQuestionIdIn(questionIds)
+                .groupBy({ it.questionId }, { it.dailyClassTypeId })
+        }
+
     @Transactional
     fun submitDiary(
         userId: Long,

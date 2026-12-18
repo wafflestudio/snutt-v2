@@ -21,6 +21,9 @@ enum class V1IdTable(
     FRIEND("friend", ErrorType.FRIEND_NOT_FOUND),
     DIARY_QUESTION("diary_question", ErrorType.DIARY_QUESTION_NOT_FOUND),
     DIARY_SUBMISSION("diary_submission", ErrorType.DIARY_SUBMISSION_NOT_FOUND),
+
+    // v2에 팝업 없음 에러가 없다. v1 팝업 삭제는 없는 id도 성공이었으므로 idOrNull()로만 조회한다.
+    POPUP("popup", ErrorType.INVALID_PARAMETER),
 }
 
 @Repository
@@ -31,16 +34,21 @@ class V1IdRepository(
         type: V1IdTable,
         idV1: String,
         notFound: ErrorType = type.notFound,
-    ): Long {
+    ): Long = idOrNull(type, idV1) ?: throw SnuttException(notFound)
+
+    fun idOrNull(
+        type: V1IdTable,
+        idV1: String,
+    ): Long? {
         require(type != V1IdTable.TIMETABLE_LECTURE) { "시간표 강의는 timetableLectureId()로 시간표와 함께 조회해야 한다" }
-        if (!ObjectId.isValid(idV1)) throw SnuttException(notFound)
+        if (!ObjectId.isValid(idV1)) return null
         val themeFilter = if (type == V1IdTable.THEME) " AND builtin_code IS NULL" else ""
         return jdbc
             .queryForList(
                 "SELECT id FROM `${type.table}` WHERE idv1 = :idv1$themeFilter",
                 mapOf("idv1" to idV1.lowercase()),
                 Long::class.java,
-            ).singleOrNull() ?: throw SnuttException(notFound)
+            ).singleOrNull()
     }
 
     fun timetableLectureId(
