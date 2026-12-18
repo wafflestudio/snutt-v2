@@ -197,7 +197,14 @@ class DiaryScheduler(
                             .copy(urlScheme = deeplinkResolver.build(Deeplink.Diary(lecture.id!!, lecture.courseTitle)))
                 }.toMap()
         log.info("강의 일기장 알림 발송: {}건", messages.size)
-        pushService.sendTargetedPushes(messages, PushPreferenceType.DIARY)
+        val result = pushService.sendTargetedPushes(messages, PushPreferenceType.DIARY)
+        log.info(
+            "[{}] 강의 일기장 알림 전송 완료: 대상 {}명, 실제 발송 {}명, FCM 토큰 {}개",
+            result.pushId,
+            result.targetUserCount,
+            result.sentUserCount,
+            result.sentTokenCount,
+        )
     }
 
     private companion object {
