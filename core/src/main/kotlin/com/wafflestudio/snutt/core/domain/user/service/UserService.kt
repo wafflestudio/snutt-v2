@@ -28,7 +28,8 @@ class UserService(
 
     fun get(userId: Long): User = findActive(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
 
-    fun searchByEmail(email: String): List<User> = userRepository.findByEmailContainingIgnoreCaseAndActiveTrue(email)
+    // 어드민 검색용. 대소문자만 무시한 정확 일치이고, 탈퇴한 유저도 포함한다.
+    fun searchByEmail(email: String): List<User> = userRepository.findAllByEmailIgnoreCase(email.trim())
 
     @Transactional(readOnly = true)
     fun searchByEmailWithAuthInfo(email: String): List<UserAuthInfo> {

@@ -26,7 +26,7 @@ interface UserRepository : JpaRepository<User, Long> {
 
     fun findAllByIdInAndActiveTrue(ids: Collection<Long>): List<User>
 
-    fun findByEmailContainingIgnoreCaseAndActiveTrue(email: String): List<User>
+    fun findAllByEmailIgnoreCase(email: String): List<User>
 
     @Query(
         value = "SELECT nickname_tag FROM `user` WHERE active_nickname = :nickname",
