@@ -600,9 +600,8 @@ class CutoverReplayTest {
                     Finding("ev-tag", "web-ev", "rich", "GET /ev-service/v1/tags/main", "v2에만 있는 태그: $it")
             }
         }
-        // e. 내 테마 목록의 게시 정보. v1은 내 테마 경로에서 publishInfo를 늘 null로 줬고, v2는 게시 중인 내 테마에 채운다(의도한 차이).
-        // 테마마켓 웹은 게시한 내 테마 상세 제목에 게시명을 쓰는 정도라 결함으로 보지 않고 리포트에만 남긴다.
-        val publishDiffs = mutableListOf<String>()
+        // e. 내 테마 목록의 게시 정보. v1은 내 테마 경로에서 publishInfo를 늘 null로 줬다.
+        // 테마마켓 웹은 publishInfo가 있으면 게시한 내 테마 시트 제목을 테마 이름 대신 게시명으로 그리므로 v2도 비워야 한다.
         val v1Themes =
             v1Responses.entries
                 .first {
@@ -626,14 +625,20 @@ class CutoverReplayTest {
                 ).json!!
         v2Themes.values().filter { it.has("publishInfo") }.forEach { theme ->
             val before = v1Themes.values().firstOrNull { it.path("id") == theme.path("id") }
-            if (before != null && !before.has("publishInfo")) {
-                publishDiffs += "- ${theme.path("name").asString()}: v2에만 publishInfo ${theme.path("publishInfo")}"
+            if (before != null && !before.has("publishInfo") && !theme.path("publishInfo").isNull) {
+                found +=
+                    Finding(
+                        "theme-publish-info",
+                        "web-theme-market",
+                        "rich",
+                        "GET /v1/themes",
+                        "${theme.path("name").asString()}: v2에만 publishInfo ${theme.path("publishInfo")}",
+                    )
             }
         }
         found.forEach(::finding)
         report.note("브라우저가 찾은 차이", found.joinToString("\n") { "- ${it.line()}" })
-        if (publishDiffs.isNotEmpty()) report.note("내 테마 게시 정보(의도한 차이)", publishDiffs.joinToString("\n"))
-        val checks = setOf("color-migrated", "color-put", "search-fields", "ev-tag", "reset-masked")
+        val checks = setOf("color-migrated", "color-put", "search-fields", "ev-tag", "reset-masked", "theme-publish-info")
         assertEquals(emptyList<String>(), report.findings.filter { it.check in checks }.map { it.line() })
     }
 
