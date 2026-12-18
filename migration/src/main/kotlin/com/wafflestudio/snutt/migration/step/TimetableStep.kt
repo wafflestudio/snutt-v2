@@ -238,6 +238,7 @@ class TimetableStep(
         val colorIndex = requireInt("colorIndex")
         val color = if (colorIndex == 0) customColor() else null
         // v1 은 사용자 테마에서 colorIndex 와 color 를 따로 저장하므로 둘 다 보존한다.
+        // PC 웹은 colorIndex 만 보내 color 가 {} 로 남는다. color 가 비어도 번호는 남겨야 구 클라이언트가 0(나만의 색)으로 읽지 않는다.
         val legacyColor = if (userTheme && colorIndex in 1..9) customColor() else null
         val matchedIndex =
             color?.let { old ->
@@ -248,17 +249,22 @@ class TimetableStep(
                     }.singleOrNull()
             }
         val oldIndex = (colorIndex - 1).coerceAtLeast(0)
-        if (legacyColor == null && matchedIndex == null && oldIndex >= palette.size) {
+        val paletteIndex = matchedIndex ?: (oldIndex % palette.size)
+        if (matchedIndex == null && oldIndex >= palette.size) {
             context.resolved(MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE)
         }
+        // 테마 팔레트 밖 번호는 팔레트 안(1..palette.size)으로 접는다. v2 는 색 바꾸기에서 팔레트 밖 번호를 거부한다.
+        val legacyColorIndex = if (userTheme && colorIndex in 1..9) paletteIndex + 1 else null
         return arrayOf(
             id,
             this.id(),
             timetableId,
             lectureId,
-            (legacyColor ?: color?.takeIf { matchedIndex == null })?.let(jsonMapper::writeValueAsString),
-            matchedIndex ?: (oldIndex % palette.size),
-            legacyColor?.let { colorIndex },
+            // 번호를 남기면 색도 있어야 한다(ck_timetable_lecture_legacy_color_index). v1compat 이 번호만 받을 때 지금 색을 남기듯 팔레트 색을 채운다.
+            (legacyColor ?: legacyColorIndex?.let { palette[paletteIndex] } ?: color?.takeIf { matchedIndex == null })
+                ?.let(jsonMapper::writeValueAsString),
+            paletteIndex,
+            legacyColorIndex,
             if (overrides.isEmpty()) null else jsonMapper.writeValueAsString(overrides),
             updatedAt,
             updatedAt,

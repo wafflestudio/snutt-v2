@@ -604,8 +604,8 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         )
         val published = myTheme()
         assertEquals("PUBLISHED", published["status"].asString())
-        assertEquals("두번째", published["publishInfo"]["publishName"].asString())
-        assertEquals("익명", published["publishInfo"]["authorName"].asString())
+        // 구 서버처럼 내 테마 목록에는 게시 정보를 싣지 않는다. 게시명은 마켓 목록에서만 보인다.
+        assertTrue(published["publishInfo"] == null || published["publishInfo"].isNull, "publishInfo=${published["publishInfo"]}")
         val best = body(v1Get("/v1/themes/best?page=1", legacyToken))["content"]
         assertEquals(listOf("두번째"), best.toList().map { it["publishInfo"]["publishName"].asString() })
 
