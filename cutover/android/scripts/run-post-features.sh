@@ -12,7 +12,7 @@ skipped() { FAILURES+=("$FEATURE_OUT/$1/$(basename "$2" .yaml):skipped:$3"); log
 # 서랍을 열고 그 행의 y 를 읽는다. 결과: ROW_Y. 못 찾으면 <flow> 를 건너뛴 것으로 남긴다.
 drawer_row_y() {  # drawer_row_y <persona> <title-regex> <flow>
   run "$FEATURE_OUT" "$1" common/open_drawer_fresh.yaml -e "TITLE_RE=$2"
-  ROW_Y="$("$S/ui.sh" row-y "$2")" || { skipped "$1" "$3" "서랍에서 시간표 행 '$2' 을 찾지 못함"; return 1; }
+  ROW_Y="$("$S/ui.sh" row-y "$2")" || { (( $? == 3 )) && skipped "$1" "$3" "Maestro 드라이버 장애로 화면을 읽지 못함(세 번 다시 읽음)" || skipped "$1" "$3" "서랍에서 시간표 행 '$2' 을 찾지 못함"; return 1; }
 }
 
 # 서랍 행 동작. 각 호출 전에 서랍을 새로 열고 위치를 다시 읽는다(목록이 바뀌므로).
@@ -26,7 +26,7 @@ tt_delete()  { drawer_row_y rich "$1" timetable_delete && run "$FEATURE_OUT" ric
 # 친구 서랍(친구 목록)을 열고 그 친구 행의 y 를 읽는다. 행 ⋮ 는 contentDescription 이 없어 x=840 고정. 결과: ROW_Y
 friend_row_y() {  # friend_row_y <persona> <nick-regex> <flow>
   run "$FEATURE_OUT" "$1" common/friends_drawer.yaml -e "TAB_NAME=친구 목록"
-  ROW_Y="$("$S/ui.sh" row-y "$2")" || { skipped "$1" "$3" "친구 목록에서 '$2' 을 찾지 못함"; return 1; }
+  ROW_Y="$("$S/ui.sh" row-y "$2")" || { (( $? == 3 )) && skipped "$1" "$3" "Maestro 드라이버 장애로 화면을 읽지 못함(세 번 다시 읽음)" || skipped "$1" "$3" "친구 목록에서 '$2' 을 찾지 못함"; return 1; }
 }
 friend_display_name() { friend_row_y rich "$1" friends_display_name && run "$FEATURE_OUT" rich features/friends_display_name.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_NICK_RE=$1" -e "DISPLAY_NAME=$2"; return 0; }
 friend_delete()       { friend_row_y rich "$1" friends_delete && run "$FEATURE_OUT" rich features/friends_delete.yaml -e "ROW_POINT=840,$ROW_Y" -e "FRIEND_RE=$1"; return 0; }
