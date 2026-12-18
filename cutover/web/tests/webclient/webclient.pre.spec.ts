@@ -2,7 +2,7 @@
  * pre (랩 phase v1): 실제 UI 로 로그인하고, post 에서 확인할 데이터와 기준 화면을 남긴다.
  */
 import { expect, test } from '../../lib/fixtures';
-import { persona } from '../../lib/lab';
+import { nativeTimetableThemeColorCount, persona } from '../../lib/lab';
 import { saveJson, saveSessionStorage, saveStorage } from '../../lib/state';
 import { TOKEN_KEY, WebClient } from '../../lib/webclient';
 import { CUSTOM_LECTURE, captureMainReference, captureMyPageReference, type WebCreated } from './shared';
@@ -54,6 +54,7 @@ test('web-main: 로그인 유지로 로그인하고 시간표·강의·관심강
 
   await wc.createCustomLecture(created.custom);
   await expect(wc.listItem(created.custom.title)).toHaveCount(1);
+  created.themeColorCount = await nativeTimetableThemeColorCount('android', token!, created.timetable);
 
   // 검색 결과 강의 색을 바꿔 둔다 (post 에서 기준 화면으로 확인)
   await wc.openLecture(created.lecture);

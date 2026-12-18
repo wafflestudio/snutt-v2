@@ -11,7 +11,12 @@ export type WebCreated = {
   lecture: string;
   bookmark: string;
   custom: typeof CUSTOM_LECTURE;
+  /** pre 시간표 테마의 색 수. 이관은 사용자 테마의 팔레트 밖 번호를 팔레트 안(1..색 수)으로 접는다. 없으면 9. */
+  themeColorCount?: number;
 };
+
+/** 이관이 사용자 테마 시간표 강의의 colorIndex 를 접은 값(migration TimetableStep) */
+export const migratedColorIndex = (colorIndex: number, themeColorCount = 9) => ((colorIndex - 1) % themeColorCount) + 1;
 
 /** 토요일 저녁이라 시드 강의와 겹치지 않는다 */
 export const CUSTOM_LECTURE = { title: '컷오버 직접 강의', instructor: '컷오버랩', day: 5, place: '301-118', colorIndex: 3 };

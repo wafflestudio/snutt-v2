@@ -4,7 +4,7 @@
 import { expect, test, type Diagnostics } from '../../lib/fixtures';
 import { loadJson, requireStorage } from '../../lib/state';
 import { WebClient } from '../../lib/webclient';
-import { NEW_PASSWORD, type WebCreated } from './shared';
+import { migratedColorIndex, NEW_PASSWORD, type WebCreated } from './shared';
 
 // 테스트끼리 기대는 데이터가 없도록 짰다. 하나가 실패해도 나머지 기능은 계속 본다(serial 이면 뒤가 건너뛰어진다).
 
@@ -35,7 +35,11 @@ test('pre 에서 만든 데이터가 보이고, 고치고 지울 수 있다', as
   // 직접 만든 강의: 기존 값이 그대로 열리고 고칠 수 있다
   await wc.openLecture(created.custom.title);
   await expect(page.getByTestId('main-lecture-edit-form-instructor')).toHaveValue(created.custom.instructor);
-  await expect.soft(wc.color(created.custom.colorIndex), 'pre 에서 고른 색이 그대로여야 한다').toHaveAttribute('aria-selected', 'true');
+  // 사용자 테마의 팔레트 밖 번호는 이관이 팔레트 안으로 접는다(색 2개 테마에서 3 → 1).
+  const migratedColor = migratedColorIndex(created.custom.colorIndex, created.themeColorCount);
+  await expect
+    .soft(wc.color(migratedColor), `pre 에서 고른 색(${created.custom.colorIndex})을 테마 색 수(${created.themeColorCount ?? 9})로 접은 ${migratedColor} 이어야 한다`)
+    .toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('main-lecture-edit-form-instructor').fill('컷오버 뒤 교수');
   await wc.submitLectureEdit();
 

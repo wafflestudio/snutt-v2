@@ -143,6 +143,28 @@ export async function apiKey(platform: Platform): Promise<string> {
   return key;
 }
 
+/**
+ * 시간표가 쓰는 테마의 색 수. 사용자 테마면 그 테마의 색 수, 기본 테마면 9.
+ * PC 웹은 테마와 상관없이 SNUTT 1~9 를 보여 주지만, 이관은 사용자 테마의 팔레트 밖 번호를 팔레트 안으로 접는다.
+ * pre(v1)에서만 부른다. 화면에 테마 정보가 없어 네이티브 앱처럼 API 로 읽는다.
+ */
+export async function nativeTimetableThemeColorCount(platform: Exclude<Platform, 'web'>, token: string, title: string): Promise<number> {
+  const headers = { 'x-access-apikey': await apiKey(platform), 'x-access-token': token, 'x-cutover-client': `native-emu-${platform}` };
+  const get = async (path: string) => {
+    const res = await fetch(`${LAB_API_URL}${path}`, { headers });
+    const body = (await res.json().catch(() => null)) as any;
+    if (!res.ok) throw new Error(`GET ${path} -> ${res.status} ${JSON.stringify(body)}`);
+    return body;
+  };
+  const tables = (await get('/v1/tables')) as any[];
+  const found = tables.filter((t) => t.title === title);
+  if (found.length !== 1) throw new Error(`GET /v1/tables 에서 '${title}' 시간표가 ${found.length}개다`);
+  const table = await get(`/v1/tables/${found[0]._id}`);
+  if (!table.themeId) return 9;
+  const theme = await get(`/v1/themes/${table.themeId}`);
+  return Array.isArray(theme.colors) && theme.colors.length > 0 ? theme.colors.length : 9;
+}
+
 // ---- 캡처된 메일 -----------------------------------------------------------
 export async function mails(to: string): Promise<Mail[]> {
   return asArray<Mail>(await control<unknown>(PATHS.mail(to)));
