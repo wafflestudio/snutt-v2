@@ -7,6 +7,7 @@ import com.wafflestudio.snutt.core.common.util.CodeChallengeStore
 import com.wafflestudio.snutt.core.common.util.EmailMask
 import com.wafflestudio.snutt.core.common.util.PasswordPolicy
 import com.wafflestudio.snutt.core.common.util.VerificationCode
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.authProvidersOf
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
@@ -43,15 +44,15 @@ class PasswordResetService(
     )
 
     fun sendLocalIdToEmail(email: String) {
-        val trimmed = email.trim()
-        val accounts = findIdAccounts(trimmed)
+        val normalized = normalizeEmail(email)
+        val accounts = findIdAccounts(normalized)
         if (accounts.isEmpty()) {
-            mailLogService.record(UserMailType.FIND_ID, MailLogStatus.NO_ACCOUNT, trimmed)
+            mailLogService.record(UserMailType.FIND_ID, MailLogStatus.NO_ACCOUNT, normalized)
             return
         }
-        mailLogService.send(UserMailType.FIND_ID, trimmed, accounts.map { it.user.id!! }) {
-            store.throttleSend(trimmed)
-            mapOf("email" to trimmed, "accountInfo" to renderFindIdMail(accounts))
+        mailLogService.send(UserMailType.FIND_ID, normalized, accounts.map { it.user.id!! }) {
+            store.throttleSend(normalized)
+            mapOf("email" to normalized, "accountInfo" to renderFindIdMail(accounts))
         }
     }
 
@@ -84,13 +85,13 @@ class PasswordResetService(
 
     /** 인증된 이메일로 가입한 사용자가 없으면 false를 돌려주고 메일을 보내지 않는다. */
     fun requestReset(email: String): Boolean {
-        val trimmed = email.trim()
-        val user = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(trimmed)
+        val normalized = normalizeEmail(email)
+        val user = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalized)
         if (user == null) {
-            mailLogService.record(UserMailType.PASSWORD_RESET, MailLogStatus.NO_ACCOUNT, trimmed)
+            mailLogService.record(UserMailType.PASSWORD_RESET, MailLogStatus.NO_ACCOUNT, normalized)
             return false
         }
-        sendResetCode(user, trimmed)
+        sendResetCode(user, normalized)
         return true
     }
 

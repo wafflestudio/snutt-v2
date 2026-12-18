@@ -47,6 +47,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -84,7 +85,7 @@ private const val ANDROID_LEGACY_DIARY_DATE_MAX_VERSION = "3.12.4"
 private fun TimetableThemeDisplay.toLegacy(
     userExternalId: String,
     origin: LegacyThemeOriginDto?,
-    publishInfo: LegacyThemePublishInfoDto? = null,
+    published: Boolean = false,
 ) = LegacyThemeDto(
     id = if (kind == ThemeKind.BUILTIN) null else idV1,
     userId = userExternalId,
@@ -98,9 +99,11 @@ private fun TimetableThemeDisplay.toLegacy(
         when (kind) {
             ThemeKind.BUILTIN -> LegacyThemeStatus.BASIC
             ThemeKind.DOWNLOADED -> LegacyThemeStatus.DOWNLOADED
-            ThemeKind.CUSTOM -> if (publishInfo == null) LegacyThemeStatus.PRIVATE else LegacyThemeStatus.PUBLISHED
+            ThemeKind.CUSTOM -> if (published) LegacyThemeStatus.PUBLISHED else LegacyThemeStatus.PRIVATE
         },
-    publishInfo = publishInfo,
+    // 구 서버는 내 테마 경로(목록, 단건, 수정)에서 게시 중이어도 publishInfo 를 늘 null 로 줬다.
+    // 테마마켓 웹은 publishInfo.publishName 이 있으면 내 테마 시트 제목을 테마 이름 대신 게시명으로 그린다.
+    publishInfo = null,
 )
 
 private fun PublishedTheme.toLegacy(authors: Map<Long, User>) =
@@ -176,11 +179,7 @@ class V1CompatThemeController(
                         )
                     }
                 }
-            val publishInfo =
-                theme.publication?.let {
-                    LegacyThemePublishInfoDto(it.name, if (it.authorAnonymous) "익명" else it.authorNickname, it.downloadCount)
-                }
-            theme.toLegacy(user.idV1, origin, publishInfo)
+            theme.toLegacy(user.idV1, origin, published = theme.publication != null)
         }
     }
 
@@ -372,6 +371,7 @@ data class LegacyDiarySubmissionRequest(
     val dailyClassTypes: List<String>,
     val questionAnswers: List<LegacyDiaryQuestionAnswer>,
     val comment: String,
+    val classDate: LocalDate? = null,
 )
 
 data class LegacyDiaryQuestionnaireResponse(
@@ -389,6 +389,15 @@ data class LegacyDiaryQuestionDto(
 data class LegacyDiaryTargetLectureDto(
     val lectureId: String?,
     val courseTitle: String,
+    val lastClassDate: LocalDate? = null,
+)
+
+data class LegacyDiaryTargetLectureCandidateDto(
+    val lectureId: String,
+    val courseTitle: String,
+    val heldToday: Boolean,
+    val writable: Boolean,
+    val lastClassDate: LocalDate?,
 )
 
 data class LegacyDiaryDailyClassTypeDto(
@@ -409,6 +418,7 @@ data class LegacyDiarySubmissionDto(
     val courseTitle: String,
     val shortQuestionReplies: List<LegacyDiaryShortQuestionReplyDto>,
     val comment: String,
+    val classDate: LocalDate?,
 )
 
 data class LegacyDiaryShortQuestionReplyDto(
@@ -445,8 +455,9 @@ class V1CompatDiaryController(
             nextLecture =
                 display.nextLecture?.let {
                     LegacyDiaryTargetLectureDto(
-                        lectureId = it.lectureId?.let { id -> v1Ids.v1Id(V1IdTable.LECTURE, id) },
-                        courseTitle = clientInfo.language.select(it.courseTitle, it.courseTitleEn),
+                        lectureId = it.lecture.lectureId?.let { id -> v1Ids.v1Id(V1IdTable.LECTURE, id) },
+                        courseTitle = clientInfo.language.select(it.lecture.courseTitle, it.lecture.courseTitleEn),
+                        lastClassDate = it.lastClassDate,
                     )
                 },
         )
@@ -466,6 +477,26 @@ class V1CompatDiaryController(
             lectureId = target.lectureId?.let { v1Ids.v1Id(V1IdTable.LECTURE, it) },
             courseTitle = clientInfo.language.select(target.courseTitle, target.courseTitleEn),
         )
+    }
+
+    @GetMapping("/targets")
+    fun getTargetLectureCandidates(
+        @V1CurrentUser user: User,
+        @RequestParam year: Int,
+        @RequestParam semester: Semester,
+        @CurrentClient clientInfo: ClientInfo,
+    ): List<LegacyDiaryTargetLectureCandidateDto> {
+        val candidates = diaryService.getDiaryTargetCandidates(user.id!!, year, semester)
+        val lectureIdsV1 = v1Ids.v1Ids(V1IdTable.LECTURE, candidates.mapNotNull { it.lecture.lectureId })
+        return candidates.map {
+            LegacyDiaryTargetLectureCandidateDto(
+                lectureId = lectureIdsV1.getValue(checkNotNull(it.lecture.lectureId)),
+                courseTitle = clientInfo.language.select(it.lecture.courseTitle, it.lecture.courseTitleEn),
+                heldToday = it.heldToday,
+                writable = it.writable,
+                lastClassDate = it.lastClassDate,
+            )
+        }
     }
 
     @GetMapping("/dailyClassTypes")
@@ -510,6 +541,7 @@ class V1CompatDiaryController(
                                         LegacyDiaryShortQuestionReplyDto(question = it.shortQuestion, answer = it.shortAnswer)
                                     },
                                 comment = submission.comment,
+                                classDate = submission.classDate,
                             )
                         },
                 )
@@ -534,6 +566,7 @@ class V1CompatDiaryController(
                         )
                     },
                 comment = body.comment,
+                classDate = body.classDate,
             ),
         )
         return LegacyOkResponse()

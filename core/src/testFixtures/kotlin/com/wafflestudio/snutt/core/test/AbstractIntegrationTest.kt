@@ -4,6 +4,7 @@ import com.wafflestudio.snutt.core.common.mail.MailClient
 import com.wafflestudio.snutt.core.common.mail.MailSendOutcome
 import com.wafflestudio.snutt.core.common.push.PushClient
 import com.wafflestudio.snutt.core.common.push.PushSendResult
+import com.wafflestudio.snutt.core.domain.notification.service.PushHistoryRecorder
 import org.junit.jupiter.api.BeforeEach
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
@@ -20,6 +21,9 @@ abstract class AbstractIntegrationTest {
 
     @MockitoBean
     lateinit var mailClient: MailClient
+
+    @MockitoBean
+    lateinit var pushHistoryRecorder: PushHistoryRecorder
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate

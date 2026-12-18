@@ -1,12 +1,15 @@
 package com.wafflestudio.snutt.api.scheduler
 
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
+import com.wafflestudio.snutt.core.common.error.ErrorType
+import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.model.YearAndSemester
 import com.wafflestudio.snutt.core.common.push.Deeplink
 import com.wafflestudio.snutt.core.common.push.DeeplinkResolver
 import com.wafflestudio.snutt.core.common.util.SchedulerLock
 import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.coursebook.service.CoursebookService
+import com.wafflestudio.snutt.core.domain.diary.service.DiaryNotificationTrigger
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryPush
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryPushQueue
 import com.wafflestudio.snutt.core.domain.lecture.model.localizedCourseTitle
@@ -23,6 +26,7 @@ import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableReposito
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableLectureReminderService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.core.env.Environment
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import java.time.Duration
@@ -90,8 +94,9 @@ class DiaryScheduler(
     private val schedulerLock: SchedulerLock,
     private val deeplinkResolver: DeeplinkResolver,
     private val diaryPushQueue: DiaryPushQueue,
+    private val environment: Environment,
     @param:Value("\${snutt.diary.push-sample-rate}") private val sampleRate: Double,
-) {
+) : DiaryNotificationTrigger {
     private val log = LoggerFactory.getLogger(javaClass)
     private val kst = ZoneId.of("Asia/Seoul")
 
@@ -129,7 +134,8 @@ class DiaryScheduler(
         send(diaryPushQueue.popDue(now.toLocalDate(), now.toInstant()))
     }
 
-    fun sendDiaryNotificationsNow() {
+    override fun sendDiaryNotificationsNow() {
+        if (environment.matchesProfiles("prod")) throw SnuttException(ErrorType.NOT_ALLOWED_IN_PROD)
         val target =
             SemesterCalendar.current()
                 ?: coursebookService.getLatestCoursebook().let { YearAndSemester(it.year, it.semester) }
@@ -191,7 +197,14 @@ class DiaryScheduler(
                             .copy(urlScheme = deeplinkResolver.build(Deeplink.Diary(lecture.id!!, lecture.courseTitle)))
                 }.toMap()
         log.info("강의 일기장 알림 발송: {}건", messages.size)
-        pushService.sendTargetedPushes(messages, PushPreferenceType.DIARY)
+        val result = pushService.sendTargetedPushes(messages, PushPreferenceType.DIARY)
+        log.info(
+            "[{}] 강의 일기장 알림 전송 완료: 대상 {}명, 실제 발송 {}명, FCM 토큰 {}개",
+            result.pushId,
+            result.targetUserCount,
+            result.sentUserCount,
+            result.sentTokenCount,
+        )
     }
 
     private companion object {

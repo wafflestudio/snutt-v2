@@ -48,6 +48,8 @@ class MigrationIntegrationTest {
     private val userDupNew = ObjectId()
     private val userShareA = ObjectId()
     private val userShareB = ObjectId()
+    private val userEmailCaseOld = ObjectId()
+    private val userEmailCaseNew = ObjectId()
     private val lectureId = ObjectId()
     private val timetableCreatedAt = Instant.parse("2025-03-01T00:00:00Z")
     private val timetableId = ObjectId(Date.from(timetableCreatedAt))
@@ -65,6 +67,9 @@ class MigrationIntegrationTest {
     private val timetableWithOldDownload = ObjectId()
     private val duplicatedEntryId = ObjectId()
     private val longTitleTimetables = listOf(ObjectId(), ObjectId())
+    private val diaryClassDateUtcMidnight = ObjectId()
+    private val diaryClassDateKstMidnight = ObjectId()
+    private val diaryWithoutClassDate = ObjectId()
 
     @BeforeAll
     fun setUp() {
@@ -163,6 +168,30 @@ class MigrationIntegrationTest {
     }
 
     @Test
+    fun `이메일은 소문자로 정규화해 옮기고 대소문자만 다른 인증 이메일은 최종 로그인이 최신인 쪽만 인증을 남긴다`() {
+        fun row(id: ObjectId) =
+            jdbc.queryForMap(
+                "SELECT email, is_email_verified FROM `user` WHERE id = ?",
+                context.userIds[id.toHexString()],
+            )
+        val old = row(userEmailCaseOld)
+        val new = row(userEmailCaseNew)
+        assertEquals("case@snu.ac.kr", old["email"])
+        assertEquals(false, old["is_email_verified"])
+        assertEquals("case@snu.ac.kr", new["email"])
+        assertEquals(true, new["is_email_verified"])
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.VERIFIED_EMAIL_DUPLICATE])
+        assertEquals(
+            "case@gmail.com",
+            jdbc.queryForObject(
+                "SELECT email FROM user_social_auth WHERE user_id = ? AND provider = 'GOOGLE'",
+                String::class.java,
+                context.userIds[userEmailCaseOld.toHexString()],
+            ),
+        )
+    }
+
+    @Test
     fun `course는 구 ev lecture id를 승계하고 강의가 그것을 참조한다`() {
         assertEquals(
             "Chenglin Fan",
@@ -220,7 +249,7 @@ class MigrationIntegrationTest {
     }
 
     @Test
-    fun `사용자 테마 시간표 강의의 v1 colorIndex 와 color 를 함께 보존한다`() {
+    fun `사용자 테마 시간표 강의의 v1 colorIndex 와 color 를 함께 보존하고 팔레트 밖 번호는 팔레트 안의 0 아닌 번호로 접는다`() {
         fun row(title: String) =
             jdbc.queryForMap(
                 "SELECT custom_color->>'$.backgroundColor' AS bg, custom_color->>'$.foregroundColor' AS fg, " +
@@ -233,20 +262,33 @@ class MigrationIntegrationTest {
         val dataStructure = row("자료구조")
         assertEquals("#222222", dataStructure["bg"])
         assertEquals("#EEEEEE", dataStructure["fg"])
-        assertEquals(5, (dataStructure["legacy_color_index"] as Number).toInt())
+        // 두 색 테마에서 5는 팔레트 밖이라 1로 접는다.
+        assertEquals(1, (dataStructure["legacy_color_index"] as Number).toInt())
         assertEquals(0, (dataStructure["palette_index"] as Number).toInt())
 
         val writing = row("대학 글쓰기")
         assertEquals("#444444", writing["bg"])
         assertEquals("#DDDDDD", writing["fg"])
-        assertEquals(3, (writing["legacy_color_index"] as Number).toInt())
+        assertEquals(1, (writing["legacy_color_index"] as Number).toInt())
         assertEquals(0, (writing["palette_index"] as Number).toInt())
 
+        // 색이 비면 접은 번호의 테마 팔레트 색을 채운다.
         val colorless = row("색 없는 강의")
-        assertNull(colorless["bg"])
-        assertNull(colorless["legacy_color_index"])
+        assertEquals("#444444", colorless["bg"])
+        assertEquals(2, (colorless["legacy_color_index"] as Number).toInt())
         assertEquals(1, (colorless["palette_index"] as Number).toInt())
-        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE])
+
+        // PC 웹처럼 번호만 보내 color 가 {} 인 강의도 번호를 남긴다.
+        val emptyColor = row("빈 색 강의")
+        assertEquals("#444444", emptyColor["bg"])
+        assertEquals(2, (emptyColor["legacy_color_index"] as Number).toInt())
+        assertEquals(1, (emptyColor["palette_index"] as Number).toInt())
+
+        val emptyColorOutOfRange = row("빈 색 범위 밖 강의")
+        assertEquals("#222222", emptyColorOutOfRange["bg"])
+        assertEquals(1, (emptyColorOutOfRange["legacy_color_index"] as Number).toInt())
+        assertEquals(0, (emptyColorOutOfRange["palette_index"] as Number).toInt())
+        assertEquals(4L, context.resolutions[MigrationSupport.ResolutionReasons.PALETTE_INDEX_OUT_OF_RANGE])
     }
 
     @Test
@@ -412,6 +454,20 @@ class MigrationIntegrationTest {
     }
 
     @Test
+    fun `강의 일기장 기록의 수업 날짜는 구 서버 시간대와 관계없이 같은 날로 옮기고 없으면 null 로 둔다`() {
+        fun classDate(id: ObjectId) =
+            jdbc.queryForObject(
+                "SELECT CAST(class_date AS CHAR) FROM diary_submission WHERE idv1 = ?",
+                String::class.java,
+                id.toHexString(),
+            )
+
+        assertEquals("2026-11-18", classDate(diaryClassDateUtcMidnight))
+        assertEquals("2026-11-18", classDate(diaryClassDateKstMidnight))
+        assertEquals(null, classDate(diaryWithoutClassDate))
+    }
+
+    @Test
     fun `검색 태그는 큐레이션 그룹을 뺀 나머지만 옮긴다`() {
         val groups =
             jdbc.queryForList("SELECT DISTINCT group_name FROM legacy_search_tag", String::class.java)
@@ -434,6 +490,13 @@ class MigrationIntegrationTest {
                 userDocument(userDupNew, "dup-new", "hash-dup-new", localId = "dup", lastLogin = 2_000L),
                 userDocument(userShareA, "share-a", "hash-shared", localId = "share-a"),
                 userDocument(userShareB, "share-b", "hash-shared", localId = "share-b"),
+                userDocument(userEmailCaseOld, "case-old", "hash-case-old", lastLogin = 1_000L)
+                    .append("email", " Case@SNU.ac.kr ")
+                    .append("isEmailVerified", true)
+                    .also { (it["credential"] as Document).append("googleSub", "g-case").append("googleEmail", "Case@Gmail.com") },
+                userDocument(userEmailCaseNew, "case-new", "hash-case-new", lastLogin = 2_000L)
+                    .append("email", "case@snu.ac.kr")
+                    .append("isEmailVerified", true),
             ),
         )
         db.getCollection("friend").insertOne(
@@ -508,6 +571,16 @@ class MigrationIntegrationTest {
                             .append("course_title", "색 없는 강의")
                             .append("class_time_json", listOf(classTime(5)))
                             .append("colorIndex", 4),
+                        Document("_id", ObjectId())
+                            .append("course_title", "빈 색 강의")
+                            .append("class_time_json", listOf(classTime(0)))
+                            .append("colorIndex", 2)
+                            .append("color", Document()),
+                        Document("_id", ObjectId())
+                            .append("course_title", "빈 색 범위 밖 강의")
+                            .append("class_time_json", listOf(classTime(6)))
+                            .append("colorIndex", 3)
+                            .append("color", Document()),
                     ),
                 ),
         )
@@ -589,6 +662,13 @@ class MigrationIntegrationTest {
                     .append("created_at", Date()),
             ),
         )
+        db.getCollection("diarySubmission").insertMany(
+            listOf(
+                diarySubmission(diaryClassDateUtcMidnight, Date.from(Instant.parse("2026-11-18T00:00:00Z"))),
+                diarySubmission(diaryClassDateKstMidnight, Date.from(Instant.parse("2026-11-17T15:00:00Z"))),
+                diarySubmission(diaryWithoutClassDate, null),
+            ),
+        )
         db.getCollection("bookmarks").insertOne(
             Document("_id", ObjectId())
                 .append("user_id", userWithBoth)
@@ -597,6 +677,21 @@ class MigrationIntegrationTest {
                 .append("lectures", listOf(Document("_id", lectureId))),
         )
     }
+
+    private fun diarySubmission(
+        id: ObjectId,
+        classDate: Date?,
+    ) = Document("_id", id)
+        .append("userId", userWithBoth.toHexString())
+        .append("lectureId", lectureId.toHexString())
+        .append("courseTitle", "고급한국어")
+        .append("comment", "")
+        .append("dailyClassTypeIds", emptyList<String>())
+        .append("questionAnswers", emptyList<Document>())
+        .append("year", 2026)
+        .append("semester", 3)
+        .append("createdAt", Date.from(Instant.parse("2026-11-18T05:00:00Z")))
+        .apply { classDate?.let { append("classDate", it) } }
 
     private fun duplicateFriend(
         id: ObjectId,

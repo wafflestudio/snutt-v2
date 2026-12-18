@@ -58,13 +58,14 @@ class FcmPushClient(
     override fun sendTopicMessage(
         topic: String,
         message: PushMessage,
+        pushId: String,
     ) {
         runCatching {
             FirebaseMessaging.getInstance().send(
                 Message
                     .builder()
                     .setTopic(topic)
-                    .withPayload(message)
+                    .withPayload(message, pushId)
                     .build(),
             )
         }.onFailure { log.error("토픽 푸시 전송 실패", it) }
@@ -99,14 +100,17 @@ class FcmPushClient(
     }
 
     @Suppress("DEPRECATION")
-    private fun TargetedPushMessage.toFcmMessage(): Message =
+    internal fun TargetedPushMessage.toFcmMessage(): Message =
         Message
             .builder()
             .setToken(fcmRegistrationId)
-            .withPayload(message)
+            .withPayload(message, pushId)
             .build()
 
-    private fun Message.Builder.withPayload(message: PushMessage): Message.Builder {
+    private fun Message.Builder.withPayload(
+        message: PushMessage,
+        pushId: String,
+    ): Message.Builder {
         setAndroidConfig(
             AndroidConfig
                 .builder()
@@ -146,6 +150,8 @@ class FcmPushClient(
         }
         message.urlScheme?.let { putData(URL_SCHEME_KEY, it) }
         putAllData(message.data)
+        // 관리자 data에 push_id가 있어도 발송 기록과 같은 id가 나가도록 마지막에 넣는다
+        putData(PUSH_ID_KEY, pushId)
         return this
     }
 
@@ -154,5 +160,8 @@ class FcmPushClient(
         private const val TITLE_KEY = "title"
         private const val BODY_KEY = "body"
         private const val URL_SCHEME_KEY = "url_scheme"
+
+        // 푸시 클릭률 추적용. 클라이언트(Android/iOS)가 이 key 이름에 의존하므로 바꾸면 안 된다.
+        private const val PUSH_ID_KEY = "push_id"
     }
 }

@@ -14,6 +14,7 @@ import com.wafflestudio.snutt.core.common.storage.UploadUriIssuer
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.clientconfig.model.ClientConfig
 import com.wafflestudio.snutt.core.domain.clientconfig.service.ClientConfigService
+import com.wafflestudio.snutt.core.domain.diary.service.DiaryNotificationTrigger
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryService
 import com.wafflestudio.snutt.core.domain.maillog.model.MailLogStatus
 import com.wafflestudio.snutt.core.domain.maillog.service.MailLogService
@@ -190,6 +191,7 @@ class V1AdminController(
     private val uploadUriIssuer: UploadUriIssuer,
     private val storageUriResolver: StorageUriResolver,
     private val v1Ids: V1IdRepository,
+    private val diaryNotificationTrigger: DiaryNotificationTrigger,
 ) {
     @PostMapping("/insert_noti")
     fun insertNotification(
@@ -363,9 +365,19 @@ class V1AdminController(
             )
         }
 
+    @PostMapping("/diary/notifier/trigger")
+    fun triggerDiaryNotifier(): LegacyOkResponse {
+        diaryNotificationTrigger.sendDiaryNotificationsNow()
+        return LegacyOkResponse()
+    }
+
     @GetMapping("/diary/dailyClassTypes")
     fun getAllDiaryDailyClassTypes(): List<LegacyAdminDiaryClassTypeDto> =
         diaryService.getAllDailyClassTypes().map { LegacyAdminDiaryClassTypeDto(it.idV1, it.name, it.active, it.createdAt, it.updatedAt) }
+
+    // 수업 날짜 도입 전 강의일기 기록의 classDate 를 작성 시각 기준으로 채운다. 여러 번 호출해도 안전하다.
+    @PostMapping("/diary/submissions/backfill-class-date")
+    fun backfillDiarySubmissionClassDates(): Map<String, Int> = mapOf("count" to diaryService.backfillSubmissionClassDates())
 
     @GetMapping("/diary/questions")
     fun getDiaryQuestions(): List<LegacyAdminDiaryQuestionDto> {

@@ -7,6 +7,7 @@ import com.wafflestudio.snutt.core.common.mail.MailSendOutcome
 import com.wafflestudio.snutt.core.common.mail.UserMailService
 import com.wafflestudio.snutt.core.common.mail.UserMailType
 import com.wafflestudio.snutt.core.common.util.EmailMask
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.maillog.model.MailLog
 import com.wafflestudio.snutt.core.domain.maillog.model.MailLogStatus
 import com.wafflestudio.snutt.core.domain.maillog.repository.MailLogRepository
@@ -109,7 +110,7 @@ class MailLogService(
         localId: String?,
     ): List<MailLog> =
         when {
-            !email.isNullOrBlank() && localId.isNullOrBlank() -> mailLogRepository.findByEmailOrderByIdDesc(email.trim())
+            !email.isNullOrBlank() && localId.isNullOrBlank() -> mailLogRepository.findByEmailOrderByIdDesc(normalizeEmail(email))
             email.isNullOrBlank() && !localId.isNullOrBlank() -> mailLogRepository.findByRequestedLocalIdOrderByIdDesc(localId.trim())
             else -> throw SnuttException(ErrorType.INVALID_PARAMETER)
         }

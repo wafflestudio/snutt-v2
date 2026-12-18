@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.common.enums.Semester
 import jakarta.persistence.Entity
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.time.LocalDate
 
 data class QuestionAnswer(
     val questionId: Long,
@@ -21,4 +22,6 @@ class DiarySubmission(
     var courseTitle: String,
     @JdbcTypeCode(SqlTypes.LONGVARCHAR)
     var comment: String,
+    // 일기를 쓴 수업이 열린 날(KST). 수업 날짜 도입 전 기록은 null.
+    var classDate: LocalDate? = null,
 ) : V1Entity()

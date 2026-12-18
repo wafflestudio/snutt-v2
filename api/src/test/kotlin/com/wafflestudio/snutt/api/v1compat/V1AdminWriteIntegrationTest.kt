@@ -107,7 +107,7 @@ class V1AdminWriteIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals("내용", row["message"])
         assertEquals("NORMAL", row["type"])
         assertEquals("snutt://notifications", row["deeplink"])
-        verify(pushClient, never()).sendTopicMessage(any(), any())
+        verify(pushClient, never()).sendTopicMessage(any(), any(), any())
     }
 
     @Test
@@ -115,7 +115,7 @@ class V1AdminWriteIntegrationTest : AbstractApiIntegrationTest() {
         ok(v1(HttpMethod.POST, "/v1/admin/insert_noti", """{"title":"t","body":"b","insertFcm":true,"type":1,"dataPayload":{}}"""))
 
         val messages = argumentCaptor<PushMessage>()
-        verify(pushClient, atLeastOnce()).sendTopicMessage(any(), messages.capture())
+        verify(pushClient, atLeastOnce()).sendTopicMessage(any(), messages.capture(), any())
         assertEquals("t", messages.firstValue.title)
         assertEquals("COURSEBOOK", jdbcTemplate.queryForObject("SELECT type FROM notification", String::class.java))
     }

@@ -156,8 +156,13 @@ enum class ErrorType(
     ),
     DIARY_SUBMISSION_TOO_FREQUENT(
         HttpStatus.BAD_REQUEST,
-        LocalizedMessage(ko = "오늘 이미 강의 일기장을 작성했습니다", en = "You've already written a course diary entry today"),
+        LocalizedMessage(ko = "이미 이 수업의 강의 일기장을 작성했습니다", en = "You've already written a course diary entry for this class"),
         LocalizedMessage(ko = "강의 일기장 작성 불가", en = "Can't write course diary"),
+    ),
+    DIARY_CLASS_DATE_INVALID(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(ko = "강의 일기장 수업 날짜가 유효하지 않습니다", en = "That course diary class date isn't valid"),
+        LocalizedMessage(ko = "올바르지 않은 수업 날짜", en = "Invalid class date"),
     ),
     SOCIAL_LOGIN_FAILED(
         HttpStatus.UNAUTHORIZED,
@@ -188,6 +193,11 @@ enum class ErrorType(
         HttpStatus.FORBIDDEN,
         LocalizedMessage(ko = "내 강의평이 아닙니다", en = "This isn't your course review"),
         LocalizedMessage(ko = "권한 없음", en = "No permission"),
+    ),
+    NOT_ALLOWED_IN_PROD(
+        HttpStatus.FORBIDDEN,
+        LocalizedMessage(ko = "프로덕션 환경에서는 사용할 수 없는 기능입니다", en = "This feature isn't available in production"),
+        LocalizedMessage(ko = "요청 실패", en = "Request failed"),
     ),
     WRONG_API_KEY(
         HttpStatus.FORBIDDEN,
@@ -390,7 +400,8 @@ enum class ErrorType(
     ),
     DUPLICATE_EMAIL(
         HttpStatus.CONFLICT,
-        LocalizedMessage(ko = "이미 사용 중인 이메일입니다", en = "That email is already in use"),
+        // 기존 계정의 로그인 수단에 따라 문구가 달라 duplicateEmailException()이 메시지를 채운다
+        LocalizedMessage(ko = "%s", en = "%s"),
         LocalizedMessage(ko = "회원가입 실패", en = "Sign-up failed"),
     ),
     DUPLICATE_FRIEND(
