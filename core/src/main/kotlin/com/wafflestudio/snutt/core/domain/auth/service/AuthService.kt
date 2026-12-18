@@ -4,6 +4,7 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.util.PasswordPolicy
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.OAuth2Client
 import com.wafflestudio.snutt.core.domain.auth.OAuth2UserResponse
@@ -64,7 +65,7 @@ class AuthService(
     ): User {
         if (!localId.matches(PasswordPolicy.localIdRegex)) throw SnuttException(ErrorType.INVALID_LOCAL_ID)
         if (!PasswordPolicy.isValidPassword(password)) throw SnuttException(ErrorType.INVALID_PASSWORD)
-        val normalizedEmail = email.trim()
+        val normalizedEmail = normalizeEmail(email)
         if (!normalizedEmail.matches(emailRegex)) throw SnuttException(ErrorType.INVALID_EMAIL)
         if (userRepository.existsByLocalIdAndActiveTrue(localId)) throw SnuttException(ErrorType.DUPLICATE_LOCAL_ID)
         userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizedEmail)?.let { throw duplicateEmailOf(it) }
@@ -222,7 +223,7 @@ class AuthService(
         email: String,
         userId: Long,
     ): SnuttException {
-        val present = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(email)?.takeIf { it.id != userId }
+        val present = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizeEmail(email))?.takeIf { it.id != userId }
         return duplicateEmailOf(present ?: getActiveUser(userId))
     }
 
@@ -263,7 +264,8 @@ class AuthService(
         token: String,
     ): OAuth2UserResponse {
         val oauth2Client = checkNotNull(oauth2Clients[provider]) { "unsupported provider: $provider" }
-        return oauth2Client.getMe(token) ?: throw SnuttException(ErrorType.SOCIAL_LOGIN_FAILED)
+        val response = oauth2Client.getMe(token) ?: throw SnuttException(ErrorType.SOCIAL_LOGIN_FAILED)
+        return response.copy(email = response.email?.let(::normalizeEmail))
     }
 
     private fun findBySocialResponse(

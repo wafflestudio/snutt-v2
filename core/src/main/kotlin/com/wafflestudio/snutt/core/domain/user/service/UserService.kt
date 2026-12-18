@@ -3,6 +3,7 @@ package com.wafflestudio.snutt.core.domain.user.service
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.authProvidersOf
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
@@ -28,8 +29,8 @@ class UserService(
 
     fun get(userId: Long): User = findActive(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
 
-    // 어드민 검색용. 대소문자만 무시한 정확 일치이고, 탈퇴한 유저도 포함한다.
-    fun searchByEmail(email: String): List<User> = userRepository.findAllByEmailIgnoreCase(email.trim())
+    // 어드민 검색용. 저장할 때와 같이 정규화한 값으로 정확 일치를 찾고, 탈퇴한 유저도 포함한다.
+    fun searchByEmail(email: String): List<User> = userRepository.findAllByEmail(normalizeEmail(email))
 
     @Transactional(readOnly = true)
     fun searchByEmailWithAuthInfo(email: String): List<UserAuthInfo> {

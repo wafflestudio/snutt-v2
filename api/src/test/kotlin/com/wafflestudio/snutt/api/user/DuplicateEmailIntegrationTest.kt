@@ -102,11 +102,31 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `서울대 메일 도메인은 대소문자를 가리지 않는다`() {
+    fun `서울대 메일 도메인은 대소문자를 가리지 않고 인증한 이메일은 소문자로 저장한다`() {
         val token = register("emailuser", "temp@snu.ac.kr")
         val response = post("/v2/users/me/email/verification", """{"email":"Upper@SNU.AC.KR"}""", token)
         assertEquals(200, response.statusCode.value(), "body=${response.body}")
-        verify(mailClient).send(eq("Upper@SNU.AC.KR"), any(), any())
+        val subject = argumentCaptor<String>()
+        verify(mailClient).send(eq("upper@snu.ac.kr"), subject.capture(), any())
+        val code = Regex("\\[(\\d{6})]").find(subject.firstValue)!!.groupValues[1]
+
+        assertEquals(200, post("/v2/users/me/email/verification/code", """{"code":"$code"}""", token).statusCode.value())
+        val user = userRepository.findByLocalIdAndActiveTrue("emailuser")!!
+        assertEquals("upper@snu.ac.kr", user.email)
+        assertEquals(true, user.isEmailVerified)
+    }
+
+    @Test
+    fun `회원가입과 소셜 가입 이메일은 소문자로 저장하고 대소문자만 다른 이메일은 중복으로 본다`() {
+        register("mixedcase", " Mixed@SNU.ac.kr ")
+        assertEquals("mixed@snu.ac.kr", userRepository.findByLocalIdAndActiveTrue("mixedcase")!!.email)
+
+        saveVerifiedGoogleUser("GoogleCase@Gmail.com")
+        assertEquals("googlecase@gmail.com", userRepository.findAllByEmail("googlecase@gmail.com").single().email)
+
+        val response = post("/v2/auth/register", """{"localId":"newuser","password":"password1","email":"googlecase@GMAIL.com"}""")
+        assertEquals(409, response.statusCode.value())
+        assertEquals("이미 구글과(와) 연동된 계정이 있습니다.", body(response)["detail"].asString())
     }
 
     @Test
@@ -117,7 +137,7 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
         verify(mailClient).send(eq("race@snu.ac.kr"), subject.capture(), any())
         val code = Regex("\\[(\\d{6})]").find(subject.firstValue)!!.groupValues[1]
 
-        saveVerifiedLocalUser("Race@snu.ac.kr")
+        saveVerifiedLocalUser("race@snu.ac.kr")
 
         val response = post("/v2/users/me/email/verification/code", """{"code":"$code"}""", token)
         assertEquals(409, response.statusCode.value())
@@ -131,7 +151,7 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals(200, post("/v2/auth/id/find", """{"email":"FindCase@SNU.ac.kr"}""").statusCode.value())
 
         val mailBody = argumentCaptor<String>()
-        verify(mailClient).send(eq("FindCase@SNU.ac.kr"), any(), mailBody.capture())
+        verify(mailClient).send(eq("findcase@snu.ac.kr"), any(), mailBody.capture())
         assertTrue(mailBody.firstValue.contains("findcase"))
     }
 }

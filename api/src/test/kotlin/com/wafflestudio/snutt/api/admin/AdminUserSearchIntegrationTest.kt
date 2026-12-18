@@ -72,12 +72,12 @@ class AdminUserSearchIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `이메일 검색은 대소문자만 무시한 정확 일치이고 탈퇴한 유저도 나온다`() {
+    fun `이메일 검색은 입력을 소문자로 정규화한 정확 일치이고 탈퇴한 유저도 나온다`() {
         val activeUser = saveUser("searchactive", "target@snu.ac.kr")
         userSocialAuthRepository.save(
             UserSocialAuth(userId = activeUser.id!!, provider = AuthProvider.GOOGLE, sub = "google-sub", email = "target@gmail.com"),
         )
-        val withdrawn = saveUser("searchwithdrawn", "TARGET@snu.ac.kr", active = false)
+        val withdrawn = saveUser("searchwithdrawn", "target@snu.ac.kr", active = false)
         saveUser("searchpartial", "xtarget@snu.ac.kr")
 
         val found = body(get("/v2/admin/users/search?email=Target@SNU.ac.kr", adminToken)).toList().associateBy { it["id"].asLong() }

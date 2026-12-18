@@ -48,6 +48,8 @@ class MigrationIntegrationTest {
     private val userDupNew = ObjectId()
     private val userShareA = ObjectId()
     private val userShareB = ObjectId()
+    private val userEmailCaseOld = ObjectId()
+    private val userEmailCaseNew = ObjectId()
     private val lectureId = ObjectId()
     private val timetableCreatedAt = Instant.parse("2025-03-01T00:00:00Z")
     private val timetableId = ObjectId(Date.from(timetableCreatedAt))
@@ -161,6 +163,30 @@ class MigrationIntegrationTest {
                 "SELECT local_pw FROM `user` WHERE id = ?",
                 String::class.java,
                 context.userIds[userDupOld.toHexString()],
+            ),
+        )
+    }
+
+    @Test
+    fun `이메일은 소문자로 정규화해 옮기고 대소문자만 다른 인증 이메일은 최종 로그인이 최신인 쪽만 인증을 남긴다`() {
+        fun row(id: ObjectId) =
+            jdbc.queryForMap(
+                "SELECT email, is_email_verified FROM `user` WHERE id = ?",
+                context.userIds[id.toHexString()],
+            )
+        val old = row(userEmailCaseOld)
+        val new = row(userEmailCaseNew)
+        assertEquals("case@snu.ac.kr", old["email"])
+        assertEquals(false, old["is_email_verified"])
+        assertEquals("case@snu.ac.kr", new["email"])
+        assertEquals(true, new["is_email_verified"])
+        assertEquals(1L, context.resolutions[MigrationSupport.ResolutionReasons.VERIFIED_EMAIL_DUPLICATE])
+        assertEquals(
+            "case@gmail.com",
+            jdbc.queryForObject(
+                "SELECT email FROM user_social_auth WHERE user_id = ? AND provider = 'GOOGLE'",
+                String::class.java,
+                context.userIds[userEmailCaseOld.toHexString()],
             ),
         )
     }
@@ -451,6 +477,13 @@ class MigrationIntegrationTest {
                 userDocument(userDupNew, "dup-new", "hash-dup-new", localId = "dup", lastLogin = 2_000L),
                 userDocument(userShareA, "share-a", "hash-shared", localId = "share-a"),
                 userDocument(userShareB, "share-b", "hash-shared", localId = "share-b"),
+                userDocument(userEmailCaseOld, "case-old", "hash-case-old", lastLogin = 1_000L)
+                    .append("email", " Case@SNU.ac.kr ")
+                    .append("isEmailVerified", true)
+                    .also { (it["credential"] as Document).append("googleSub", "g-case").append("googleEmail", "Case@Gmail.com") },
+                userDocument(userEmailCaseNew, "case-new", "hash-case-new", lastLogin = 2_000L)
+                    .append("email", "case@snu.ac.kr")
+                    .append("isEmailVerified", true),
             ),
         )
         db.getCollection("friend").insertOne(

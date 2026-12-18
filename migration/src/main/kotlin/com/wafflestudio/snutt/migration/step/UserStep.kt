@@ -1,5 +1,6 @@
 package com.wafflestudio.snutt.migration.step
 
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.migration.IdSequence
 import com.wafflestudio.snutt.migration.MigrationContext
@@ -63,9 +64,10 @@ class UserStep(
                         context.resolved(MigrationSupport.ResolutionReasons.LOCAL_ID_DUPLICATE)
                     }
 
-                    val email = doc.str("email")
+                    // v2는 이메일을 소문자로 정규화해 저장·조회한다. 대소문자만 다른 인증 이메일은 resolveLoginOwners에서 한 계정만 인증을 남긴다.
+                    val email = doc.str("email")?.let(::normalizeEmail)
                     var isEmailVerified = doc.bool("isEmailVerified")
-                    if (active && isEmailVerified && email != null && emailOwner[email.lowercase()] != externalId) {
+                    if (active && isEmailVerified && email != null && emailOwner[email] != externalId) {
                         isEmailVerified = false
                         context.resolved(MigrationSupport.ResolutionReasons.VERIFIED_EMAIL_DUPLICATE)
                     }
@@ -121,13 +123,21 @@ class UserStep(
                 add(SocialCredential(AuthProvider.FACEBOOK, it, null, credential.str("fbName"), null))
             }
             credential.str("appleSub")?.let {
-                add(SocialCredential(AuthProvider.APPLE, it, credential.str("appleEmail"), null, credential.str("appleTransferSub")))
+                add(
+                    SocialCredential(
+                        AuthProvider.APPLE,
+                        it,
+                        credential.str("appleEmail")?.let(::normalizeEmail),
+                        null,
+                        credential.str("appleTransferSub"),
+                    ),
+                )
             }
             credential.str("googleSub")?.let {
-                add(SocialCredential(AuthProvider.GOOGLE, it, credential.str("googleEmail"), null, null))
+                add(SocialCredential(AuthProvider.GOOGLE, it, credential.str("googleEmail")?.let(::normalizeEmail), null, null))
             }
             credential.str("kakaoSub")?.let {
-                add(SocialCredential(AuthProvider.KAKAO, it, credential.str("kakaoEmail"), null, null))
+                add(SocialCredential(AuthProvider.KAKAO, it, credential.str("kakaoEmail")?.let(::normalizeEmail), null, null))
             }
         }
 
@@ -150,7 +160,7 @@ class UserStep(
                 }
             }
             if (doc.bool("isEmailVerified")) {
-                doc.str("email")?.lowercase()?.let { email ->
+                doc.str("email")?.let(::normalizeEmail)?.let { email ->
                     if (lastLogin >= (emailLastLogin[email] ?: -1L)) {
                         emailLastLogin[email] = lastLogin
                         emailOwner[email] = externalId

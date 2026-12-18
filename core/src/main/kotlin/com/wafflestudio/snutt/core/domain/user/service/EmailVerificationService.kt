@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.mail.UserMailType
 import com.wafflestudio.snutt.core.common.util.CodeChallengeStore
 import com.wafflestudio.snutt.core.common.util.VerificationCode
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
 import com.wafflestudio.snutt.core.domain.maillog.service.MailLogService
 import com.wafflestudio.snutt.core.domain.user.model.User
@@ -35,13 +36,13 @@ class EmailVerificationService(
         email: String,
     ) {
         val user = getUser(userId)
-        val trimmed = email.trim()
+        val normalized = normalizeEmail(email)
         if (user.isEmailVerified) throw SnuttException(ErrorType.EMAIL_ALREADY_VERIFIED)
-        if (trimmed.length > MAX_EMAIL_LENGTH || !snuMailRegex.matches(trimmed)) throw SnuttException(ErrorType.INVALID_EMAIL)
-        userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(trimmed)?.let { throw authService.duplicateEmailOf(it) }
+        if (normalized.length > MAX_EMAIL_LENGTH || !snuMailRegex.matches(normalized)) throw SnuttException(ErrorType.INVALID_EMAIL)
+        userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalized)?.let { throw authService.duplicateEmailOf(it) }
         val code = VerificationCode.generateEmailVerificationCode()
-        mailLogService.send(UserMailType.VERIFICATION, trimmed, listOf(userId)) {
-            store.store(userId, code, payload = trimmed)
+        mailLogService.send(UserMailType.VERIFICATION, normalized, listOf(userId)) {
+            store.store(userId, code, payload = normalized)
             mapOf("code" to code)
         }
     }
@@ -52,7 +53,7 @@ class EmailVerificationService(
         code: String,
     ) {
         val user = getUser(userId)
-        val email = store.verify(userId, code)
+        val email = normalizeEmail(store.verify(userId, code))
         userRepository
             .findByEmailAndIsEmailVerifiedTrueAndActiveTrue(email)
             ?.takeIf { it.id != userId }
