@@ -1,0 +1,28 @@
+{
+  "me": {
+    "id": "6b251bd8ac050781e71b41ab",
+    "localId": "labiosunverified",
+    "email": "labiosunverified@snu.ac.kr",
+    "nickname": {
+      "nickname": "겸손한 말차라떼",
+      "tag": "5515"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd8ac050781e71b41ac",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251bd8ac050781e71b41ad",
+      "title": "미인증 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    }
+  ],
+  "notifications": 0
+}

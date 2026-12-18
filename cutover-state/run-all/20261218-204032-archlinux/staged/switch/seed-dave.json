@@ -1,0 +1,28 @@
+{
+  "me": {
+    "id": "6a866dc70000000000000017",
+    "localId": null,
+    "email": null,
+    "nickname": {
+      "nickname": "데이브",
+      "tag": "0001"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6a866de10000000000000031",
+      "title": "시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6a866de20000000000000032",
+      "title": "시간표 (2)",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    }
+  ],
+  "notifications": 1
+}

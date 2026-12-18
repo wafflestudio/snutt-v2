@@ -1,0 +1,30 @@
+[20:40:32] 시험 회차 20261218-204032-archlinux: CUTOVER_FLOW=staged CLIENTS=web android ANDROID_VERSION=3.13.2 (Linux x86_64)
+[20:40:32] 랩이 이미 떠 있다 (http://127.0.0.1:18081, phase v1)
+[20:40:32] 이미 떠 있던 랩을 처음 상태로 다시 시드한다(FRESH_LAB=0 이면 건너뛴다)
+[20:41:12] lab reset (phase v1)
+[20:41:16] 메모리 여유 3GB < 4GB (emulator). 20초 기다린다
+[20:41:36] emulator 기동 (SnuttCutoverE2E, port 5584, 2048MB)
+[20:42:12] 부팅 완료: emulator-5584
+[20:42:12] == web pre: web_stage pre
+[20:43:31] == web pre exit=0 (79s)
+[20:43:31] == android pre: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh pre
+[20:54:22] == android pre exit=0 (651s)
+[20:54:22] 랩 freeze: v1 조회만, 쓰기 503
+[20:54:22] == api freeze: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/staged/check-api.sh freeze /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover-state/run-all/20261218-204032-archlinux/staged
+[20:54:25] == api freeze exit=0 (3s)
+[20:54:25] == android freeze: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh freeze
+[20:58:09] == android freeze exit=0 (224s)
+[20:58:13] 이관 완료(v1 조회 유지): {"totalMs":4273,"migrationMs":3147,"v2StartMs":1056}
+[20:58:13] == api verify: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/staged/check-api.sh verify /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover-state/run-all/20261218-204032-archlinux/staged
+[20:58:16] == api verify exit=0 (3s)
+[20:58:16] 랩 switch: 조회 v2, 쓰기 503
+[20:58:16] == api switch: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/staged/check-api.sh switch /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover-state/run-all/20261218-204032-archlinux/staged
+[20:58:20] == api switch exit=0 (4s)
+[20:58:20] == android post-survival: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/scripts/run-cutover.sh post-survival
+[21:05:44] == android post-survival exit=0 (444s)
+[21:05:44] 랩 open: v2
+[21:05:44] == api open: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/staged/check-api.sh open /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover-state/run-all/20261218-204032-archlinux/staged
+[21:05:45] == api open exit=0 (1s)
+[21:05:45] == web post-survival: web_stage post-survival
+[21:06:07] == web post-survival exit=1 (22s)
+[21:06:07] 요약: /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover-state/run-all/20261218-204032-archlinux/summary.md (exit 1)

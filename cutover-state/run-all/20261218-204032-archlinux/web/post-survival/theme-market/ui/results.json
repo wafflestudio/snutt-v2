@@ -1,0 +1,265 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "tm-android",
+        "name": "tm-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-survival.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "tm-ios",
+        "name": "tm-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-survival.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/theme-market/tm.post-survival.spec.ts",
+      "file": "tests/theme-market/tm.post-survival.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "기존 세션: 내 테마가 컷오버 전과 같고(내 테마로 인식되고) 게시 상태가 남아 있다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-android",
+              "projectName": "tm-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 575,
+                  "error": {
+                    "message": "Error: 게시한 내 테마 시트가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버\u001b[7m 테마\u001b[27m android mxsx685s | 색상1\"\u001b[39m\nReceived: \u001b[31m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버 android mxsx685s | 색상1\"\u001b[39m",
+                    "stack": "Error: 게시한 내 테마 시트가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버\u001b[7m 테마\u001b[27m android mxsx685s | 색상1\"\u001b[39m\nReceived: \u001b[31m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버 android mxsx685s | 색상1\"\u001b[39m\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts:20:51",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts",
+                      "column": 51,
+                      "line": 20
+                    },
+                    "snippet": "  18 |   await tm.openSheet(tm.myCard(created.publishedTheme), '내가 올린 테마');\n  19 |   const sheetText = (await tm.sheet.innerText()).split('\\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join(' | ');\n> 20 |   expect(sheetText, '게시한 내 테마 시트가 컷오버 전과 같아야 한다').toBe(created.sheetText);\n     |                                                   ^\n  21 |   await tm.closeSheet();\n  22 |\n  23 |   for (const name of created.seededPublished) {"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts",
+                        "column": 51,
+                        "line": 20
+                      },
+                      "message": "Error: 게시한 내 테마 시트가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버\u001b[7m 테마\u001b[27m android mxsx685s | 색상1\"\u001b[39m\nReceived: \u001b[31m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버 android mxsx685s | 색상1\"\u001b[39m\n\n  18 |   await tm.openSheet(tm.myCard(created.publishedTheme), '내가 올린 테마');\n  19 |   const sheetText = (await tm.sheet.innerText()).split('\\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join(' | ');\n> 20 |   expect(sheetText, '게시한 내 테마 시트가 컷오버 전과 같아야 한다').toBe(created.sheetText);\n     |                                                   ^\n  21 |   await tm.closeSheet();\n  22 |\n  23 |   for (const name of created.seededPublished) {\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts:20:51"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T12:06:04.496Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "my-themes.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOy7pOyKpO2FgCDthYzrp4gK7Lu37Jik67KEIO2FjOuniCBhbmRyb2lkIG14c3g2ODVzCuueqSDthYzrp4gK642U67O06riwID4g7Luk7Iqk7YWAIO2FjOuniOyXkOyEnCDsg4jroZzsmrQg7YWM66eI66W8IOunjOuTpOqzoCwg6rCc67OEIOyLnOqwhO2RnOyXkOyEnCDsoIHsmqntlaAg7IiYIOyeiOyWtOyalC4="
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts/tm.post-survival-기존-세션-내-테-70d3f--같고-내-테마로-인식되고-게시-상태가-남아-있다-tm-android/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts/tm.post-survival-기존-세션-내-테-70d3f--같고-내-테마로-인식되고-게시-상태가-남아-있다-tm-android/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts/tm.post-survival-기존-세션-내-테-70d3f--같고-내-테마로-인식되고-게시-상태가-남아-있다-tm-android/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts",
+                    "column": 51,
+                    "line": 20
+                  }
+                }
+              ],
+              "status": "unexpected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "tm-ios",
+              "projectName": "tm-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 550,
+                  "error": {
+                    "message": "Error: 게시한 내 테마 시트가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버\u001b[7m 테마\u001b[27m ios mxsx6dtm | 색상1\"\u001b[39m\nReceived: \u001b[31m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버 ios mxsx6dtm | 색상1\"\u001b[39m",
+                    "stack": "Error: 게시한 내 테마 시트가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버\u001b[7m 테마\u001b[27m ios mxsx6dtm | 색상1\"\u001b[39m\nReceived: \u001b[31m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버 ios mxsx6dtm | 색상1\"\u001b[39m\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts:20:51",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts",
+                      "column": 51,
+                      "line": 20
+                    },
+                    "snippet": "  18 |   await tm.openSheet(tm.myCard(created.publishedTheme), '내가 올린 테마');\n  19 |   const sheetText = (await tm.sheet.innerText()).split('\\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join(' | ');\n> 20 |   expect(sheetText, '게시한 내 테마 시트가 컷오버 전과 같아야 한다').toBe(created.sheetText);\n     |                                                   ^\n  21 |   await tm.closeSheet();\n  22 |\n  23 |   for (const name of created.seededPublished) {"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts",
+                        "column": 51,
+                        "line": 20
+                      },
+                      "message": "Error: 게시한 내 테마 시트가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버\u001b[7m 테마\u001b[27m ios mxsx6dtm | 색상1\"\u001b[39m\nReceived: \u001b[31m\"취소 | 내가 올린 테마 | 내리기 | 테마명 | 컷오버 ios mxsx6dtm | 색상1\"\u001b[39m\n\n  18 |   await tm.openSheet(tm.myCard(created.publishedTheme), '내가 올린 테마');\n  19 |   const sheetText = (await tm.sheet.innerText()).split('\\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join(' | ');\n> 20 |   expect(sheetText, '게시한 내 테마 시트가 컷오버 전과 같아야 한다').toBe(created.sheetText);\n     |                                                   ^\n  21 |   await tm.closeSheet();\n  22 |\n  23 |   for (const name of created.seededPublished) {\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts:20:51"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T12:06:05.433Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "my-themes.txt",
+                      "contentType": "text/plain",
+                      "body": "64KY7J2YIOy7pOyKpO2FgCDthYzrp4gK7Lu37Jik67KEIO2FjOuniCBpb3MgbXhzeDZkdG0K7Lmc6rWsIO2FjOuniArrjZTrs7TquLAgPiDsu6TsiqTthYAg7YWM66eI7JeQ7IScIOyDiOuhnOyatCDthYzrp4jrpbwg66eM65Ok6rOgLCDqsJzrs4Qg7Iuc6rCE7ZGc7JeQ7IScIOyggeyaqe2VoCDsiJgg7J6I7Ja07JqULg=="
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts/tm.post-survival-기존-세션-내-테-70d3f--같고-내-테마로-인식되고-게시-상태가-남아-있다-tm-ios/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwOi8vbG9jYWxob3N0OjE1MTc1L2Rvd25sb2FkP19yc2M9aXAwbWYiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9BQk9SVEVEIgogICAgfQogIF0sCiAgImFwaUVycm9ycyI6IFtdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts/tm.post-survival-기존-세션-내-테-70d3f--같고-내-테마로-인식되고-게시-상태가-남아-있다-tm-ios/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/theme-market/ui/artifacts/tm.post-survival-기존-세션-내-테-70d3f--같고-내-테마로-인식되고-게시-상태가-남아-있다-tm-ios/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/theme-market/tm.post-survival.spec.ts",
+                    "column": 51,
+                    "line": 20
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "4098e6e0aba72450743a-40edf9688f47f9ee83a7",
+          "file": "tests/theme-market/tm.post-survival.spec.ts",
+          "line": 15,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-18T12:06:04.229Z",
+    "duration": 1870.514,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}

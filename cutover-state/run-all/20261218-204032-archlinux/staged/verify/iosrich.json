@@ -1,0 +1,61 @@
+{
+  "me": {
+    "id": "6b251bd7ac050781e71b418d",
+    "localId": "labiosrich",
+    "email": "labiosrich@snu.ac.kr",
+    "nickname": {
+      "nickname": "우수한 에스프레소",
+      "tag": "1149"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd7ac050781e71b418e",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251bd7ac050781e71b4190",
+      "title": "가을 메인",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd7ac050781e71b4194",
+        "6b251bd7ac050781e71b4195",
+        "6b251bd7ac050781e71b4196"
+      ]
+    },
+    {
+      "id": "6b251bd7ac050781e71b4191",
+      "title": "가을 플랜B",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd7ac050781e71b4197",
+        "6b251bd7ac050781e71b4198"
+      ]
+    },
+    {
+      "id": "6b251bd7ac050781e71b4192",
+      "title": "봄 학기",
+      "year": 2026,
+      "semester": 1,
+      "lectures": [
+        "6b251bd7ac050781e71b4199"
+      ]
+    },
+    {
+      "id": "6b251bd7ac050781e71b4193",
+      "title": "작년 가을",
+      "year": 2025,
+      "semester": 3,
+      "lectures": [
+        "6b251bd7ac050781e71b419a",
+        "6b251bd7ac050781e71b419b"
+      ]
+    }
+  ],
+  "notifications": 8
+}

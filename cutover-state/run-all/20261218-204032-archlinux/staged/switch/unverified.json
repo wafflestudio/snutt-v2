@@ -1,0 +1,28 @@
+{
+  "me": {
+    "id": "6b251bd6ac050781e71b4179",
+    "localId": "labunverified",
+    "email": "labunverified@snu.ac.kr",
+    "nickname": {
+      "nickname": "인기있는 프레즐",
+      "tag": "6353"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd6ac050781e71b417a",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251bd6ac050781e71b417b",
+      "title": "미인증 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    }
+  ],
+  "notifications": 1
+}

@@ -1,0 +1,304 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-android",
+        "name": "ev-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.pre.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-ios",
+        "name": "ev-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.pre.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/ev-web/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/ev-web/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "all",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/ev-web/ev.pre.spec.ts",
+      "file": "tests/ev-web/ev.pre.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "인증된 사용자: 강의평 작성·좋아요 후 기준 화면을 남긴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 23927,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/ev-android/detail-own.png, writing actual.\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T11:42:37.228Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "detail-own.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JCuyEoO2YleuMgOyImO2VmQrtlZzshKDtmJUgLyAz7ZWZ7KCQICjsoITshKApCjQuMAoy6rCc7J2YIOqwleydmO2PiQrqsJXsnZjroKUK7ISx7KCBIOunjOyhseuPhArsiJjrnbzrsLgK7Ja77Ja06rCA64qUIOqygwoyMDE564WEIDHtlZnquLAKW+y7t+yYpOuyhCBhbmRyb2lkIG14c3g1c2F3XSDsu7fsmKTrsoQgRTJFIOqwgCDrgqjquLQg6rCV7J2Y7Y+J7J6F64uI64ukLiDshJzrpbgg6riA7J6QIOygnO2VnOydhCDrhJjquLDroKTqs6Ag7KGw6riIIOq4uOqyjCDslIHri4jri6QuCuqwleydmO2PieydtCDrj4Tsm4DsnbQg65CY7JeI64KY7JqUPwowCjIwMTnrhYQgMe2Vmeq4sArsmIjsoIQgc251ZXbsl5DshJwg64SY7Ja07JioIOqwleydmO2PieyeheuLiOuLpC4g7ISg7ZiV64yA7IiYIOq4sOuzuOq4sOulvCDri6Tsp4DquLAg7KKL7Iq164uI64ukLgrqsJXsnZjtj4nsnbQg64+E7JuA7J20IOuQmOyXiOuCmOyalD8KMQ=="
+                    },
+                    {
+                      "name": "detail-own-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/ev-android/detail-own.png"
+                    },
+                    {
+                      "name": "detail-own-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/ev-web/ui/artifacts/ev.pre-인증된-사용자-강의평-작성·좋아요-후-기준-화면을-남긴다-ev-android/detail-own-actual.png"
+                    },
+                    {
+                      "name": "my-evaluations.txt",
+                      "contentType": "text/plain",
+                      "body": "64K06rCAIOuCqOq4tCDqsJXsnZjtj4kKKDPqsJwpCuyEoO2YleuMgOyImO2VmQoyMDE564WEIDHtlZnquLAK7ZWc7ISg7ZiVClvsu7fsmKTrsoQgYW5kcm9pZCBteHN4NXNhd10g7Lu37Jik67KEIEUyRSDqsIAg64Ko6ri0IOqwleydmO2PieyeheuLiOuLpC4g7ISc66W4IOq4gOyekCDsoJztlZzsnYQg64SY6riw66Ck6rOgIOyhsOq4iCDquLjqsowg7JSB64uI64ukLgrqsJXsnZjtj4nsnbQg64+E7JuA7J20IOuQmOyXiOuCmOyalD8KMArrjIDtlZkg6riA7JOw6riwIDEKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAK7Jq07JiB7LK07KCcCjIwMjbrhYQgMu2Vmeq4sArquYDsmrTsmIEK656pIOyCrOyaqeyekOqwgCDsk7Qg6rCV7J2Y7Y+J7J6F64uI64ukLiDsu7fsmKTrsoQg65Kk7JeQ64+EIOq3uOuMgOuhnCDrs7Tsl6zslbwg7ZWp64uI64ukLgrqsJXsnZjtj4nsnbQg64+E7JuA7J20IOuQmOyXiOuCmOyalD8KMA=="
+                    },
+                    {
+                      "name": "main-tags.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JIOuRmOufrOuztOq4sArrgrTqsIAg64Ko6ri0IOqwleydmO2PiQrstZzsi6AK7LaU7LKcCuuqheqwlQrqv4DqsJUK6rOg7KeE6rCQ656YCuy1nOq3vCDrk7HroZ3rkJwg6rCV7J2Y7Y+J"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiCiAgXSwKICAicGFnZUVycm9ycyI6IFtdLAogICJmYWlsZWRSZXF1ZXN0cyI6IFsKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHBzOi8vZG4wNG15YndyNXQyeS5jbG91ZGZyb250Lm5ldC9mb250cy9BcHBsZVNER290aGljTmVvTC50dGYiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9kbjA0bXlid3I1dDJ5LmNsb3VkZnJvbnQubmV0L2ZvbnRzL0FwcGxlU0RHb3RoaWNOZW9CLnR0ZiIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX05FVFdPUktfQ0hBTkdFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2RuMDRteWJ3cjV0MnkuY2xvdWRmcm9udC5uZXQvZm9udHMvQXBwbGVTREdvdGhpY05lb0wudHRmIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfTkVUV09SS19DSEFOR0VEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHBzOi8vZG4wNG15YndyNXQyeS5jbG91ZGZyb250Lm5ldC9mb250cy9BcHBsZVNER290aGljTmVvQi50dGYiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9kbjA0bXlid3I1dDJ5LmNsb3VkZnJvbnQubmV0L2ZvbnRzL0FwcGxlU0RHb3RoaWNOZW9CLnR0ZiIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX05FVFdPUktfQ0hBTkdFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2RuMDRteWJ3cjV0MnkuY2xvdWRmcm9udC5uZXQvZm9udHMvQXBwbGVTREdvdGhpY05lb0wudHRmIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfTkVUV09SS19DSEFOR0VEIgogICAgfQogIF0sCiAgImFwaUVycm9ycyI6IFtdLAogICJ0cnVmZmxlRXZlbnRzIjogW10KfQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 10633,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "A snapshot doesn't exist at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/ev-ios/detail-own.png, writing actual.\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T11:43:02.572Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "detail-own.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JCuyatOyYgeyytOygnArquYDsmrTsmIEgLyAz7ZWZ7KCQICjsoITtlYQpCjQuMQo36rCc7J2YIOqwleydmO2PiQrqsJXsnZjroKUK7ISx7KCBIOunjOyhseuPhArsiJjrnbzrsLgK7Ja77Ja06rCA64qUIOqygwoyMDI264WEIDLtlZnquLAKW+y7t+yYpOuyhCBpb3MgbXhzeDYxYzhdIOy7t+yYpOuyhCBFMkUg6rCAIOuCqOq4tCDqsJXsnZjtj4nsnoXri4jri6QuIOyEnOuluCDquIDsnpAg7KCc7ZWc7J2EIOuEmOq4sOugpOqzoCDsobDquIgg6ri46rKMIOyUgeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuyekeyEseyekOqwgCDsgqzrnbzsp4Qg6rCV7J2Y7Y+J7J207KeA66eMIOuCtOyaqeydgCDrgqjslYQg7J6I7Iq164uI64ukLiDrgrTsmqnsnYAg64Ko7JWEIOyeiOyKteuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjEKMjAyNuuFhCAx7ZWZ6riwCuyLnO2XmOydtCDslrTroLXsp4Drp4wg6rWQ7IiY64uYIOyEpOuqheydtCDsuZzsoIjtlbTshJwg65Sw65286rCIIOunjO2WiOyKteuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAx7ZWZ6riwCuqzvOygnOqwgCDrp47sp4Drp4wg7Jq07JiB7LK07KCc66W8IOygnOuMgOuhnCDrsLDsmrgg7IiYIOyeiOuKlCDqsJXsnZjsnoXri4jri6QuCuqwleydmO2PieydtCDrj4Tsm4DsnbQg65CY7JeI64KY7JqUPwoy"
+                    },
+                    {
+                      "name": "detail-own-expected.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/.state/shots/ev-ios/detail-own.png"
+                    },
+                    {
+                      "name": "detail-own-actual.png",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/pre/ev-web/ui/artifacts/ev.pre-인증된-사용자-강의평-작성·좋아요-후-기준-화면을-남긴다-ev-ios/detail-own-actual.png"
+                    },
+                    {
+                      "name": "my-evaluations.txt",
+                      "contentType": "text/plain",
+                      "body": "64K06rCAIOuCqOq4tCDqsJXsnZjtj4kKKDHqsJwpCuyatOyYgeyytOygnAoyMDI264WEIDLtlZnquLAK6rmA7Jq07JiBClvsu7fsmKTrsoQgaW9zIG14c3g2MWM4XSDsu7fsmKTrsoQgRTJFIOqwgCDrgqjquLQg6rCV7J2Y7Y+J7J6F64uI64ukLiDshJzrpbgg6riA7J6QIOygnO2VnOydhCDrhJjquLDroKTqs6Ag7KGw6riIIOq4uOqyjCDslIHri4jri6QuCuqwleydmO2PieydtCDrj4Tsm4DsnbQg65CY7JeI64KY7JqUPwow"
+                    },
+                    {
+                      "name": "main-tags.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JIOuRmOufrOuztOq4sArrgrTqsIAg64Ko6ri0IOqwleydmO2PiQrstZzsi6AK7LaU7LKcCuuqheqwlQrqv4DqsJUK6rOg7KeE6rCQ656YCuy1nOq3vCDrk7HroZ3rkJwg6rCV7J2Y7Y+J"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogWwogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiLAogICAgIkZhaWxlZCB0byBsb2FkIHJlc291cmNlOiBuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiCiAgXSwKICAicGFnZUVycm9ycyI6IFtdLAogICJmYWlsZWRSZXF1ZXN0cyI6IFsKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHBzOi8vZG4wNG15YndyNXQyeS5jbG91ZGZyb250Lm5ldC9mb250cy9BcHBsZVNER290aGljTmVvTC50dGYiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9kbjA0bXlid3I1dDJ5LmNsb3VkZnJvbnQubmV0L2ZvbnRzL0FwcGxlU0RHb3RoaWNOZW9MLnR0ZiIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX05FVFdPUktfQ0hBTkdFRCIKICAgIH0sCiAgICB7CiAgICAgICJtZXRob2QiOiAiR0VUIiwKICAgICAgInVybCI6ICJodHRwczovL2RuMDRteWJ3cjV0MnkuY2xvdWRmcm9udC5uZXQvZm9udHMvQXBwbGVTREdvdGhpY05lb0IudHRmIiwKICAgICAgImZhaWx1cmUiOiAibmV0OjpFUlJfTkVUV09SS19DSEFOR0VEIgogICAgfSwKICAgIHsKICAgICAgIm1ldGhvZCI6ICJHRVQiLAogICAgICAidXJsIjogImh0dHBzOi8vZG4wNG15YndyNXQyeS5jbG91ZGZyb250Lm5ldC9mb250cy9BcHBsZVNER290aGljTmVvTC50dGYiLAogICAgICAiZmFpbHVyZSI6ICJuZXQ6OkVSUl9ORVRXT1JLX0NIQU5HRUQiCiAgICB9LAogICAgewogICAgICAibWV0aG9kIjogIkdFVCIsCiAgICAgICJ1cmwiOiAiaHR0cHM6Ly9kbjA0bXlid3I1dDJ5LmNsb3VkZnJvbnQubmV0L2ZvbnRzL0FwcGxlU0RHb3RoaWNOZW9CLnR0ZiIsCiAgICAgICJmYWlsdXJlIjogIm5ldDo6RVJSX05FVFdPUktfQ0hBTkdFRCIKICAgIH0KICBdLAogICJhcGlFcnJvcnMiOiBbXSwKICAidHJ1ZmZsZUV2ZW50cyI6IFtdCn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e07087f3b52c11221806-17ae03052784a0c639a2",
+          "file": "tests/ev-web/ev.pre.spec.ts",
+          "line": 22,
+          "column": 1
+        },
+        {
+          "title": "이메일 미인증 사용자: 웹뷰를 열면 /verify 로 간다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 959,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T11:43:01.311Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1012,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T11:43:13.292Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e07087f3b52c11221806-f45ac2447be810b9bf37",
+          "file": "tests/ev-web/ev.pre.spec.ts",
+          "line": 78,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-18T11:42:36.409Z",
+    "duration": 37941.44,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

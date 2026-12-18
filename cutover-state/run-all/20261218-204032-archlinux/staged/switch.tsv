@@ -1,0 +1,26 @@
+compare	seed-alice	PASS	시간표 3개, 강의 7개 같음
+compare	seed-bob	PASS	시간표 1개, 강의 2개 같음
+compare	seed-carol	PASS	시간표 1개, 강의 2개 같음
+compare	seed-dave	PASS	시간표 2개, 강의 0개 같음
+compare	seed-frank-new	PASS	시간표 1개, 강의 8개 같음
+compare	rich	PASS	시간표 6개, 강의 9개 같음
+compare	webrich	PASS	시간표 7개, 강의 10개 같음
+compare	friend	PASS	시간표 2개, 강의 2개 같음
+compare	newbie	PASS	시간표 1개, 강의 0개 같음
+compare	unverified	PASS	시간표 2개, 강의 0개 같음
+compare	kakao	PASS	시간표 1개, 강의 1개 같음
+compare	google	PASS	시간표 1개, 강의 1개 같음
+compare	apple	PASS	시간표 1개, 강의 1개 같음
+compare	facebook	PASS	시간표 1개, 강의 1개 같음
+compare	multi	PASS	시간표 2개, 강의 0개 같음
+compare	iosrich	PASS	시간표 5개, 강의 8개 같음
+compare	iosfriend	PASS	시간표 2개, 강의 2개 같음
+compare	iosnewbie	PASS	시간표 1개, 강의 0개 같음
+compare	iosunverified	PASS	시간표 2개, 강의 0개 같음
+compare	iosmulti	PASS	시간표 2개, 강의 0개 같음
+blocked	POST /v1/tables	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	DELETE /v1/tables/000000000000000000000000	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	POST /v1/auth/login_local	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	POST /v1/ev-service/v1/evaluations/1/likes	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	PUT /v1/user/info	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+search-allowed	rich	PASS	POST /v1/search_query -> 200

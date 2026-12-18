@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="29.021" timestamp="2026-12-18T20:47:55">
+    <testcase id="pre_login" name="pre_login" classname="pre_login" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/stages/pre_login.yaml" time="28.981" timestamp="2026-12-18T20:47:55" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,23 @@
+{
+  "me": {
+    "id": "6b251bd620ca046385c4fd85",
+    "localId": null,
+    "email": "labapple@privaterelay.appleid.com",
+    "nickname": {
+      "nickname": "apple랩",
+      "tag": "8923"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd6ac050781e71b4180",
+      "title": "apple 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd6ac050781e71b4181"
+      ]
+    }
+  ],
+  "notifications": 0
+}

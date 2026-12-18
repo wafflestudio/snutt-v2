@@ -1,0 +1,29 @@
+{
+  "stage": "post-survival",
+  "apps": [
+    "theme-market"
+  ],
+  "startedAt": "2026-12-18T12:06:03.792Z",
+  "lab": {
+    "apiUrl": "http://localhost:18080",
+    "controlUrl": "http://127.0.0.1:18081",
+    "phase": "v2"
+  },
+  "builds": {
+    "theme-market": {
+      "app": "theme-market",
+      "variant": "lab",
+      "ref": "theme-market-prod-26.11.08.1",
+      "commit": "1d0a6c988b8b64d11177673c0d391093908dc2ac",
+      "node": "v20.20.2",
+      "apiUrl": "http://localhost:18080",
+      "apiKeySha": "40af72b8d11e",
+      "builtAt": "2026-12-14T23:07:59Z"
+    }
+  },
+  "finishedAt": "2026-12-18T12:06:07.206Z",
+  "exitCode": {
+    "ui": 1,
+    "traffic": 1
+  }
+}

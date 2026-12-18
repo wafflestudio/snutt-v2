@@ -1,0 +1,69 @@
+{
+  "me": {
+    "id": "6b251bd3ac050781e71b4148",
+    "localId": "labrich",
+    "email": "labrich@snu.ac.kr",
+    "nickname": {
+      "nickname": "독립적인 아이스티",
+      "tag": "0963"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd3ac050781e71b4149",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251bd4ac050781e71b414b",
+      "title": "가을 메인",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd4ac050781e71b414f",
+        "6b251bd4ac050781e71b4150",
+        "6b251bd4ac050781e71b4151",
+        "6b251e5eac050781e71b41c7"
+      ]
+    },
+    {
+      "id": "6b251bd4ac050781e71b414c",
+      "title": "가을 플랜B",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd4ac050781e71b4152",
+        "6b251bd4ac050781e71b4153"
+      ]
+    },
+    {
+      "id": "6b251bd4ac050781e71b414d",
+      "title": "봄 학기",
+      "year": 2026,
+      "semester": 1,
+      "lectures": [
+        "6b251bd4ac050781e71b4154"
+      ]
+    },
+    {
+      "id": "6b251bd4ac050781e71b414e",
+      "title": "작년 가을",
+      "year": 2025,
+      "semester": 3,
+      "lectures": [
+        "6b251bd4ac050781e71b4155",
+        "6b251bd4ac050781e71b4156"
+      ]
+    },
+    {
+      "id": "6b251e3fac050781e71b41c6",
+      "title": "E2E표5q9r",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    }
+  ],
+  "notifications": 8
+}

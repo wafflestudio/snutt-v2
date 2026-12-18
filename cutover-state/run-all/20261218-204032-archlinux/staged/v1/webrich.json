@@ -1,0 +1,78 @@
+{
+  "me": {
+    "id": "6b251bd5ac050781e71b415c",
+    "localId": "labwebrich",
+    "email": "labwebrich@snu.ac.kr",
+    "nickname": {
+      "nickname": "긍정적인 감자튀김",
+      "tag": "6205"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd5ac050781e71b415d",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251bd5ac050781e71b415f",
+      "title": "가을 메인",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd5ac050781e71b4163",
+        "6b251bd5ac050781e71b4164",
+        "6b251bd5ac050781e71b4165"
+      ]
+    },
+    {
+      "id": "6b251bd5ac050781e71b4160",
+      "title": "가을 플랜B",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd5ac050781e71b4166",
+        "6b251bd5ac050781e71b4167"
+      ]
+    },
+    {
+      "id": "6b251bd5ac050781e71b4161",
+      "title": "봄 학기",
+      "year": 2026,
+      "semester": 1,
+      "lectures": [
+        "6b251bd6ac050781e71b4168"
+      ]
+    },
+    {
+      "id": "6b251bd5ac050781e71b4162",
+      "title": "작년 가을",
+      "year": 2025,
+      "semester": 3,
+      "lectures": [
+        "6b251bd6ac050781e71b4169",
+        "6b251bd6ac050781e71b416a"
+      ]
+    },
+    {
+      "id": "6b251c1eac050781e71b41b7",
+      "title": "컷오버 삭제용 mxsx50nf",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251c1eac050781e71b41b8",
+      "title": "컷오버 mxsx50nf",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251c1fac050781e71b41b9",
+        "6b251c20ac050781e71b41ba"
+      ]
+    }
+  ],
+  "notifications": 6
+}

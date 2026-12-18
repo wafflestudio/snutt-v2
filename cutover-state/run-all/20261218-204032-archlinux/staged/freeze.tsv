@@ -1,0 +1,26 @@
+read	seed-alice	PASS	v1 조회(시간표 3개)
+read	seed-bob	PASS	v1 조회(시간표 1개)
+read	seed-carol	PASS	v1 조회(시간표 1개)
+read	seed-dave	PASS	v1 조회(시간표 2개)
+read	seed-frank-new	PASS	v1 조회(시간표 1개)
+read	rich	PASS	v1 조회(시간표 6개)
+read	webrich	PASS	v1 조회(시간표 7개)
+read	friend	PASS	v1 조회(시간표 2개)
+read	newbie	PASS	v1 조회(시간표 1개)
+read	unverified	PASS	v1 조회(시간표 2개)
+read	kakao	PASS	v1 조회(시간표 1개)
+read	google	PASS	v1 조회(시간표 1개)
+read	apple	PASS	v1 조회(시간표 1개)
+read	facebook	PASS	v1 조회(시간표 1개)
+read	multi	PASS	v1 조회(시간표 2개)
+read	iosrich	PASS	v1 조회(시간표 5개)
+read	iosfriend	PASS	v1 조회(시간표 2개)
+read	iosnewbie	PASS	v1 조회(시간표 1개)
+read	iosunverified	PASS	v1 조회(시간표 2개)
+read	iosmulti	PASS	v1 조회(시간표 2개)
+blocked	POST /v1/tables	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	DELETE /v1/tables/000000000000000000000000	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	POST /v1/auth/login_local	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	POST /v1/ev-service/v1/evaluations/1/likes	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+blocked	PUT /v1/user/info	PASS	-> 503 {"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.
+search-allowed	rich	PASS	POST /v1/search_query -> 200

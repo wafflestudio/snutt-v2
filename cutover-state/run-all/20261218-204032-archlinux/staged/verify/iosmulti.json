@@ -1,0 +1,28 @@
+{
+  "me": {
+    "id": "6b251bd8ac050781e71b41ae",
+    "localId": "labiosmulti",
+    "email": "labiosmulti@snu.ac.kr",
+    "nickname": {
+      "nickname": "유능한 아인슈페너",
+      "tag": "1159"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd8ac050781e71b41af",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    },
+    {
+      "id": "6b251bd8ac050781e71b41b1",
+      "title": "멀티 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    }
+  ],
+  "notifications": 0
+}

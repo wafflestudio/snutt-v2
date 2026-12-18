@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="73.219" timestamp="2026-12-18T20:51:07">
+    <testcase id="pre_state_rich" name="pre_state_rich" classname="pre_state_rich" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/stages/pre_state_rich.yaml" time="73.183" timestamp="2026-12-18T20:51:07" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

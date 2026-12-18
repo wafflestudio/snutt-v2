@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="SnuttCutoverE2E" tests="1" failures="0" time="9.836" timestamp="2026-12-18T20:53:47">
+    <testcase id="notification_tap" name="notification_tap" classname="notification_tap" file="/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/android/maestro/features/notification_tap.yaml" time="9.823" timestamp="2026-12-18T20:53:47" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

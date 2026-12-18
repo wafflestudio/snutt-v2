@@ -1,0 +1,23 @@
+token	seed-alice	PASS	GET /v1/users/me -> 200
+token	seed-bob	PASS	GET /v1/users/me -> 200
+token	seed-carol	PASS	GET /v1/users/me -> 200
+token	seed-dave	PASS	GET /v1/users/me -> 200
+token	seed-frank-new	PASS	GET /v1/users/me -> 200
+token	rich	PASS	GET /v1/users/me -> 200
+token	webrich	PASS	GET /v1/users/me -> 200
+token	friend	PASS	GET /v1/users/me -> 200
+token	newbie	PASS	GET /v1/users/me -> 200
+token	unverified	PASS	GET /v1/users/me -> 200
+token	kakao	PASS	GET /v1/users/me -> 200
+token	google	PASS	GET /v1/users/me -> 200
+token	apple	PASS	GET /v1/users/me -> 200
+token	facebook	PASS	GET /v1/users/me -> 200
+token	multi	PASS	GET /v1/users/me -> 200
+token	iosrich	PASS	GET /v1/users/me -> 200
+token	iosfriend	PASS	GET /v1/users/me -> 200
+token	iosnewbie	PASS	GET /v1/users/me -> 200
+token	iosunverified	PASS	GET /v1/users/me -> 200
+token	iosmulti	PASS	GET /v1/users/me -> 200
+write-create	rich	PASS	POST /v1/tables -> 200 id=6b25219920ca046385c505c3
+write-read	rich	PASS	GET /v1/tables/6b25219920ca046385c505c3 -> 200
+write-delete	rich	PASS	DELETE /v1/tables/6b25219920ca046385c505c3 -> 200

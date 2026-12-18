@@ -1,0 +1,21 @@
+{
+  "me": {
+    "id": "6b251bd8ac050781e71b41a9",
+    "localId": "labiosnewbie",
+    "email": null,
+    "nickname": {
+      "nickname": "기깔난 콜드브루",
+      "tag": "2141"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd8ac050781e71b41aa",
+      "title": "나의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": []
+    }
+  ],
+  "notifications": 0
+}

@@ -1,0 +1,23 @@
+{
+  "me": {
+    "id": "6b251bd620ca046385c4fd84",
+    "localId": null,
+    "email": "labgoogle@gmail.com",
+    "nickname": {
+      "nickname": "google랩",
+      "tag": "2558"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6b251bd6ac050781e71b417e",
+      "title": "google 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6b251bd6ac050781e71b417f"
+      ]
+    }
+  ],
+  "notifications": 0
+}

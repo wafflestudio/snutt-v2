@@ -1,0 +1,24 @@
+{
+  "me": {
+    "id": "6a866dc50000000000000015",
+    "localId": "bob",
+    "email": "bob@snu.ac.kr",
+    "nickname": {
+      "nickname": "밥",
+      "tag": "0042"
+    }
+  },
+  "timetables": [
+    {
+      "id": "6a866ddb000000000000002b",
+      "title": "밥의 시간표",
+      "year": 2026,
+      "semester": 3,
+      "lectures": [
+        "6a866ddc000000000000002c",
+        "6a866ddd000000000000002d"
+      ]
+    }
+  ],
+  "notifications": 2
+}

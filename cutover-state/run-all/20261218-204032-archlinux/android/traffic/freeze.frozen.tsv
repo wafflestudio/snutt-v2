@@ -1,0 +1,1 @@
+frozen	POST /v1/user/device/{token} -> 503 errcode=0 (freeze: 쓰기 차단(snutt-maintenance))	10

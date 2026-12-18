@@ -1,0 +1,372 @@
+{
+  "config": {
+    "argv": [
+      "/home/eastshine/.local/share/fnm/node-versions/v24.14.0/installation/bin/node",
+      "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/playwright.config.ts",
+    "rootDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-android",
+        "name": "ev-android",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-survival.spec.ts"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "ev-ios",
+        "name": "ev-ios",
+        "testDir": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.post-survival.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/html",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "tests/ev-web/ev.post-survival.spec.ts",
+      "file": "tests/ev-web/ev.post-survival.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "기존 세션: 컷오버 전과 같은 화면이고 내 강의평·좋아요가 그대로다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3965,
+                  "error": {
+                    "message": "Error: 'main-tags' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  강의평 둘러보기\u001b[22m\n\u001b[2m  내가 남긴 강의평\u001b[22m\n\u001b[2m  최신\u001b[22m\n\u001b[31m+ 교양\u001b[39m\n\u001b[2m  추천\u001b[22m\n\u001b[2m  명강\u001b[22m\n\u001b[2m  꿀강\u001b[22m\n\u001b[2m  고진감래\u001b[22m\n\u001b[2m  최근 등록된 강의평\u001b[22m",
+                    "stack": "Error: 'main-tags' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  강의평 둘러보기\u001b[22m\n\u001b[2m  내가 남긴 강의평\u001b[22m\n\u001b[2m  최신\u001b[22m\n\u001b[31m+ 교양\u001b[39m\n\u001b[2m  추천\u001b[22m\n\u001b[2m  명강\u001b[22m\n\u001b[2m  꿀강\u001b[22m\n\u001b[2m  고진감래\u001b[22m\n\u001b[2m  최근 등록된 강의평\u001b[22m\n    at Ref.text (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:195:61)\n    at captureMainReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/shared.ts:75:3)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-survival.spec.ts:18:3",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                      "column": 61,
+                      "line": 195
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mlib/fixtures.ts:195\n\n  193 |       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);\n  194 |       // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다\n> 195 |       expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));\n      |                                                             ^\n  196 |     }\n  197 |   }\n  198 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                        "column": 61,
+                        "line": 195
+                      },
+                      "message": "Error: 'main-tags' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  강의평 둘러보기\u001b[22m\n\u001b[2m  내가 남긴 강의평\u001b[22m\n\u001b[2m  최신\u001b[22m\n\u001b[31m+ 교양\u001b[39m\n\u001b[2m  추천\u001b[22m\n\u001b[2m  명강\u001b[22m\n\u001b[2m  꿀강\u001b[22m\n\u001b[2m  고진감래\u001b[22m\n\u001b[2m  최근 등록된 강의평\u001b[22m\n\n   at lib/fixtures.ts:195\n\n  193 |       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);\n  194 |       // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다\n> 195 |       expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));\n      |                                                             ^\n  196 |     }\n  197 |   }\n  198 |\n    at Ref.text (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:195:61)\n    at captureMainReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/shared.ts:75:3)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-survival.spec.ts:18:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T12:05:51.462Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "main-tags.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JIOuRmOufrOuztOq4sArrgrTqsIAg64Ko6ri0IOqwleydmO2PiQrstZzsi6AK6rWQ7JaRCuy2lOyynArrqoXqsJUK6r+A6rCVCuqzoOynhOqwkOuemArstZzqt7wg65Ox66Gd65CcIOqwleydmO2PiQ=="
+                    },
+                    {
+                      "name": "main-tag-details.txt",
+                      "contentType": "text/plain",
+                      "body": "6rO16rO8IOyLnOqwhOydhCDrk6Tsnbgg66eM7YG8IOqxsOuRkOuKlCDqsoPsnbQg66eO7J2AIOqwleydmArsiJjsl4Ug67aA64u07J20IO2BrOyngCDslYrqs6AsIOyEseyggeuPhCDsnpgg7KO864qUIOqwleydmArsobjsl4XtlZjquLAg7KCE7JeQIOq8rSDtlZwg67KIIOuTpOyWtOuzvCDrp4ztlZwg6rCV7J2YCu2VmeyasOuTpOydmCDstpTsspwg6rCV7J2YCuyghOyytCDqtZDslpEg6rCV7J2Y7Y+JIOuqqOydjArstZzqt7wg65Ox66Gd65CcIOqwleydmO2PiQ=="
+                    },
+                    {
+                      "name": "detail-own.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JCuyEoO2YleuMgOyImO2VmQrtlZzshKDtmJUgLyAz7ZWZ7KCQICjsoITshKApCjQuMAoy6rCc7J2YIOqwleydmO2PiQrqsJXsnZjroKUK7ISx7KCBIOunjOyhseuPhArsiJjrnbzrsLgK7Ja77Ja06rCA64qUIOqygwoyMDE564WEIDHtlZnquLAKW+y7t+yYpOuyhCBhbmRyb2lkIG14c3g1c2F3XSDsu7fsmKTrsoQgRTJFIOqwgCDrgqjquLQg6rCV7J2Y7Y+J7J6F64uI64ukLiDshJzrpbgg6riA7J6QIOygnO2VnOydhCDrhJjquLDroKTqs6Ag7KGw6riIIOq4uOqyjCDslIHri4jri6QuCuqwleydmO2PieydtCDrj4Tsm4DsnbQg65CY7JeI64KY7JqUPwowCjIwMTnrhYQgMe2Vmeq4sArsmIjsoIQgc251ZXbsl5DshJwg64SY7Ja07JioIOqwleydmO2PieyeheuLiOuLpC4g7ISg7ZiV64yA7IiYIOq4sOuzuOq4sOulvCDri6Tsp4DquLAg7KKL7Iq164uI64ukLgrqsJXsnZjtj4nsnbQg64+E7JuA7J20IOuQmOyXiOuCmOyalD8KMQ=="
+                    },
+                    {
+                      "name": "my-evaluations.txt",
+                      "contentType": "text/plain",
+                      "body": "64K06rCAIOuCqOq4tCDqsJXsnZjtj4kKKDPqsJwpCuyEoO2YleuMgOyImO2VmQoyMDE564WEIDHtlZnquLAK7ZWc7ISg7ZiVClvsu7fsmKTrsoQgYW5kcm9pZCBteHN4NXNhd10g7Lu37Jik67KEIEUyRSDqsIAg64Ko6ri0IOqwleydmO2PieyeheuLiOuLpC4g7ISc66W4IOq4gOyekCDsoJztlZzsnYQg64SY6riw66Ck6rOgIOyhsOq4iCDquLjqsowg7JSB64uI64ukLgrqsJXsnZjtj4nsnbQg64+E7JuA7J20IOuQmOyXiOuCmOyalD8KMArrjIDtlZkg6riA7JOw6riwIDEKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAK7Jq07JiB7LK07KCcCjIwMjbrhYQgMu2Vmeq4sArquYDsmrTsmIEK656pIOyCrOyaqeyekOqwgCDsk7Qg6rCV7J2Y7Y+J7J6F64uI64ukLiDsu7fsmKTrsoQg65Kk7JeQ64+EIOq3uOuMgOuhnCDrs7Tsl6zslbwg7ZWp64uI64ukLgrqsJXsnZjtj4nsnbQg64+E7JuA7J20IOuQmOyXiOuCmOyalD8KMA=="
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts/ev.post-survival-기존-세션-컷오버-전과-같은-화면이고-내-강의평·좋아요가-그대로다-ev-android/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts/ev.post-survival-기존-세션-컷오버-전과-같은-화면이고-내-강의평·좋아요가-그대로다-ev-android/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts/ev.post-survival-기존-세션-컷오버-전과-같은-화면이고-내-강의평·좋아요가-그대로다-ev-android/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                    "column": 61,
+                    "line": 195
+                  }
+                }
+              ],
+              "status": "unexpected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3799,
+                  "error": {
+                    "message": "Error: 'main-tags' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  강의평 둘러보기\u001b[22m\n\u001b[2m  내가 남긴 강의평\u001b[22m\n\u001b[2m  최신\u001b[22m\n\u001b[31m+ 교양\u001b[39m\n\u001b[2m  추천\u001b[22m\n\u001b[2m  명강\u001b[22m\n\u001b[2m  꿀강\u001b[22m\n\u001b[2m  고진감래\u001b[22m\n\u001b[2m  최근 등록된 강의평\u001b[22m",
+                    "stack": "Error: 'main-tags' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  강의평 둘러보기\u001b[22m\n\u001b[2m  내가 남긴 강의평\u001b[22m\n\u001b[2m  최신\u001b[22m\n\u001b[31m+ 교양\u001b[39m\n\u001b[2m  추천\u001b[22m\n\u001b[2m  명강\u001b[22m\n\u001b[2m  꿀강\u001b[22m\n\u001b[2m  고진감래\u001b[22m\n\u001b[2m  최근 등록된 강의평\u001b[22m\n    at Ref.text (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:195:61)\n    at captureMainReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/shared.ts:75:3)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-survival.spec.ts:18:3",
+                    "location": {
+                      "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                      "column": 61,
+                      "line": 195
+                    },
+                    "snippet": "\u001b[90m   at \u001b[39mlib/fixtures.ts:195\n\n  193 |       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);\n  194 |       // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다\n> 195 |       expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));\n      |                                                             ^\n  196 |     }\n  197 |   }\n  198 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                        "column": 61,
+                        "line": 195
+                      },
+                      "message": "Error: 'main-tags' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  강의평 둘러보기\u001b[22m\n\u001b[2m  내가 남긴 강의평\u001b[22m\n\u001b[2m  최신\u001b[22m\n\u001b[31m+ 교양\u001b[39m\n\u001b[2m  추천\u001b[22m\n\u001b[2m  명강\u001b[22m\n\u001b[2m  꿀강\u001b[22m\n\u001b[2m  고진감래\u001b[22m\n\u001b[2m  최근 등록된 강의평\u001b[22m\n\n   at lib/fixtures.ts:195\n\n  193 |       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);\n  194 |       // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다\n> 195 |       expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));\n      |                                                             ^\n  196 |     }\n  197 |   }\n  198 |\n    at Ref.text (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:195:61)\n    at captureMainReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/shared.ts:75:3)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-survival.spec.ts:18:3"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                        "column": 61,
+                        "line": 195
+                      },
+                      "message": "Error: 'detail-own' 화면 글자가 컷오버 전과 같아야 한다\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[33m@@ -32,6 +32,6 @@\u001b[39m\n\u001b[2m  강의평이 도움이 되었나요?\u001b[22m\n\u001b[2m  0\u001b[22m\n\u001b[2m  2026년 1학기\u001b[22m\n\u001b[2m  과제가 많지만 운영체제를 제대로 배울 수 있는 강의입니다.\u001b[22m\n\u001b[2m  강의평이 도움이 되었나요?\u001b[22m\n\u001b[32m- 2\u001b[39m\n\u001b[31m+ 1\u001b[39m\n\n   at lib/fixtures.ts:195\n\n  193 |       expect(fs.existsSync(file), `pre 단계의 기준 글자가 없다: ${file}`).toBe(true);\n  194 |       // 기준과 다르면 실패로 남기되, 같은 테스트의 나머지 기능 확인은 계속한다\n> 195 |       expect.soft(actual, `'${name}' 화면 글자가 컷오버 전과 같아야 한다`).toBe(fs.readFileSync(file, 'utf8'));\n      |                                                             ^\n  196 |     }\n  197 |   }\n  198 |\n    at Ref.text (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts:195:61)\n    at captureDetailReference (/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/shared.ts:63:3)\n    at /home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/tests/ev-web/ev.post-survival.spec.ts:24:3"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T12:05:57.559Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "main-tags.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JIOuRmOufrOuztOq4sArrgrTqsIAg64Ko6ri0IOqwleydmO2PiQrstZzsi6AK6rWQ7JaRCuy2lOyynArrqoXqsJUK6r+A6rCVCuqzoOynhOqwkOuemArstZzqt7wg65Ox66Gd65CcIOqwleydmO2PiQ=="
+                    },
+                    {
+                      "name": "main-tag-details.txt",
+                      "contentType": "text/plain",
+                      "body": "6rO16rO8IOyLnOqwhOydhCDrk6Tsnbgg66eM7YG8IOqxsOuRkOuKlCDqsoPsnbQg66eO7J2AIOqwleydmArsiJjsl4Ug67aA64u07J20IO2BrOyngCDslYrqs6AsIOyEseyggeuPhCDsnpgg7KO864qUIOqwleydmArsobjsl4XtlZjquLAg7KCE7JeQIOq8rSDtlZwg67KIIOuTpOyWtOuzvCDrp4ztlZwg6rCV7J2YCu2VmeyasOuTpOydmCDstpTsspwg6rCV7J2YCuyghOyytCDqtZDslpEg6rCV7J2Y7Y+JIOuqqOydjArstZzqt7wg65Ox66Gd65CcIOqwleydmO2PiQ=="
+                    },
+                    {
+                      "name": "detail-own.txt",
+                      "contentType": "text/plain",
+                      "body": "6rCV7J2Y7Y+JCuyatOyYgeyytOygnArquYDsmrTsmIEgLyAz7ZWZ7KCQICjsoITtlYQpCjQuMQo36rCc7J2YIOqwleydmO2PiQrqsJXsnZjroKUK7ISx7KCBIOunjOyhseuPhArsiJjrnbzrsLgK7Ja77Ja06rCA64qUIOqygwoyMDI264WEIDLtlZnquLAKW+y7t+yYpOuyhCBpb3MgbXhzeDYxYzhdIOy7t+yYpOuyhCBFMkUg6rCAIOuCqOq4tCDqsJXsnZjtj4nsnoXri4jri6QuIOyEnOuluCDquIDsnpAg7KCc7ZWc7J2EIOuEmOq4sOugpOqzoCDsobDquIgg6ri46rKMIOyUgeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuueqSDsgqzsmqnsnpDqsIAg7JO0IOqwleydmO2PieyeheuLiOuLpC4g7Lu37Jik67KEIOuSpOyXkOuPhCDqt7jrjIDroZwg67O07Jes7JW8IO2VqeuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAy7ZWZ6riwCuyekeyEseyekOqwgCDsgqzrnbzsp4Qg6rCV7J2Y7Y+J7J207KeA66eMIOuCtOyaqeydgCDrgqjslYQg7J6I7Iq164uI64ukLiDrgrTsmqnsnYAg64Ko7JWEIOyeiOyKteuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjEKMjAyNuuFhCAx7ZWZ6riwCuyLnO2XmOydtCDslrTroLXsp4Drp4wg6rWQ7IiY64uYIOyEpOuqheydtCDsuZzsoIjtlbTshJwg65Sw65286rCIIOunjO2WiOyKteuLiOuLpC4K6rCV7J2Y7Y+J7J20IOuPhOybgOydtCDrkJjsl4jrgpjsmpQ/CjAKMjAyNuuFhCAx7ZWZ6riwCuqzvOygnOqwgCDrp47sp4Drp4wg7Jq07JiB7LK07KCc66W8IOygnOuMgOuhnCDrsLDsmrgg7IiYIOyeiOuKlCDqsJXsnZjsnoXri4jri6QuCuqwleydmO2PieydtCDrj4Tsm4DsnbQg65CY7JeI64KY7JqUPwox"
+                    },
+                    {
+                      "name": "my-evaluations.txt",
+                      "contentType": "text/plain",
+                      "body": "64K06rCAIOuCqOq4tCDqsJXsnZjtj4kKKDHqsJwpCuyatOyYgeyytOygnAoyMDI264WEIDLtlZnquLAK6rmA7Jq07JiBClvsu7fsmKTrsoQgaW9zIG14c3g2MWM4XSDsu7fsmKTrsoQgRTJFIOqwgCDrgqjquLQg6rCV7J2Y7Y+J7J6F64uI64ukLiDshJzrpbgg6riA7J6QIOygnO2VnOydhCDrhJjquLDroKTqs6Ag7KGw6riIIOq4uOqyjCDslIHri4jri6QuCuqwleydmO2PieydtCDrj4Tsm4DsnbQg65CY7JeI64KY7JqUPwow"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts/ev.post-survival-기존-세션-컷오버-전과-같은-화면이고-내-강의평·좋아요가-그대로다-ev-ios/test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts/ev.post-survival-기존-세션-컷오버-전과-같은-화면이고-내-강의평·좋아요가-그대로다-ev-ios/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/reports/post-survival/ev-web/ui/artifacts/ev.post-survival-기존-세션-컷오버-전과-같은-화면이고-내-강의평·좋아요가-그대로다-ev-ios/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/eastshine/IdeaProjects/snutt-v2-cutover-e2e-standalone/cutover/web/lib/fixtures.ts",
+                    "column": 61,
+                    "line": 195
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "0a343786e9e2f3854e8b-6fd814b15a2f15942646",
+          "file": "tests/ev-web/ev.post-survival.spec.ts",
+          "line": 15,
+          "column": 1
+        },
+        {
+          "title": "쿠키를 새로 받은 웹뷰(인증 캐시 쿠키 없음)도 인증된 사용자로 열린다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-android",
+              "projectName": "ev-android",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1008,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T12:05:56.217Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "ev-ios",
+              "projectName": "ev-ios",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 977,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-18T12:06:01.873Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgInBhZ2VFcnJvcnMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAiYXBpRXJyb3JzIjogW10sCiAgInRydWZmbGVFdmVudHMiOiBbXQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "0a343786e9e2f3854e8b-d59f8bbd6f2bdbd12ce1",
+          "file": "tests/ev-web/ev.post-survival.spec.ts",
+          "line": 35,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-18T12:05:51.195Z",
+    "duration": 11727.896,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}
