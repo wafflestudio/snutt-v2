@@ -4,6 +4,7 @@
 - 웹: <run>/web/<stage>/**/results.json (Playwright JSON 리포터)의 실패한 테스트
 - Android: <run>/android/failures.txt(실패한 플로, 트래픽 판정)와 traffic/<stage>.tsv(v2 의 이상 응답 줄)
 - iOS: <run>/ios/failures.txt 와 traffic/post*.tsv (Android 와 같은 모양)
+- 단계적 컷오버(run-all.sh CUTOVER_FLOW=staged): <run>/staged/<단계>.tsv 의 FAIL 줄, Android traffic/freeze.tsv
 - 운영 덤프 모드(run-all.sh DUMP_DIR): dump-personas.json(이름, 선정 설명, 기대), skipped.tsv(돌리지 않은 클라이언트·단계),
   dump-profile.md(분포 리포트, 집계값)를 읽어 페르소나별 pre/post 결과와 이관 해소 건수를 적는다. 선정 설명은 적지 않는다.
 - 실패를 분류하지 않고 모두 적는다. 실패를 어떻게 볼지(KNOWN ISSUE, 이슈 아님)는 사람이 대시보드에서 정하고,
@@ -48,11 +49,18 @@ for results in sorted((run / "web").glob("*/**/results.json")):
     for item in failed_tests(data):
         rows.append(("web", stage, item))
 
+# ---- 단계적 컷오버 API 확인(CUTOVER_FLOW=staged, cutover/staged/check-api.sh) ----
+for tsv in sorted((run / "staged").glob("*.tsv")) if (run / "staged").exists() else []:
+    for line in tsv.read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 4 and parts[2] == "FAIL":
+            rows.append(("api", tsv.stem, f"{parts[0]} {parts[1]}: {parts[3][:300]}"))
+
 # ---- Android ----
 adir = run / "android"
 for tsv in sorted((adir / "traffic").glob("*.tsv")) if (adir / "traffic").exists() else []:
-    if not tsv.stem.startswith("post"):
-        continue  # v1, down 단계는 기록만 한다
+    if tsv.name.endswith(".frozen.tsv") or not (tsv.stem.startswith("post") or tsv.stem == "freeze"):
+        continue  # v1, down 단계는 기록만 한다. 쓰기 차단(503) 목록은 기대한 응답이다
     for line in tsv.read_text(encoding="utf-8").splitlines():
         if line.strip():
             rows.append(("android", f"traffic {tsv.stem}", line.replace("\t", " ")))

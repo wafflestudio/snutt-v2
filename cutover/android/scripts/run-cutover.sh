@@ -6,6 +6,8 @@
 #                   끝에 생존 확인용 인스턴스를 v1 에서 띄워 백그라운드에 둔 채 down(503) 으로 둔다
 #   post  (랩 v2, 실제 이관) 그 인스턴스 재개 → 콜드 스타트 생존·스크린샷 비교(rich) → 다른 페르소나 보관본 복원 후 콜드 스타트 생존
 #                   → 기능 워크, 친구, 알림, 링크/푸시, 새 흐름
+#   freeze(랩 freeze, 단계적 컷오버) 페르소나마다 pre 보관본을 되돌려 쓰기 차단 중 콜드 스타트 생존, rich 는 탭 이동 뒤에도 홈·토큰 유지.
+#                   끝에 rich 를 띄워 백그라운드에 둔다. 이관(migrate)과 조회 전환(switch) 뒤 post-survival 이 이 프로세스를 재개한다
 #   매 단계 뒤 랩 트래픽 요약(android/<버전>)을 확인한다. v2 에서 5xx, 404/405, errcode 8192~8194 면 실패.
 #
 # 설계: 에뮬레이터 하나에 세션은 하나다. pre 에서 페르소나마다 로그인한 뒤 앱 데이터 디렉터리를 root(adb)로 통째로 보관하고
@@ -13,7 +15,7 @@
 # (RootActivity.onCreate → InitializeHomeUseCase 실패 → performLogout) down 실험은 보관본을 되돌린 복사본에서 하고,
 # 생존 확인은 down 실험 뒤 다시 되돌린 인스턴스로 한다. 그 인스턴스는 down 동안 콜드 스타트되지 않는다.
 #
-# 사용법: run-cutover.sh [all|pre|down|post|post-survival|post-features|post-links|post-fresh|flow]   (기본 all)
+# 사용법: run-cutover.sh [all|pre|down|freeze|post|post-survival|post-features|post-links|post-fresh|flow]   (기본 all)
 #   APP_VERSION 으로 APK 를 고른다(.build/apk/snutt-<버전>.apk, 기본 3.13.2). REPORTS_DIR 기본 reports/<버전>-<시각>.
 #   상태(RUN_TAG, APP_VERSION)는 $REPORTS_DIR/state.env 에 남는다. 이어서 돌리려면 같은 REPORTS_DIR 을 준다.
 #   빌드는 따로: scripts/build-app.sh <ref>. 랩·에뮬레이터는 없으면 띄운다(KEEP_RUNNING=1 이면 끝나도 둔다).
@@ -217,10 +219,45 @@ stage_down() {
   log "handoff: rich 앱 pid $(state_get HANDOFF_PID) 백그라운드, 랩 down(503)"
 }
 
+# ---------------------------------------------------------------- freeze(단계적 컷오버)
+# 운영 순서(PR #109): v1 이 조회만 받고 쓰기는 앞단이 503 JSON 으로 막는다. Android 는 시작할 때 시간표를 읽지 못하거나 초기화가
+# 10초를 넘으면 로그아웃할 수 있어서 이 단계를 둔다. 여기서 보는 것: 쓰기 차단 중 콜드 스타트해도 로그인과 시간표가 그대로다.
+stage_freeze() {
+  ensure_env
+  [[ "$("$LAB" phase)" == freeze ]] || die "freeze 는 랩이 freeze 일 때 돌린다 (지금 $("$LAB" phase)). lab.sh set-phase freeze"
+  "$LAB" mark "android freeze start $RUN_TAG" >/dev/null
+  logcat_mark
+  local name
+  for name in "${PERSONAS[@]}" "${SOCIAL[@]}"; do
+    expect_logout "$name" && continue
+    "$APPST" restore "pre-$name"
+    SOFT=1 run freeze/survival "$name" stages/post_survival.yaml
+    token_check freeze "$name"
+  done
+  if has rich; then
+    # 탭을 옮겨 요청(쓰기 포함)을 더 일으킨 뒤에도 홈과 토큰이 그대로인지
+    "$APPST" restore pre-rich
+    SOFT=1 run freeze/navigate rich stages/post_survival.yaml
+    SOFT=1 run freeze/navigate rich stages/down_navigate.yaml
+    SOFT=1 run freeze/navigate rich common/assert_home.yaml
+    token_check freeze/navigate rich
+    "$S/observe.sh" "$REPORTS_DIR/freeze/navigate" "rich-after-navigation"
+    # 생존 확인용 인스턴스: 쓰기 차단 중 띄운 rich 를 백그라운드에 두고, 이관과 조회 전환 뒤 post-survival 이 재개한다
+    adbs shell input keyevent KEYCODE_HOME
+    sleep 2
+    state_set HANDOFF_PID "$("$APPST" pid)"
+    log "handoff: rich 앱 pid $(state_get HANDOFF_PID) 백그라운드, 랩 freeze"
+  fi
+  logcat_save freeze
+  "$S/check-traffic.sh" freeze freeze || FAILURES+=("traffic/freeze")
+}
+
 # ---------------------------------------------------------------- post
 stage_post_survival() {
   ensure_env
-  if [[ "$("$LAB" phase)" != v2 ]]; then "$LAB" set-phase v2 503; fi
+  # 단계적 컷오버면 조회만 v2 로 넘긴 switch 단계에서도 돈다(쓰기는 아직 503). 그 밖에는 기존처럼 down → 이관 → v2.
+  case "$("$LAB" phase)" in v2|switch) ;; *) "$LAB" set-phase v2 503 ;; esac
+  local traffic_phase; traffic_phase="$("$LAB" phase)"
   "$LAB" mark "android post start $RUN_TAG" >/dev/null
   logcat_mark
   local out="$REPORTS_DIR/post/survival"
@@ -260,14 +297,14 @@ stage_post_survival() {
     "$APPST" save "post-$name"
   done
   logcat_save post/survival
-  "$S/check-traffic.sh" v2 post-survival || FAILURES+=("traffic/post-survival")
+  "$S/check-traffic.sh" "$traffic_phase" post-survival || FAILURES+=("traffic/post-survival")
   # 4) 이관 규칙상 v2 로 토큰을 옮기지 않는 사용자(덤프 lab 의 dump-guest 등): 콜드 스타트하면 로그아웃해 온보딩으로 가는 것이 기대값이다.
   #    그 인증 오류는 기대한 것이므로 위 트래픽 판정 뒤에 돌리고, 이상 응답은 traffic/expected-logout.txt 에 기록만 한다.
   for name in "${logout[@]+"${logout[@]}"}"; do
     "$APPST" restore "pre-$name"
     run post/survival "$name" stages/post_expect_logout.yaml
   done
-  if (( ${#logout[@]} )); then "$LAB" findings v2 > "$REPORTS_DIR/traffic/expected-logout.txt" || true; fi
+  if (( ${#logout[@]} )); then "$LAB" findings "$traffic_phase" > "$REPORTS_DIR/traffic/expected-logout.txt" || true; fi
 }
 
 # 랩 /status 의 ids.legacyTokenMigrated 가 false 인 페르소나(덤프 lab 이 정한다. 시드 페르소나에는 없다)
@@ -285,6 +322,7 @@ MODE="${1:-all}"
 case "$MODE" in
   pre) stage_pre ;;
   down) stage_down ;;
+  freeze) stage_freeze ;;
   post) stage_post ;;
   post-survival) stage_post_survival ;;
   post-features|post-links|post-fresh) "stage_${1//-/_}" ;;

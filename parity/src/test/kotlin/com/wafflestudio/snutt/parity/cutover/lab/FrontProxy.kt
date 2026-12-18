@@ -31,9 +31,11 @@ enum class DownMode(
 sealed interface Route {
     val phase: String
 
+    /** [frozen]이면 운영 `freeze.yaml`(waffle-world-oci #219)처럼 조회만 넘기고 나머지는 앞단이 503 JSON으로 답한다. */
     data class Backend(
         override val phase: String,
         val baseUrl: String,
+        val frozen: Boolean = false,
     ) : Route
 
     data class Down(
@@ -179,6 +181,12 @@ class FrontProxy(
                         note = "down: ${current.mode.description}"
                         responseBody = "no healthy upstream".toByteArray()
                         responseHeaders = mapOf("content-type" to listOf("text/plain"))
+                    }
+                    is Route.Backend if current.frozen && !Freeze.allows(method, uri.rawPath) -> {
+                        status = 503
+                        note = Freeze.NOTE
+                        responseBody = Freeze.BODY.toByteArray()
+                        responseHeaders = Freeze.HEADERS
                     }
                     is Route.Backend -> {
                         val forwarded = forward(current.baseUrl, method, uri, requestHeaders, requestBody)
@@ -327,4 +335,26 @@ class FrontProxy(
             origin: String,
         ): Boolean = Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) }).matches(origin)
     }
+}
+
+/**
+ * 운영 쓰기 차단(waffle-world-oci `argocd/snutt-prod/snutt-timetable/freeze.yaml`)을 옮긴 것. Istio VirtualService의 첫 route에
+ * 메서드·경로 match를 붙이고, 맞지 않는 요청은 마지막 route `snutt-maintenance`의 directResponse 503으로 보낸다.
+ */
+object Freeze {
+    private val READ_METHODS = Regex("GET|HEAD|OPTIONS")
+    private val SEARCH_POST = Regex("^/((v1/)?(search_query|themes/search)|v2/lectures/search)$")
+
+    const val NOTE = "freeze: 쓰기 차단(snutt-maintenance)"
+
+    const val BODY =
+        """{"errcode":0,"title":"서버 점검 안내","displayTitle":"서버 점검 안내","message":"서버 점검 중입니다.",""" +
+            """"displayMessage":"점검이 끝난 뒤 다시 시도해 주세요."}"""
+
+    val HEADERS = mapOf("content-type" to listOf("application/json"), "cache-control" to listOf("no-store"))
+
+    fun allows(
+        method: String,
+        rawPath: String,
+    ): Boolean = READ_METHODS.matches(method) || (method == "POST" && SEARCH_POST.matches(rawPath))
 }

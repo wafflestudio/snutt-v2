@@ -49,6 +49,38 @@ lab과 replay는 [parity](parity.md)의 v1 컨테이너(snutt, snutt-ev), 시드
 | `v1` | v1 snutt 컨테이너로 넘긴다. 운영 v1처럼 `/v1/ev-service/**`, `/ev-service/**`는 snutt가 snutt-ev로 프록시한다. snutt-ev를 같은 호스트에 직접 노출하는 경로는 운영에도 없다 |
 | `down` | 서버가 없는 상태. 방식은 셋이다. `UNAVAILABLE_503`: HTTP 503 `text/plain` `no healthy upstream`. `REFUSED`: 포트를 닫아 연결 거부. `RESET`: 연결을 받고 요청을 읽기 전에 RST로 끊는다 |
 | `v2` | 이관 뒤 같은 JVM에서 뜬 v2(v1compat 포함)로 넘긴다 |
+| `freeze` | 단계적 컷오버. v1으로 넘기되 조회(GET, HEAD, OPTIONS, 강의·테마 검색 POST)만 넘기고 나머지는 앞단이 운영 점검 본문(503, `errcode 0`)으로 답한다 |
+| `verify` | 단계적 컷오버. 공개 앞단은 `freeze` 그대로이고, 이관을 마친 v2가 `/status`의 `backends.v2`로만 닿는다 |
+| `switch` | 단계적 컷오버. 조회는 v2로 넘기고 쓰기는 계속 503이다 |
+
+### 단계적 컷오버
+
+운영 전환은 PR #109(이 저장소 `scripts/snutt-prod.sh`)와 waffle-world-oci #219의 순서를 따른다. v1을 내리지 않고 Istio VirtualService로
+쓰기만 막은 채(조회는 v1) 이관하고, 내부에서 v2를 확인한 뒤 조회를 v2로 넘기고, 마지막에 쓰기를 연다. Android 앱은 시작할 때 시간표를 읽지
+못하면 로그아웃할 수 있어 조회를 끊지 않는다. lab은 Kubernetes·Istio·Argo CD 없이 앞단 프록시가 같은 동작을 한다.
+
+| 운영 | lab |
+|---|---|
+| `snutt-prod.sh freeze`: VirtualService에 `freeze.yaml`(조회 match + `snutt-maintenance` directResponse 503) | `POST /phase/freeze` |
+| `snutt-migration.sh run prod`: Job이 Mongo·강의평 MySQL을 읽어 `snutt_v2_prod`에 쓴다 | `POST /phase/migrate`의 이관(v1 컨테이너는 떠 있다) |
+| `snutt-prod.sh verify`: v2 replicas 2, port-forward로 확인 | 같은 호출에서 v2 기동, `backends.v2`로 확인 |
+| `snutt-prod.sh switch`: `route-v2.yaml`로 목적지를 `snutt-api`로 | `POST /phase/switch` |
+| `snutt-prod.sh open`: `freeze.yaml` 제거 | `POST /phase/open` |
+
+옮기지 않은 것: 메시 안 쓰기 차단(AuthorizationPolicy), v1 스케줄러·CronJob 정지(lab의 v1에는 돌지 않는다), `resume`·`retire`·`refreeze`,
+점검 공지(관리자 API). 트래픽 요약은 앞단이 막은 503을 `serverErrors`가 아니라 `frozenWrites`로 센다.
+
+한 번에 돌리기: `CUTOVER_FLOW=staged cutover/run-all.sh`(웹·Android). 범위는 이관 결과와 기존 사용자 생존이다.
+
+| 순서 | 랩 | 하는 일 |
+|---|---|---|
+| pre | `v1` | 기존과 같다(웹·Android 페르소나 로그인, 데이터 만들기, 보관) |
+| freeze | `freeze` | API(`cutover/staged/check-api.sh freeze`): 모든 페르소나의 v1 토큰으로 내 정보·시간표·알림 조회, 값을 남긴다. 쓰기 5종은 503 점검 본문, 검색 POST는 통과. Android: 페르소나마다 pre 보관본을 되돌려 콜드 스타트 생존과 토큰 유지, rich는 탭 이동 뒤에도 유지, 마지막 rich를 백그라운드에 둔다 |
+| migrate·verify | `verify` | 이관(v1은 계속 조회를 받는다). API: 내부 v2에서 같은 토큰으로 조회하고 freeze 때 v1 값(사용자, 시간표 id·제목·학기·강의 id, 알림 수)과 비교 |
+| switch | `switch` | API: 공개 주소(v2)에서 같은 비교와 쓰기 503. Android: `post-survival`(백그라운드 rich 재개, 페르소나별 콜드 스타트 생존·스크린샷 비교, 트래픽 판정) |
+| open | `v2` | API: 모든 토큰이 살아 있고 시간표 만들기·읽기·지우기가 된다. 웹: `post-survival` |
+
+API 확인 결과는 회차 디렉터리의 `staged/<단계>.tsv`이고, FAIL이 있으면 `summary.md`의 실패 표에 `api`로 나오며 종료 코드가 1이다.
 
 down 기본값을 503으로 둔 이유: 운영은 Istio ingress gateway 뒤에 있고(CORS도 Istio가 답한다), 파드가 없는 서비스로 가는 요청에 Envoy는 연결을 끊지 않고 `503 no healthy upstream`을 돌려준다. 앱 프로세스를 직접 노출하던 구성이라면 `REFUSED`가 가깝다. 이 판단은 레포 밖 인프라 설정에 기댄 추론이다.
 
@@ -64,6 +96,10 @@ v2 단계의 v2는 프로파일 `test,prod`로 뜬다. `prod`가 있어야 딥�
 | `POST /phase/down?mode=503\|refused\|reset` | down으로 바꾼다 |
 | `POST /phase/v1` | down에서 v1으로 돌아간다(컷오버 전만) |
 | `POST /phase/v2?mode=…` | 컷오버. 앞단을 down으로 바꾸고, v1 컨테이너를 내리고, 그 순간의 Mongo·EV 데이터(v1 단계에서 앱이 쓴 것 포함)를 실제 migration 단계로 옮긴 뒤 v2를 띄운다. 끝날 때까지 기다렸다가 `{startedAt, stopV1Ms, migrationMs, v2StartMs, totalMs, failure, resolutions}`를 준다. 이관이 실패하면 down에 머문다 |
+| `POST /phase/freeze` | 단계적 컷오버. `v1`에서 쓰기를 막는다 |
+| `POST /phase/migrate` | 단계적 컷오버. `freeze`에서 v1을 띄워 둔 채 이관하고 v2를 띄워 `verify`가 된다. 응답은 `/phase/v2`와 같은 이관 결과(`stopV1Ms`는 0). 실패하면 `freeze`에 머문다 |
+| `POST /phase/switch` | 단계적 컷오버. `verify`에서 조회를 v2로 넘긴다 |
+| `POST /phase/open` | 단계적 컷오버. `switch`에서 쓰기를 열어 `v2`가 되고 v1 컨테이너를 내린다 |
 | `POST /reset` | v2를 내리고 DB를 지운 뒤 v1과 시드를 처음부터 다시 띄운다. 트래픽 기록은 새 파일(`traffic-<runId>-reset<n>.jsonl`)로 바뀐다(`/status`의 `trafficLog`) |
 | `GET /mail?to=&after=<seq>` | 서버가 보낸 메일(v1·v2). `code`는 본문의 숫자 6자리 |
 | `GET /mail/latest-code?to=<email>` | 가장 최근 인증 코드 |

@@ -293,12 +293,15 @@ object TrafficSummary {
                             )
                         }
                     val status = { it: JsonNode -> it.path("status").asInt() }
+                    val frozen = { it: JsonNode -> it.path("note").let { n -> n.isString && n.asString() == Freeze.NOTE } }
                     val errcode = { it: JsonNode -> it.path("errcode").takeIf { e -> e.isNumber }?.asInt() }
                     mapOf(
                         "phase" to groupPhase,
                         "client" to groupClient,
                         "requests" to list.size,
-                        "serverErrors" to counted(list.filter { status(it) >= 500 }),
+                        // 단계적 컷오버의 쓰기 차단(앞단이 답한 503)은 기대한 응답이라 serverErrors 와 따로 센다.
+                        "serverErrors" to counted(list.filter { status(it) >= 500 && !frozen(it) }),
+                        "frozenWrites" to counted(list.filter(frozen)),
                         "notServed" to counted(list.filter { status(it) == 404 || status(it) == 405 }),
                         "authErrors" to counted(list.filter { errcode(it) in AUTH_ERRCODES }),
                         "otherClientErrors" to

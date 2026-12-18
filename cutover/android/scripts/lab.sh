@@ -8,8 +8,10 @@
 #                                        LAB_ARGS 의 -D 인자를 더 넘긴다(외부 덤프: docs/cutover-e2e.md "외부 덤프"). 기동은 LAB_START_TIMEOUT 초(기본 600)까지 기다린다
 #   lab.sh stop                          이 스크립트가 띄운 랩을 내린다(컨테이너도 랩의 shutdown hook 이 내린다)
 #   lab.sh status                        원본 /status JSON
-#   lab.sh phase                         starting | v1 | down | v2
+#   lab.sh phase                         starting | v1 | down | v2 | freeze | verify | switch
 #   lab.sh set-phase <v1|down|v2> [mode] down 의 mode: 503 | refused | reset. v2 는 실제 이관까지 동기로 기다린다
+#   lab.sh set-phase <freeze|migrate|switch|open>  단계적 컷오버(운영 PR #109). migrate 는 이관과 v2 내부 기동까지 기다려 verify 가 되고,
+#                                        open 은 v2 가 된다(docs/cutover-e2e.md "단계적 컷오버")
 #   lab.sh reset                         처음 상태로 다시 시드
 #   lab.sh persona <name> <field>        페르소나 필드(localId, password, email, nickname, token, ...)
 #   lab.sh expected-timetable <name>     pre 가 현재 시간표로 고를 시간표(덤프 페르소나는 앱이 여는 가장 최근에 고친 시간표, 아니면 대표, 없으면 기본 이름이 아닌 것, 없으면 첫 시간표): "제목\t첫 강의명\t학기 이름(2026년 2학기)"
@@ -44,7 +46,7 @@ lab_java_pids() { ps -axww -o pid= -o command= | awk -v port="cutover.control-po
 cmd="${1:-}"; shift || true
 case "$cmd" in
   start)
-    if [[ "$(get /status 2>/dev/null | jq -r '.phase' 2>/dev/null)" =~ ^(v1|down|v2)$ ]]; then
+    if [[ "$(get /status 2>/dev/null | jq -r '.phase' 2>/dev/null)" =~ ^(v1|down|v2|freeze|verify|switch)$ ]]; then
       # 덤프를 달라고 했는데 시드 랩(rich 가 있는 랩)이 떠 있으면 dump-* 페르소나가 없어 뒤 단계가 엉뚱하게 실패한다
       if [[ "${LAB_ARGS:-}" == *cutover.source.mongo-archive* ]] && get /status | jq -e 'any(.personas[]; .name == "rich")' >/dev/null; then
         die "LAB_ARGS 로 덤프를 줬지만 시드 랩이 떠 있다. 'lab.sh stop' 뒤 다시 start"
@@ -96,7 +98,16 @@ case "$cmd" in
         failure="$(jq -r '.failure // empty' <<<"$report")"
         [[ -z "$failure" ]] || die "이관 실패: $failure"
         ;;
-      *) die "v1, down, v2 중 하나" ;;
+      freeze|switch) post "/phase/$target" >/dev/null ;;
+      migrate)
+        report="$(post /phase/migrate "${LAB_CUTOVER_TIMEOUT:-600}")"
+        printf '%s\n' "$report" > "$REPORTS_DIR/migration-report.json"
+        failure="$(jq -r '.failure // empty' <<<"$report")"
+        [[ -z "$failure" ]] || die "이관 실패: $failure"
+        target=verify
+        ;;
+      open) post /phase/open >/dev/null; target=v2 ;;
+      *) die "v1, down, v2, freeze, migrate, switch, open 중 하나" ;;
     esac
     [[ "$(get /status | jq -r '.phase')" == "$target" ]] || die "랩 phase 가 $target 이 아니다"
     log "lab phase = $target${2:+ ($2)}"

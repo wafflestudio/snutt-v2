@@ -14,6 +14,9 @@
 #   DUMP_DIR=<dir>                                 운영 덤프 모드: <dir>/snutt.archive.gz, <dir>/snutt-ev.sql.gz 로 랩을 띄운다(docs/cutover-e2e.md "외부 덤프").
 #                                                  웹·iOS 는 시드 페르소나 로그인에 묶여 SKIP, Android 는 dump-* 페르소나 토큰 주입 생존 확인만(pre → 컷오버 → post-survival)
 #   DUMP_PERSONAS="dump-local-android …"           덤프 모드에서 Android 가 돌 페르소나(기본은 아래 DUMP_PERSONAS_DEFAULT)
+#   CUTOVER_FLOW=staged                            운영 PR #109 의 단계적 컷오버로 돈다: pre → freeze(v1 조회만, 쓰기 503) → 이관(v1 은 계속 조회)
+#                                                  → verify(내부 v2) → switch(조회 v2, 쓰기 503) → open(v2). 이관 결과와 기존 사용자 생존만 본다
+#                                                  (API 확인 cutover/staged/check-api.sh, Android freeze·post-survival, 웹 post-survival). iOS·덤프 모드는 안 된다
 #   CUTOVER_MACHINE=<이름>                         회차 이름 뒤에 붙는 머신 이름(기본 hostname). 여러 사람의 회차가 겹치지 않게 한다
 # 종료 코드: 0 = 사람이 상태를 정하지 않은 FAIL 없음, 1 = 그런 FAIL 이 있음(cutover-state/test-cases/), 2 = 인프라 오류(랩, 빌드, 에뮬레이터, 서버)
 #
@@ -35,6 +38,8 @@ done
 # 운영 덤프 모드. 덤프에는 시드 페르소나(rich, webrich, iosrich …)와 그 비밀번호가 없어 웹·iOS 는 돌 수 없다(iOS 는 토큰 주입 경로도 없다).
 # Android 는 기기를 가진 전형과 경계 사용자를 토큰 주입으로 띄워 생존만 본다. dump-guest 는 이관 규칙상 v2 에서 토큰이 통하지 않는 것이 기대값이다.
 DUMP_PERSONAS_DEFAULT="dump-local-android dump-kakao-android dump-google-android dump-heavy dump-extreme dump-multi-auth dump-unverified dump-guest"
+FLOW="${CUTOVER_FLOW:-down}"
+[[ "$FLOW" == down || "$FLOW" == staged ]] || { echo "CUTOVER_FLOW 는 down 또는 staged" >&2; exit 2; }
 DUMP=0; SKIPPED=()
 if [[ -n "${DUMP_DIR:-}" ]]; then
   DUMP=1
@@ -48,6 +53,14 @@ if [[ -n "${DUMP_DIR:-}" ]]; then
   kept=()
   for c in "${CLIENTS[@]}"; do
     if [[ "$c" == android ]]; then kept+=("$c"); else SKIPPED+=("$c"); fi
+  done
+  CLIENTS=("${kept[@]+"${kept[@]}"}")
+fi
+if [[ "$FLOW" == staged ]]; then
+  [[ -z "${DUMP_DIR:-}" ]] || { echo "CUTOVER_FLOW=staged 는 시드 랩에서만 돈다(DUMP_DIR 없이)" >&2; exit 2; }
+  kept=()
+  for c in "${CLIENTS[@]}"; do
+    if [[ "$c" == ios ]]; then SKIPPED+=("$c"); else kept+=("$c"); fi
   done
   CLIENTS=("${kept[@]+"${kept[@]}"}")
 fi
@@ -70,13 +83,16 @@ export LIVE_SHOT_DIR="${LIVE_SHOT_DIR:-$STATE/live}"
 rm -f "$LIVE_SHOT_DIR"/web-* 2>/dev/null || true
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG" >&2; }
-log "시험 회차 $TS: CLIENTS=${CLIENTS[*]+"${CLIENTS[*]}"} ANDROID_VERSION=$ANDROID_VERSION ($(uname -s) $(uname -m))$( (( DUMP )) && echo " 운영 덤프 모드")"
+log "시험 회차 $TS: CUTOVER_FLOW=$FLOW CLIENTS=${CLIENTS[*]+"${CLIENTS[*]}"} ANDROID_VERSION=$ANDROID_VERSION ($(uname -s) $(uname -m))$( (( DUMP )) && echo " 운영 덤프 모드")"
 printf '%s\n' "${CLIENTS[@]+"${CLIENTS[@]}"}" > "$OUT/clients.txt"
 STEPS="$OUT/steps.tsv"; : > "$STEPS"
 # 돌리지 않은 클라이언트·단계: "client\tstage\t이유". 실패가 아니다(summary.md 단계 표에 SKIP 으로, 대시보드에 안내로 보인다).
 SKIPS="$OUT/skipped.tsv"; : > "$SKIPS"
 skip() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$SKIPS"; log "== $1 $2 SKIP: $3"; }
-for c in "${SKIPPED[@]+"${SKIPPED[@]}"}"; do skip "$c" all "운영 덤프 모드: 시드 페르소나 로그인에 묶여 있어 돌 수 없다"; done
+for c in "${SKIPPED[@]+"${SKIPPED[@]}"}"; do
+  if [[ "$FLOW" == staged ]]; then skip "$c" all "단계적 컷오버(CUTOVER_FLOW=staged)는 웹·Android 만 붙였다"
+  else skip "$c" all "운영 덤프 모드: 시드 페르소나 로그인에 묶여 있어 돌 수 없다"; fi
+done
 # step <client> <stage> <command...>: 결과를 steps.tsv 에 "client\tstage\texit\t초" 로 남긴다.
 step() {
   local client="$1" stage="$2"; shift 2
@@ -134,7 +150,7 @@ if (( ${#missing[@]} )); then infra "필요한 명령이 없다: ${missing[*]}";
 
 # ---- 1. 랩 ----------------------------------------------------------------
 lab_was_up=0
-[[ "$(curl -fsS -m 3 "$LAB_CONTROL_URL/status" 2>/dev/null | jq -r .phase 2>/dev/null)" =~ ^(v1|down|v2)$ ]] && lab_was_up=1
+[[ "$(curl -fsS -m 3 "$LAB_CONTROL_URL/status" 2>/dev/null | jq -r .phase 2>/dev/null)" =~ ^(v1|down|v2|freeze|verify|switch)$ ]] && lab_was_up=1
 # 떠 있는 랩의 종류(시드 랩에는 rich 가 있다)가 이번 모드와 다르면 다시 시드해도 소용없으므로 내리고 다시 띄운다.
 if (( lab_was_up )); then
   lab_dump=1; curl -fsS "$LAB_CONTROL_URL/status" | jq -e 'any(.personas[]?; .name == "rich")' >/dev/null && lab_dump=0
@@ -255,6 +271,42 @@ has web && step web pre web_stage pre
 has android && step android pre "$AND/scripts/run-cutover.sh" pre
 (( DUMP )) && ! has android && log "Android 를 고르지 않아 랩 기동과 컷오버(이관)만 잰다"
 has ios && step ios pre ios_stage pre
+
+# ---- 5~7. 단계적 컷오버(CUTOVER_FLOW=staged) ------------------------------------------
+# 운영 런북(PR #109) 순서. 랩 앞단이 Istio VirtualService 대신 쓰기 차단(freeze.yaml)과 목적지 전환(route-v2.yaml)을 한다.
+if [[ "$FLOW" == staged ]]; then
+  API_CHECK="$CUT/staged/check-api.sh"
+  phase_to() { curl -fsS -m "${2:-60}" -X POST "$LAB_CONTROL_URL/phase/$1"; }
+  # freeze: v1 은 조회만, 쓰기는 앞단이 503 JSON
+  phase_to freeze >/dev/null || { infra "freeze 전환 실패"; exit 2; }
+  log "랩 freeze: v1 조회만, 쓰기 503"
+  step api freeze "$API_CHECK" freeze "$OUT/staged"
+  has android && step android freeze "$AND/scripts/run-cutover.sh" freeze
+  # 이관: v1 은 freeze 로 계속 조회를 받는다. 끝나면 v2 를 내부로만 띄운다(verify)
+  report="$(phase_to migrate "${LAB_CUTOVER_TIMEOUT:-900}")" || { infra "이관 호출 실패"; exit 2; }
+  printf '%s\n' "$report" > "$OUT/migration-report.json"
+  [[ -z "$(jq -r '.failure // empty' <<<"$report")" ]] || { infra "이관 실패: $(jq -r .failure <<<"$report")"; exit 2; }
+  log "이관 완료(v1 조회 유지): $(jq -c '{totalMs, migrationMs, v2StartMs}' <<<"$report")"
+  step api verify "$API_CHECK" verify "$OUT/staged"
+  # switch: 공개 조회를 v2 로, 쓰기는 여전히 503
+  phase_to switch >/dev/null || { infra "switch 전환 실패"; exit 2; }
+  log "랩 switch: 조회 v2, 쓰기 503"
+  step api switch "$API_CHECK" switch "$OUT/staged"
+  has android && step android post-survival "$AND/scripts/run-cutover.sh" post-survival
+  # open: v2 에 쓰기를 연다
+  phase_to open >/dev/null || { infra "open 전환 실패"; exit 2; }
+  log "랩 open: v2"
+  step api open "$API_CHECK" open "$OUT/staged"
+  has web && step web post-survival web_stage post-survival
+  python3 -I "$CUT/summarize-run.py" "$OUT" > "$OUT/summary.md"
+  node "$CUT/dashboard/server.mjs" --check "$TS" >> "$OUT/summary.md"
+  code=$?
+  # API 확인 실패는 대시보드 test case 가 아니라서 --check 가 모른다. 따로 실패로 본다.
+  grep -q $'\tFAIL\t' "$OUT"/staged/*.tsv 2>/dev/null && code=1
+  log "요약: $OUT/summary.md (exit $code)"
+  [[ -s "$OUT/infra-errors.txt" ]] && exit 2
+  exit "$code"
+fi
 
 # ---- 5. down ----------------------------------------------------------------
 curl -fsS -X POST "$LAB_CONTROL_URL/phase/down?mode=503" >/dev/null || infra "down 전환 실패"

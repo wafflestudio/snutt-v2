@@ -241,6 +241,81 @@ class CutoverLab(
         }
     }
 
+    // ---- 단계적 컷오버(운영 PR #109, waffle-world-oci #219): freeze → migrate(=verify) → switch → open ----
+    // 운영은 Istio VirtualService를 GitOps로 바꾼다. lab은 같은 앞단 프록시에서 [Route.Backend.frozen]과 목적지만 바꾼다.
+
+    /** `snutt-prod.sh freeze`: v1이 조회만 받고 그 밖의 요청은 앞단이 503 JSON으로 답한다. */
+    @Synchronized
+    fun freeze() {
+        check(phase == "v1") { "v1 단계에서만 쓰기를 막는다(지금 $phase)" }
+        proxy.switch(Route.Backend("freeze", ParityContainers.v1SnuttUrl, frozen = true))
+        enter("freeze")
+    }
+
+    /**
+     * `snutt-migration.sh run` + `snutt-prod.sh verify`: v1을 쓰기 차단 상태로 계속 띄워 둔 채 Mongo·EV를 v2 DB로 옮기고, v2를 띄운다.
+     * 공개 앞단은 그대로 v1(조회만)이다. v2는 `/status`의 `backends.v2`로만 닿는다(운영의 port-forward). 이관이 실패하면 freeze에 머문다.
+     */
+    @Synchronized
+    fun migrateWhileFrozen(): MigrationReport {
+        check(phase == "freeze") { "freeze 단계에서만 이관한다(지금 $phase)" }
+        busy = "migrate"
+        val started = System.nanoTime()
+        val startedAt = Instant.now().toString()
+        try {
+            runCatching { seed.refreshNotificationDeeplinks() }
+            val migrateStarted = System.nanoTime()
+            var failure: String? = null
+            var resolutions: Map<String, Any?> = emptyMap()
+            try {
+                val (jdbc, dataSource) = LabV2.migrationTarget()
+                dataSource.use {
+                    val context = ParityEnvironment.migrate(jdbc)
+                    resolutions =
+                        context.resolutions.toMap() + ("users" to context.userIds.size) + ("timetables" to context.timetableIds.size)
+                }
+            } catch (e: Throwable) {
+                failure = e.toString()
+            }
+            val migrateMs = msSince(migrateStarted)
+            if (failure != null) {
+                return MigrationReport(startedAt, 0, migrateMs, 0, msSince(started), failure, resolutions).also { migration = it }
+            }
+            val v2Started = System.nanoTime()
+            LabV2.start()
+            val v2Ms = msSince(v2Started)
+            enter("verify", "v2 내부 기동, 공개는 v1 freeze")
+            return MigrationReport(startedAt, 0, migrateMs, v2Ms, msSince(started), null, resolutions).also { migration = it }
+        } finally {
+            busy = null
+        }
+    }
+
+    /** `snutt-prod.sh switch`: 공개 조회를 v2로 보낸다. 쓰기는 계속 503이다. */
+    @Synchronized
+    fun switchToV2() {
+        check(phase == "verify" && LabV2.running) { "verify 단계(이관 뒤 v2 기동)에서만 전환한다(지금 $phase)" }
+        proxy.switch(Route.Backend("switch", LabV2.url, frozen = true))
+        enter("switch")
+    }
+
+    /** `snutt-prod.sh open`: v2에 쓰기를 연다. 이후는 기존 컷오버 뒤와 같은 `v2` 단계다. v1은 내린다(`retire`를 당겨 한다). */
+    @Synchronized
+    fun openWrites() {
+        check(phase == "switch") { "switch 단계에서만 쓰기를 연다(지금 $phase)" }
+        proxy.switch(Route.Backend("v2", LabV2.url))
+        enter("v2", "open")
+        ParityContainers.stopV1Servers()
+    }
+
+    /** 서버 이벤트를 만들 백엔드의 세대. 단계적 컷오버 중에는 공개 조회를 받는 쪽이다. */
+    private fun serverPhase(): String =
+        when (phase) {
+            "freeze", "verify" -> "v1"
+            "switch" -> "v2"
+            else -> phase
+        }
+
     fun stop() {
         proxy.close()
         captureSink.stop()
@@ -263,7 +338,7 @@ class CutoverLab(
 
     /** 지금 단계의 백엔드에 직접 붙는 클라이언트(트리거용, 트래픽 기록에 남지 않는다). */
     private fun backend(): LabHttp =
-        when (phase) {
+        when (serverPhase()) {
             "v1" -> LabSeed.v1Client(ParityContainers.v1SnuttUrl)
             "v2" -> LabSeed.v1Client(LabV2.url)
             else -> error("$phase 단계에서는 서버 이벤트를 만들 수 없다")
@@ -285,7 +360,7 @@ class CutoverLab(
         type: Int,
     ): Map<String, Any?> {
         val persona = persona(personaName)
-        return when (phase) {
+        return when (serverPhase()) {
             "v1" ->
                 if (deeplink != null) {
                     mapOf("notificationId" to seed.insertNotification(persona.userId, title, message, type, deeplink), "push" to false)
@@ -330,7 +405,7 @@ class CutoverLab(
      */
     fun triggerVacancy(personaName: String): Map<String, Any?> {
         val persona = persona(personaName)
-        return when (phase) {
+        return when (serverPhase()) {
             "v1" ->
                 mapOf(
                     "notificationId" to
@@ -372,7 +447,7 @@ class CutoverLab(
 
     /** 강의 일기장 알림 배치를 지금 돌린다(v1 관리자 API, v2 `DiaryScheduler`). */
     fun triggerDiary(): Map<String, Any?> =
-        when (phase) {
+        when (serverPhase()) {
             "v1" -> {
                 val response = backend().post("/v1/admin/diary/notifier/trigger", null, persona("admin").token)
                 mapOf("status" to response.status)
@@ -399,7 +474,7 @@ class CutoverLab(
         kind: String,
         push: Boolean,
     ): Map<String, Any?> {
-        check(phase == "v2") { "v2 단계에서만 만든다(지금 $phase)" }
+        check(serverPhase() == "v2") { "v2 단계에서만 만든다(지금 $phase)" }
         val persona = persona(personaName)
         val userId = v2UserId(persona)
         val jdbc = v2Jdbc()

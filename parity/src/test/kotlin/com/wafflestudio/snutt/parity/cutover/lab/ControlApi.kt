@@ -79,6 +79,19 @@ class ControlApi(
                             lab.status()
                         }
                         "POST /phase/v2" -> lab.cutover(param("mode")?.let(::downMode) ?: lab.config.downMode)
+                        "POST /phase/freeze" -> {
+                            lab.freeze()
+                            lab.status()
+                        }
+                        "POST /phase/migrate" -> lab.migrateWhileFrozen()
+                        "POST /phase/switch" -> {
+                            lab.switchToV2()
+                            lab.status()
+                        }
+                        "POST /phase/open" -> {
+                            lab.openWrites()
+                            lab.status()
+                        }
                         "POST /reset" -> {
                             lab.reset()
                             lab.status()
