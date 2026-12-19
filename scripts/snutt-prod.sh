@@ -47,9 +47,8 @@ freeze)
   for batch in snutt-timetable-batch snutt-ev-batch; do
     yq -i '.patches += [{"target":{"kind":"CronJob"}, "patch":"- op: add\n  path: /spec/suspend\n  value: true"}]' "$batch/kustomization.yaml"
   done
-  yq -i '.resources += ["freeze-internal.yaml"] | .patches += [{"path":"pause-schedulers.yaml"}]' "$route"
+  yq -i '.patches += [{"path":"pause-schedulers.yaml"}]' "$route"
   add_freeze
-  yq -i '.resources += ["freeze-ev.yaml"]' snutt-ev/kustomization.yaml
   ;;
 verify)
   require_phase snutt-timetable:1:0
