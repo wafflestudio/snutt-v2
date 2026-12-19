@@ -1,14 +1,16 @@
 package com.wafflestudio.snutt.core.domain.timetable.service
 
+import com.wafflestudio.snutt.core.common.client.LocalizedMessage
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
+import com.wafflestudio.snutt.core.domain.theme.dto.TimetableThemeDisplay
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
-import com.wafflestudio.snutt.core.domain.theme.service.TimetableThemeService
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
+import com.wafflestudio.snutt.core.domain.timetable.model.LectureOverrideField
 import com.wafflestudio.snutt.core.domain.timetable.model.LectureOverrides
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
 import com.wafflestudio.snutt.core.domain.timetable.model.TimetableLecture
@@ -17,6 +19,7 @@ import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableReposito
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 
 data class TimetableLectureAddRequest(
     val lectureId: Long,
@@ -29,19 +32,21 @@ data class CustomTimetableLectureAddRequest(
     val credit: Int? = null,
     val classPlaceAndTimes: List<ClassPlaceAndTime> = emptyList(),
     val remark: String? = null,
-    val color: ColorSet? = null,
-    val colorIndex: Int? = null,
+    val customColor: ColorSet? = null,
+    val paletteIndex: Int? = null,
     val isForced: Boolean = false,
 )
 
 data class TimetableLectureModifyRequest(
+    val resetFields: Set<LectureOverrideField> = emptySet(),
     val courseTitle: String? = null,
     val instructor: String? = null,
     val credit: Int? = null,
     val classPlaceAndTimes: List<ClassPlaceAndTime>? = null,
     val remark: String? = null,
-    val color: ColorSet? = null,
-    val colorIndex: Int? = null,
+    val customColor: ColorSet? = null,
+    val paletteIndex: Int? = null,
+    val legacyColorIndex: Int? = null,
     val academicYear: String? = null,
     val category: String? = null,
     val classification: String? = null,
@@ -56,7 +61,6 @@ class TimetableLectureService(
     private val timetableLectureRepository: TimetableLectureRepository,
     private val lectureRepository: LectureRepository,
     private val lectureService: LectureService,
-    private val timetableThemeService: TimetableThemeService,
     private val timetableLectureReminderService: TimetableLectureReminderService,
 ) {
     @Transactional
@@ -65,32 +69,29 @@ class TimetableLectureService(
         timetableId: Long,
         request: TimetableLectureAddRequest,
     ): TimetableDisplay {
-        // 동시 추가가 중복·겹침 검증을 통과하는 경쟁을 막기 위해 시간표 행을 잠그고 시작한다
-        val timetable =
-            timetableRepository.findByIdAndUserIdForUpdate(timetableId, userId)
-                ?: throw SnuttException(ErrorType.TIMETABLE_NOT_FOUND)
+        val timetable = lockTimetable(userId, timetableId)
         val lecture =
             lectureRepository.findByIdOrNull(request.lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
         if (timetable.year != lecture.year || timetable.semester != lecture.semester) {
-            throw SnuttException(ErrorType.WRONG_SEMESTER)
+            throw SnuttException(ErrorType.LECTURE_SEMESTER_MISMATCH)
         }
-        val existingLectures = timetableLectureRepository.findByTimetableId(timetable.id!!)
-        if (existingLectures.any { it.lectureId == lecture.id }) throw SnuttException(ErrorType.DUPLICATE_LECTURE)
+        val display = timetableService.displayOf(timetable)
+        if (display.lectures.any { it.lectureId == lecture.id }) throw SnuttException(ErrorType.DUPLICATE_LECTURE)
 
         val classTimes = lectureService.classTimesByLectureId(listOf(lecture.id!!))[lecture.id!!].orEmpty()
-        resolveTimeConflict(timetable, classTimes, request.isForced, null)
+        val remaining = resolveTimeConflict(display, classTimes, request.isForced, null)
 
-        val remaining = timetableLectureRepository.findByTimetableId(timetable.id!!)
-        val (colorIndex, color) =
-            timetableThemeService.getNewColorIndexAndColor(
-                timetable.themeId,
-                remaining.map { it.color },
-                remaining.map { it.colorIndex },
+        val paletteIndex = newPaletteIndex(display.theme, remaining)
+        val saved =
+            timetableLectureRepository.save(
+                TimetableLecture(timetableId = timetable.id!!, lectureId = lecture.id, paletteIndex = paletteIndex),
             )
-        timetableLectureRepository.save(
-            TimetableLecture(timetableId = timetable.id!!, lectureId = lecture.id, color = color, colorIndex = colorIndex),
+        return updatedDisplay(
+            userId = userId,
+            timetable = timetable,
+            theme = display.theme,
+            lectures = remaining + TimetableLectureDisplay(saved, lecture, classTimes, display.theme),
         )
-        return displayAfterLectureChange(userId, timetable)
     }
 
     @Transactional
@@ -99,38 +100,39 @@ class TimetableLectureService(
         timetableId: Long,
         request: CustomTimetableLectureAddRequest,
     ): TimetableDisplay {
-        // 동시 추가가 겹침 검증을 통과하는 경쟁을 막기 위해 시간표 행을 잠그고 시작한다
-        val timetable =
-            timetableRepository.findByIdAndUserIdForUpdate(timetableId, userId)
-                ?: throw SnuttException(ErrorType.TIMETABLE_NOT_FOUND)
-        if (ClassTimeUtils.timesOverlap(request.classPlaceAndTimes)) throw SnuttException(ErrorType.INVALID_TIME)
+        val timetable = lockTimetable(userId, timetableId)
+        if (request.courseTitle.isBlank()) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        if (request.customColor != null && request.paletteIndex != null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        validateClassTimes(request.classPlaceAndTimes)
 
-        resolveTimeConflict(timetable, request.classPlaceAndTimes, request.isForced, null)
+        val display = timetableService.displayOf(timetable)
+        val remaining = resolveTimeConflict(display, request.classPlaceAndTimes, request.isForced, null)
 
-        val remaining = timetableLectureRepository.findByTimetableId(timetable.id!!)
-        val (colorIndex, color) =
-            timetableThemeService.getNewColorIndexAndColor(
-                timetable.themeId,
-                remaining.map { it.color },
-                remaining.map { it.colorIndex },
+        val paletteIndex =
+            request.paletteIndex?.also { validatePaletteIndex(display.theme, it) } ?: newPaletteIndex(display.theme, remaining)
+        val saved =
+            timetableLectureRepository.save(
+                TimetableLecture(
+                    timetableId = timetable.id!!,
+                    lectureId = null,
+                    customColor = request.customColor,
+                    paletteIndex = paletteIndex,
+                    overrides =
+                        LectureOverrides(
+                            courseTitle = request.courseTitle,
+                            instructor = request.instructor,
+                            credit = request.credit,
+                            remark = request.remark,
+                            classPlaceAndTimes = request.classPlaceAndTimes,
+                        ),
+                ),
             )
-        timetableLectureRepository.save(
-            TimetableLecture(
-                timetableId = timetable.id!!,
-                lectureId = null,
-                color = request.color ?: color,
-                colorIndex = request.colorIndex ?: colorIndex,
-                overrides =
-                    LectureOverrides(
-                        courseTitle = request.courseTitle,
-                        instructor = request.instructor,
-                        credit = request.credit,
-                        remark = request.remark,
-                        classPlaceAndTimes = request.classPlaceAndTimes,
-                    ),
-            ),
+        return updatedDisplay(
+            userId = userId,
+            timetable = timetable,
+            theme = display.theme,
+            lectures = remaining + TimetableLectureDisplay(saved, null, emptyList(), display.theme),
         )
-        return displayAfterLectureChange(userId, timetable)
     }
 
     @Transactional
@@ -140,35 +142,70 @@ class TimetableLectureService(
         timetableLectureId: Long,
         request: TimetableLectureModifyRequest,
     ): TimetableDisplay {
-        val timetable = timetableService.getTimetable(userId, timetableId)
+        val timetable = lockTimetable(userId, timetableId)
         val timetableLecture = getTimetableLecture(timetable, timetableLectureId)
-        val existingDisplays = timetableService.displaysOf(listOf(timetable))[timetable.id!!].orEmpty()
+        if (request.customColor != null && request.paletteIndex != null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        if (request.legacyColorIndex != null && request.customColor == null) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        if (request.courseTitle?.isBlank() == true) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        val display = timetableService.displayOf(timetable)
+        request.legacyColorIndex?.let { validatePaletteIndex(display.theme, it - 1) }
+        val currentDisplay = display.lectures.first { it.id == timetableLecture.id }
+        val lecture =
+            timetableLecture.lectureId?.let {
+                lectureRepository.findByIdOrNull(it) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+            }
+        val lectureTimes = originalClassTimes(timetableLecture, currentDisplay)
 
+        val timesReset = LectureOverrideField.CLASS_PLACE_AND_TIMES in request.resetFields
+        val timesChanged = request.classPlaceAndTimes != null || timesReset
         val newTimes =
             request.classPlaceAndTimes
-                ?: existingDisplays.first { it.id == timetableLecture.id }.classPlaceAndTimes
-        if (ClassTimeUtils.timesOverlap(newTimes)) throw SnuttException(ErrorType.INVALID_TIME)
-        resolveTimeConflict(timetable, newTimes, request.isForced, timetableLecture.id)
+                ?: if (timesReset) {
+                    lectureTimes
+                } else {
+                    currentDisplay.classPlaceAndTimes
+                }
+        validateClassTimes(newTimes)
+        val remainingIds =
+            if (timesChanged) {
+                resolveTimeConflict(display, newTimes, request.isForced, timetableLecture.id).mapTo(hashSetOf()) { it.id }
+            } else {
+                null
+            }
 
-        request.color?.let { timetableLecture.color = it }
-        request.colorIndex?.let { timetableLecture.colorIndex = it }
-
-        timetableLecture.updateOverrides { o ->
-            o.copy(
-                courseTitle = request.courseTitle ?: o.courseTitle,
-                instructor = request.instructor ?: o.instructor,
-                credit = request.credit ?: o.credit,
-                remark = request.remark ?: o.remark,
-                classPlaceAndTimes = request.classPlaceAndTimes ?: o.classPlaceAndTimes,
-                academicYear = request.academicYear ?: o.academicYear,
-                category = request.category ?: o.category,
-                classification = request.classification ?: o.classification,
-                categoryPre2025 = request.categoryPre2025 ?: o.categoryPre2025,
-            )
+        request.paletteIndex?.let {
+            validatePaletteIndex(display.theme, it)
+            timetableLecture.paletteIndex = it
+            timetableLecture.customColor = null
+        }
+        request.customColor?.let { timetableLecture.customColor = it }
+        if (request.paletteIndex != null || request.customColor != null) {
+            timetableLecture.legacyColorIndex = request.legacyColorIndex
         }
 
-        timetableLectureReminderService.recomputeForTimetableLecture(timetableLecture.id!!, newTimes)
-        return displayAfterLectureChange(userId, timetable)
+        timetableLecture.updateOverrides { previous ->
+            val o = previous.without(request.resetFields)
+            val merged =
+                o.copy(
+                    courseTitle = request.courseTitle ?: o.courseTitle,
+                    instructor = request.instructor ?: o.instructor,
+                    credit = request.credit ?: o.credit,
+                    remark = request.remark ?: o.remark,
+                    classPlaceAndTimes = request.classPlaceAndTimes ?: o.classPlaceAndTimes,
+                    academicYear = request.academicYear ?: o.academicYear,
+                    category = request.category ?: o.category,
+                    classification = request.classification ?: o.classification,
+                    categoryPre2025 = request.categoryPre2025 ?: o.categoryPre2025,
+                )
+            lecture?.let { merged.withoutValuesOf(it, lectureTimes) } ?: merged
+        }
+
+        if (timetableLecture.lectureId == null && timetableLecture.overrides?.courseTitle.isNullOrBlank()) {
+            throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        }
+        if (timesChanged) timetableLectureReminderService.recomputeForTimetableLecture(timetableLecture.id!!, newTimes)
+        val modifiedItem = TimetableLectureDisplay(timetableLecture, lecture, lectureTimes, display.theme)
+        return updatedDisplay(userId, timetable, display.theme, replaceLecture(display.lectures, modifiedItem, remainingIds))
     }
 
     @Transactional
@@ -178,18 +215,42 @@ class TimetableLectureService(
         timetableLectureId: Long,
         isForced: Boolean,
     ): TimetableDisplay {
-        val timetable = timetableService.getTimetable(userId, timetableId)
+        val timetable = lockTimetable(userId, timetableId)
         val timetableLecture = getTimetableLecture(timetable, timetableLectureId)
-        if (timetableLecture.lectureId == null) throw SnuttException(ErrorType.CANNOT_RESET_CUSTOM_LECTURE)
-        val lecture =
-            lectureRepository.findByIdOrNull(timetableLecture.lectureId!!) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+        val lectureId = timetableLecture.lectureId ?: throw SnuttException(ErrorType.CANNOT_RESET_CUSTOM_LECTURE)
 
-        val classTimes = lectureService.classTimesByLectureId(listOf(lecture.id!!))[lecture.id!!].orEmpty()
-        resolveTimeConflict(timetable, classTimes, isForced, timetableLecture.id)
+        val display = timetableService.displayOf(timetable)
+        val currentDisplay = display.lectures.first { it.id == timetableLecture.id }
+        val lecture = lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+        val classTimes = originalClassTimes(timetableLecture, currentDisplay)
+        val remainingIds = resolveTimeConflict(display, classTimes, isForced, timetableLecture.id).mapTo(hashSetOf()) { it.id }
 
         timetableLecture.clearOverrides()
         timetableLectureReminderService.recomputeForTimetableLecture(timetableLecture.id!!, classTimes)
-        return displayAfterLectureChange(userId, timetable)
+        val resetItem = TimetableLectureDisplay(timetableLecture, lecture, classTimes, display.theme)
+        return updatedDisplay(userId, timetable, display.theme, replaceLecture(display.lectures, resetItem, remainingIds))
+    }
+
+    private fun replaceLecture(
+        lectures: List<TimetableLectureDisplay>,
+        updated: TimetableLectureDisplay,
+        remainingIds: Set<Long>?,
+    ): List<TimetableLectureDisplay> =
+        lectures.mapNotNull { item ->
+            when {
+                item.id == updated.id -> updated
+                remainingIds == null || item.id in remainingIds -> item
+                else -> null
+            }
+        }
+
+    private fun originalClassTimes(
+        timetableLecture: TimetableLecture,
+        currentDisplay: TimetableLectureDisplay,
+    ): List<ClassPlaceAndTime> {
+        val lectureId = timetableLecture.lectureId ?: return emptyList()
+        if (timetableLecture.overrides?.classPlaceAndTimes == null) return currentDisplay.classPlaceAndTimes
+        return lectureService.classTimesByLectureId(listOf(lectureId))[lectureId].orEmpty()
     }
 
     @Transactional
@@ -198,52 +259,90 @@ class TimetableLectureService(
         timetableId: Long,
         timetableLectureId: Long,
     ): TimetableDisplay {
-        val timetable = timetableService.getTimetable(userId, timetableId)
+        val timetable = lockTimetable(userId, timetableId)
         val timetableLecture = getTimetableLecture(timetable, timetableLectureId)
         timetableLectureRepository.delete(timetableLecture)
-        return displayAfterLectureChange(userId, timetable)
-    }
-
-    private fun displayAfterLectureChange(
-        userId: Long,
-        timetable: Timetable,
-    ): TimetableDisplay {
-        timetableRepository.touchUpdatedAt(timetable.id!!)
+        timetableRepository.touchUpdatedAt(listOf(timetable.id!!), Instant.now())
         return timetableService.getTimetableDisplay(userId, timetable.id!!)
     }
 
-    fun getTimetableLecture(
+    private fun updatedDisplay(
+        userId: Long,
+        timetable: Timetable,
+        theme: TimetableThemeDisplay,
+        lectures: List<TimetableLectureDisplay>,
+    ): TimetableDisplay {
+        timetableRepository.touchUpdatedAt(listOf(timetable.id!!), Instant.now())
+        val updatedTimetable = timetableService.getTimetable(userId, timetable.id!!)
+        return TimetableDisplay(timetable = updatedTimetable, theme = theme, lectures = lectures)
+    }
+
+    private fun lockTimetable(
+        userId: Long,
+        timetableId: Long,
+    ): Timetable =
+        timetableRepository.findForUpdateByIdAndUserId(timetableId, userId)
+            ?: throw SnuttException(ErrorType.TIMETABLE_NOT_FOUND)
+
+    private fun getTimetableLecture(
         timetable: Timetable,
         timetableLectureId: Long,
     ): TimetableLecture =
         timetableLectureRepository.findByIdAndTimetableId(timetableLectureId, timetable.id!!)
             ?: throw SnuttException(ErrorType.TIMETABLE_LECTURE_NOT_FOUND)
 
+    private fun newPaletteIndex(
+        theme: TimetableThemeDisplay,
+        lectures: List<TimetableLectureDisplay>,
+    ): Int {
+        val counts = theme.colors.indices.associateWith { index -> lectures.count { it.paletteIndex == index } }
+        val least = counts.values.min()
+        return counts.filterValues { it == least }.keys.random()
+    }
+
+    private fun validatePaletteIndex(
+        theme: TimetableThemeDisplay,
+        index: Int,
+    ) {
+        if (index !in theme.colors.indices) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+    }
+
+    private fun validateClassTimes(times: List<ClassPlaceAndTime>) {
+        val hasInvalidRange =
+            times.any { time ->
+                time.startMinute !in 0 until MINUTES_PER_DAY ||
+                    time.endMinute !in 1..MINUTES_PER_DAY ||
+                    time.startMinute >= time.endMinute
+            }
+        if (hasInvalidRange || ClassTimeUtils.timesOverlap(times)) throw SnuttException(ErrorType.INVALID_CLASS_TIME)
+    }
+
     private fun resolveTimeConflict(
-        timetable: Timetable,
+        display: TimetableDisplay,
         newTimes: List<ClassPlaceAndTime>,
         isForced: Boolean,
         selfId: Long?,
-    ) {
-        val displays = timetableService.displaysOf(listOf(timetable))[timetable.id!!].orEmpty()
-        val overlapping =
-            displays.filter { display ->
-                display.id != selfId && ClassTimeUtils.timesOverlap(newTimes, display.classPlaceAndTimes)
-            }
-        if (overlapping.isEmpty()) return
+    ): List<TimetableLectureDisplay> {
+        val (overlapping, remaining) =
+            display.lectures.partition { it.id != selfId && ClassTimeUtils.timesOverlap(newTimes, it.classPlaceAndTimes) }
+        if (overlapping.isEmpty()) return remaining
         if (!isForced) {
-            val confirmMessage = makeOverwritingConfirmMessage(overlapping)
-            throw SnuttException(ErrorType.LECTURE_TIME_OVERLAP, errorMessage = confirmMessage, displayMessage = confirmMessage)
+            throw SnuttException(ErrorType.LECTURE_TIME_OVERLAP, overlappingLectureTitles(overlapping))
         }
-        val overlappingIds = overlapping.map { it.id }
-        timetableLectureRepository.deleteAll(
-            timetableLectureRepository.findByTimetableId(timetable.id!!).filter { it.id in overlappingIds },
-        )
+        timetableLectureRepository.deleteAllById(overlapping.map { it.id })
+        return remaining
     }
 
-    private fun makeOverwritingConfirmMessage(overlappingLectures: List<TimetableLectureDisplay>): String {
-        val overlappingLectureTitles = overlappingLectures.map { "'${it.courseTitle}'" }.take(2).joinToString(", ")
-        val shortFormOfTitles = if (overlappingLectures.size < 3) "" else "외 ${overlappingLectures.size - 2}개의 "
-        return "$overlappingLectureTitles ${shortFormOfTitles}강의와 시간이 겹칩니다. 강의를 덮어씌우겠습니까?"
+    private fun overlappingLectureTitles(overlappingLectures: List<TimetableLectureDisplay>): LocalizedMessage {
+        val titles = overlappingLectures.map { "'${it.courseTitle}'" }.take(2).joinToString(", ")
+        val titlesEn = overlappingLectures.map { "'${it.courseTitleEn ?: it.courseTitle}'" }.take(2).joinToString(", ")
+        val others = overlappingLectures.size - 2
+        if (others <= 0) return LocalizedMessage(ko = titles, en = titlesEn)
+        val othersEn = if (others == 1) "1 other lecture" else "$others other lectures"
+        return LocalizedMessage(ko = "$titles 외 ${others}개의", en = "$titlesEn and $othersEn")
+    }
+
+    companion object {
+        private const val MINUTES_PER_DAY = 24 * 60
     }
 }

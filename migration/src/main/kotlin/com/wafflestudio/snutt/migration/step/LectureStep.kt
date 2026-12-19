@@ -1,36 +1,37 @@
 package com.wafflestudio.snutt.migration.step
 
-import com.wafflestudio.snutt.migration.AbstractMigrationStep
 import com.wafflestudio.snutt.migration.IdSequence
 import com.wafflestudio.snutt.migration.LectureSnapshot
 import com.wafflestudio.snutt.migration.MigrationContext
+import com.wafflestudio.snutt.migration.MigrationStep
 import com.wafflestudio.snutt.migration.MongoSource
 import com.wafflestudio.snutt.migration.bool
 import com.wafflestudio.snutt.migration.docs
 import com.wafflestudio.snutt.migration.id
-import com.wafflestudio.snutt.migration.instant
 import com.wafflestudio.snutt.migration.int
-import com.wafflestudio.snutt.migration.orNow
+import com.wafflestudio.snutt.migration.nullIfBlank
+import com.wafflestudio.snutt.migration.requireInt
+import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
 import org.bson.Document
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
+import java.time.Instant
 
 @Component
 class LectureStep(
     jdbc: JdbcTemplate,
     context: MigrationContext,
     private val mongo: MongoSource,
-) : AbstractMigrationStep(jdbc, context) {
-    override val name = "lecture"
+) : MigrationStep(jdbc, context) {
     override val tables = listOf("lecture_class_time", "lecture_registration_status", "lecture")
 
     override fun run() {
         val ids = IdSequence()
         val classTimeIds = IdSequence()
         val offerings = HashMap<String, Long>(256_000)
-        var classTimeCount = 0L
+        val now = Instant.now().toSqlTimestamp()
 
         writer("lecture", LECTURE_COLUMNS).use { lectures ->
             writer("lecture_class_time", CLASS_TIME_COLUMNS, parent = lectures).use { classTimes ->
@@ -39,68 +40,70 @@ class LectureStep(
                         val externalId = doc.id()
                         val offeringKey = offeringKey(doc)
                         val existing = offerings[offeringKey]
-                        if (existing != null) {
-                            context.lectureIds[externalId] = existing
-                            context.resolved("같은 (연도, 학기, 교과목번호, 분반)의 강의가 중복되어 하나로 합침")
-                            return@each
+                        check(existing == null) {
+                            val previous =
+                                context.lectureIds.entries
+                                    .first { it.value == existing }
+                                    .key
+                            "중복 강의 개설: ObjectId $previous, $externalId. 원본을 정리한 뒤 다시 이관해야 한다"
                         }
 
                         val id = ids.next()
                         offerings[offeringKey] = id
                         context.lectureIds[externalId] = id
+                        context.lectureSemesters += doc.requireInt("year") to doc.requireInt("semester")
 
-                        val instructor = context.intern(doc.str("instructor"))
+                        val instructor = doc.str("instructor").nullIfBlank()
                         val courseId =
                             context.courseIds[context.courseKey(doc.str("course_number"), instructor)]
-                        val createdAt = doc.instant("created_at").orNow()
                         val places = doc.docs("class_time_json")
 
                         lectures.add(
                             id,
+                            externalId,
                             courseId,
                             doc.int("year"),
                             doc.int("semester"),
-                            doc.str("course_number").orEmpty(),
-                            doc.str("lecture_number").orEmpty(),
-                            doc.str("course_title").orEmpty(),
+                            doc.requireStr("course_number"),
+                            doc.requireStr("lecture_number"),
+                            doc.requireStr("course_title"),
                             instructor,
-                            context.intern(doc.str("department")),
-                            context.intern(doc.str("academic_year")),
-                            context.intern(doc.str("category")),
-                            context.intern(doc.str("categoryPre2025")),
-                            context.intern(doc.str("classification")),
-                            doc.str("course_title_en"),
-                            doc.str("instructor_en"),
-                            context.intern(doc.str("department_en")),
-                            context.intern(doc.str("academic_year_en")),
-                            context.intern(doc.str("category_en")),
-                            context.intern(doc.str("classification_en")),
-                            doc.str("remark_en"),
-                            doc.int("credit") ?: 0,
-                            doc.int("quota") ?: 0,
+                            doc.str("department").nullIfBlank(),
+                            doc.str("academic_year").nullIfBlank(),
+                            doc.str("category").nullIfBlank(),
+                            doc.str("categoryPre2025").nullIfBlank(),
+                            doc.str("classification").nullIfBlank(),
+                            doc.str("course_title_en").nullIfBlank(),
+                            doc.str("instructor_en").nullIfBlank(),
+                            doc.str("department_en").nullIfBlank(),
+                            academicYearEn(doc.str("academic_year_en")),
+                            doc.str("category_en").nullIfBlank(),
+                            doc.str("classification_en").nullIfBlank(),
+                            doc.str("remark_en").nullIfBlank(),
+                            doc.requireInt("credit"),
+                            doc.requireInt("quota"),
                             doc.int("freshmanQuota"),
-                            doc.str("remark"),
-                            createdAt.toSqlTimestamp(),
-                            createdAt.toSqlTimestamp(),
+                            doc.str("remark").nullIfBlank(),
+                            now,
+                            now,
                         )
 
                         statuses.add(
                             id,
-                            doc.int("registrationCount") ?: 0,
+                            doc.requireInt("registrationCount"),
                             doc.bool("wasFull"),
-                            createdAt.toSqlTimestamp(),
+                            now,
                         )
 
                         places.forEach { place ->
                             classTimes.add(
                                 classTimeIds.next(),
                                 id,
-                                place.int("day") ?: 0,
+                                place.requireInt("day"),
                                 place.str("place"),
-                                place.int("startMinute") ?: 0,
-                                place.int("endMinute") ?: 0,
+                                place.requireInt("startMinute"),
+                                place.requireInt("endMinute"),
                             )
-                            classTimeCount++
                         }
 
                         context.lectureSnapshots[id] = doc.toSnapshot(places)
@@ -108,46 +111,50 @@ class LectureStep(
                 }
             }
         }
-        alignAutoIncrement("lecture", ids.peek())
-        alignAutoIncrement("lecture_class_time", classTimeIds.peek())
-        log.info("강의 이관: {}건, 수업 시간 {}건", offerings.size, classTimeCount)
+        log.info("강의 이관: {}건, 수업 시간 {}건", offerings.size, classTimeIds.peek() - 1)
     }
 
     private fun offeringKey(doc: Document): String =
         listOf(
             doc.int("year").toString(),
             doc.int("semester").toString(),
-            doc.str("course_number").orEmpty(),
-            doc.str("lecture_number").orEmpty(),
+            doc.requireStr("course_number"),
+            doc.requireStr("lecture_number"),
         ).joinToString("\u0000")
 
     private fun Document.toSnapshot(places: List<Document>) =
         LectureSnapshot(
             courseTitle = str("course_title"),
-            instructor = context.intern(str("instructor")),
+            instructor = context.intern(str("instructor").nullIfBlank()),
             credit = int("credit"),
-            remark = str("remark"),
-            academicYear = context.intern(str("academic_year")),
-            category = context.intern(str("category")),
-            classification = context.intern(str("classification")),
-            categoryPre2025 = context.intern(str("categoryPre2025")),
+            remark = str("remark").nullIfBlank(),
+            academicYear = context.intern(str("academic_year").nullIfBlank()),
+            category = context.intern(str("category").nullIfBlank()),
+            classification = context.intern(str("classification").nullIfBlank()),
+            categoryPre2025 = context.intern(str("categoryPre2025").nullIfBlank()),
             classTimeKey = context.intern(classTimeKey(places))!!,
         )
 
     companion object {
+        private val ACADEMIC_YEAR_NUMBER = Regex("^[0-9]+$")
+
+        private fun academicYearEn(value: String?): String? =
+            value.nullIfBlank()?.let { if (ACADEMIC_YEAR_NUMBER.matches(it)) "Year $it" else it }
+
         fun classTimeKey(places: List<Document>): String =
             places.joinToString("|") { place ->
                 listOf(
-                    place.int("day") ?: 0,
-                    place.str("place").orEmpty(),
-                    place.int("startMinute") ?: 0,
-                    place.int("endMinute") ?: 0,
+                    place.requireInt("day"),
+                    place.requireStr("place"),
+                    place.requireInt("startMinute"),
+                    place.requireInt("endMinute"),
                 ).joinToString(",")
             }
 
         private val LECTURE_COLUMNS =
             listOf(
                 "id",
+                "idv1",
                 "course_id",
                 "year",
                 "semester",

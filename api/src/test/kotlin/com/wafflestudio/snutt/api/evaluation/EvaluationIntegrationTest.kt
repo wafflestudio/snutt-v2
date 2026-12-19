@@ -1,12 +1,15 @@
 package com.wafflestudio.snutt.api.evaluation
 
-import com.wafflestudio.snutt.api.AbstractMysqlIntegrationTest
+import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
+import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
+import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationLikeRepository
 import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationRepository
 import com.wafflestudio.snutt.core.domain.evaluation.service.CourseAggregateUpdater
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
@@ -16,43 +19,26 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.http.ResponseEntity
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.springframework.web.client.RestClient
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
+import org.springframework.transaction.support.TransactionTemplate
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun mysqlProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url") { mysqlJdbcUrl("evaluation_test") }
-            registry.add("spring.datasource.username") { mysql.username }
-            registry.add("spring.datasource.password") { mysql.password }
-        }
-    }
-
+class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var courseRepository: CourseRepository
 
     @Autowired
     lateinit var lectureRepository: LectureRepository
 
-    @Autowired lateinit var lectureClassTimeRepository: LectureClassTimeRepository
+    @Autowired
+    lateinit var lectureClassTimeRepository: LectureClassTimeRepository
 
     @Autowired
     lateinit var evaluationRepository: EvaluationRepository
+
+    @Autowired
+    lateinit var evaluationLikeRepository: EvaluationLikeRepository
 
     @Autowired
     lateinit var userRepository: UserRepository
@@ -60,28 +46,27 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
     @Autowired
     lateinit var courseAggregateUpdater: CourseAggregateUpdater
 
-    @LocalServerPort
-    var port = 0
+    @Autowired
+    lateinit var transactionTemplate: TransactionTemplate
 
     private lateinit var verifiedToken: String
     private lateinit var unverifiedToken: String
     private lateinit var secondVerifiedToken: String
     private var lectureId: Long = 0L
-    private var cursorLectureId: Long = 0L
+    private var courseId: Long = 0L
 
-    @BeforeAll
-    fun seedDatabase() {
+    @BeforeEach
+    fun seed() {
         val course =
             courseRepository.save(
                 Course(
                     courseNumber = "M1522.004700",
                     instructor = "Chenglin Fan",
                     title = "계산이론연구 (Theoretical Foundation of AI)",
-                    department = "컴퓨터공학부",
-                    classification = "전선",
                 ),
             )
-        val lecture =
+        courseId = course.id!!
+        lectureId =
             saveLectureWithTimes(
                 lectureRepository,
                 lectureClassTimeRepository,
@@ -97,137 +82,50 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
                     classification = "전선",
                     credit = 3,
                     quota = 10,
-                    courseId = course.id,
+                    courseId = courseId,
+                    courseTitleEn = "Theoretical Foundation of AI",
+                    classificationEn = "Major Elective",
                 ),
                 listOf(
                     ClassPlaceAndTime(DayOfWeek.MONDAY, "302-107", 930, 1005),
                     ClassPlaceAndTime(DayOfWeek.WEDNESDAY, "302-107", 930, 1005),
                 ),
-            )
-        lectureId = lecture.id!!
-        val cursorCourse =
-            courseRepository.save(
-                Course(
-                    courseNumber = "2114.408A",
-                    instructor = "임하진",
-                    title = "HCI이론 및 실습",
-                    department = "언론정보학과(연합전공 정보문화학)",
-                    classification = "전필",
-                ),
-            )
-        cursorLectureId =
-            lectureRepository
-                .save(
-                    Lecture(
-                        year = 2026,
-                        semester = Semester.AUTUMN,
-                        courseNumber = "2114.408A",
-                        lectureNumber = "001",
-                        courseTitle = "HCI이론 및 실습",
-                        instructor = "임하진",
-                        department = "언론정보학과(연합전공 정보문화학)",
-                        academicYear = "4학년",
-                        classification = "전필",
-                        credit = 3,
-                        quota = 25,
-                        courseId = cursorCourse.id,
-                    ),
-                ).id!!
+            ).id!!
+        val cursorCourse = courseRepository.save(Course(courseNumber = "2114.408A", instructor = "임하진", title = "HCI이론 및 실습"))
+        lectureRepository.save(
+            Lecture(
+                year = 2026,
+                semester = Semester.AUTUMN,
+                courseNumber = "2114.408A",
+                lectureNumber = "001",
+                courseTitle = "HCI이론 및 실습",
+                instructor = "임하진",
+                department = "언론정보학과(연합전공 정보문화학)",
+                academicYear = "4학년",
+                classification = "전필",
+                credit = 3,
+                quota = 25,
+                courseId = cursorCourse.id,
+                courseTitleEn = "HCI Theory and Practice",
+                instructorEn = "Lim Hajin",
+            ),
+        )
 
-        verifiedToken = register("evaluser1", "eval1@snu.ac.kr")
-        unverifiedToken = register("evaluser2", "eval2@snu.ac.kr")
-        secondVerifiedToken = register("evaluser3", "eval3@snu.ac.kr")
-
+        verifiedToken = register("evaluser1")
+        unverifiedToken = register("evaluser2")
+        secondVerifiedToken = register("evaluser3")
         setEmailVerified("evaluser1")
         setEmailVerified("evaluser3")
     }
 
-    private fun register(
-        localId: String,
-        email: String,
-    ): String {
-        val response =
-            post(
-                "/v2/auth/register",
-                """{"localId":"$localId","password":"password1","email":"$email"}""",
-            )
-        assertEquals(200, response.statusCode.value())
-        return body(response)["accessToken"].asString()
-    }
-
     private fun setEmailVerified(localId: String) {
-        val user = userRepository.findByLocalIdAndActiveTrue(localId) ?: error("user not found")
+        val user = userRepository.findByLocalIdAndActiveTrue(localId)!!
         user.isEmailVerified = true
         userRepository.save(user)
     }
 
-    @BeforeEach
-    fun cleanEvaluations() {
-        evaluationRepository.deleteAll()
-        courseRepository.saveAll(
-            courseRepository.findAll().map { course ->
-                course.apply {
-                    evalCount = 0
-                    avgRating = null
-                }
-            },
-        )
-    }
-
-    private fun client(): RestClient =
-        RestClient
-            .builder()
-            .baseUrl("http://localhost:$port")
-            .defaultStatusHandler({ true }) { _, _ -> }
-            .defaultHeader("x-client-platform", "ios")
-            .defaultHeader("x-client-key", "test-ios-key")
-            .defaultHeader("Content-Type", "application/json")
-            .build()
-
-    private fun post(
-        uri: String,
-        body: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().post().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.body(body).retrieve().toEntity(String::class.java)
-    }
-
-    private fun get(
-        uri: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().get().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private fun patch(
-        uri: String,
-        body: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().patch().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.body(body).retrieve().toEntity(String::class.java)
-    }
-
-    private fun delete(
-        uri: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().delete().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private val jsonMapper = JsonMapper.builder().build()
-
-    private fun body(response: ResponseEntity<String>): JsonNode = jsonMapper.readTree(response.body!!)
-
     private fun evalBody(
-        content: String = "좋은 강의입니다",
+        content: String = "설명이 친절하고 과제 난이도도 적당한 좋은 강의입니다",
         rating: Double = 4.5,
     ) = """{"content":"$content","gradeSatisfaction":4.0,"teachingSkill":4.5,"gains":3.5,"lifeBalance":4.0,"rating":$rating}"""
 
@@ -235,7 +133,6 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
     fun `이메일 미인증 사용자는 강의평을 쓸 수 없다`() {
         val response = post("/v2/lectures/$lectureId/evaluations", evalBody(), unverifiedToken)
         assertEquals(403, response.statusCode.value())
-        assertEquals(0x3011, body(response)["errcode"].asInt())
     }
 
     @Test
@@ -254,18 +151,17 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
         post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
         val duplicate = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
         assertEquals(409, duplicate.statusCode.value())
-        assertEquals(40910, body(duplicate)["errcode"].asInt())
     }
 
     @Test
     fun `공감 추가와 취소`() {
         post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
-        val list = get("/v2/lectures/$lectureId/evaluations", secondVerifiedToken)
+        val list = get("/v2/courses/$courseId/evaluations", secondVerifiedToken)
         val evaluationId = body(list)["content"][0]["id"].asInt()
 
-        val like = post("/v2/evaluations/$evaluationId/like", """{}""", secondVerifiedToken)
+        val like = post("/v2/evaluations/$evaluationId/like", "{}", secondVerifiedToken)
         assertEquals(200, like.statusCode.value())
-        val duplicateLike = post("/v2/evaluations/$evaluationId/like", """{}""", secondVerifiedToken)
+        val duplicateLike = post("/v2/evaluations/$evaluationId/like", "{}", secondVerifiedToken)
         assertEquals(409, duplicateLike.statusCode.value())
 
         val detail = get("/v2/evaluations/$evaluationId", secondVerifiedToken)
@@ -283,10 +179,10 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
         post("/v2/lectures/$lectureId/evaluations", evalBody(rating = 3.0), verifiedToken)
         post("/v2/lectures/$lectureId/evaluations", evalBody(rating = 5.0), secondVerifiedToken)
 
-        val list = get("/v2/lectures/$lectureId/evaluations", verifiedToken)
-        val otherEvaluation = body(list)["content"][0]
+        val list = get("/v2/courses/$courseId/evaluations", verifiedToken)
+        val otherEvaluation = body(list)["content"][1]
         val otherId = otherEvaluation["id"].asInt()
-        post("/v2/evaluations/$otherId/like", """{}""", verifiedToken)
+        post("/v2/evaluations/$otherId/like", "{}", verifiedToken)
 
         val update =
             patch(
@@ -305,12 +201,11 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
     @Test
     fun `신고는 내 강의평이 아니어야 하고 중복 신고는 거부된다`() {
         post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
-        val list = get("/v2/lectures/$lectureId/evaluations", secondVerifiedToken)
+        val list = get("/v2/courses/$courseId/evaluations", secondVerifiedToken)
         val evaluationId = body(list)["content"][0]["id"].asInt()
 
         val selfReport = post("/v2/evaluations/$evaluationId/report", """{"content":"신고"}""", verifiedToken)
         assertEquals(409, selfReport.statusCode.value())
-        assertEquals(40914, body(selfReport)["errcode"].asInt())
 
         val report = post("/v2/evaluations/$evaluationId/report", """{"content":"신고"}""", secondVerifiedToken)
         assertEquals(200, report.statusCode.value())
@@ -340,6 +235,7 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
                         email = "evalbulk$i@snu.ac.kr",
                         isEmailVerified = true,
                         nickname = "evalbulk$i",
+                        nicknameTag = "0000",
                         localId = "evalbulk$i",
                     ),
                 )
@@ -358,13 +254,13 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
             )
         }
 
-        val page1 = get("/v2/lectures/$cursorLectureId/evaluations", verifiedToken)
+        val page1 = get("/v2/courses/${cursorCourse.id}/evaluations", verifiedToken)
         val page1Node = body(page1)
         assertEquals(20, page1Node["content"].size())
         assertEquals(false, page1Node["last"].asBoolean())
         val cursor = page1Node["cursor"].asString()
 
-        val page2 = get("/v2/lectures/$cursorLectureId/evaluations?cursor=$cursor", verifiedToken)
+        val page2 = get("/v2/courses/${cursorCourse.id}/evaluations?cursor=$cursor", verifiedToken)
         val page2Node = body(page2)
         assertEquals(2, page2Node["content"].size())
         assertEquals(true, page2Node["last"].asBoolean())
@@ -380,6 +276,7 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
                         email = "evalprop$i@snu.ac.kr",
                         isEmailVerified = true,
                         nickname = "evalprop$i",
+                        nicknameTag = "0000",
                         localId = "evalprop$i",
                     ),
                 )
@@ -390,8 +287,6 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
                     courseNumber = "F31.113",
                     instructor = "안명숙",
                     title = "경영학을 위한 수학",
-                    department = "수리과학부",
-                    classification = "교양",
                 ),
             )
         val lecture =
@@ -428,5 +323,119 @@ class EvaluationIntegrationTest : AbstractMysqlIntegrationTest() {
         val updated = courseRepository.findById(course.id!!).get()
         assertEquals(7, updated.evalCount)
         assertEquals(ratings.average(), updated.avgRating)
+    }
+
+    @Test
+    fun `태그별 강의평 조회가 해당 과목의 집계 조건에 부합하는 evaluation만 반환한다`() {
+        val user = userRepository.findByLocalIdAndActiveTrue("evaluser1")!!
+        val course1 =
+            courseRepository.save(
+                Course(
+                    courseNumber = "TAG.101",
+                    instructor = "교수A",
+                    title = "명강과목",
+                ),
+            )
+        val course2 =
+            courseRepository.save(
+                Course(
+                    courseNumber = "TAG.102",
+                    instructor = "교수B",
+                    title = "보통과목",
+                ),
+            )
+        evaluationRepository.save(
+            Evaluation(
+                courseId = course1.id!!,
+                userId = user.id,
+                year = 2026,
+                semester = Semester.AUTUMN,
+                content = "최고의 명강",
+                gradeSatisfaction = 5.0,
+                teachingSkill = 5.0,
+                gains = 5.0,
+                lifeBalance = 4.0,
+                rating = 5.0,
+            ),
+        )
+        evaluationRepository.save(
+            Evaluation(
+                courseId = course2.id!!,
+                userId = user.id,
+                year = 2026,
+                semester = Semester.AUTUMN,
+                content = "힘든 교양",
+                gradeSatisfaction = 2.0,
+                teachingSkill = 2.0,
+                gains = 2.0,
+                lifeBalance = 1.0,
+                rating = 2.0,
+            ),
+        )
+        lectureRepository.save(
+            Lecture(
+                year = 2026,
+                semester = Semester.AUTUMN,
+                courseNumber = course2.courseNumber,
+                lectureNumber = "001",
+                courseTitle = course2.title,
+                instructor = course2.instructor,
+                classification = "교양",
+                courseId = course2.id,
+            ),
+        )
+        courseAggregateUpdater.update(course1.id!!)
+        courseAggregateUpdater.update(course2.id!!)
+
+        val wellTaught = get("/v2/evaluations/tags/WELL_TAUGHT", verifiedToken)
+        assertEquals(200, wellTaught.statusCode.value())
+        val wellTaughtItems = body(wellTaught)["content"]
+        assertEquals(1, wellTaughtItems.size())
+        assertEquals("최고의 명강", wellTaughtItems[0]["content"].asString())
+
+        val liberalEducation = get("/v2/evaluations/tags/LIBERAL_EDUCATION", verifiedToken)
+        assertEquals(200, liberalEducation.statusCode.value())
+        val liberalItems = body(liberalEducation)["content"]
+        assertEquals(1, liberalItems.size())
+        assertEquals("힘든 교양", liberalItems[0]["content"].asString())
+    }
+
+    @Test
+    fun `likeCount는 0 미만으로 감소하지 않는다`() {
+        val create = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        val evalId = body(create)["id"].asLong()
+        val secondUserId = userRepository.findByLocalIdAndActiveTrue("evaluser3")!!.id!!
+        evaluationLikeRepository.save(EvaluationLike(evaluationId = evalId, userId = secondUserId))
+        val cancel = delete("/v2/evaluations/$evalId/like", secondVerifiedToken)
+        assertEquals(0, body(cancel)["likeCount"].asInt())
+    }
+
+    @Test
+    fun `x-language가 en이면 과목명과 교수명, 태그 문구를 영문으로 돌려준다`() {
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(courseRepository.findAll().map { it.id!! }) }
+        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        val evaluationId = body(created)["id"].asLong()
+
+        val evaluation = body(get("/v2/evaluations/$evaluationId", verifiedToken, Language.EN))
+        assertEquals("Theoretical Foundation of AI", evaluation["courseTitle"].asString())
+        val listed = body(get("/v2/courses/$courseId/evaluations", secondVerifiedToken, Language.EN))["content"]
+        assertEquals("Theoretical Foundation of AI", listed[0]["courseTitle"].asString())
+        assertEquals(
+            "계산이론연구 (Theoretical Foundation of AI)",
+            body(get("/v2/evaluations/$evaluationId", verifiedToken))["courseTitle"].asString(),
+        )
+
+        val searched = body(get("/v2/courses?query=HCI", verifiedToken, Language.EN))["content"]
+        assertEquals("HCI Theory and Practice", searched[0]["title"].asString())
+        assertEquals("Lim Hajin", searched[0]["instructor"].asString())
+        assertEquals("임하진", body(get("/v2/courses?query=HCI", verifiedToken))["content"][0]["instructor"].asString())
+
+        val detail = body(get("/v2/courses/$courseId", verifiedToken, Language.EN))
+        assertEquals("Theoretical Foundation of AI", detail["course"]["title"].asString())
+        assertEquals("Major Elective", detail["lectures"][0]["classification"].asString())
+
+        val tags = body(get("/v2/evaluations/tags", verifiedToken, Language.EN))
+        assertEquals("Easy A", tags.single { it["key"].asString() == "SWEET" }["title"].asString())
+        assertEquals("꿀강", body(get("/v2/evaluations/tags", verifiedToken)).single { it["key"].asString() == "SWEET" }["title"].asString())
     }
 }

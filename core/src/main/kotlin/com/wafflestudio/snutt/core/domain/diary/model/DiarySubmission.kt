@@ -1,11 +1,11 @@
 package com.wafflestudio.snutt.core.domain.diary.model
 
+import com.wafflestudio.snutt.core.common.compat.V1Entity
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.model.BaseEntity
 import jakarta.persistence.Entity
-import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.time.LocalDate
 
 data class QuestionAnswer(
     val questionId: Long,
@@ -13,7 +13,6 @@ data class QuestionAnswer(
 )
 
 @Entity
-@Table(name = "diary_submission")
 class DiarySubmission(
     var userId: Long,
     var year: Int,
@@ -23,4 +22,6 @@ class DiarySubmission(
     var courseTitle: String,
     @JdbcTypeCode(SqlTypes.LONGVARCHAR)
     var comment: String,
-) : BaseEntity()
+    // 일기를 쓴 수업이 열린 날(KST). 수업 날짜 도입 전 기록은 null.
+    var classDate: LocalDate? = null,
+) : V1Entity()

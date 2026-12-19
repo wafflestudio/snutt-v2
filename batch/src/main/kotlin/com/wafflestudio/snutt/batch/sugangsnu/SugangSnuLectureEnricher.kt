@@ -57,19 +57,18 @@ class SugangSnuLectureEnricher(
                 ?: row.academicYearEn
         return row.copy(
             courseTitle = courseTitle,
-            instructor = sub.professorName?.substringBeforeLast(" (") ?: row.instructor,
+            instructor = (sub.professorName ?: row.instructor).substringBeforeLast(" ("),
             category = sub.category ?: row.category,
             department = department,
             academicYear = academicYear,
             quota = sub.quota ?: row.quota,
             remark = sub.remark ?: row.remark,
             courseTitleEn = courseTitleEn,
-            instructorEn = sub.professorNameEng?.substringBeforeLast(" (") ?: row.instructorEn,
+            instructorEn = sub.professorNameEng?.substringBeforeLast(" (")?.takeIf { it.isNotBlank() } ?: row.instructorEn,
             categoryEn = sub.categoryEng ?: row.categoryEn,
             departmentEn = departmentEn,
             academicYearEn = academicYearEn,
             remarkEn = sub.remarkEng ?: row.remarkEn,
-            // API 변환 결과가 비었는데 xlsx에는 시간이 있으면 파싱 실패일 수 있으므로 기존 xlsx 값을 유지한다
             classPlaceAndTimes =
                 SugangSnuClassTimeUtils
                     .convertTextToClassTimeObject(

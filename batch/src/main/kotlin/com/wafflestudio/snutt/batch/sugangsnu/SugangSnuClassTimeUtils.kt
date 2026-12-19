@@ -20,7 +20,7 @@ object SugangSnuClassTimeUtils {
                     parsedTimes.size -> locationsTexts
                     1 -> List(parsedTimes.size) { locationsTexts.first() }
                     0 -> List(parsedTimes.size) { "" }
-                    else -> throw IllegalStateException("시간과 강의실 수가 다르다: $classTimesTexts / $locationsTexts")
+                    else -> throw IllegalArgumentException("시간과 강의실 수가 다르다: $classTimesTexts / $locationsTexts")
                 }
             parsedTimes
                 .zip(locations)
@@ -34,7 +34,7 @@ object SugangSnuClassTimeUtils {
                     )
                 }.sortedWith(compareBy({ it.day.value }, { it.startMinute }))
         }.getOrElse {
-            log.error("수업 시간 변환 실패 (time: {}, location: {})", classTimesTexts, locationsTexts, it)
+            log.error("강의 시간 변환 실패 (time: {}, location: {})", classTimesTexts, locationsTexts, it)
             emptyList()
         }
 

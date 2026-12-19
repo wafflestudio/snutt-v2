@@ -1,10 +1,11 @@
 package com.wafflestudio.snutt.api.coverage
 
-import com.wafflestudio.snutt.api.AbstractMysqlIntegrationTest
+import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
+import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.push.RecordingPushClient
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.device.repository.UserDeviceRepository
@@ -21,73 +22,65 @@ import com.wafflestudio.snutt.core.domain.theme.model.PublishedTheme
 import com.wafflestudio.snutt.core.domain.theme.model.TimetableTheme
 import com.wafflestudio.snutt.core.domain.theme.repository.PublishedThemeRepository
 import com.wafflestudio.snutt.core.domain.theme.repository.TimetableThemeRepository
+import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
+import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.http.ResponseEntity
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.springframework.web.client.RestClient
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
+import org.springframework.transaction.support.TransactionTemplate
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun mysqlProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url") { mysqlJdbcUrl("coverage_gap_test") }
-            registry.add("spring.datasource.username") { mysql.username }
-            registry.add("spring.datasource.password") { mysql.password }
-        }
-    }
+class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
+    @Autowired
+    lateinit var coursebookRepository: CoursebookRepository
 
-    @Autowired lateinit var coursebookRepository: CoursebookRepository
+    @Autowired
+    lateinit var lectureRepository: LectureRepository
 
-    @Autowired lateinit var lectureRepository: LectureRepository
+    @Autowired
+    lateinit var lectureClassTimeRepository: LectureClassTimeRepository
 
-    @Autowired lateinit var lectureClassTimeRepository: LectureClassTimeRepository
+    @Autowired
+    lateinit var courseRepository: CourseRepository
 
-    @Autowired lateinit var courseRepository: CourseRepository
+    @Autowired
+    lateinit var themeRepository: TimetableThemeRepository
 
-    @Autowired lateinit var themeRepository: TimetableThemeRepository
+    @Autowired
+    lateinit var publishedThemeRepository: PublishedThemeRepository
 
-    @Autowired lateinit var publishedThemeRepository: PublishedThemeRepository
+    @Autowired
+    lateinit var userRepository: UserRepository
 
-    @Autowired lateinit var userRepository: UserRepository
+    @Autowired
+    lateinit var userDeviceRepository: UserDeviceRepository
 
-    @Autowired lateinit var recordingPushClient: RecordingPushClient
+    @Autowired
+    lateinit var friendRepository: FriendRepository
 
-    @LocalServerPort var port = 0
+    @Autowired
+    lateinit var legacyTokenService: LegacyTokenService
+
+    @Autowired
+    lateinit var transactionTemplate: TransactionTemplate
 
     private lateinit var userAToken: String
     private lateinit var userBToken: String
+    private lateinit var userA: User
+    private lateinit var userB: User
     private var lectureId: Long = 0L
 
-    @BeforeAll
+    @BeforeEach
     fun seed() {
         coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
         coursebookRepository.save(Coursebook(year = 2026, semester = Semester.SPRING))
         coursebookRepository.save(Coursebook(year = 2025, semester = Semester.AUTUMN))
 
-        val course =
-            courseRepository.save(
-                Course(
-                    courseNumber = "M2174.001600",
-                    instructor = "박지수",
-                    title = "생활과학신입생세미나",
-                    department = "생활과학대학",
-                    classification = "전필",
-                ),
-            )
+        val course = courseRepository.save(Course(courseNumber = "M2174.001600", instructor = "박지수", title = "생활과학신입생세미나"))
         lectureId =
             saveLectureWithTimes(
                 lectureRepository,
@@ -104,136 +97,88 @@ class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
                     classification = "전필",
                     credit = 1,
                     quota = 150,
-                ).also { it.courseId = course.id },
+                    courseId = course.id,
+                    courseTitleEn = "Freshman Seminar in Human Ecology",
+                    instructorEn = "Park Jisu",
+                    departmentEn = "College of Human Ecology",
+                    classificationEn = "Major Requirement",
+                ),
                 listOf(ClassPlaceAndTime(DayOfWeek.TUESDAY, "222-701", 1020, 1070)),
             ).id!!
 
-        userAToken = register("coverusera", "coverusera@snu.ac.kr")
-        userBToken = register("coveruserb", "coveruserb@snu.ac.kr")
+        userAToken = register("coverusera")
+        userBToken = register("coveruserb")
+        userA = userRepository.findByLocalIdAndActiveTrue("coverusera")!!
+        userB = userRepository.findByLocalIdAndActiveTrue("coveruserb")!!
     }
 
-    private fun register(
-        localId: String,
-        email: String,
-    ): String {
-        val response = post("/v2/auth/register", """{"localId":"$localId","password":"password1","email":"$email"}""")
-        assertEquals(200, response.statusCode.value())
-        return body(response)["accessToken"].asString()
-    }
+    private fun registerDevice(
+        registrationId: String,
+        deviceId: String,
+        token: String,
+        language: Language? = null,
+    ): ResponseEntity<String> =
+        client(language)
+            .post()
+            .uri("/v2/users/me/devices/$registrationId")
+            .headers { it.setBearerAuth(token) }
+            .header("x-device-id", deviceId)
+            .retrieve()
+            .toEntity(String::class.java)
 
-    private fun client(): RestClient =
-        RestClient
-            .builder()
-            .baseUrl("http://localhost:$port")
-            .defaultStatusHandler({ true }) { _, _ -> }
-            .defaultHeader("x-client-platform", "ios")
-            .defaultHeader("x-client-key", "test-ios-key")
-            .defaultHeader("Content-Type", "application/json")
-            .build()
-
-    private fun post(
-        uri: String,
-        body: String? = null,
-        token: String? = null,
-        headers: Map<String, String> = emptyMap(),
-    ): ResponseEntity<String> {
-        val spec = client().post().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        headers.forEach { (k, v) -> spec.header(k, v) }
-        body?.let { spec.body(it) }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private fun get(
-        uri: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().get().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private fun delete(
-        uri: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().delete().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private val jsonMapper = JsonMapper.builder().build()
-
-    private fun body(response: ResponseEntity<String>): JsonNode = jsonMapper.readTree(response.body!!)
+    private fun activeDeviceCount(deviceId: String): Int =
+        userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userA.id!!)).count { it.deviceId == deviceId }
 
     @Test
     fun `기기 등록과 해제가 FCM 토픽 구독까지 반영한다`() {
-        val registrationId = "fcm-token-abc"
-        val register =
-            post(
-                "/v2/users/me/devices/$registrationId",
-                token = userAToken,
-                headers = mapOf("x-device-id" to "device-1", "x-os-type" to "ios", "x-app-type" to "release"),
-            )
-        assertEquals(200, register.statusCode.value())
-        assertTrue(recordingPushClient.globalTopicSubscriptions.contains(registrationId))
+        val registered = registerDevice("fcm-token-abc", "device-1", userAToken)
+        assertEquals(200, registered.statusCode.value())
+        verify(pushClient).subscribeGlobalTopic("fcm-token-abc", Language.KO, null)
 
-        post(
-            "/v2/users/me/devices/fcm-token-def",
-            token = userAToken,
-            headers = mapOf("x-device-id" to "device-1", "x-os-type" to "ios"),
-        )
-        val userId = userRepository.findByLocalIdAndActiveTrue("coverusera")!!.id!!
-        assertEquals(1, deviceCount(userId, "device-1"))
+        registerDevice("fcm-token-ko2", "device-2", userAToken)
+        verify(pushClient).subscribeGlobalTopic("fcm-token-ko2", Language.KO, null)
+        registerDevice("fcm-token-ko2", "device-2", userAToken, Language.EN)
+        assertEquals(Language.EN, userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse("fcm-token-ko2")!!.language)
+        verify(pushClient).subscribeGlobalTopic("fcm-token-ko2", Language.EN, Language.KO)
+
+        registerDevice("fcm-token-def", "device-1", userAToken)
+        assertEquals(1, activeDeviceCount("device-1"))
 
         val removed = delete("/v2/users/me/devices/fcm-token-def", userAToken)
         assertEquals(200, removed.statusCode.value())
-        assertEquals(0, deviceCount(userId, "device-1"))
-        assertTrue(!recordingPushClient.globalTopicSubscriptions.contains("fcm-token-def"))
+        assertEquals(0, activeDeviceCount("device-1"))
+        verify(pushClient).unsubscribeGlobalTopic("fcm-token-def")
     }
-
-    private fun deviceCount(
-        userId: Long,
-        deviceId: String,
-    ): Int = userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userId)).count { it.deviceId == deviceId }
-
-    @Autowired
-    lateinit var userDeviceRepository: UserDeviceRepository
-
-    @Autowired
-    lateinit var legacyTokenService: com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 
     @Test
     fun `구 경로로도 기기를 등록한다`() {
-        val legacyToken = legacyTokenService.issue(userRepository.findByLocalIdAndActiveTrue("coverusera")!!)
+        val legacyToken = legacyTokenService.issue(userA)
         val response =
             client()
                 .post()
                 .uri("/v1/user/device/legacy-fcm-token")
+                .header("x-access-apikey", legacyApiKey())
                 .header("x-access-token", legacyToken)
                 .header("x-device-id", "legacy-device")
                 .retrieve()
                 .toEntity(String::class.java)
         assertEquals(200, response.statusCode.value())
-        assertTrue(recordingPushClient.globalTopicSubscriptions.contains("legacy-fcm-token"))
+        verify(pushClient).subscribeGlobalTopic("legacy-fcm-token", Language.KO, null)
     }
 
     @Test
     fun `학기 상태는 현재와 다음 학기를 알려준다`() {
         val response = get("/v2/semesters/status")
         assertEquals(200, response.statusCode.value())
-        val node = body(response)
-        assertTrue(node.hasNonNull("next"))
-        val next = node["next"]
+        val next = body(response)["next"]
         assertTrue(next.hasNonNull("year"))
         assertTrue(next.hasNonNull("semester"))
     }
 
     @Test
     fun `친구가 공유한 테마를 조회한다`() {
-        val userB = userRepository.findByLocalIdAndActiveTrue("coveruserb")!!
-        acceptedFriend()
-        val published =
+        friendRepository.save(Friend(fromUserId = userA.id!!, toUserId = userB.id!!, isAccepted = true))
+        val theme =
             themeRepository.save(
                 TimetableTheme(
                     userId = userB.id!!,
@@ -243,34 +188,19 @@ class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
             )
         publishedThemeRepository.save(
             PublishedTheme(
-                themeId = published.id!!,
-                publishName = "친구가공유한테마",
+                authorId = userB.id!!,
+                sourceThemeId = theme.id!!,
+                name = "친구가공유한테마",
+                colors = checkNotNull(theme.colors),
                 downloadCount = 7,
             ),
         )
 
-        val response = get("/v2/themes/friends?page=0", userAToken)
+        val response = get("/v2/theme-publications/friends", userAToken)
         assertEquals(200, response.statusCode.value())
-        val themes = body(response)
+        val themes = body(response)["content"]
         assertEquals(1, themes.size())
-        assertEquals("친구가공유한테마", themes[0]["publishName"].asString())
-    }
-
-    @Autowired
-    lateinit var friendRepository: FriendRepository
-
-    @Synchronized
-    private fun acceptedFriend(): Friend {
-        val userA = userRepository.findByLocalIdAndActiveTrue("coverusera")!!
-        val userB = userRepository.findByLocalIdAndActiveTrue("coveruserb")!!
-        return friendRepository.findByUserPair(userA.id!!, userB.id!!)
-            ?: friendRepository.save(
-                Friend(
-                    fromUserId = userA.id!!,
-                    toUserId = userB.id!!,
-                    isAccepted = true,
-                ),
-            )
+        assertEquals("친구가공유한테마", themes[0]["name"].asString())
     }
 
     @Test
@@ -282,20 +212,19 @@ class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
                 userBToken,
             )
         assertEquals(200, created.statusCode.value())
-        val themeId = body(created)["id"].asLong()
+        val themeId = body(created).first { it["name"].asString() == "기본테마후보" }["id"].asLong()
 
         val setDefault = post("/v2/themes/$themeId/default", token = userBToken)
         assertEquals(200, setDefault.statusCode.value())
-        assertEquals(true, body(setDefault)["isDefault"].asBoolean())
+        assertEquals(themeId, body(setDefault).single { it["isDefault"].asBoolean() }["id"].asLong())
 
-        val themes = body(get("/v2/themes", userBToken))
-        val marked = themes.filter { it["isDefault"].asBoolean() }
+        val marked = body(get("/v2/themes", userBToken)).filter { it["isDefault"].asBoolean() }
         assertEquals(1, marked.size)
         assertEquals(themeId, marked[0]["id"].asLong())
 
         val unset = delete("/v2/themes/$themeId/default", userBToken)
         assertEquals(200, unset.statusCode.value())
-        assertEquals("SNUTT", body(unset)["name"].asString())
+        assertEquals("SNUTT", body(unset).single { it["isDefault"].asBoolean() }["name"].asString())
     }
 
     @Test
@@ -307,7 +236,7 @@ class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
                 userBToken,
             )
         assertEquals(200, created.statusCode.value())
-        val themeId = body(created)["id"].asLong()
+        val themeId = body(created).first { it["name"].asString() == "삭제할기본테마" }["id"].asLong()
         post("/v2/themes/$themeId/default", token = userBToken)
 
         val deleted = delete("/v2/themes/$themeId", userBToken)
@@ -320,6 +249,7 @@ class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
 
     @Test
     fun `최근 수강 강의를 강의평 작성 대상으로 돌려준다`() {
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(courseRepository.findAll().map { it.id!! }) }
         val table = post("/v2/timetables", """{"year":2026,"semester":1,"title":"수강내역"}""", userAToken)
         assertEquals(200, table.statusCode.value())
         val tableId = body(table).first { it["title"].asString() == "수강내역" }["id"].asLong()
@@ -332,5 +262,11 @@ class CoverageGapIntegrationTest : AbstractMysqlIntegrationTest() {
         assertEquals(1, lectures.size())
         assertEquals("생활과학신입생세미나", lectures[0]["title"].asString())
         assertEquals(2026, lectures[0]["takenYear"].asInt())
+
+        val english = body(get("/v2/users/me/lectures/latest", userAToken, Language.EN))[0]
+        assertEquals("Freshman Seminar in Human Ecology", english["title"].asString())
+        assertEquals("Park Jisu", english["instructor"].asString())
+        assertEquals("College of Human Ecology", english["department"].asString())
+        assertEquals("Major Requirement", english["classification"].asString())
     }
 }

@@ -1,5 +1,9 @@
-FROM eclipse-temurin:25-jdk
-WORKDIR /app
-COPY . /app
+FROM eclipse-temurin:25-jdk AS builder
+WORKDIR /workspace
+COPY . .
 RUN ./gradlew :batch:bootJar
-ENTRYPOINT java $JAVA_OPTS -jar batch/build/libs/snutt-batch.jar --job.name=${JOB_NAME}
+
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY --from=builder /workspace/batch/build/libs/snutt-batch.jar app.jar
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

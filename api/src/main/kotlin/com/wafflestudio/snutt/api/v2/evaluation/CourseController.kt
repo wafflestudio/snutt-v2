@@ -1,15 +1,19 @@
 package com.wafflestudio.snutt.api.v2.evaluation
 
-import com.wafflestudio.snutt.api.auth.CurrentUser
+import com.wafflestudio.snutt.api.auth.CurrentUserId
 import com.wafflestudio.snutt.api.auth.EmailVerifiedRequired
+import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
+import com.wafflestudio.snutt.core.common.client.select
+import com.wafflestudio.snutt.core.common.enums.LectureCategoryPre2025
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.domain.coursebook.service.YearAndSemester
+import com.wafflestudio.snutt.core.common.model.YearAndSemester
+import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.service.CourseSearchService
-import com.wafflestudio.snutt.core.domain.user.model.User
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -20,22 +24,24 @@ data class CourseResponse(
     val id: Long,
     val title: String,
     val instructor: String,
-    val department: String?,
     val courseNumber: String,
-    val credit: Int?,
-    val academicYear: String?,
-    val category: String?,
-    val classification: String?,
     val evaluation: CourseEvaluationSummaryResponse,
 )
 
 data class CourseEvaluationSummaryResponse(
     val avgRating: Double?,
-    val count: Long,
+    val evalCount: Long,
 )
 
-data class CourseSemesterResponse(
-    val lectureId: Long,
+data class CourseLectureResponse(
+    val id: Long,
+    val lectureNumber: String,
+    val courseTitle: String,
+    val credit: Int,
+    val academicYear: String?,
+    val classification: String?,
+    val category: String?,
+    val department: String?,
     val year: Int,
     val semester: Semester,
     val myEvaluationExists: Boolean,
@@ -43,21 +49,16 @@ data class CourseSemesterResponse(
 
 data class CourseDetailResponse(
     val course: CourseResponse,
-    val semesters: List<CourseSemesterResponse>,
+    val lectures: List<CourseLectureResponse>,
 )
 
-private fun Course.toResponse() =
+private fun Course.toResponse(name: CourseName) =
     CourseResponse(
         id = id!!,
-        title = title,
-        instructor = instructor,
-        department = department,
+        title = name.title,
+        instructor = name.instructor,
         courseNumber = courseNumber,
-        credit = credit,
-        academicYear = academicYear,
-        category = category,
-        classification = classification,
-        evaluation = CourseEvaluationSummaryResponse(avgRating = avgRating, count = evalCount),
+        evaluation = CourseEvaluationSummaryResponse(avgRating = avgRating, evalCount = evalCount),
     )
 
 @RestController
@@ -68,54 +69,64 @@ class CourseController(
 ) {
     @GetMapping("")
     fun searchCourses(
-        @CurrentUser user: User,
         @RequestParam(required = false, defaultValue = "") query: String,
         @RequestParam(required = false) classification: List<String>?,
         @RequestParam(required = false) department: List<String>?,
         @RequestParam(required = false) academicYear: List<String>?,
         @RequestParam(required = false) credit: List<Int>?,
         @RequestParam(required = false) category: List<String>?,
+        @RequestParam(required = false) categoryPre2025: List<String>?,
         @RequestParam(required = false) year: Int?,
-        @RequestParam(required = false) semester: Int?,
-        @RequestParam(required = false, defaultValue = "0") page: Int,
-    ): List<CourseResponse> {
-        val yearSemesters =
-            if (year != null && semester != null) {
-                val parsed = Semester.getOfValue(semester) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-                listOf(YearAndSemester(year, parsed))
-            } else {
-                emptyList()
-            }
-        return courseSearchService
-            .search(
+        @RequestParam(required = false) semester: Semester?,
+        @RequestParam(required = false) cursor: String?,
+        @CurrentClient clientInfo: ClientInfo,
+    ): CursorPage<CourseResponse> {
+        if ((year == null) != (semester == null)) throw SnuttException(ErrorType.INVALID_PARAMETER)
+        val yearSemesters = if (year != null && semester != null) listOf(YearAndSemester(year, semester)) else emptyList()
+        val page =
+            courseSearchService.search(
                 CourseSearchCriteria(
                     query = query,
+                    language = clientInfo.language,
                     classification = classification.orEmpty(),
                     department = department.orEmpty(),
                     academicYear = academicYear.orEmpty(),
                     credit = credit.orEmpty(),
                     category = category.orEmpty(),
+                    categoryPre2025 = categoryPre2025.orEmpty().map(LectureCategoryPre2025::toKorean),
                     yearSemesters = yearSemesters,
-                    page = page,
                 ),
-            ).map { it.toResponse() }
+                cursor,
+            )
+        return page.map { it.toResponse(it.nameIn(clientInfo.language)) }
     }
 
     @GetMapping("/{courseId}")
     fun getCourse(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable courseId: Long,
+        @CurrentClient clientInfo: ClientInfo,
     ): CourseDetailResponse {
-        val result = courseSearchService.getCourseWithSemesters(courseId, user.id!!)
+        val result = courseSearchService.getCourseWithLectures(courseId, userId)
+        val language = clientInfo.language
+        val name = result.course.nameIn(language)
         return CourseDetailResponse(
-            course = result.course.toResponse(),
-            semesters =
-                result.semesters.map {
-                    CourseSemesterResponse(
-                        lectureId = it.lectureId,
-                        year = it.year,
-                        semester = it.semester,
-                        myEvaluationExists = it.myEvaluationExists,
+            course = result.course.toResponse(name),
+            lectures =
+                result.lectures.map { display ->
+                    val lecture = display.lecture
+                    CourseLectureResponse(
+                        id = lecture.id!!,
+                        lectureNumber = lecture.lectureNumber,
+                        courseTitle = language.select(lecture.courseTitle, lecture.courseTitleEn),
+                        credit = lecture.credit,
+                        academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
+                        classification = language.select(lecture.classification, lecture.classificationEn),
+                        category = language.select(lecture.category, lecture.categoryEn),
+                        department = language.select(lecture.department, lecture.departmentEn),
+                        year = lecture.year,
+                        semester = lecture.semester,
+                        myEvaluationExists = display.myEvaluationExists,
                     )
                 },
         )

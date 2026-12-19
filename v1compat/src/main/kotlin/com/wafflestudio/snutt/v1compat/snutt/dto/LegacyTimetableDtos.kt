@@ -3,15 +3,25 @@ package com.wafflestudio.snutt.v1compat.snutt.dto
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.select
-import com.wafflestudio.snutt.core.common.enums.BasicThemeType
+import com.wafflestudio.snutt.core.common.enums.LectureCategoryPre2025
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
+import com.wafflestudio.snutt.core.domain.theme.model.ThemeKind
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
-import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
 import java.time.Instant
 import kotlin.math.ceil
 import kotlin.math.floor
+
+internal fun TimetableLectureDisplay.legacyColorIndex(themeKind: ThemeKind): Int =
+    legacyColorIndex ?: if (themeKind == ThemeKind.BUILTIN && customColor == null) paletteIndex + 1 else 0
+
+internal fun TimetableLectureDisplay.legacyColor(themeKind: ThemeKind): LegacyColorSetDto? =
+    if (legacyColorIndex == null && themeKind == ThemeKind.BUILTIN && customColor == null) {
+        null
+    } else {
+        LegacyColorSetDto(color.backgroundColor, color.foregroundColor)
+    }
 
 data class LegacyLoginResponse(
     @param:JsonProperty("user_id")
@@ -38,24 +48,25 @@ data class LegacyTimetableDto(
 )
 
 fun LegacyTimetableDto(
-    timetable: Timetable,
     userId: String,
     display: TimetableDisplay,
-    evLectureIds: Map<String, Long>,
-    language: Language = Language.KO,
-): LegacyTimetableDto =
-    LegacyTimetableDto(
-        id = timetable.id!!.toString(),
+    language: Language,
+): LegacyTimetableDto {
+    val timetable = display.timetable
+    val builtinCode = display.theme.builtinCode
+    return LegacyTimetableDto(
+        id = timetable.idV1,
         userId = userId,
         year = timetable.year,
         semester = timetable.semester,
-        lectures = display.lectures.map { LegacyTimetableLectureDto(it, it.lectureId?.toString()?.let(evLectureIds::get), language) },
+        lectures = display.lectures.map { LegacyTimetableLectureDto(it, display.theme.kind, language) },
         title = timetable.title,
-        theme = if (timetable.themeId in 1..6) (timetable.themeId - 1).toInt() else BasicThemeType.SNUTT.value,
-        themeId = if (timetable.themeId in 1..6) null else timetable.themeId.toString(),
+        theme = legacyThemeValue(builtinCode),
+        themeId = if (builtinCode == null) display.theme.idV1 else null,
         isPrimary = timetable.isPrimary,
         updatedAt = checkNotNull(timetable.updatedAt),
     )
+}
 
 data class LegacyTimetableLectureDto(
     @param:JsonProperty("_id")
@@ -91,29 +102,29 @@ data class LegacyTimetableLectureDto(
 
 fun LegacyTimetableLectureDto(
     display: TimetableLectureDisplay,
-    evLectureId: Long?,
-    language: Language = Language.KO,
+    themeKind: ThemeKind,
+    language: Language,
 ): LegacyTimetableLectureDto =
     LegacyTimetableLectureDto(
-        id = display.id.toString(),
-        academicYear = language.select(display.academicYear, display.academicYearEn),
-        category = language.select(display.category, display.categoryEn),
+        id = display.idV1,
+        academicYear = language.select(display.academicYear, display.academicYearEn).catalogText(display.lectureId != null),
+        category = language.select(display.category, display.categoryEn).catalogText(display.lectureId != null),
         classPlaceAndTimes = display.classPlaceAndTimes.map { LegacyClassPlaceAndTimeFullDto(it) },
-        classification = language.select(display.classification, display.classificationEn),
+        classification = language.select(display.classification, display.classificationEn).catalogText(display.lectureId != null),
         credit = display.credit,
-        department = language.select(display.department, display.departmentEn),
-        instructor = language.select(display.instructor, display.instructorEn),
+        department = language.select(display.department, display.departmentEn).catalogText(display.lectureId != null),
+        instructor = language.select(display.instructor, display.instructorEn).catalogText(display.lectureId != null),
         lectureNumber = display.lectureNumber,
         quota = display.quota,
         freshmanQuota = display.freshmanQuota,
-        remark = language.select(display.remark, display.remarkEn),
+        remark = language.select(display.remark, display.remarkEn).catalogText(display.lectureId != null),
         courseNumber = display.courseNumber,
         courseTitle = language.select(display.courseTitle, display.courseTitleEn),
-        color = display.color?.let { LegacyColorSetDto(bg = it.backgroundColor, fg = it.foregroundColor) },
-        colorIndex = display.colorIndex,
-        lectureId = display.lectureId?.toString(),
-        snuttEvLecture = evLectureId?.let { LegacyEvLectureIdDto(it) },
-        categoryPre2025 = display.categoryPre2025,
+        color = display.legacyColor(themeKind),
+        colorIndex = display.legacyColorIndex(themeKind),
+        lectureId = display.lectureIdV1,
+        snuttEvLecture = display.courseId?.let { LegacyEvLectureIdDto(it) },
+        categoryPre2025 = display.categoryPre2025?.let { LectureCategoryPre2025.localize(it, language) },
     )
 
 data class LegacyEvLectureIdDto(

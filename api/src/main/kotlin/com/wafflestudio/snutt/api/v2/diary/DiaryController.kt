@@ -1,7 +1,8 @@
 package com.wafflestudio.snutt.api.v2.diary
 
-import com.wafflestudio.snutt.api.auth.CurrentUser
+import com.wafflestudio.snutt.api.auth.CurrentUserId
 import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.select
 import com.wafflestudio.snutt.core.common.enums.Semester
@@ -14,18 +15,18 @@ import com.wafflestudio.snutt.core.domain.diary.service.DiaryQuestionnaireDispla
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryQuestionnaireRequest
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryService
 import com.wafflestudio.snutt.core.domain.diary.service.DiarySubmissionRequest
+import com.wafflestudio.snutt.core.domain.diary.service.DiaryTargetCandidate
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
-import com.wafflestudio.snutt.core.domain.user.model.User
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 
 data class DiaryQuestionnaireRequestDto(
     val lectureId: Long,
@@ -37,6 +38,7 @@ data class DiarySubmissionRequestDto(
     val dailyClassTypes: List<String>,
     val questionAnswers: List<QuestionAnswer>,
     val comment: String,
+    val classDate: LocalDate? = null,
 )
 
 data class DiaryQuestionnaireResponse(
@@ -54,11 +56,20 @@ data class DiaryQuestionResponse(
 )
 
 data class DiaryTargetLectureResponse(
-    val id: Long,
+    val lectureId: Long,
     val courseTitle: String,
     val instructor: String?,
     val credit: Int?,
     val classPlaceAndTimes: List<ClassPlaceAndTime>,
+    val lastClassDate: LocalDate? = null,
+)
+
+data class DiaryTargetCandidateResponse(
+    val lectureId: Long,
+    val courseTitle: String,
+    val heldToday: Boolean,
+    val writable: Boolean,
+    val lastClassDate: LocalDate?,
 )
 
 data class DiaryDailyClassTypeResponse(
@@ -68,11 +79,13 @@ data class DiaryDailyClassTypeResponse(
 
 data class DiarySubmissionSummaryResponse(
     val id: Long,
+    val lectureId: Long?,
     val year: Int,
     val semester: Semester,
     val courseTitle: String,
     val comment: String,
     val createdAt: Long,
+    val classDate: LocalDate?,
     val shortQuestionReplies: List<DiaryShortQuestionReplyResponse>,
 )
 
@@ -101,64 +114,76 @@ private fun DiaryQuestionnaireDisplay.toResponse(language: Language) =
                     shortAnswers = it.shortAnswerList,
                 )
             },
-        nextLecture = nextLecture?.toResponse(language),
+        nextLecture = nextLecture?.let { it.lecture.toResponse(language).copy(lastClassDate = it.lastClassDate) },
     )
 
 private fun TimetableLectureDisplay.toResponse(language: Language) =
     DiaryTargetLectureResponse(
-        id = id,
+        lectureId = checkNotNull(lectureId),
         courseTitle = language.select(courseTitle, courseTitleEn),
         instructor = language.select(instructor, instructorEn),
         credit = credit,
         classPlaceAndTimes = classPlaceAndTimes,
     )
 
+private fun DiaryTargetCandidate.toResponse(language: Language) =
+    DiaryTargetCandidateResponse(
+        lectureId = checkNotNull(lecture.lectureId),
+        courseTitle = language.select(lecture.courseTitle, lecture.courseTitleEn),
+        heldToday = heldToday,
+        writable = writable,
+        lastClassDate = lastClassDate,
+    )
+
 private fun DiaryDailyClassType.toResponse() = DiaryDailyClassTypeResponse(id = id!!, name = name)
 
 @RestController
-@RequestMapping("/v2/diary")
+@RequestMapping("/v2/diaries")
 class DiaryController(
     private val diaryService: DiaryService,
 ) {
     @PostMapping("/questionnaire")
     fun getQuestionnaire(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestBody body: DiaryQuestionnaireRequestDto,
-        @RequestAttribute clientInfo: ClientInfo,
+        @CurrentClient clientInfo: ClientInfo,
     ): DiaryQuestionnaireResponse =
         diaryService
             .generateQuestionnaire(
-                user.id!!,
+                userId,
                 DiaryQuestionnaireRequest(lectureId = body.lectureId, dailyClassTypes = body.dailyClassTypes),
             ).toResponse(clientInfo.language)
 
     @GetMapping("/target")
     fun getRandomTargetLecture(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestParam year: Int,
-        @RequestParam semester: Int,
-        @RequestAttribute clientInfo: ClientInfo,
+        @RequestParam semester: Semester,
+        @CurrentClient clientInfo: ClientInfo,
     ): DiaryTargetLectureResponse {
         val target =
-            diaryService.getDiaryTargetLecture(
-                user.id!!,
-                year,
-                Semester.getOfValue(semester) ?: throw SnuttException(ErrorType.INVALID_PARAMETER),
-                emptyList(),
-            ) ?: throw SnuttException(ErrorType.DIARY_TARGET_LECTURE_NOT_FOUND)
+            diaryService.getDiaryTargetLecture(userId, year, semester, emptyList())
+                ?: throw SnuttException(ErrorType.DIARY_TARGET_LECTURE_NOT_FOUND)
         return target.toResponse(clientInfo.language)
     }
 
-    @GetMapping("/daily-class-types")
-    fun getDailyClassTypes(
-        @CurrentUser user: User,
-    ): List<DiaryDailyClassTypeResponse> = diaryService.getActiveDailyClassTypes().map { it.toResponse() }
+    @GetMapping("/targets")
+    fun getTargetLectureCandidates(
+        @CurrentUserId userId: Long,
+        @RequestParam year: Int,
+        @RequestParam semester: Semester,
+        @CurrentClient clientInfo: ClientInfo,
+    ): List<DiaryTargetCandidateResponse> =
+        diaryService.getDiaryTargetCandidates(userId, year, semester).map { it.toResponse(clientInfo.language) }
 
-    @GetMapping("/my")
+    @GetMapping("/daily-class-types")
+    fun getDailyClassTypes(): List<DiaryDailyClassTypeResponse> = diaryService.getActiveDailyClassTypes().map { it.toResponse() }
+
+    @GetMapping("/me")
     fun getMySubmissions(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
     ): List<DiarySubmissionsOfYearSemesterResponse> {
-        val submissions = diaryService.getMySubmissions(user.id!!)
+        val submissions = diaryService.getMySubmissions(userId)
         val repliesMap = diaryService.getSubmissionIdShortQuestionRepliesMap(submissions)
         return submissions
             .groupBy { it.year to it.semester }
@@ -180,36 +205,39 @@ class DiaryController(
 
     @PostMapping("")
     fun submitDiary(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestBody body: DiarySubmissionRequestDto,
     ) {
         diaryService.submitDiary(
-            user.id!!,
+            userId,
             DiarySubmissionRequest(
                 lectureId = body.lectureId,
                 dailyClassTypes = body.dailyClassTypes,
                 questionAnswers = body.questionAnswers,
                 comment = body.comment,
+                classDate = body.classDate,
             ),
         )
     }
 
     @DeleteMapping("/{submissionId}")
     fun removeDiarySubmission(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable submissionId: Long,
     ) {
-        diaryService.removeSubmission(submissionId, user.id!!)
+        diaryService.removeSubmission(submissionId, userId)
     }
 }
 
 private fun DiarySubmission.toSummary(replies: List<DiaryShortQuestionReplyResponse>): DiarySubmissionSummaryResponse =
     DiarySubmissionSummaryResponse(
         id = id!!,
+        lectureId = lectureId,
         year = year,
         semester = semester,
         courseTitle = courseTitle,
         comment = comment,
         createdAt = checkNotNull(createdAt).toEpochMilli(),
+        classDate = classDate,
         shortQuestionReplies = replies,
     )

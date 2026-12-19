@@ -3,7 +3,8 @@ package com.wafflestudio.snutt.v1compat.snutt.dto
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.select
-import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSummary
+import com.wafflestudio.snutt.core.common.enums.LectureCategoryPre2025
+import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.lecture.model.LectureRegistrationStatus
@@ -45,18 +46,18 @@ fun LegacyLectureDto(
     status: LectureRegistrationStatus? = null,
 ): LegacyLectureDto =
     LegacyLectureDto(
-        id = lecture.id!!.toString(),
-        academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
-        category = language.select(lecture.category, lecture.categoryEn),
+        id = lecture.idV1,
+        academicYear = language.select(lecture.academicYear, lecture.academicYearEn).catalogText(),
+        category = language.select(lecture.category, lecture.categoryEn).catalogText(),
         classPlaceAndTimes = classTimes.map { LegacyClassPlaceAndTimeFullDto(it) },
-        classification = language.select(lecture.classification, lecture.classificationEn),
+        classification = language.select(lecture.classification, lecture.classificationEn).catalogText(),
         credit = lecture.credit,
-        department = language.select(lecture.department, lecture.departmentEn),
-        instructor = language.select(lecture.instructor, lecture.instructorEn),
+        department = language.select(lecture.department, lecture.departmentEn).catalogText(),
+        instructor = language.select(lecture.instructor, lecture.instructorEn).catalogText(),
         lectureNumber = lecture.lectureNumber,
         quota = lecture.quota,
         freshmanQuota = lecture.freshmanQuota,
-        remark = language.select(lecture.remark, lecture.remarkEn),
+        remark = language.select(lecture.remark, lecture.remarkEn).catalogText(),
         semester = lecture.semester.value,
         year = lecture.year,
         courseNumber = lecture.courseNumber,
@@ -64,7 +65,7 @@ fun LegacyLectureDto(
         registrationCount = status?.registrationCount ?: 0,
         wasFull = status?.wasFull ?: false,
         snuttEvLecture = evaluationSummary,
-        categoryPre2025 = lecture.categoryPre2025,
+        categoryPre2025 = lecture.categoryPre2025?.let { LectureCategoryPre2025.localize(it, language) },
     )
 
 data class LegacyBookmarkLectureDto(
@@ -92,7 +93,7 @@ data class LegacyBookmarkLectureDto(
     val categoryPre2025: String?,
 )
 
-fun EvaluationSummary.toLegacyEvSummary(courseId: Long?): LegacyEvSummary? = courseId?.let { LegacyEvSummary(it, avgRating, evalCount) }
+fun Course.toLegacyEvSummary(): LegacyEvSummary = LegacyEvSummary(id!!, avgRating, evalCount)
 
 fun LegacyBookmarkLectureDto(
     lecture: Lecture,
@@ -101,20 +102,20 @@ fun LegacyBookmarkLectureDto(
     evaluationSummary: LegacyEvSummary? = null,
 ): LegacyBookmarkLectureDto =
     LegacyBookmarkLectureDto(
-        id = lecture.id!!.toString(),
-        academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
-        category = language.select(lecture.category, lecture.categoryEn),
+        id = lecture.idV1,
+        academicYear = language.select(lecture.academicYear, lecture.academicYearEn).catalogText(),
+        category = language.select(lecture.category, lecture.categoryEn).catalogText(),
         classPlaceAndTimes = classTimes.map { LegacyClassPlaceAndTimeFullDto(it) },
-        classification = language.select(lecture.classification, lecture.classificationEn),
+        classification = language.select(lecture.classification, lecture.classificationEn).catalogText(),
         credit = lecture.credit,
-        department = language.select(lecture.department, lecture.departmentEn),
-        instructor = language.select(lecture.instructor, lecture.instructorEn),
+        department = language.select(lecture.department, lecture.departmentEn).catalogText(),
+        instructor = language.select(lecture.instructor, lecture.instructorEn).catalogText(),
         lectureNumber = lecture.lectureNumber,
         quota = lecture.quota,
         freshmanQuota = lecture.freshmanQuota,
-        remark = language.select(lecture.remark, lecture.remarkEn),
+        remark = language.select(lecture.remark, lecture.remarkEn).catalogText(),
         courseNumber = lecture.courseNumber,
         courseTitle = language.select(lecture.courseTitle, lecture.courseTitleEn),
         snuttEvLecture = evaluationSummary,
-        categoryPre2025 = lecture.categoryPre2025,
+        categoryPre2025 = lecture.categoryPre2025?.let { LectureCategoryPre2025.localize(it, language) },
     )

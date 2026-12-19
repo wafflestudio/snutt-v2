@@ -1,17 +1,28 @@
 package com.wafflestudio.snutt.core.domain.timetable.model
 
-import com.wafflestudio.snutt.core.common.model.BaseEntity
+import com.fasterxml.jackson.annotation.JsonValue
+import com.wafflestudio.snutt.core.common.compat.V1Entity
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
+import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import jakarta.persistence.Entity
-import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 
-/**
- * 강좌 원본(Lecture)을 덮어쓸 때만 채워지는 오버라이드 값들.
- * 미지정 필드는 null. 커스텀 강좌(lectureId=null)는 courseTitle을 필수로 가진다.
- */
+enum class LectureOverrideField(
+    @get:JsonValue val fieldName: String,
+) {
+    COURSE_TITLE("courseTitle"),
+    INSTRUCTOR("instructor"),
+    CREDIT("credit"),
+    REMARK("remark"),
+    CLASS_PLACE_AND_TIMES("classPlaceAndTimes"),
+    ACADEMIC_YEAR("academicYear"),
+    CATEGORY("category"),
+    CLASSIFICATION("classification"),
+    CATEGORY_PRE2025("categoryPre2025"),
+}
+
 data class LectureOverrides(
     val courseTitle: String? = null,
     val instructor: String? = null,
@@ -22,26 +33,61 @@ data class LectureOverrides(
     val category: String? = null,
     val classification: String? = null,
     val categoryPre2025: String? = null,
-)
+) {
+    fun without(fields: Set<LectureOverrideField>): LectureOverrides =
+        copy(
+            courseTitle = courseTitle.takeUnless { LectureOverrideField.COURSE_TITLE in fields },
+            instructor = instructor.takeUnless { LectureOverrideField.INSTRUCTOR in fields },
+            credit = credit.takeUnless { LectureOverrideField.CREDIT in fields },
+            remark = remark.takeUnless { LectureOverrideField.REMARK in fields },
+            classPlaceAndTimes = classPlaceAndTimes.takeUnless { LectureOverrideField.CLASS_PLACE_AND_TIMES in fields },
+            academicYear = academicYear.takeUnless { LectureOverrideField.ACADEMIC_YEAR in fields },
+            category = category.takeUnless { LectureOverrideField.CATEGORY in fields },
+            classification = classification.takeUnless { LectureOverrideField.CLASSIFICATION in fields },
+            categoryPre2025 = categoryPre2025.takeUnless { LectureOverrideField.CATEGORY_PRE2025 in fields },
+        )
+
+    fun withoutValuesOf(
+        lecture: Lecture,
+        classTimes: List<ClassPlaceAndTime>,
+    ): LectureOverrides =
+        copy(
+            courseTitle = courseTitle.unlessValueOf(lecture.courseTitle, lecture.courseTitleEn),
+            instructor = instructor.unlessValueOf(lecture.instructor, lecture.instructorEn),
+            credit = credit.takeUnless { it == lecture.credit },
+            remark = remark.unlessValueOf(lecture.remark, lecture.remarkEn),
+            classPlaceAndTimes = classPlaceAndTimes.takeUnless { it == classTimes },
+            academicYear = academicYear.unlessValueOf(lecture.academicYear, lecture.academicYearEn),
+            category = category.unlessValueOf(lecture.category, lecture.categoryEn),
+            classification = classification.unlessValueOf(lecture.classification, lecture.classificationEn),
+            categoryPre2025 = categoryPre2025.unlessValueOf(lecture.categoryPre2025, null),
+        )
+
+    private fun String?.unlessValueOf(
+        value: String?,
+        valueEn: String?,
+    ): String? = takeUnless { it == value.orEmpty() || it == valueEn }
+}
 
 @Entity
-@Table(name = "timetable_lecture")
 class TimetableLecture(
     var timetableId: Long,
     var lectureId: Long? = null,
     @JdbcTypeCode(SqlTypes.JSON)
     var overrides: LectureOverrides? = null,
     @JdbcTypeCode(SqlTypes.JSON)
-    var color: ColorSet? = null,
-    var colorIndex: Int = 0,
-) : BaseEntity() {
+    var customColor: ColorSet? = null,
+    var paletteIndex: Int = 0,
+    var legacyColorIndex: Int? = null,
+) : V1Entity() {
     fun copyFor(targetTimetableId: Long) =
         TimetableLecture(
             timetableId = targetTimetableId,
             lectureId = lectureId,
             overrides = overrides,
-            color = color,
-            colorIndex = colorIndex,
+            customColor = customColor,
+            paletteIndex = paletteIndex,
+            legacyColorIndex = legacyColorIndex,
         )
 
     fun clearOverrides() {
@@ -49,7 +95,6 @@ class TimetableLecture(
     }
 
     fun updateOverrides(transform: (LectureOverrides) -> LectureOverrides) {
-        // 모든 필드가 null이면 빈 JSON({})을 쓰지 않고 null로 되돌린다
         overrides = transform(overrides ?: LectureOverrides()).takeUnless { it == LectureOverrides() }
     }
 }

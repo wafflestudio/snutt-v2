@@ -6,9 +6,9 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
-import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationAverages
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationCursor
-import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSummary
+import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationIdCursor
+import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSort
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
@@ -20,8 +20,10 @@ import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationReport
 import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationRepository
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
+import org.springframework.data.domain.Limit
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 
 data class EvaluationWriteRequest(
@@ -50,8 +52,7 @@ data class EvaluationReportRequest(
 data class EvaluationDisplay(
     val evaluation: Evaluation,
     val isLiked: Boolean,
-    val isModifiable: Boolean,
-    val isReportable: Boolean,
+    val isMine: Boolean,
 )
 
 @Service
@@ -62,31 +63,34 @@ class EvaluationService(
     private val lectureRepository: LectureRepository,
     private val courseRepository: CourseRepository,
     private val courseAggregateUpdater: CourseAggregateUpdater,
+    private val cursorCodec: CursorCodec,
 ) {
     companion object {
-        private const val DEFAULT_PAGE_SIZE = 20
+        private const val PAGE_SIZE = 20
+        private const val MIN_CONTENT_LENGTH = 20
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createEvaluation(
         userId: Long,
         lectureId: Long,
         request: EvaluationWriteRequest,
     ): EvaluationDisplay {
-        val (courseId, year, semester) = resolveLectureAnchor(lectureId)
+        val content = normalizeContent(request.content)
+        val lecture = getLecture(lectureId)
+        val courseId = lecture.courseId ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
+        val course = courseRepository.findForUpdateById(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
-        if (evaluationRepository.existsByCourseIdAndYearAndSemesterAndUserIdAndIsHiddenFalse(courseId, year, semester, userId)) {
-            throw SnuttException(ErrorType.DUPLICATE_EVALUATION)
-        }
+        ensureNotEvaluated(courseId, lecture.year, lecture.semester, userId)
         val evaluation =
             conflictAs(ErrorType.DUPLICATE_EVALUATION) {
                 evaluationRepository.save(
                     Evaluation(
                         courseId = courseId,
                         userId = userId,
-                        year = year,
-                        semester = semester,
-                        content = request.content,
+                        year = lecture.year,
+                        semester = lecture.semester,
+                        content = content,
                         gradeSatisfaction = request.gradeSatisfaction,
                         teachingSkill = request.teachingSkill,
                         gains = request.gains,
@@ -95,42 +99,53 @@ class EvaluationService(
                     ),
                 )
             }
-        courseAggregateUpdater.update(courseId)
-        return evaluation.toDisplay(userId)
+        courseAggregateUpdater.update(course)
+        return evaluation.toDisplay(userId, isLiked = false)
     }
 
-    fun getEvaluationsOfLecture(
+    fun getEvaluationsOfCourse(
         userId: Long,
-        lectureId: Long,
+        courseId: Long,
         cursor: String?,
+        sort: EvaluationSort = EvaluationSort.LATEST,
+        year: Int? = null,
+        semester: Semester? = null,
+        includeMine: Boolean,
     ): CursorPage<EvaluationDisplay> {
-        val (courseId, year, semester) = resolveLectureAnchor(lectureId)
-        val totalCount = evaluationRepository.countByCourseIdAndYearAndSemesterAndIsHiddenFalse(courseId, year, semester)
+        getCourse(courseId)
+        val totalCount = evaluationRepository.countVisible(courseId, year, semester)
         val page =
-            evaluationRepository.findOthersByCourseAndSemester(
+            evaluationRepository.findPageOfCourse(
                 courseId = courseId,
+                userId = userId,
                 year = year,
                 semester = semester,
-                userId = userId,
-                cursor = CursorCodec.decode<EvaluationCursor>(cursor),
-                pageSize = DEFAULT_PAGE_SIZE + 1,
+                cursor = decodeEvaluationCursor(cursor, sort),
+                pageSize = PAGE_SIZE + 1,
+                sort = sort,
+                includeMine = includeMine,
             )
-        return page.toCursorPage(
-            DEFAULT_PAGE_SIZE,
-            totalCount,
-            { EvaluationCursor(it.year, it.semester.value, it.id!!) },
-            { it.toDisplay(userId) },
-        )
+        return cursorCodec.pageOf(page, PAGE_SIZE, totalCount, { it.toCursor(sort) }) { it.toDisplays(userId) }
     }
 
-    fun getMyEvaluationsOfLecture(
+    fun getRecentEvaluationsOfCourses(
         userId: Long,
-        lectureId: Long,
+        courseIds: Collection<Long>,
+        limit: Int,
+    ): Map<Long, List<EvaluationDisplay>> =
+        evaluationRepository
+            .findRecentOfCourses(courseIds, limit)
+            .toDisplays(userId)
+            .groupBy { it.evaluation.courseId }
+
+    fun getMyEvaluationsOfCourse(
+        userId: Long,
+        courseId: Long,
     ): List<EvaluationDisplay> {
-        val (courseId, year, semester) = resolveLectureAnchor(lectureId)
+        getCourse(courseId)
         return evaluationRepository
-            .findByCourseIdAndYearAndSemesterAndUserIdAndIsHiddenFalseOrderByIdDesc(courseId, year, semester, userId)
-            .map { it.toDisplay(userId) }
+            .findByCourseIdAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(courseId, userId)
+            .toDisplays(userId)
     }
 
     fun getMyEvaluations(
@@ -138,9 +153,8 @@ class EvaluationService(
         cursor: String?,
     ): CursorPage<EvaluationDisplay> {
         val totalCount = evaluationRepository.countByUserIdAndIsHiddenFalse(userId)
-        val cursorId = CursorCodec.decode<Long>(cursor)
-        val page = evaluationRepository.findMine(userId, cursorId, DEFAULT_PAGE_SIZE + 1)
-        return page.toCursorPage(DEFAULT_PAGE_SIZE, totalCount, { it.id!! }, { it.toDisplay(userId) })
+        val page = evaluationRepository.findMine(userId, decodeEvaluationIdCursor(cursor), Limit.of(PAGE_SIZE + 1))
+        return cursorCodec.pageOf(page, PAGE_SIZE, totalCount, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
     }
 
     fun getEvaluationsByTag(
@@ -148,9 +162,8 @@ class EvaluationService(
         tag: EvaluationTag,
         cursor: String?,
     ): CursorPage<EvaluationDisplay> {
-        val cursorId = CursorCodec.decode<Long>(cursor)
-        val page = evaluationRepository.findByTag(tag, cursorId, DEFAULT_PAGE_SIZE + 1)
-        return page.toCursorPage(DEFAULT_PAGE_SIZE, null, { it.id!! }, { it.toDisplay(userId) })
+        val page = evaluationRepository.findByTag(tag, decodeEvaluationIdCursor(cursor), PAGE_SIZE + 1)
+        return cursorCodec.pageOf(page, PAGE_SIZE, null, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
     }
 
     fun getEvaluation(
@@ -160,63 +173,63 @@ class EvaluationService(
         (evaluationRepository.findByIdAndIsHiddenFalse(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND))
             .toDisplay(userId)
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun updateEvaluation(
         userId: Long,
         evaluationId: Long,
         request: EvaluationUpdateRequest,
     ): EvaluationDisplay {
-        val evaluation =
-            evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
-                ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
-        if (evaluation.userId != userId) throw SnuttException(ErrorType.NOT_MY_EVALUATION)
+        val moveTo = request.moveToLectureId?.let(::getLecture)
+        val evaluation = lockMyEvaluation(userId, evaluationId)
+        val course = courseRepository.findForUpdateById(evaluation.courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
+        val content = request.content?.let(::normalizeContent)
+        if (moveTo != null && moveTo.courseId != evaluation.courseId) throw SnuttException(ErrorType.EVALUATION_LECTURE_MISMATCH)
 
-        if (isUpdatingAny(evaluation, request)) {
+        val changed = evaluation.apply(request, content, moveTo)
+        if (changed) {
             evaluation.likeCount = 0
             evaluationLikeRepository.deleteByEvaluationId(evaluationId)
         }
-        request.content?.let {
-            if (it.isBlank()) throw SnuttException(ErrorType.EVALUATION_CONTENT_BLANK)
-            evaluation.content = it
+        if (moveTo != null && (moveTo.year != evaluation.year || moveTo.semester != evaluation.semester)) {
+            ensureNotEvaluated(evaluation.courseId, moveTo.year, moveTo.semester, userId)
+            evaluation.year = moveTo.year
+            evaluation.semester = moveTo.semester
+            conflictAs(ErrorType.DUPLICATE_EVALUATION) { evaluationRepository.flush() }
         }
-        request.gradeSatisfaction?.let { evaluation.gradeSatisfaction = it }
-        request.teachingSkill?.let { evaluation.teachingSkill = it }
-        request.gains?.let { evaluation.gains = it }
-        request.lifeBalance?.let { evaluation.lifeBalance = it }
-        request.rating?.let { evaluation.rating = it }
-        request.moveToLectureId?.let { moveTo(evaluation, it) }
-
-        courseAggregateUpdater.update(evaluation.courseId)
-        return evaluation.toDisplay(userId)
+        courseAggregateUpdater.update(course)
+        return if (changed) evaluation.toDisplay(userId, isLiked = false) else evaluation.toDisplay(userId)
     }
 
-    private fun moveTo(
-        evaluation: Evaluation,
-        lectureId: Long,
-    ) {
-        val (courseId, year, semester) = resolveLectureAnchor(lectureId)
-        if (courseId != evaluation.courseId) throw SnuttException(ErrorType.EVALUATION_LECTURE_MISMATCH)
-        if (year == evaluation.year && semester == evaluation.semester) return
-        evaluation.year = year
-        evaluation.semester = semester
-        conflictAs(ErrorType.DUPLICATE_EVALUATION) { evaluationRepository.flush() }
+    private fun Evaluation.apply(
+        request: EvaluationUpdateRequest,
+        newContent: String?,
+        moveTo: Lecture?,
+    ): Boolean {
+        val before = contentSnapshot()
+        newContent?.let { content = it }
+        request.gradeSatisfaction?.let { gradeSatisfaction = it }
+        request.teachingSkill?.let { teachingSkill = it }
+        request.gains?.let { gains = it }
+        request.lifeBalance?.let { lifeBalance = it }
+        request.rating?.let { rating = it }
+        val moved = moveTo != null && (moveTo.year != year || moveTo.semester != semester)
+        return moved || before != contentSnapshot()
     }
 
-    @Transactional
+    private fun Evaluation.contentSnapshot() = listOf(content, gradeSatisfaction, teachingSkill, gains, lifeBalance, rating)
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deleteEvaluation(
         userId: Long,
         evaluationId: Long,
     ) {
-        val evaluation =
-            evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
-                ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
-        if (evaluation.userId != userId) throw SnuttException(ErrorType.NOT_MY_EVALUATION)
+        val evaluation = lockMyEvaluation(userId, evaluationId)
         evaluation.isHidden = true
         courseAggregateUpdater.update(evaluation.courseId)
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun reportEvaluation(
         userId: Long,
         evaluationId: Long,
@@ -227,73 +240,69 @@ class EvaluationService(
             evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
                 ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
         if (evaluation.userId == userId) throw SnuttException(ErrorType.MY_EVALUATION_REPORT)
-        if (evaluationReportRepository.existsByEvaluationIdAndUserId(evaluationId, userId)) {
-            throw SnuttException(ErrorType.DUPLICATE_EVALUATION_REPORT)
+        return conflictAs(ErrorType.DUPLICATE_EVALUATION_REPORT) {
+            evaluationReportRepository.saveAndFlush(
+                EvaluationReport(evaluationId = evaluationId, userId = userId, content = request.content),
+            )
         }
-        return evaluationReportRepository
-            .save(EvaluationReport(evaluationId = evaluationId, userId = userId, content = request.content))
     }
 
-    fun getCourses(courseIds: Collection<Long>): Map<Long, Course> =
-        courseRepository.findAllById(courseIds.distinct()).associateBy { it.id!! }
-
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun likeEvaluation(
         userId: Long,
         evaluationId: Long,
-    ) {
-        val evaluation =
-            evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
-                ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
+    ): EvaluationDisplay {
+        val evaluation = lockEvaluation(evaluationId)
         conflictAs(ErrorType.DUPLICATE_EVALUATION_LIKE) {
             evaluationLikeRepository.save(EvaluationLike(evaluationId = evaluationId, userId = userId))
         }
-        evaluationRepository.incrementLikeCount(evaluationId)
+        evaluation.likeCount += 1
+        return evaluation.toDisplay(userId, isLiked = true)
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun cancelLikeEvaluation(
         userId: Long,
         evaluationId: Long,
-    ) {
-        val evaluation =
-            evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
-                ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
+    ): EvaluationDisplay {
+        val evaluation = lockEvaluation(evaluationId)
         val deleted = evaluationLikeRepository.deleteByEvaluationIdAndUserId(evaluationId, userId)
-        if (deleted == 0) throw SnuttException(ErrorType.EVALUATION_LIKE_NOT_FOUND)
-        evaluationRepository.decrementLikeCount(evaluationId)
+        if (deleted == 0) throw SnuttException(ErrorType.EVALUATION_NOT_LIKED)
+        evaluation.likeCount = (evaluation.likeCount - 1).coerceAtLeast(0)
+        return evaluation.toDisplay(userId, isLiked = false)
     }
 
-    fun findSummariesByLectureIds(lectureIds: Collection<Long>): Map<Long, EvaluationSummary> =
-        evaluationRepository.findSummariesByLectureIds(lectureIds)
+    fun getCourse(courseId: Long): Course = courseRepository.findByIdOrNull(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
 
-    data class LectureEvaluationSummaryDisplay(
-        val lecture: Lecture,
-        val averages: EvaluationAverages?,
-    )
+    private fun getLecture(lectureId: Long): Lecture =
+        lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
 
-    fun getEvaluationSummaryOfLecture(lectureId: Long): LectureEvaluationSummaryDisplay {
-        val lecture =
-            lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
-        val courseId = lecture.courseId ?: throw SnuttException(ErrorType.EV_DATA_NOT_FOUND)
-        return LectureEvaluationSummaryDisplay(
-            lecture = lecture,
-            averages = evaluationRepository.findEvaluationAverages(courseId, lecture.year, lecture.semester),
-        )
+    private fun lockEvaluation(evaluationId: Long): Evaluation =
+        evaluationRepository.findForUpdateByIdAndIsHiddenFalse(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
+
+    private fun lockMyEvaluation(
+        userId: Long,
+        evaluationId: Long,
+    ): Evaluation =
+        lockEvaluation(evaluationId).also {
+            if (it.userId != userId) throw SnuttException(ErrorType.NOT_MY_EVALUATION)
+        }
+
+    private fun ensureNotEvaluated(
+        courseId: Long,
+        year: Int,
+        semester: Semester,
+        userId: Long,
+    ) {
+        if (evaluationRepository.existsByCourseIdAndYearAndSemesterAndUserIdAndIsHiddenFalse(courseId, year, semester, userId)) {
+            throw SnuttException(ErrorType.DUPLICATE_EVALUATION)
+        }
     }
 
-    private data class LectureAnchor(
-        val courseId: Long,
-        val year: Int,
-        val semester: Semester,
-    )
-
-    private fun resolveLectureAnchor(lectureId: Long): LectureAnchor {
-        val lecture =
-            lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
-        val courseId = lecture.courseId ?: throw SnuttException(ErrorType.EV_DATA_NOT_FOUND)
-        return LectureAnchor(courseId, lecture.year, lecture.semester)
-    }
+    private fun normalizeContent(content: String): String =
+        content.trim().also {
+            if (it.length < MIN_CONTENT_LENGTH) throw SnuttException(ErrorType.EVALUATION_CONTENT_TOO_SHORT)
+        }
 
     private fun validateRatings(vararg ratings: Double?) {
         if (ratings.filterNotNull().any { it < 1.0 || it > 5.0 }) {
@@ -301,34 +310,50 @@ class EvaluationService(
         }
     }
 
-    private fun isUpdatingAny(
-        evaluation: Evaluation,
-        request: EvaluationUpdateRequest,
-    ): Boolean =
-        (request.content != null && request.content != evaluation.content) ||
-            (request.gradeSatisfaction != null && request.gradeSatisfaction != evaluation.gradeSatisfaction) ||
-            (request.teachingSkill != null && request.teachingSkill != evaluation.teachingSkill) ||
-            (request.gains != null && request.gains != evaluation.gains) ||
-            (request.lifeBalance != null && request.lifeBalance != evaluation.lifeBalance) ||
-            (request.rating != null && request.rating != evaluation.rating)
+    private fun decodeEvaluationCursor(
+        cursor: String?,
+        sort: EvaluationSort,
+    ): EvaluationCursor? =
+        cursorCodec.decode<EvaluationCursor>(cursor)?.also {
+            val validSortKey =
+                when (sort) {
+                    EvaluationSort.LATEST -> it.year > 0
+                    EvaluationSort.RECOMMENDED -> it.likeCount != null && it.likeCount >= 0
+                }
+            if (it.sort != sort || it.evaluationId <= 0 || !validSortKey) throw SnuttException(ErrorType.INVALID_CURSOR)
+        }
 
-    private fun Evaluation.toDisplay(userId: Long) =
-        EvaluationDisplay(
-            evaluation = this,
-            isLiked = evaluationLikeRepository.existsByEvaluationIdAndUserId(id!!, userId),
-            isModifiable = this.userId == userId,
-            isReportable = this.userId != userId,
+    private fun decodeEvaluationIdCursor(cursor: String?): Long? =
+        cursorCodec.decode<EvaluationIdCursor>(cursor)?.let {
+            if (it.evaluationId <= 0) throw SnuttException(ErrorType.INVALID_CURSOR)
+            it.evaluationId
+        }
+
+    private fun Collection<Evaluation>.toDisplays(userId: Long): List<EvaluationDisplay> {
+        if (isEmpty()) return emptyList()
+        val likedEvaluationIds =
+            evaluationLikeRepository
+                .findByUserIdAndEvaluationIdIn(userId, map { it.id!! })
+                .map { it.evaluationId }
+                .toSet()
+        return map { it.toDisplay(userId, it.id in likedEvaluationIds) }
+    }
+
+    private fun Evaluation.toCursor(sort: EvaluationSort): EvaluationCursor =
+        EvaluationCursor(
+            sort = sort,
+            year = year,
+            semester = semester,
+            evaluationId = id!!,
+            likeCount = likeCount.takeIf { sort == EvaluationSort.RECOMMENDED },
         )
 
-    private fun <T> List<T>.toCursorPage(
-        pageSize: Int,
-        totalCount: Long?,
-        cursorOf: (T) -> Any,
-        mapper: (T) -> EvaluationDisplay,
-    ): CursorPage<EvaluationDisplay> {
-        val hasMore = size > pageSize
-        val page = if (hasMore) dropLast(1) else this
-        val nextCursor = if (hasMore) page.lastOrNull()?.let { CursorCodec.encode(cursorOf(it)) } else null
-        return CursorPage.of(page.map(mapper), nextCursor, pageSize, totalCount)
-    }
+    private fun Evaluation.toDisplay(
+        userId: Long,
+        isLiked: Boolean = evaluationLikeRepository.existsByEvaluationIdAndUserId(id!!, userId),
+    ) = EvaluationDisplay(
+        evaluation = this,
+        isLiked = isLiked,
+        isMine = this.userId == userId,
+    )
 }

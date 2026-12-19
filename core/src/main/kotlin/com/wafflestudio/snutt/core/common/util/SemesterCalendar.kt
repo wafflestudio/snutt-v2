@@ -1,35 +1,35 @@
 package com.wafflestudio.snutt.core.common.util
 
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.common.model.YearAndSemester
 import java.time.LocalDate
 import java.time.ZoneId
 
 object SemesterCalendar {
-    data class YearSemester(
-        val year: Int,
-        val semester: Semester,
-    )
-
     private val KST = ZoneId.of("Asia/Seoul")
 
-    fun current(date: LocalDate = LocalDate.now(KST)): YearSemester? {
+    fun current(date: LocalDate = LocalDate.now(KST)): YearAndSemester? {
         for (year in date.year - 1..date.year) {
             for ((semester, range) in ranges(year)) {
-                if (date in range.first..range.second) return YearSemester(year, semester)
+                if (date in range.first..range.second) return YearAndSemester(year, semester)
             }
         }
         return null
     }
 
-    /** 다음으로 시작할 학기 */
-    fun next(date: LocalDate): YearSemester {
+    fun next(date: LocalDate = LocalDate.now(KST)): YearAndSemester {
         for (year in date.year..date.year + 1) {
             for ((semester, range) in ranges(year)) {
-                if (date < range.first) return YearSemester(year, semester)
+                if (date < range.first) return YearAndSemester(year, semester)
             }
         }
-        return YearSemester(date.year + 1, Semester.SPRING)
+        return YearAndSemester(date.year + 1, Semester.SPRING)
     }
+
+    fun dateRange(
+        year: Int,
+        semester: Semester,
+    ): ClosedRange<LocalDate> = ranges(year).first { it.first == semester }.second.let { it.first..it.second }
 
     private fun ranges(year: Int): List<Pair<Semester, Pair<LocalDate, LocalDate>>> =
         listOf(

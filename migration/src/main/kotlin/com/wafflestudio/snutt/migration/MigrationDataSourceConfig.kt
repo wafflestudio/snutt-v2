@@ -4,7 +4,10 @@ import com.mongodb.client.MongoClient
 import com.mongodb.client.MongoClients
 import com.mongodb.client.MongoCollection
 import com.mongodb.client.MongoDatabase
+import com.zaxxer.hikari.HikariDataSource
+import jakarta.annotation.PreDestroy
 import org.bson.Document
+import org.bson.conversions.Bson
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.jdbc.DataSourceBuilder
 import org.springframework.context.annotation.Bean
@@ -23,13 +26,26 @@ class MigrationDataSourceConfig {
     ): DataSource =
         DataSourceBuilder
             .create()
-            .url(url)
+            .url(jdbcUrl(url))
             .username(username)
             .password(password)
             .build()
 
-    @Bean
-    fun jdbcTemplate(dataSource: DataSource): JdbcTemplate = JdbcTemplate(dataSource)
+    companion object {
+        private val REQUIRED_PARAMS =
+            mapOf(
+                "connectionTimeZone" to "UTC",
+                "forceConnectionTimeZoneToSession" to "true",
+                "rewriteBatchedStatements" to "true",
+            )
+
+        fun jdbcUrl(url: String): String {
+            val missing = REQUIRED_PARAMS.filterKeys { !url.contains("$it=") }
+            if (missing.isEmpty()) return url
+            val separator = if (url.contains('?')) "&" else "?"
+            return url + separator + missing.entries.joinToString("&") { "${it.key}=${it.value}" }
+        }
+    }
 
     @Bean
     fun mongoClient(
@@ -40,11 +56,16 @@ class MigrationDataSourceConfig {
 @Component
 class MongoSource(
     private val mongoClient: MongoClient,
-    @param:Value("\${migration.mongo.database:snutt}") private val database: String,
+    @param:Value("\${migration.mongo.database}") private val database: String,
 ) {
     fun collection(name: String): MongoCollection<Document> = db().getCollection(name)
 
     fun count(name: String): Long = collection(name).countDocuments()
+
+    fun count(
+        name: String,
+        filter: Bson,
+    ): Long = collection(name).countDocuments(filter)
 
     fun each(
         name: String,
@@ -62,21 +83,23 @@ class MongoSource(
 
 @Component
 class EvSource(
-    @param:Value("\${migration.old-ev.url:}") private val url: String,
-    @param:Value("\${migration.old-ev.username:}") private val username: String,
-    @param:Value("\${migration.old-ev.password:}") private val password: String,
+    @Value("\${migration.old-ev.url}") url: String,
+    @Value("\${migration.old-ev.username}") username: String,
+    @Value("\${migration.old-ev.password}") password: String,
 ) {
-    val available: Boolean = url.isNotBlank()
+    private val dataSource: HikariDataSource =
+        DataSourceBuilder
+            .create()
+            .type(HikariDataSource::class.java)
+            .url(MigrationDataSourceConfig.jdbcUrl(url))
+            .username(username)
+            .password(password)
+            .build()
 
-    val jdbc: JdbcTemplate by lazy {
-        check(available) { "구 ev DB 접속 정보(migration.old-ev.url)가 없다" }
-        JdbcTemplate(
-            DataSourceBuilder
-                .create()
-                .url(url)
-                .username(username)
-                .password(password)
-                .build(),
-        )
+    val jdbc = JdbcTemplate(dataSource)
+
+    @PreDestroy
+    fun close() {
+        dataSource.close()
     }
 }

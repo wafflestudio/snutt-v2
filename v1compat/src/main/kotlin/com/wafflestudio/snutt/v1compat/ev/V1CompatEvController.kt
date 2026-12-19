@@ -1,17 +1,24 @@
 package com.wafflestudio.snutt.v1compat.ev
 
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
+import com.wafflestudio.snutt.core.common.client.Language
+import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.common.pagination.CursorPage
-import com.wafflestudio.snutt.core.domain.evaluation.model.Course
+import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSort
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationReportRequest
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationService
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationUpdateRequest
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationWriteRequest
 import com.wafflestudio.snutt.core.domain.user.model.User
-import com.wafflestudio.snutt.core.domain.user.service.UserService
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
 import com.wafflestudio.snutt.v1compat.auth.V1EmailVerifiedRequired
+import com.wafflestudio.snutt.v1compat.id.V1IdRepository
+import com.wafflestudio.snutt.v1compat.id.V1IdTable
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -24,20 +31,27 @@ import org.springframework.web.bind.annotation.RestController
 
 data class LegacyEvaluationWriteRequest(
     val content: String,
+    @param:JsonProperty("grade_satisfaction")
     val gradeSatisfaction: Double,
+    @param:JsonProperty("teaching_skill")
     val teachingSkill: Double,
     val gains: Double,
+    @param:JsonProperty("life_balance")
     val lifeBalance: Double,
     val rating: Double,
 )
 
 data class LegacyEvaluationUpdateRequest(
     val content: String? = null,
+    @param:JsonProperty("grade_satisfaction")
     val gradeSatisfaction: Double? = null,
+    @param:JsonProperty("teaching_skill")
     val teachingSkill: Double? = null,
     val gains: Double? = null,
+    @param:JsonProperty("life_balance")
     val lifeBalance: Double? = null,
     val rating: Double? = null,
+    @param:JsonProperty("semester_lecture_id")
     val semesterLectureId: String? = null,
 )
 
@@ -54,8 +68,10 @@ data class LegacyEvLectureSummaryResponse(
     val title: String,
     val instructor: String?,
     val department: String?,
+    @param:JsonProperty("course_number")
     val courseNumber: String,
-    val credit: Int,
+    val credit: Int?,
+    @param:JsonProperty("academic_year")
     val academicYear: String?,
     val category: String?,
     val classification: String?,
@@ -63,55 +79,77 @@ data class LegacyEvLectureSummaryResponse(
 )
 
 data class LegacyEvAveragesDto(
+    @param:JsonProperty("avg_grade_satisfaction")
     val avgGradeSatisfaction: Double?,
+    @param:JsonProperty("avg_teaching_skill")
     val avgTeachingSkill: Double?,
+    @param:JsonProperty("avg_gains")
     val avgGains: Double?,
+    @param:JsonProperty("avg_life_balance")
     val avgLifeBalance: Double?,
+    @param:JsonProperty("avg_rating")
     val avgRating: Double?,
+    @param:JsonProperty("evaluation_count")
+    val evaluationCount: Long,
 )
 
 data class LegacyEvaluationReportResponse(
     val id: Long?,
+    @param:JsonProperty("lecture_evaluation_id")
     val lectureEvaluationId: Long,
+    @param:JsonProperty("user_id")
     val userId: String?,
     val content: String,
+    @param:JsonProperty("is_hidden")
     val isHidden: Boolean,
 )
 
 @RestController
 @V1EmailVerifiedRequired
-@RequestMapping("/v1/ev-service/v1", "/v1/ev/v1")
+@RequestMapping(V1_EV_SERVICE_PATH, V1_EV_PATH, EV_SERVICE_PATH, EV_PATH)
 class V1CompatEvController(
+    private val v1Ids: V1IdRepository,
     private val evaluationService: EvaluationService,
-    private val userService: UserService,
+    private val legacyCourseRepository: LegacyCourseRepository,
 ) {
     @GetMapping("/lectures/{lectureId}/evaluations")
     fun getEvaluationsOfLecture(
         @V1CurrentUser user: User,
         @PathVariable lectureId: Long,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<LegacyEvaluationWithSemesterDto> {
-        val page = evaluationService.getEvaluationsOfLecture(user.id!!, lectureId, cursor)
-        val userExternalIds = userExternalIds(page.content.mapNotNull { it.evaluation.userId })
-        return CursorPage(
-            content = page.content.map { it.toLegacyWithSemester(userExternalIds) },
-            cursor = page.cursor,
-            size = page.size,
-            last = page.last,
-            totalCount = page.totalCount,
-        )
+        @Parameter(schema = Schema(allowableValues = ["latest", "recommended"]))
+        @RequestParam(required = false)
+        sort: String?,
+        @RequestParam(required = false) year: Int?,
+        @RequestParam(required = false) semester: Semester?,
+        @Parameter(description = "true면 본인 강의평을 첫 페이지 맨 위에 포함한다")
+        @RequestParam("include_mine", defaultValue = "false")
+        includeMine: Boolean,
+    ): LegacyEvCursorPage<LegacyEvaluationWithSemesterDto> {
+        val page =
+            evaluationService.getEvaluationsOfCourse(
+                userId = user.id!!,
+                courseId = lectureId,
+                cursor = cursor,
+                sort = legacyEvaluationSort(sort),
+                year = year,
+                semester = semester,
+                includeMine = includeMine,
+            )
+        val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
+        return page.toLegacyEvPage { it.toLegacyWithSemester(it.evaluation.userId?.let(userIds::getValue)) }
     }
 
-    @PostMapping("/semester-lectures/{lectureId}/evaluations")
+    @PostMapping("/semester-lectures/{semesterLectureId}/evaluations")
     fun createEvaluation(
         @V1CurrentUser user: User,
-        @PathVariable lectureId: Long,
+        @PathVariable semesterLectureId: Long,
         @RequestBody body: LegacyEvaluationWriteRequest,
     ): LegacyEvaluationCreateResponse =
         evaluationService
             .createEvaluation(
                 user.id!!,
-                lectureId,
+                semesterLectureId,
                 EvaluationWriteRequest(
                     content = body.content,
                     gradeSatisfaction = body.gradeSatisfaction,
@@ -120,62 +158,55 @@ class V1CompatEvController(
                     lifeBalance = body.lifeBalance,
                     rating = body.rating,
                 ),
-            ).toLegacyCreate(userExternalIds(listOf(user.id!!)))
+            ).toLegacyCreate(user.idV1)
 
     @GetMapping("/lectures/{lectureId}/evaluations/users/me")
     fun getMyEvaluationsOfLecture(
         @V1CurrentUser user: User,
         @PathVariable lectureId: Long,
     ): LegacyMyLectureEvaluationsResponse {
-        val evaluations = evaluationService.getMyEvaluationsOfLecture(user.id!!, lectureId)
-        val userExternalIds = userExternalIds(evaluations.mapNotNull { it.evaluation.userId })
-        return LegacyMyLectureEvaluationsResponse(evaluations = evaluations.map { it.toLegacyWithSemester(userExternalIds) })
+        val evaluations = evaluationService.getMyEvaluationsOfCourse(user.id!!, lectureId)
+        return LegacyMyLectureEvaluationsResponse(evaluations = evaluations.map { it.toLegacyWithSemester(user.idV1) })
     }
 
     @GetMapping("/lectures/{lectureId}/evaluation-summary")
     fun getEvaluationSummaryOfLecture(
-        @V1CurrentUser user: User,
         @PathVariable lectureId: Long,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvLectureSummaryResponse {
-        val display = evaluationService.getEvaluationSummaryOfLecture(lectureId)
-        val lecture = display.lecture
-        val averages = display.averages
+        val course = legacyCourseRepository.get(lectureId).localized(clientInfo.language)
         return LegacyEvLectureSummaryResponse(
-            id = lecture.courseId,
-            title = lecture.courseTitle,
-            instructor = lecture.instructor,
-            department = lecture.department,
-            courseNumber = lecture.courseNumber,
-            credit = lecture.credit,
-            academicYear = lecture.academicYear,
-            category = lecture.category,
-            classification = lecture.classification,
+            id = course.id,
+            title = course.title,
+            instructor = course.instructor,
+            department = course.department,
+            courseNumber = course.courseNumber,
+            credit = course.credit,
+            academicYear = course.academicYear,
+            category = course.category,
+            classification = course.classification,
             evaluation =
                 LegacyEvAveragesDto(
-                    avgGradeSatisfaction = averages?.avgGradeSatisfaction,
-                    avgTeachingSkill = averages?.avgTeachingSkill,
-                    avgGains = averages?.avgGains,
-                    avgLifeBalance = averages?.avgLifeBalance,
-                    avgRating = averages?.avgRating,
+                    avgGradeSatisfaction = course.avgGradeSatisfaction,
+                    avgTeachingSkill = course.avgTeachingSkill,
+                    avgGains = course.avgGains,
+                    avgLifeBalance = course.avgLifeBalance,
+                    avgRating = course.avgRating,
+                    evaluationCount = course.evalCount,
                 ),
         )
     }
 
-    @GetMapping("/evaluations/me", "/evaluations/users/me")
+    @GetMapping("/evaluations/users/me")
     fun getMyEvaluations(
         @V1CurrentUser user: User,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<LegacyEvaluationWithLectureDto> {
+        @CurrentClient clientInfo: ClientInfo,
+    ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
         val page = evaluationService.getMyEvaluations(user.id!!, cursor)
-        val userExternalIds = userExternalIds(page.content.mapNotNull { it.evaluation.userId })
-        val courseMap = courseMap(page.content.map { it.evaluation.courseId })
-        return CursorPage(
-            content = page.content.map { it.toLegacyWithLecture(userExternalIds, courseMap) },
-            cursor = page.cursor,
-            size = page.size,
-            last = page.last,
-            totalCount = page.totalCount,
-        )
+        val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
+        val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
+        return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
     }
 
     @GetMapping("/evaluations/{evaluationId}")
@@ -184,7 +215,7 @@ class V1CompatEvController(
         @PathVariable evaluationId: Long,
     ): LegacyEvaluationWithSemesterDto {
         val display = evaluationService.getEvaluation(user.id!!, evaluationId)
-        return display.toLegacyWithSemester(userExternalIds(listOfNotNull(display.evaluation.userId)))
+        return display.toLegacyWithSemester(display.evaluation.userId?.let { v1Ids.v1Id(V1IdTable.USER, it) })
     }
 
     @PatchMapping("/evaluations/{evaluationId}")
@@ -193,21 +224,22 @@ class V1CompatEvController(
         @PathVariable evaluationId: Long,
         @RequestBody body: LegacyEvaluationUpdateRequest,
     ): LegacyEvaluationWithSemesterDto {
-        val display =
-            evaluationService.updateEvaluation(
-                user.id!!,
-                evaluationId,
-                EvaluationUpdateRequest(
-                    content = body.content,
-                    gradeSatisfaction = body.gradeSatisfaction,
-                    teachingSkill = body.teachingSkill,
-                    gains = body.gains,
-                    lifeBalance = body.lifeBalance,
-                    rating = body.rating,
-                    moveToLectureId = body.semesterLectureId?.toLongOrNull(),
-                ),
+        val request =
+            EvaluationUpdateRequest(
+                moveToLectureId =
+                    body.semesterLectureId?.let {
+                        it.toLongOrNull()
+                            ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
+                    },
+                content = body.content,
+                gradeSatisfaction = body.gradeSatisfaction,
+                teachingSkill = body.teachingSkill,
+                gains = body.gains,
+                lifeBalance = body.lifeBalance,
+                rating = body.rating,
             )
-        return display.toLegacyWithSemester(userExternalIds(listOfNotNull(display.evaluation.userId)))
+        val display = evaluationService.updateEvaluation(user.id!!, evaluationId, request)
+        return display.toLegacyWithSemester(display.evaluation.userId?.let { v1Ids.v1Id(V1IdTable.USER, it) })
     }
 
     @DeleteMapping("/evaluations/{evaluationId}")
@@ -228,7 +260,7 @@ class V1CompatEvController(
         return LegacyEvaluationReportResponse(
             id = report.id,
             lectureEvaluationId = report.evaluationId,
-            userId = report.userId.toString(),
+            userId = user.idV1,
             content = report.content,
             isHidden = report.isHidden,
         )
@@ -238,43 +270,41 @@ class V1CompatEvController(
     fun likeEvaluation(
         @V1CurrentUser user: User,
         @PathVariable evaluationId: Long,
-    ) {
-        evaluationService.likeEvaluation(user.id!!, evaluationId)
-    }
+    ): LegacyEvaluationLikeResponse = evaluationService.likeEvaluation(user.id!!, evaluationId).toLegacyLike()
 
     @DeleteMapping("/evaluations/{evaluationId}/likes")
     fun cancelLikeEvaluation(
         @V1CurrentUser user: User,
         @PathVariable evaluationId: Long,
-    ) {
-        evaluationService.cancelLikeEvaluation(user.id!!, evaluationId)
-    }
+    ): LegacyEvaluationLikeResponse = evaluationService.cancelLikeEvaluation(user.id!!, evaluationId).toLegacyLike()
 
     @GetMapping("/tags/main")
     fun getMainTags(
-        @V1CurrentUser user: User,
-    ): LegacyEvTagGroupDto = legacyMainTagGroup()
+        @CurrentClient clientInfo: ClientInfo,
+    ): LegacyEvTagGroupDto = legacyMainTagGroup(clientInfo.language)
 
     @GetMapping("/tags/main/{tagId}/evaluations")
     fun getMainTagEvaluations(
         @V1CurrentUser user: User,
         @PathVariable tagId: Long,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<LegacyEvaluationWithLectureDto> {
+        @CurrentClient clientInfo: ClientInfo,
+    ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
         val tag = evaluationTagOfLegacyId(tagId) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
         val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor)
-        val userExternalIds = userExternalIds(page.content.mapNotNull { it.evaluation.userId })
-        val courseMap = courseMap(page.content.map { it.evaluation.courseId })
-        return CursorPage(
-            content = page.content.map { it.toLegacyWithLecture(userExternalIds, courseMap) },
-            cursor = page.cursor,
-            size = page.size,
-            last = page.last,
-            totalCount = page.totalCount,
-        )
+        val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
+        val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
+        return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
     }
 
-    private fun userExternalIds(userIds: Collection<Long>): Map<Long, String> = userIds.associateWith { it.toString() }
+    private fun courseMap(
+        courseIds: Collection<Long>,
+        language: Language,
+    ): Map<Long, LegacyCourseMetadata> = legacyCourseRepository.getByIds(courseIds).mapValues { it.value.localized(language) }
+}
 
-    private fun courseMap(courseIds: Collection<Long>): Map<Long, Course> = evaluationService.getCourses(courseIds)
+private fun legacyEvaluationSort(value: String?): EvaluationSort {
+    if (value.isNullOrEmpty()) return EvaluationSort.LATEST
+    return EvaluationSort.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+        ?: throw SnuttException(ErrorType.INVALID_EVALUATION_SORT)
 }

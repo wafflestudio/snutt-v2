@@ -2,16 +2,16 @@ package com.wafflestudio.snutt.v1compat.snutt
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.core.common.client.Language
-import com.wafflestudio.snutt.core.common.enums.BasicThemeType
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
+import com.wafflestudio.snutt.core.common.enums.LectureCategoryPre2025
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationService
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
-import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
+import com.wafflestudio.snutt.core.domain.theme.model.ThemeKind
 import com.wafflestudio.snutt.core.domain.theme.service.TimetableThemeService
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
@@ -21,20 +21,21 @@ import com.wafflestudio.snutt.core.domain.timetable.service.TimetableLectureModi
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableLectureService
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableService
 import com.wafflestudio.snutt.core.domain.user.model.User
-import com.wafflestudio.snutt.v1compat.auth.V1ApiKeyInterceptor
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
+import com.wafflestudio.snutt.v1compat.id.V1IdRepository
+import com.wafflestudio.snutt.v1compat.id.V1IdTable
 import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyTimetableDto
+import com.wafflestudio.snutt.v1compat.snutt.dto.legacyBuiltinCode
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
 
 data class LegacyTimetableBriefDto(
     @param:JsonProperty("_id")
@@ -44,14 +45,14 @@ data class LegacyTimetableBriefDto(
     val title: String,
     val isPrimary: Boolean,
     @param:JsonProperty("updated_at")
-    val updatedAt: Long,
+    val updatedAt: Instant,
     @param:JsonProperty("total_credit")
     val totalCredit: Int,
 )
 
 data class LegacyTimetableAddRequest(
     val year: Int,
-    val semester: Int,
+    val semester: Semester,
     val title: String,
 )
 
@@ -61,31 +62,30 @@ data class LegacyTimetableModifyRequest(
 
 data class LegacyTimetableModifyThemeRequest(
     val theme: Int? = null,
-    val themeId: Long? = null,
+    val themeId: String? = null,
 )
 
 @RestController
-@RequestMapping("/v1/tables")
+@RequestMapping("/v1/tables", "/tables")
 class V1CompatTimetableController(
+    private val v1Ids: V1IdRepository,
     private val timetableService: TimetableService,
     private val timetableLectureService: TimetableLectureService,
     private val timetableThemeService: TimetableThemeService,
-    private val lectureService: LectureService,
-    private val evaluationService: EvaluationService,
 ) {
     @GetMapping("")
     fun getTimetableBriefs(
         @V1CurrentUser user: User,
     ): List<LegacyTimetableBriefDto> {
         val userId = user.id!!
-        return timetableService.toBriefs(timetableService.getTimetables(userId)).map { brief ->
+        return timetableService.toBriefs(timetableService.getTimetables(userId).inCreatedOrder()).map { brief ->
             LegacyTimetableBriefDto(
-                id = brief.id!!.toString(),
+                id = brief.idV1,
                 year = brief.year,
                 semester = brief.semester,
                 title = brief.title,
                 isPrimary = brief.isPrimary,
-                updatedAt = brief.updatedAt.toEpochMilli(),
+                updatedAt = brief.updatedAt,
                 totalCredit = brief.totalCredit,
             )
         }
@@ -94,7 +94,7 @@ class V1CompatTimetableController(
     @GetMapping("/recent")
     fun getMostRecentlyUpdatedTimetable(
         @V1CurrentUser user: User,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
         val timetable = timetableService.getMostRecentlyUpdatedTimetable(user.id!!)
         return toLegacy(user, timetable, clientInfo.language)
@@ -104,24 +104,25 @@ class V1CompatTimetableController(
     fun getTimetablesBySemester(
         @V1CurrentUser user: User,
         @PathVariable year: Int,
-        @PathVariable semester: Int,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @PathVariable semester: Semester,
+        @CurrentClient clientInfo: ClientInfo,
     ): List<LegacyTimetableDto> =
         timetableService
-            .getTimetablesBySemester(user.id!!, year, parseSemester(semester))
+            .getTimetablesBySemester(user.id!!, year, semester)
+            .inCreatedOrder()
             .map { toLegacy(user, it, clientInfo.language) }
 
     @PostMapping("")
     fun addTimetable(
         @V1CurrentUser user: User,
-        @RequestParam(required = false) source: Long?,
+        @RequestParam(required = false) source: String?,
         @RequestBody body: LegacyTimetableAddRequest,
     ): List<LegacyTimetableBriefDto> {
         val userId = user.id!!
         if (source == null) {
-            timetableService.addTimetable(userId, body.year, parseSemester(body.semester), body.title)
+            timetableService.addTimetable(userId, body.year, body.semester, body.title)
         } else {
-            timetableService.copyTimetable(userId, source)
+            timetableService.copyTimetable(userId, v1Ids.id(V1IdTable.TIMETABLE, source))
         }
         return getTimetableBriefs(user)
     }
@@ -129,90 +130,81 @@ class V1CompatTimetableController(
     @GetMapping("/{timetableId}")
     fun getTimetable(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
-    ): LegacyTimetableDto = toLegacy(user, timetableService.getTimetable(user.id!!, timetableId), clientInfo.language)
+        @PathVariable timetableId: String,
+        @CurrentClient clientInfo: ClientInfo,
+    ): LegacyTimetableDto {
+        val id = v1Ids.id(V1IdTable.TIMETABLE, timetableId)
+        return toLegacy(user, timetableService.getTimetable(user.id!!, id), clientInfo.language)
+    }
 
-    @RequestMapping(
-        value = ["/{timetableId}"],
-        method = [RequestMethod.PUT, RequestMethod.PATCH],
-    )
+    @PutMapping("/{timetableId}")
     fun modifyTimetable(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
         @RequestBody body: LegacyTimetableModifyRequest,
     ): List<LegacyTimetableBriefDto> {
-        timetableService.modifyTimetableTitle(user.id!!, timetableId, body.title)
+        timetableService.modifyTimetableTitle(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId), body.title)
         return getTimetableBriefs(user)
     }
 
     @DeleteMapping("/{timetableId}")
     fun deleteTimetable(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
     ): List<LegacyTimetableBriefDto> {
-        timetableService.deleteTimetable(user.id!!, timetableId)
+        timetableService.deleteTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
         return getTimetableBriefs(user)
     }
 
     @PostMapping("/{timetableId}/copy")
     fun copyTimetable(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
     ): List<LegacyTimetableBriefDto> {
-        timetableService.copyTimetable(user.id!!, timetableId)
+        timetableService.copyTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
         return getTimetableBriefs(user)
     }
 
     @PutMapping("/{timetableId}/theme")
     fun modifyTimetableTheme(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
         @RequestBody body: LegacyTimetableModifyThemeRequest,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
         if ((body.themeId == null) == (body.theme == null)) throw SnuttException(ErrorType.INVALID_PARAMETER)
         val themeId =
-            body.themeId
-                ?: timetableThemeService
-                    .findThemeById(
-                        timetableThemeService.builtinThemeId(
-                            BasicThemeType.fromValue(body.theme!!) ?: throw SnuttException(ErrorType.INVALID_PARAMETER),
-                        ),
-                    ).id!!
-        val display = timetableService.modifyTimetableTheme(user.id!!, timetableId, themeId)
-        return LegacyTimetableDto(
-            timetable = display.timetable,
-            userId = user.id!!.toString(),
-            display = display,
-            evLectureIds = emptyMap(),
-        )
+            body.themeId?.let { v1Ids.id(V1IdTable.THEME, it) } ?: timetableThemeService.builtinThemeId(legacyBuiltinCode(body.theme!!))
+        val display = timetableService.modifyTimetableTheme(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId), themeId)
+        return toLegacy(user, display, clientInfo.language)
     }
 
     @PostMapping("/{timetableId}/primary")
     fun setPrimary(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
     ) {
-        timetableService.setPrimary(user.id!!, timetableId)
+        timetableService.setPrimary(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
     }
 
     @DeleteMapping("/{timetableId}/primary")
     fun unsetPrimary(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
     ) {
-        timetableService.unsetPrimary(user.id!!, timetableId)
+        timetableService.unsetPrimary(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
     }
 
     @PostMapping("/{timetableId}/lecture")
     fun addCustomLecture(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
+        @PathVariable timetableId: String,
         @RequestParam(required = false) isForced: Boolean?,
         @RequestBody body: LegacyCustomLectureRequest,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getTimetable(user.id!!, timetableId)
+        val timetable = timetableService.getTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
+        val (paletteIndex, customColor) = colorSelection(user.id!!, timetable, body.color, body.colorIndex)
         val display =
             timetableLectureService.addCustomLecture(
                 user.id!!,
@@ -223,132 +215,164 @@ class V1CompatTimetableController(
                     credit = body.credit,
                     classPlaceAndTimes = body.classPlaceAndTimes?.map { it.toClassPlaceAndTime() }.orEmpty(),
                     remark = body.remark,
-                    color = body.color?.toColorSet(),
-                    colorIndex = body.colorIndex,
+                    customColor = customColor,
+                    paletteIndex = paletteIndex,
                     isForced = isForced ?: body.isForced ?: false,
                 ),
             )
-        return toLegacy(user, timetable, display, clientInfo.language)
+        return toLegacy(user, display, clientInfo.language)
     }
 
     @PostMapping("/{timetableId}/lecture/{lectureId}")
     fun addLecture(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
-        @PathVariable lectureId: Long,
+        @PathVariable timetableId: String,
+        @PathVariable lectureId: String,
         @RequestParam(required = false) isForced: Boolean?,
         @RequestBody(required = false) body: LegacyForcedRequest?,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getTimetable(user.id!!, timetableId)
         val display =
             timetableLectureService.addLecture(
                 user.id!!,
-                timetable.id!!,
+                v1Ids.id(V1IdTable.TIMETABLE, timetableId),
                 TimetableLectureAddRequest(
-                    lectureId = lectureId,
+                    lectureId = v1Ids.id(V1IdTable.LECTURE, lectureId),
                     isForced =
                         isForced ?: body?.isForced ?: false,
                 ),
             )
-        return toLegacy(user, timetable, display, clientInfo.language)
+        return toLegacy(user, display, clientInfo.language)
     }
 
     @PutMapping("/{timetableId}/lecture/{timetableLectureId}/reset")
     fun resetTimetableLecture(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
-        @PathVariable timetableLectureId: Long,
+        @PathVariable timetableId: String,
+        @PathVariable timetableLectureId: String,
         @RequestParam(required = false) isForced: Boolean?,
         @RequestBody(required = false) body: LegacyForcedRequest?,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getTimetable(user.id!!, timetableId)
         val display =
             timetableLectureService.resetLecture(
                 user.id!!,
-                timetableId,
-                timetableLectureId,
+                v1Ids.id(V1IdTable.TIMETABLE, timetableId),
+                v1Ids.timetableLectureId(timetableId, timetableLectureId),
                 isForced ?: body?.isForced ?: false,
             )
-        return toLegacy(user, timetable, display, clientInfo.language)
+        return toLegacy(user, display, clientInfo.language)
     }
 
     @PutMapping("/{timetableId}/lecture/{timetableLectureId}")
     fun modifyTimetableLecture(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
-        @PathVariable timetableLectureId: Long,
+        @PathVariable timetableId: String,
+        @PathVariable timetableLectureId: String,
         @RequestParam(required = false) isForced: Boolean?,
         @RequestBody body: LegacyModifyLectureRequest,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getTimetable(user.id!!, timetableId)
+        val timetable = timetableService.getTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
+        val entryId = v1Ids.timetableLectureId(timetableId, timetableLectureId)
+        // v1 은 사용자 테마에서 colorIndex 를 받으면 색은 두고 번호만 저장한다.
+        val legacyColorIndex =
+            body.colorIndex?.takeIf {
+                it > 0 && timetableThemeService.getTheme(user.id!!, timetable.themeId).kind != ThemeKind.BUILTIN
+            }
+        val (paletteIndex, customColor) =
+            if (legacyColorIndex != null) {
+                null to (body.color?.toColorSet() ?: currentColor(user.id!!, timetable.id!!, entryId))
+            } else {
+                colorSelection(user.id!!, timetable, body.color, body.colorIndex)
+            }
         val display =
             timetableLectureService.modifyLecture(
                 user.id!!,
-                timetableId,
-                timetableLectureId,
+                v1Ids.id(V1IdTable.TIMETABLE, timetableId),
+                entryId,
                 TimetableLectureModifyRequest(
                     courseTitle = body.courseTitle,
                     instructor = body.instructor,
                     credit = body.credit,
                     classPlaceAndTimes = body.classPlaceAndTimes?.map { it.toClassPlaceAndTime() },
                     remark = body.remark,
-                    color = body.color?.toColorSet(),
-                    colorIndex = body.colorIndex,
+                    customColor = customColor,
+                    paletteIndex = paletteIndex,
+                    legacyColorIndex = legacyColorIndex,
+                    academicYear = body.academicYear,
+                    category = body.category,
+                    classification = body.classification,
+                    categoryPre2025 = body.categoryPre2025?.let { LectureCategoryPre2025.toKorean(it) },
                     isForced = isForced ?: body.isForced ?: false,
                 ),
             )
-        return toLegacy(user, timetable, display, clientInfo.language)
+        return toLegacy(user, display, clientInfo.language)
+    }
+
+    private fun currentColor(
+        userId: Long,
+        timetableId: Long,
+        timetableLectureId: Long,
+    ): ColorSet =
+        timetableService
+            .getTimetableDisplay(userId, timetableId)
+            .lectures
+            .firstOrNull { it.id == timetableLectureId }
+            ?.color
+            ?: throw SnuttException(ErrorType.TIMETABLE_LECTURE_NOT_FOUND)
+
+    private fun colorSelection(
+        userId: Long,
+        timetable: Timetable,
+        color: LegacyColorRequest?,
+        colorIndex: Int?,
+    ): Pair<Int?, ColorSet?> {
+        if (colorIndex != null && colorIndex < 0) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+        if (colorIndex != null && colorIndex > 0) return colorIndex - 1 to null
+        val value = color?.toColorSet() ?: return null to null
+        val theme = timetableThemeService.getTheme(userId, timetable.themeId)
+        if (theme.kind == ThemeKind.BUILTIN) return null to value
+        val palette = theme.colors
+        val index =
+            palette.indices
+                .filter {
+                    palette[it].backgroundColor.equals(value.backgroundColor, true) &&
+                        palette[it].foregroundColor.equals(value.foregroundColor, true)
+                }.singleOrNull()
+        return if (index == null) null to value else index to null
     }
 
     @DeleteMapping("/{timetableId}/lecture/{timetableLectureId}")
     fun deleteTimetableLecture(
         @V1CurrentUser user: User,
-        @PathVariable timetableId: Long,
-        @PathVariable timetableLectureId: Long,
-        @RequestAttribute(V1ApiKeyInterceptor.CLIENT_INFO_ATTRIBUTE) clientInfo: ClientInfo,
+        @PathVariable timetableId: String,
+        @PathVariable timetableLectureId: String,
+        @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getTimetable(user.id!!, timetableId)
-        val display = timetableLectureService.deleteLecture(user.id!!, timetableId, timetableLectureId)
-        return toLegacy(user, timetable, display, clientInfo.language)
+        val display =
+            timetableLectureService.deleteLecture(
+                user.id!!,
+                v1Ids.id(V1IdTable.TIMETABLE, timetableId),
+                v1Ids.timetableLectureId(timetableId, timetableLectureId),
+            )
+        return toLegacy(user, display, clientInfo.language)
     }
+
+    // v1은 시간표를 생성 순으로 응답했다. 이관된 시간표의 createdAt은 v1 생성 시각이다.
+    private fun List<Timetable>.inCreatedOrder() = sortedWith(compareBy({ it.createdAt }, { it.id }))
 
     private fun toLegacy(
         user: User,
         timetable: Timetable,
-        language: Language = Language.KO,
-    ): LegacyTimetableDto {
-        val display = timetableService.getTimetableDisplay(user.id!!, timetable.id!!)
-        return toLegacy(user, timetable, display, language)
-    }
+        language: Language,
+    ): LegacyTimetableDto = toLegacy(user, timetableService.getTimetableDisplay(user.id!!, timetable.id!!), language)
 
     private fun toLegacy(
         user: User,
-        timetable: Timetable,
         display: TimetableDisplay,
-        language: Language = Language.KO,
-    ): LegacyTimetableDto {
-        val evLectureIds = fetchEvLectureIds(display.lectures.mapNotNull { it.lectureId })
-        return LegacyTimetableDto(
-            timetable = timetable,
-            userId = user.id!!.toString(),
-            display = display,
-            evLectureIds = evLectureIds,
-            language = language,
-        )
-    }
-
-    private fun fetchEvLectureIds(lectureIds: List<Long>): Map<String, Long> {
-        if (lectureIds.isEmpty()) return emptyMap()
-        val summaries = evaluationService.findSummariesByLectureIds(lectureIds)
-        return lectureIds
-            .filter { it in summaries }
-            .associate { it.toString() to it }
-    }
-
-    private fun parseSemester(value: Int): Semester = Semester.getOfValue(value) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
+        language: Language,
+    ): LegacyTimetableDto = LegacyTimetableDto(user.idV1, display, language)
 }
 
 data class LegacyForcedRequest(
@@ -361,20 +385,26 @@ data class LegacyColorRequest(
     val fg: String? = null,
 )
 
-fun LegacyColorRequest.toColorSet() = ColorSet(backgroundColor = bg, foregroundColor = fg)
+fun LegacyColorRequest.toColorSet(): ColorSet? {
+    if (bg == null && fg == null) return null
+    return ColorSet(
+        backgroundColor = bg ?: throw SnuttException(ErrorType.INVALID_REQUEST_BODY),
+        foregroundColor = fg ?: throw SnuttException(ErrorType.INVALID_REQUEST_BODY),
+    )
+}
+
+fun LegacyColorRequest.requireColorSet(): ColorSet = toColorSet() ?: throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
 
 data class LegacyClassTimeRequest(
-    val day: Int,
+    val day: DayOfWeek,
     val place: String? = null,
-    @param:JsonProperty("start_minute")
     val startMinute: Int,
-    @param:JsonProperty("end_minute")
     val endMinute: Int,
 )
 
 fun LegacyClassTimeRequest.toClassPlaceAndTime() =
     ClassPlaceAndTime(
-        day = DayOfWeek.getOfValue(day) ?: throw SnuttException(ErrorType.INVALID_PARAMETER),
+        day = day,
         place = place.orEmpty(),
         startMinute = startMinute,
         endMinute = endMinute,
@@ -389,7 +419,6 @@ data class LegacyCustomLectureRequest(
     val classPlaceAndTimes: List<LegacyClassTimeRequest>? = null,
     val remark: String? = null,
     val color: LegacyColorRequest? = null,
-    @param:JsonProperty("color_index")
     val colorIndex: Int? = null,
     @param:JsonProperty("is_forced")
     val isForced: Boolean? = null,
@@ -398,13 +427,17 @@ data class LegacyCustomLectureRequest(
 data class LegacyModifyLectureRequest(
     @param:JsonProperty("course_title")
     val courseTitle: String? = null,
+    @param:JsonProperty("academic_year")
+    val academicYear: String? = null,
+    val category: String? = null,
+    val classification: String? = null,
+    val categoryPre2025: String? = null,
     val instructor: String? = null,
     val credit: Int? = null,
     @param:JsonProperty("class_time_json")
     val classPlaceAndTimes: List<LegacyClassTimeRequest>? = null,
     val remark: String? = null,
     val color: LegacyColorRequest? = null,
-    @param:JsonProperty("color_index")
     val colorIndex: Int? = null,
     @param:JsonProperty("is_forced")
     val isForced: Boolean? = null,

@@ -1,8 +1,8 @@
 package com.wafflestudio.snutt.batch.sugangsnu
 
-import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import org.apache.poi.ss.usermodel.Row
+import org.apache.poi.ss.usermodel.Sheet
 import org.apache.poi.ss.usermodel.WorkbookFactory
 import org.slf4j.LoggerFactory
 import org.springframework.core.io.Resource
@@ -10,8 +10,6 @@ import org.springframework.stereotype.Component
 
 data class SugangLectureRow(
     val classification: String,
-    // category는 교양영역(전공 강의는 값 없음). xlsx에 교양영역 컬럼이 없어 null이 기본값이고,
-    // enrich 단계에서 API의 sbjtFldNm으로 채워진다. classification에서 파생하면 안 된다.
     val category: String?,
     val department: String,
     val academicYear: String,
@@ -23,7 +21,6 @@ data class SugangLectureRow(
     val remark: String?,
     val quota: Int,
     val freshmanQuota: Int?,
-    val registrationCount: Int,
     val classPlaceAndTimes: List<ClassPlaceAndTime>,
     val categoryPre2025: String? = null,
     val courseTitleEn: String? = null,
@@ -39,12 +36,8 @@ data class SugangLectureRow(
 class SugangSnuXlsxParser {
     private val log = LoggerFactory.getLogger(javaClass)
     private val quotaRegex = """(?<quota>\d+)(\s*\((?<quotaForCurrentStudent>\d+)\))?""".toRegex()
-    private val classTimeRegex =
-        """^(?<day>[월화수목금토일])\((?<startHour>\d{2}):(?<startMinute>\d{2})~(?<endHour>\d{2}):(?<endMinute>\d{2})\)$""".toRegex()
 
-    data class SugangLectureRowEnglish(
-        val courseNumber: String,
-        val lectureNumber: String,
+    private data class SugangLectureRowEnglish(
         val courseTitleEn: String?,
         val instructorEn: String?,
         val departmentEn: String?,
@@ -53,56 +46,70 @@ class SugangSnuXlsxParser {
         val remarkEn: String?,
     )
 
-    fun parseEnglish(englishXlsx: Resource): Map<Pair<String, String>, SugangLectureRowEnglish> {
-        val sheet = WorkbookFactory.create(englishXlsx.inputStream).getSheetAt(0)
-        val headerIndex =
-            sheet
-                .getRow(2)
-                .let { row -> (0 until row.lastCellNum).associate { row.getCell(it)?.stringCellValue.orEmpty() to it } }
-        return (3..sheet.lastRowNum)
-            .mapNotNull { rowNum ->
-                val row = sheet.getRow(rowNum) ?: return@mapNotNull null
+    private fun parseEnglish(englishXlsx: Resource): Map<Pair<String, String>, SugangLectureRowEnglish> =
+        WorkbookFactory.create(englishXlsx.inputStream).use { workbook ->
+            val sheet = workbook.getSheetAt(0)
+            val headerIndex = headerIndex(sheet, REQUIRED_ENGLISH_HEADERS)
+            (3..sheet.lastRowNum)
+                .mapNotNull { rowNum ->
+                    val row = sheet.getRow(rowNum) ?: return@mapNotNull null
 
-                fun get(key: String): String = headerIndex[key]?.let { row.getCell(it)?.stringCellValue }?.trim().orEmpty()
-                val courseNumber = get("Course Number")
-                val lectureNumber = get("Lecture Number")
-                val courseTitle = get("Course Title")
-                val subtitle = get("Course Subtitle")
-                val college = get("College")
-                val department = get("Department")
-                val academicCourse = get("Degree Program")
-                val academicYear = get("Academic Year")
-                if (courseTitle.isEmpty()) return@mapNotNull null
-                (courseNumber to lectureNumber) to
-                    SugangLectureRowEnglish(
-                        courseNumber = courseNumber,
-                        lectureNumber = lectureNumber,
-                        courseTitleEn = if (subtitle.isEmpty()) courseTitle else "$courseTitle ($subtitle)",
-                        instructorEn = get("Instructor").ifEmpty { null },
-                        departmentEn = department.replace("null", "").ifEmpty { college }.ifEmpty { null },
-                        academicYearEn = academicCourse.takeIf { it != "Bachelor" } ?: academicYear.ifEmpty { null },
-                        classificationEn = get("Course Classification").ifEmpty { null },
-                        remarkEn = get("Remark").ifEmpty { null },
-                    )
-            }.toMap()
+                    fun get(key: String): String = headerIndex[key]?.let { row.getCell(it)?.stringCellValue }?.trim().orEmpty()
+                    val courseNumber = get("Course Number")
+                    val lectureNumber = get("Lecture Number")
+                    val courseTitle = get("Course Title")
+                    val subtitle = get("Course Subtitle")
+                    val college = get("College")
+                    val department = get("Department")
+                    val academicCourse = get("Degree Program")
+                    val academicYear = get("Academic Year")
+                    if (courseTitle.isEmpty()) return@mapNotNull null
+                    (courseNumber to lectureNumber) to
+                        SugangLectureRowEnglish(
+                            courseTitleEn = if (subtitle.isEmpty()) courseTitle else "$courseTitle ($subtitle)",
+                            instructorEn = get("Instructor").ifEmpty { null },
+                            departmentEn = department.replace("null", "").ifEmpty { college }.ifEmpty { null },
+                            academicYearEn = academicCourse.takeIf { it != "Bachelor" } ?: academicYear.ifEmpty { null },
+                            classificationEn = get("Course Classification").ifEmpty { null },
+                            remarkEn = get("Remark").ifEmpty { null },
+                        )
+                }.toMap()
+        }
+
+    fun parse(
+        koreanXlsx: Resource,
+        englishXlsx: Resource,
+    ): List<SugangLectureRow> {
+        val englishByKey = parseEnglish(englishXlsx)
+        return WorkbookFactory.create(koreanXlsx.inputStream).use { workbook ->
+            val sheet = workbook.getSheetAt(0)
+            val headerIndex = headerIndex(sheet, REQUIRED_KOREAN_HEADERS)
+            val rows =
+                (3..sheet.lastRowNum)
+                    .mapNotNull { rowNum -> convertRow(sheet.getRow(rowNum), headerIndex, englishByKey) }
+            if (rows.isEmpty()) throw IllegalArgumentException("xlsx에 강의 행이 없다")
+            log.info("xlsx에서 {}개 강의 행 파싱", rows.size)
+            rows
+        }
     }
 
-    fun parse(koreanXlsx: Resource): List<SugangLectureRow> {
-        val sheet = WorkbookFactory.create(koreanXlsx.inputStream).getSheetAt(0)
+    private fun headerIndex(
+        sheet: Sheet,
+        requiredHeaders: Set<String>,
+    ): Map<String, Int> {
         val headerIndex =
             sheet
                 .getRow(2)
                 .let { row -> (0 until row.lastCellNum).associate { row.getCell(it)?.stringCellValue.orEmpty() to it } }
-        val rows =
-            (3..sheet.lastRowNum)
-                .mapNotNull { rowNum -> convertRow(sheet.getRow(rowNum), headerIndex) }
-        log.info("xlsx에서 {}개 강의 행 파싱", rows.size)
-        return rows
+        val missing = requiredHeaders - headerIndex.keys
+        if (missing.isNotEmpty()) throw IllegalArgumentException("xlsx 필수 컬럼이 없다: ${missing.sorted()}")
+        return headerIndex
     }
 
     private fun convertRow(
         row: Row?,
         headerIndex: Map<String, Int>,
+        englishByKey: Map<Pair<String, String>, SugangLectureRowEnglish>,
     ): SugangLectureRow? {
         if (row == null) return null
 
@@ -110,7 +117,9 @@ class SugangSnuXlsxParser {
 
         val courseNumber = get("교과목번호")
         val lectureNumber = get("강좌번호")
-        if (courseNumber.isEmpty() || lectureNumber.isEmpty()) return null
+        if (courseNumber.isEmpty() || lectureNumber.isEmpty()) {
+            throw IllegalArgumentException("xlsx ${row.rowNum}행에 교과목번호 또는 강좌번호가 없다")
+        }
 
         val classification = get("교과구분")
         val college = get("개설대학")
@@ -120,7 +129,7 @@ class SugangSnuXlsxParser {
         val courseTitle = get("교과목명")
         val courseSubtitle = get("부제명")
         val fullTitle = if (courseSubtitle.isEmpty()) courseTitle else "$courseTitle ($courseSubtitle)"
-        val credit = get("학점").toIntOrNull() ?: 0
+        val credit = get("학점").toInt()
         val classTimeTexts = get("수업교시").split("/")
         val locationTexts = get("강의실(동-호)(#연건, *평창)").split("/")
         val instructor = get("주담당교수")
@@ -131,7 +140,6 @@ class SugangSnuXlsxParser {
                 ?.get("quota")
                 ?.value
                 ?.toInt() ?: 0
-        // "35 (30)": 재학생 수강신청 기간에는 신입생 예비 정원을 제외한 정원이 유효 정원이다
         val freshmanQuota =
             quotaMatch
                 ?.groups
@@ -140,7 +148,7 @@ class SugangSnuXlsxParser {
                 ?.toInt()
                 ?.let { (quota - it).takeIf { diff -> diff > 0 } }
         val remark = get("비고").ifEmpty { null }
-        val registrationCount = get("수강신청인원").toIntOrNull() ?: 0
+        val english = englishByKey[courseNumber to lectureNumber]
 
         return SugangLectureRow(
             classification = classification,
@@ -155,56 +163,48 @@ class SugangSnuXlsxParser {
             remark = remark,
             quota = quota,
             freshmanQuota = freshmanQuota,
-            registrationCount = registrationCount,
-            classPlaceAndTimes = convertClassTimes(classTimeTexts, locationTexts),
+            classPlaceAndTimes = SugangSnuClassTimeUtils.convertTextToClassTimeObject(classTimeTexts, locationTexts),
+            courseTitleEn = english?.courseTitleEn,
+            instructorEn = english?.instructorEn,
+            departmentEn = english?.departmentEn,
+            academicYearEn = english?.academicYearEn,
+            classificationEn = english?.classificationEn,
+            remarkEn = english?.remarkEn,
         )
     }
 
-    private fun convertClassTimes(
-        classTimesTexts: List<String>,
-        locationsTexts: List<String>,
-    ): List<ClassPlaceAndTime> =
-        runCatching {
-            val classTimes = classTimesTexts.filter { it.isNotBlank() }.mapNotNull { parseClassTime(it) }
-            val locations =
-                when (locationsTexts.size) {
-                    classTimes.size -> locationsTexts
-                    1 -> List(classTimes.size) { locationsTexts.first() }
-                    0 -> List(classTimes.size) { "" }
-                    else -> throw RuntimeException("locations does not match times")
-                }
-            classTimes
-                .zip(locations)
-                .groupBy({ it.first }, { it.second })
-                .map { (time, locationTexts) ->
-                    ClassPlaceAndTime(
-                        day = DayOfWeek.getByKoreanText(time.dayOfWeek)!!,
-                        place = locationTexts.joinToString("/"),
-                        startMinute = time.startHour * 60 + time.startMinute,
-                        endMinute = time.endHour * 60 + time.endMinute,
-                    )
-                }.sortedWith(compareBy({ it.day.value }, { it.startMinute }))
-        }.getOrElse {
-            log.error("classTime 변환 실패: {}", classTimesTexts, it)
-            emptyList()
-        }
-
-    private fun parseClassTime(text: String): ParsedClassTime? {
-        val match = classTimeRegex.find(text) ?: return null
-        return ParsedClassTime(
-            dayOfWeek = match.groups["day"]!!.value,
-            startHour = match.groups["startHour"]!!.value.toInt(),
-            startMinute = match.groups["startMinute"]!!.value.toInt(),
-            endHour = match.groups["endHour"]!!.value.toInt(),
-            endMinute = match.groups["endMinute"]!!.value.toInt(),
-        )
+    companion object {
+        private val REQUIRED_ENGLISH_HEADERS =
+            setOf(
+                "Course Number",
+                "Lecture Number",
+                "Course Title",
+                "Course Subtitle",
+                "College",
+                "Department",
+                "Degree Program",
+                "Academic Year",
+                "Course Classification",
+                "Instructor",
+                "Remark",
+            )
+        private val REQUIRED_KOREAN_HEADERS =
+            setOf(
+                "교과목번호",
+                "강좌번호",
+                "교과구분",
+                "개설대학",
+                "개설학과",
+                "이수과정",
+                "학년",
+                "교과목명",
+                "부제명",
+                "학점",
+                "수업교시",
+                "강의실(동-호)(#연건, *평창)",
+                "주담당교수",
+                "정원",
+                "비고",
+            )
     }
-
-    private data class ParsedClassTime(
-        val dayOfWeek: String,
-        val startHour: Int,
-        val startMinute: Int,
-        val endHour: Int,
-        val endMinute: Int,
-    )
 }

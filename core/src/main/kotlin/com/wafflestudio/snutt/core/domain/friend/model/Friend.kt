@@ -1,18 +1,16 @@
 package com.wafflestudio.snutt.core.domain.friend.model
 
-import com.wafflestudio.snutt.core.common.model.BaseEntity
+import com.wafflestudio.snutt.core.common.compat.V1Entity
 import jakarta.persistence.Entity
-import jakarta.persistence.Table
 
 @Entity
-@Table(name = "friend")
 class Friend(
     var fromUserId: Long,
     var toUserId: Long,
     var fromDisplayName: String? = null,
     var toDisplayName: String? = null,
     var isAccepted: Boolean = false,
-) : BaseEntity() {
+) : V1Entity() {
     fun includes(userId: Long): Boolean = fromUserId == userId || toUserId == userId
 
     fun getPartnerUserId(userId: Long): Long {

@@ -1,16 +1,58 @@
+snutt:
+  syllabus-proxy:
+    base-url: https://snutt-proxy.wafflestudio.com
+  mail:
+    compartment-id: ocid1.compartment.oc1..aaaaaaaaxzo4fga6br76o3e34rshtsl6alzripmgdh7f4lg4u4tzezosypaq
+    sender-address: snutt@wafflestudio.com
+    sender-name: SNUTT
+    region: ap-chuncheon-1
+  github:
+    repo-owner: wafflestudio
+    repo-name: snutt-feedbacks
+  storage:
+    endpoint: https://objectstorage.ap-chuncheon-1.oraclecloud.com
+    namespace: ""
+    region: ap-chuncheon-1
+  oci:
+    auth-type: config
+    config-profile: DEFAULT
+  auth:
+    jwt:
+      access-token-ttl: PT2H
+      password-reset-token-ttl: PT15M
+    refresh-token-ttl: P180D
+  bigquery:
+    push-history:
+      # 푸시 발송 기록(push_history) BigQuery 적재. prod 프로필에서만 켠다
+      enabled: false
+      # 비우면 snutt.fcm.service-account의 project_id 사용
+      project-id: ""
+      dataset: server_events
+      table: push_history
+
 spring:
   profiles:
     default: local
   threads:
     virtual:
       enabled: true
+  data:
+    redis:
+      timeout: 3s
+      repositories:
+        enabled: false
+  datasource:
+    hikari:
+      data-source-properties:
+        rewriteBatchedStatements: true
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
       hibernate:
-        # Jackson 2가 jjwt-jackson으로 함께 존재하므로 Jackson 3 매퍼를 명시 (Kotlin 모듈 자동 등록)
+        jdbc:
+          time_zone: UTC
         type:
           json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
   flyway:
@@ -20,24 +62,49 @@ spring:
 spring:
   config:
     activate:
+      on-profile: local | test
+# Not real credentials
+snutt:
+  auth:
+    jwt:
+      private-key: MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgWr+BPfaAImqowq1RujLg1ivMaNxiBOjP4OrVV6ucRBOhRANCAASrT3K01hZvJ+T6IPJUT6s9IG44e/lywkjE3+1WpGdpuZJwz59AZohCsIOv8WEsY0mw25lTXqFNpmkHVB3A3ykd
+      public-key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEq09ytNYWbyfk+iDyVE+rPSBuOHv5csJIxN/tVqRnabmScM+fQGaIQrCDr/FhLGNJsNuZU16hTaZpB1QdwN8pHQ==
+    oidc:
+      apple-app-id: test-apple-app-id
+      facebook-app-id: test-facebook-app-id
+  github:
+    token: test-github-token
+
+---
+spring:
+  config:
+    activate:
       on-profile: local
   datasource:
     url: jdbc:mysql://localhost:3306/snutt
     username: root
-    password: ${SNUTT_DB_PASSWORD:}
+    password: ""
   jpa:
     show-sql: true
     properties:
       hibernate:
         format_sql: true
 
-
 ---
 spring:
   config:
     activate:
       on-profile: dev | prod
-  datasource:
-    url: ${SNUTT_DB_URL}
-    username: ${SNUTT_DB_USERNAME}
-    password: ${SNUTT_DB_PASSWORD}
+snutt:
+  oci:
+    auth-type: instance
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+snutt:
+  bigquery:
+    push-history:
+      enabled: true

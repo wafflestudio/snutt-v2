@@ -1,180 +1,211 @@
 package com.wafflestudio.snutt.migration.step
 
-import com.wafflestudio.snutt.migration.AbstractMigrationStep
+import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.migration.IdSequence
-import com.wafflestudio.snutt.migration.Json
 import com.wafflestudio.snutt.migration.MigrationContext
+import com.wafflestudio.snutt.migration.MigrationStep
+import com.wafflestudio.snutt.migration.MigrationSupport
 import com.wafflestudio.snutt.migration.MongoSource
 import com.wafflestudio.snutt.migration.bool
 import com.wafflestudio.snutt.migration.doc
 import com.wafflestudio.snutt.migration.docs
 import com.wafflestudio.snutt.migration.id
 import com.wafflestudio.snutt.migration.instant
-import com.wafflestudio.snutt.migration.int
+import com.wafflestudio.snutt.migration.long
 import com.wafflestudio.snutt.migration.oid
 import com.wafflestudio.snutt.migration.orNow
+import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
 import org.bson.Document
+import org.bson.types.ObjectId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.readValue
+import java.time.Instant
 
 @Component
 class ThemeStep(
     jdbc: JdbcTemplate,
     context: MigrationContext,
     private val mongo: MongoSource,
-) : AbstractMigrationStep(jdbc, context) {
-    override val name = "theme"
-    override val tables = listOf("published_theme", "theme")
+    private val jsonMapper: JsonMapper,
+) : MigrationStep(jdbc, context) {
+    override val tables = listOf("user_preference", "published_theme", "timetable_theme")
+
+    private data class SourceTheme(
+        val document: Document,
+        val id: Long,
+        val userId: Long,
+        val name: String,
+        val palette: List<ColorSet>,
+    ) {
+        val downloaded get() = document.str("status") == "DOWNLOADED"
+    }
+
+    private data class Publication(
+        val id: Long,
+        val name: String,
+        val palette: List<ColorSet>,
+    )
 
     override fun run() {
-        val themes = ArrayList<Document>()
+        loadBuiltinPalettes()
+        val ids = IdSequence(context.themePalettes.keys.max() + 1)
+        val themes = mutableListOf<SourceTheme>()
         mongo.each("timetableTheme") { doc ->
-            if (doc.bool("isCustom")) themes.add(doc) else context.resolved("내장 테마는 v2 시드 행이 대신하므로 제외")
-        }
-
-        reseedBuiltinThemes()
-
-        val ids = IdSequence(start = 7L)
-        themes.forEach { context.themeIds[it.id()] = ids.next() }
-
-        writer("theme", THEME_COLUMNS).use { out ->
-            themes.forEach { doc ->
-                val userId = context.userIds[doc.oid("userId")]
-                if (userId == null) {
-                    context.resolved("사용자가 없는 테마를 제외")
-                    context.themeIds.remove(doc.id())
-                    return@forEach
+            if (!doc.bool("isCustom")) return@each
+            val userId = context.userIds[doc.oid("userId")]
+            if (userId == null) {
+                context.resolved(MigrationSupport.ResolutionReasons.THEME_USER_MISSING)
+                if (doc.str("status") != "DOWNLOADED" && doc.doc("publishInfo")?.str("publishName") != null) {
+                    context.resolved(MigrationSupport.ResolutionReasons.PUBLISHED_THEME_USER_MISSING)
                 }
-                val createdAt = doc.instant("createdAt").orNow()
-                val updatedAt = doc.instant("updatedAt").orNow()
-                out.add(
-                    context.themeIds.getValue(doc.id()),
-                    userId,
-                    doc.str("name").orEmpty(),
-                    Json.writeRequired(doc.docs("colors").map { it.toColorSet() }),
-                    createdAt.toSqlTimestamp(),
-                    updatedAt.toSqlTimestamp(),
-                )
+                return@each
+            }
+            val palette = doc.docs("colors").map { ColorSet(checkNotNull(it.str("bg")), checkNotNull(it.str("fg"))) }
+            check(palette.size in 1..9) { "잘못된 팔레트: ${doc.id()}" }
+            val id = ids.next()
+            context.themeIds[doc.id()] = id
+            context.themePalettes[id] = palette
+            themes += SourceTheme(doc, id, userId, doc.requireStr("name"), palette)
+        }
+        val publicationIds = IdSequence()
+        val duplicates = HashSet<Long>()
+        val publicationsBySource = mutableMapOf<String, Publication>()
+        writer("timetable_theme", THEME_COLUMNS).use { out ->
+            writer("published_theme", PUBLICATION_COLUMNS, parent = out).use { publications ->
+                themes.filterNot { it.downloaded }.forEach { source ->
+                    val d = source.document
+                    out.add(
+                        source.id,
+                        d.id(),
+                        source.userId,
+                        source.name,
+                        jsonMapper.writeValueAsString(source.palette),
+                        null,
+                        d.instant("createdAt").orNow().toSqlTimestamp(),
+                        d.instant("updatedAt").orNow().toSqlTimestamp(),
+                    )
+                    val info = d.doc("publishInfo") ?: return@forEach
+                    val name = info.str("publishName") ?: return@forEach
+                    val publication = Publication(publicationIds.next(), name, source.palette)
+                    publicationsBySource[d.id()] = publication
+                    publications.add(
+                        publication.id,
+                        d.id(),
+                        source.userId,
+                        source.id,
+                        name,
+                        jsonMapper.writeValueAsString(source.palette),
+                        info.bool("authorAnonymous"),
+                        d.str("status") == "PUBLISHED",
+                        info.long("downloads") ?: 0L,
+                        d.instant("createdAt").orNow().toSqlTimestamp(),
+                        d.instant("updatedAt").orNow().toSqlTimestamp(),
+                    )
+                }
+                val archives = mutableMapOf<String, Publication>()
+                val downloadsByUser = linkedMapOf<Pair<Long, Long>, MutableList<SourceTheme>>()
+                val publicationByDownload = mutableMapOf<Long, Publication>()
+                themes.filter { it.downloaded }.forEach { source ->
+                    val d = source.document
+                    val origin = d.doc("origin")
+                    val originId = origin?.oid("originId")
+                    val current = publicationsBySource[originId]
+                    val publication =
+                        if (current != null && current.name == source.name && current.palette == source.palette) {
+                            current
+                        } else {
+                            val key = "${originId.orEmpty()}\u0000${source.name}\u0000${jsonMapper.writeValueAsString(source.palette)}"
+                            archives.getOrPut(key) {
+                                context.resolved(MigrationSupport.ResolutionReasons.PUBLISHED_THEME_ARCHIVED)
+                                val archived = Publication(publicationIds.next(), source.name, source.palette)
+                                publications.add(
+                                    archived.id,
+                                    ObjectId().toHexString(),
+                                    origin?.oid("authorId")?.let(context.userIds::get),
+                                    null,
+                                    archived.name,
+                                    jsonMapper.writeValueAsString(archived.palette),
+                                    true,
+                                    false,
+                                    0L,
+                                    d.instant("createdAt").orNow().toSqlTimestamp(),
+                                    d.instant("updatedAt").orNow().toSqlTimestamp(),
+                                )
+                                archived
+                            }
+                        }
+                    publicationByDownload[source.id] = publication
+                    downloadsByUser.getOrPut(source.userId to publication.id) { mutableListOf() } += source
+                }
+                writer("timetable_theme", THEME_COLUMNS, parent = publications).use { downloads ->
+                    downloadsByUser.values.forEach { group ->
+                        // v1은 다운로드 중복 확인과 저장 사이에 경합이 있어 같은 게시 테마를 두 번 받은 문서가 있다.
+                        // v1 테마 목록과 기본 테마가 updatedAt 최신순이므로 가장 최근 것을 남기고 나머지는 그 테마로 잇는다.
+                        val kept = group.maxWith(RECENCY)
+                        group.filter { it !== kept }.forEach { duplicate ->
+                            context.themeIds[duplicate.document.id()] = kept.id
+                            context.themePalettes.remove(duplicate.id)
+                            duplicates += duplicate.id
+                            context.resolved(MigrationSupport.ResolutionReasons.THEME_DOWNLOAD_DUPLICATE)
+                        }
+                        val d = kept.document
+                        val publication = publicationByDownload.getValue(kept.id)
+                        downloads.add(
+                            kept.id,
+                            d.id(),
+                            kept.userId,
+                            publication.name,
+                            jsonMapper.writeValueAsString(publication.palette),
+                            publication.id,
+                            d.instant("createdAt").orNow().toSqlTimestamp(),
+                            d.instant("updatedAt").orNow().toSqlTimestamp(),
+                        )
+                    }
+                }
             }
         }
-
-        linkOrigins(themes)
-        val published = migratePublished(themes)
-        alignAutoIncrement("theme", ids.peek())
-        log.info("테마 이관: {}건 (공개 {}건)", context.themeIds.size, published)
-    }
-
-    private fun reseedBuiltinThemes() {
-        // --truncate로 지워진 내장 시드 행을 복구한다. V1__init.sql의 시드와 동일 값
-        BUILTIN_THEMES.forEach { (_, builtinType, name, colors) ->
-            jdbc.update(
-                "INSERT IGNORE INTO theme (id, user_id, builtin_type, name, colors, created_at, updated_at) " +
-                    "VALUES (?, NULL, ?, ?, ?, NOW(6), NOW(6))",
-                builtinType + 1L,
-                builtinType,
-                name,
-                Json.writeRequired(colors.map { mapOf("backgroundColor" to it, "foregroundColor" to "#ffffff") }),
-            )
-        }
-    }
-
-    private fun linkOrigins(themes: List<Document>) {
-        themes.forEach { doc ->
-            val themeId = context.themeIds[doc.id()] ?: return@forEach
-            val origin = doc.doc("origin") ?: return@forEach
-            val originThemeId = origin.oid("originId")?.let(context.themeIds::get)
-            val originAuthorId = origin.oid("authorId")?.let(context.userIds::get)
-            if (originThemeId == null && originAuthorId == null) return@forEach
-            jdbc.update(
-                "UPDATE theme SET origin_theme_id = ?, origin_author_id = ? WHERE id = ?",
-                originThemeId,
-                originAuthorId,
-                themeId,
-            )
-        }
-    }
-
-    private fun migratePublished(themes: List<Document>): Int {
-        val ids = IdSequence()
-        var count = 0
-        writer(
-            "published_theme",
-            listOf("id", "theme_id", "publish_name", "author_anonymous", "download_count", "created_at", "updated_at"),
-        ).use { out ->
-            themes.forEach { doc ->
-                val themeId = context.themeIds[doc.id()] ?: return@forEach
-                val publishInfo = doc.doc("publishInfo") ?: return@forEach
-                val publishName = publishInfo.str("publishName") ?: return@forEach
-                val updatedAt = doc.instant("updatedAt").orNow().toSqlTimestamp()
-                out.add(
-                    ids.next(),
-                    themeId,
-                    publishName,
-                    publishInfo.bool("authorAnonymous"),
-                    publishInfo.int("downloads")?.toLong() ?: 0L,
-                    updatedAt,
-                    updatedAt,
-                )
-                count++
+        val defaults = mutableMapOf<Long, SourceTheme>()
+        themes.filterNot { it.id in duplicates }.forEach { source ->
+            val previous = defaults[source.userId]
+            if (previous == null || source.document.instant("updatedAt").orNow() >= previous.document.instant("updatedAt").orNow()) {
+                defaults[source.userId] = source
             }
         }
-        alignAutoIncrement("published_theme", ids.peek())
-        return count
+        writer("user_preference", listOf("user_id", "default_theme_id")).use { out ->
+            defaults.values.forEach { out.add(it.userId, context.themeIds.getValue(it.document.id())) }
+        }
+        log.info("테마 이관: {}건, 온라인 스냅샷 {}건", themes.size - duplicates.size, publicationIds.peek() - 1)
     }
 
-    private fun Document.toColorSet(): Map<String, String?> = mapOf("backgroundColor" to str("bg"), "foregroundColor" to str("fg"))
+    private fun loadBuiltinPalettes() {
+        jdbc.query("SELECT id, colors FROM timetable_theme WHERE builtin_code IS NOT NULL") { rs ->
+            context.themePalettes[rs.getLong("id")] = jsonMapper.readValue<List<ColorSet>>(rs.getString("colors"))
+        }
+    }
 
     companion object {
-        private val THEME_COLUMNS =
-            listOf("id", "user_id", "name", "colors", "created_at", "updated_at")
-
-        private val BUILTIN_THEMES =
+        private val RECENCY =
+            compareBy<SourceTheme, Instant?>(nullsFirst()) { it.document.instant("updatedAt") }
+                .thenBy(nullsFirst()) { it.document.instant("createdAt") }
+                .thenBy { ObjectId(it.document.id()) }
+        private val THEME_COLUMNS = listOf("id", "idv1", "user_id", "name", "colors", "publication_id", "created_at", "updated_at")
+        private val PUBLICATION_COLUMNS =
             listOf(
-                BuiltinTheme(
-                    "builtin-snutt",
-                    0,
-                    "SNUTT",
-                    listOf("#E54459", "#F58D3D", "#FAC42D", "#A6D930", "#2BC267", "#1BD0C8", "#1D99E8", "#4F48C4", "#AF56B3"),
-                ),
-                BuiltinTheme(
-                    "builtin-fall",
-                    1,
-                    "가을",
-                    listOf("#B82E31", "#DB701C", "#EAA32A", "#C6C013", "#3A856E", "#19B2AC", "#3994CE", "#3F3A9C", "#924396"),
-                ),
-                BuiltinTheme(
-                    "builtin-modern",
-                    2,
-                    "모던",
-                    listOf("#F0652A", "#F5AD3E", "#998F36", "#89C291", "#266F55", "#13808F", "#366689", "#432920", "#D82F3D"),
-                ),
-                BuiltinTheme(
-                    "builtin-blossom",
-                    3,
-                    "벚꽃",
-                    listOf("#FD79A8", "#FEC9DD", "#FEB0CC", "#FE93BF", "#E9B1D0", "#C67D97", "#BB8EA7", "#BDB4BF", "#E16597"),
-                ),
-                BuiltinTheme(
-                    "builtin-ice",
-                    4,
-                    "얼음",
-                    listOf("#AABDCF", "#C0E9E8", "#66B6CA", "#015F95", "#A8D0DB", "#66B6CA", "#62A9D1", "#20363D", "#6D8A96"),
-                ),
-                BuiltinTheme(
-                    "builtin-lawn",
-                    5,
-                    "잔디",
-                    listOf("#4FBEAA", "#9FC1A4", "#5A8173", "#84AEB1", "#266F55", "#D0E0C4", "#59886D", "#476060", "#3D7068"),
-                ),
+                "id",
+                "idv1",
+                "author_id",
+                "source_theme_id",
+                "name",
+                "colors",
+                "author_anonymous",
+                "listed",
+                "download_count",
+                "created_at",
+                "updated_at",
             )
-
-        private data class BuiltinTheme(
-            val externalId: String,
-            val builtinType: Int,
-            val name: String,
-            val colors: List<String>,
-        )
     }
 }

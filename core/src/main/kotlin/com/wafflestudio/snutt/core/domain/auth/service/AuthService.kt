@@ -4,12 +4,15 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.util.PasswordPolicy
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.OAuth2Client
 import com.wafflestudio.snutt.core.domain.auth.OAuth2UserResponse
-import com.wafflestudio.snutt.core.domain.auth.model.UserSession
-import com.wafflestudio.snutt.core.domain.auth.repository.UserSessionRepository
-import com.wafflestudio.snutt.core.domain.device.repository.UserDeviceRepository
+import com.wafflestudio.snutt.core.domain.auth.authProvidersOf
+import com.wafflestudio.snutt.core.domain.auth.duplicateEmailException
+import com.wafflestudio.snutt.core.domain.auth.model.RefreshToken
+import com.wafflestudio.snutt.core.domain.auth.repository.RefreshTokenRepository
+import com.wafflestudio.snutt.core.domain.device.service.DeviceService
 import com.wafflestudio.snutt.core.domain.user.event.UserCredentialChangedEvent
 import com.wafflestudio.snutt.core.domain.user.event.UserRegisteredEvent
 import com.wafflestudio.snutt.core.domain.user.model.User
@@ -19,9 +22,9 @@ import com.wafflestudio.snutt.core.domain.user.repository.UserSocialAuthReposito
 import com.wafflestudio.snutt.core.domain.user.service.UserNicknameService
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -38,14 +41,14 @@ data class TokenPair(
 class AuthService(
     private val userRepository: UserRepository,
     private val userSocialAuthRepository: UserSocialAuthRepository,
-    private val userSessionRepository: UserSessionRepository,
-    private val userDeviceRepository: UserDeviceRepository,
+    private val refreshTokenRepository: RefreshTokenRepository,
+    private val deviceService: DeviceService,
     private val accessTokenService: AccessTokenService,
     private val userNicknameService: UserNicknameService,
     private val passwordEncoder: PasswordEncoder,
     private val eventPublisher: ApplicationEventPublisher,
     oauth2Clients: Map<String, OAuth2Client>,
-    @param:Value("\${snutt.auth.refresh-token-ttl:P180D}") private val refreshTokenTtl: Duration,
+    @param:Value("\${snutt.auth.refresh-token-ttl}") private val refreshTokenTtl: Duration,
 ) {
     private val oauth2Clients = oauth2Clients.mapKeys { AuthProvider.valueOf(it.key) }
     private val secureRandom = SecureRandom()
@@ -58,22 +61,25 @@ class AuthService(
     fun registerLocal(
         localId: String,
         password: String,
-        email: String?,
+        email: String,
     ): User {
         if (!localId.matches(PasswordPolicy.localIdRegex)) throw SnuttException(ErrorType.INVALID_LOCAL_ID)
         if (!PasswordPolicy.isValidPassword(password)) throw SnuttException(ErrorType.INVALID_PASSWORD)
-        val normalizedEmail =
-            email?.trim()?.also { if (!it.matches(emailRegex)) throw SnuttException(ErrorType.INVALID_EMAIL) }
+        val normalizedEmail = normalizeEmail(email)
+        if (!normalizedEmail.matches(emailRegex)) throw SnuttException(ErrorType.INVALID_EMAIL)
         if (userRepository.existsByLocalIdAndActiveTrue(localId)) throw SnuttException(ErrorType.DUPLICATE_LOCAL_ID)
+        userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizedEmail)?.let { throw duplicateEmailOf(it) }
 
+        val nickname = userNicknameService.generateUniqueRandomNickname()
         val user =
             User(
                 email = normalizedEmail,
-                nickname = userNicknameService.generateUniqueRandomNickname(),
+                nickname = nickname.name,
+                nicknameTag = nickname.tag,
                 localId = localId,
                 localPw = passwordEncoder.encode(password),
             )
-        save(user, ErrorType.DUPLICATE_LOCAL_ID)
+        conflictAs(ErrorType.DUPLICATE_LOCAL_ID) { userRepository.saveAndFlush(user) }
         eventPublisher.publishEvent(UserRegisteredEvent(user.id!!))
         return user
     }
@@ -83,8 +89,8 @@ class AuthService(
         localId: String,
         password: String,
     ): User {
-        val user = userRepository.findByLocalIdAndActiveTrue(localId) ?: throw SnuttException(ErrorType.WRONG_LOCAL_ID)
-        if (!passwordEncoder.matches(password, user.localPw)) throw SnuttException(ErrorType.WRONG_PASSWORD)
+        val user = userRepository.findByLocalIdAndActiveTrue(localId) ?: throw SnuttException(ErrorType.UNREGISTERED_LOCAL_ID)
+        if (!passwordEncoder.matches(password, user.localPw)) throw SnuttException(ErrorType.PASSWORD_MISMATCH)
         user.lastLoginAt = Instant.now()
         return user
     }
@@ -100,186 +106,201 @@ class AuthService(
         return user
     }
 
-    @Transactional(readOnly = true)
-    fun authenticate(payload: AccessTokenPayload): User {
-        val session =
-            userSessionRepository.findWithUserById(payload.sessionId)
-                ?: throw SnuttException(ErrorType.WRONG_USER_TOKEN)
-        if (!session.isValid) throw SnuttException(ErrorType.WRONG_USER_TOKEN)
-        val user = session.user
-        if (!user.active || user.id != payload.userId) throw SnuttException(ErrorType.WRONG_USER_TOKEN)
-        return user
-    }
-
-    @Transactional(noRollbackFor = [SnuttException::class])
+    @Transactional
     fun refresh(refreshToken: String): Pair<User, TokenPair> {
-        val refreshTokenHash = sha256Hex(refreshToken)
-        val session =
-            userSessionRepository.findWithUserByRefreshTokenHash(refreshTokenHash)
+        val presentedTokenHash = sha256Hex(refreshToken)
+        val refreshTokenRecord =
+            refreshTokenRepository.findByTokenHash(presentedTokenHash)
                 ?: throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
-        val user = session.user
+        val user = refreshTokenRecord.user
+        if (!user.active) throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
 
-        if (userSessionRepository.revokeIfActive(refreshTokenHash, Instant.now()) == 0) {
-            if (session.revokedAt != null) userSessionRepository.revokeAllByUserId(user.id!!)
-            throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
-        }
-        return user to issueTokens(user, session)
+        val newRefreshToken = generateRefreshToken()
+        val now = Instant.now()
+        val rotatedCount =
+            refreshTokenRepository.rotate(
+                presentedTokenHash = presentedTokenHash,
+                newTokenHash = sha256Hex(newRefreshToken),
+                newExpiresAt = now + refreshTokenTtl,
+                now = now,
+            )
+        if (rotatedCount == 0) throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
+
+        val accessToken = accessTokenService.issue(AccessTokenPayload(userId = user.id!!, tokenVersion = user.tokenVersion))
+        return user to TokenPair(accessToken = accessToken, refreshToken = newRefreshToken)
     }
 
     @Transactional
-    fun issueTokens(
-        user: User,
-        rotatedFrom: UserSession? = null,
-    ): TokenPair {
+    fun issueTokens(user: User): TokenPair {
         val refreshToken = generateRefreshToken()
-        val session =
-            userSessionRepository.save(
-                UserSession(
-                    user = user,
-                    refreshTokenHash = sha256Hex(refreshToken),
-                    userDevice = rotatedFrom?.userDevice,
-                    expiresAt = Instant.now() + refreshTokenTtl,
-                ),
-            )
-        val accessToken =
-            accessTokenService.issue(
-                AccessTokenPayload(
-                    userId = user.id!!,
-                    sessionId = session.id!!,
-                ),
-            )
+        refreshTokenRepository.save(
+            RefreshToken(
+                user = user,
+                tokenHash = sha256Hex(refreshToken),
+                expiresAt = Instant.now() + refreshTokenTtl,
+            ),
+        )
+        val accessToken = accessTokenService.issue(AccessTokenPayload(userId = user.id!!, tokenVersion = user.tokenVersion))
         return TokenPair(accessToken = accessToken, refreshToken = refreshToken)
     }
 
     @Transactional
     fun logout(
-        sessionId: Long,
+        refreshToken: String,
         fcmRegistrationId: String?,
     ) {
-        val session = userSessionRepository.findByIdOrNull(sessionId) ?: return
-        session.revokedAt = Instant.now()
+        val refreshTokenRecord = refreshTokenRepository.findByTokenHash(sha256Hex(refreshToken)) ?: return
+        val userId = refreshTokenRecord.user.id!!
+        refreshTokenRepository.delete(refreshTokenRecord)
         if (fcmRegistrationId == null) return
-        userDeviceRepository
-            .findByUserIdAndFcmRegistrationIdAndIsDeletedFalse(session.user.id!!, fcmRegistrationId)
-            ?.let { it.isDeleted = true }
+        deviceService.removeRegistrationId(userId, fcmRegistrationId)
     }
 
     @Transactional
     fun attachLocal(
-        user: User,
+        userId: Long,
         localId: String,
         password: String,
-    ) {
+    ): User {
+        val user = getActiveUserForUpdate(userId)
         if (user.localId != null) throw SnuttException(ErrorType.ALREADY_LOCAL_ACCOUNT)
         if (!localId.matches(PasswordPolicy.localIdRegex)) throw SnuttException(ErrorType.INVALID_LOCAL_ID)
         if (!PasswordPolicy.isValidPassword(password)) throw SnuttException(ErrorType.INVALID_PASSWORD)
         if (userRepository.existsByLocalIdAndActiveTrue(localId)) throw SnuttException(ErrorType.DUPLICATE_LOCAL_ID)
         user.localId = localId
         user.localPw = passwordEncoder.encode(password)
-        save(user, ErrorType.DUPLICATE_LOCAL_ID)
-        publishCredentialChanged(user)
+        conflictAs(ErrorType.DUPLICATE_LOCAL_ID) { userRepository.saveAndFlush(user) }
+        revokeSessions(user)
+        return user
     }
 
     @Transactional
     fun attachSocial(
-        user: User,
+        userId: Long,
         provider: AuthProvider,
         token: String,
-    ) {
+    ): User {
         val response = fetchSocialUser(provider, token)
+        val user = getActiveUserForUpdate(userId)
         if (response.email != null) {
             val presentUser = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(response.email)
-            if (presentUser != null && presentUser.id != user.id) throw SnuttException(ErrorType.DUPLICATE_EMAIL)
+            if (presentUser != null && presentUser.id != userId) throw duplicateEmailOf(presentUser)
         }
-        if (userSocialAuthRepository.findByUserIdAndProvider(user.id!!, provider) != null) {
+        if (userSocialAuthRepository.findByUserIdAndProvider(userId, provider) != null) {
             throw SnuttException(ErrorType.ALREADY_SOCIAL_ACCOUNT)
         }
-        if (existsBySocialId(provider, response.socialId)) throw SnuttException(ErrorType.DUPLICATE_SOCIAL_ACCOUNT)
-        insertSocialAuth(user.id!!, provider, response)
-        publishCredentialChanged(user)
+        if (userSocialAuthRepository.existsByProviderAndSub(provider, response.socialId)) {
+            throw SnuttException(ErrorType.DUPLICATE_SOCIAL_ACCOUNT)
+        }
+        insertSocialAuth(userId, provider, response)
+        revokeSessions(user)
+        return user
     }
 
     @Transactional
     fun detachSocial(
-        user: User,
+        userId: Long,
         provider: AuthProvider,
-    ) {
-        val socialProviders = userSocialAuthRepository.findByUserId(user.id!!).map { it.provider }
+    ): User {
+        val user = getActiveUserForUpdate(userId)
+        val socialProviders = userSocialAuthRepository.findByUserId(userId).map { it.provider }
         if (provider !in socialProviders) throw SnuttException(ErrorType.SOCIAL_PROVIDER_NOT_ATTACHED)
         if (socialProviders.size + (if (user.localId != null) 1 else 0) == 1) {
             throw SnuttException(ErrorType.CANNOT_REMOVE_LAST_AUTH_PROVIDER)
         }
-        userSocialAuthRepository.deleteByUserIdAndProvider(user.id!!, provider)
-        publishCredentialChanged(user)
+        userSocialAuthRepository.deleteByUserIdAndProvider(userId, provider)
+        revokeSessions(user)
+        return user
+    }
+
+    /** [existing]이 이미 쓰는 이메일이라는 DUPLICATE_EMAIL 예외. 메시지는 [existing]의 로그인 수단을 안내한다. */
+    fun duplicateEmailOf(existing: User): SnuttException =
+        duplicateEmailException(authProvidersOf(existing, userSocialAuthRepository.findByUserId(existing.id!!).map { it.provider }))
+
+    /** 제약 위반으로 깨진 영속성 컨텍스트를 피해 새 트랜잭션에서 이메일을 선점한 사용자를 다시 찾는다. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    fun duplicateEmailAfterConflict(
+        email: String,
+        userId: Long,
+    ): SnuttException {
+        val present = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalizeEmail(email))?.takeIf { it.id != userId }
+        return duplicateEmailOf(present ?: getActiveUser(userId))
     }
 
     @Transactional(readOnly = true)
-    fun getAuthProviders(user: User): List<AuthProvider> =
-        buildList {
-            if (user.localId != null) add(AuthProvider.LOCAL)
-            userSocialAuthRepository
-                .findByUserId(user.id!!)
-                .sortedBy { it.provider.ordinal }
-                .forEach { add(it.provider) }
-        }
+    fun getAuthProviders(userId: Long): List<AuthProvider> =
+        authProvidersOf(getActiveUser(userId), userSocialAuthRepository.findByUserId(userId).map { it.provider })
 
     @Transactional
     fun changePassword(
-        user: User,
+        userId: Long,
         currentPassword: String,
         newPassword: String,
-    ): TokenPair {
+    ): User {
+        val user = getActiveUserForUpdate(userId)
         if (user.localPw == null) throw SnuttException(ErrorType.INVALID_LOCAL_ID)
-        if (!passwordEncoder.matches(currentPassword, user.localPw)) throw SnuttException(ErrorType.WRONG_PASSWORD)
+        if (!passwordEncoder.matches(currentPassword, user.localPw)) throw SnuttException(ErrorType.PASSWORD_MISMATCH)
         if (!PasswordPolicy.isValidPassword(newPassword)) throw SnuttException(ErrorType.INVALID_PASSWORD)
         user.localPw = passwordEncoder.encode(newPassword)
-        userRepository.save(user)
-        userSessionRepository.revokeAllByUserId(user.id!!)
-        publishCredentialChanged(user)
-        return issueTokens(user)
+        revokeSessions(user)
+        return user
     }
+
+    @Transactional
+    fun revokeSessions(user: User) {
+        user.tokenVersion += 1
+        refreshTokenRepository.deleteAllByUserId(user.id!!)
+        eventPublisher.publishEvent(UserCredentialChangedEvent(user.id!!))
+    }
+
+    private fun getActiveUser(userId: Long): User =
+        userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+
+    private fun getActiveUserForUpdate(userId: Long): User =
+        userRepository.findForUpdateByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
 
     private fun fetchSocialUser(
         provider: AuthProvider,
         token: String,
     ): OAuth2UserResponse {
-        require(provider != AuthProvider.LOCAL) { "LOCAL is not a social provider" }
         val oauth2Client = checkNotNull(oauth2Clients[provider]) { "unsupported provider: $provider" }
-        return oauth2Client.getMe(token) ?: throw SnuttException(ErrorType.SOCIAL_CONNECT_FAIL)
+        val response = oauth2Client.getMe(token) ?: throw SnuttException(ErrorType.SOCIAL_LOGIN_FAILED)
+        return response.copy(email = response.email?.let(::normalizeEmail))
     }
 
     private fun findBySocialResponse(
         provider: AuthProvider,
         response: OAuth2UserResponse,
     ): User? {
-        require(provider != AuthProvider.LOCAL) { "LOCAL is not a social provider" }
         userSocialAuthRepository.findActiveUserByProviderAndSub(provider, response.socialId)?.let { return it }
         if (provider != AuthProvider.APPLE) return null
         val transferSub = response.transferInfo ?: return null
-        return userSocialAuthRepository.findActiveByProviderAndTransferSub(provider, transferSub)?.let { auth ->
-            auth.sub = response.socialId
-            auth.email = response.email
-            userSocialAuthRepository.save(auth)
-            userRepository.findByIdAndActiveTrue(auth.userId)
-        }
+        val auth = userSocialAuthRepository.findActiveByProviderAndTransferSub(provider, transferSub) ?: return null
+        val user = userRepository.findForUpdateByIdAndActiveTrue(auth.userId) ?: return null
+        auth.sub = response.socialId
+        auth.email = response.email
+        userSocialAuthRepository.save(auth)
+        revokeSessions(user)
+        return user
     }
-
-    private fun existsBySocialId(
-        provider: AuthProvider,
-        socialId: String,
-    ): Boolean = userSocialAuthRepository.existsByProviderAndSub(provider, socialId)
 
     private fun createSocialUser(
         provider: AuthProvider,
         response: OAuth2UserResponse,
     ): User {
+        if (response.email != null) {
+            val present = userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(response.email)
+            if (present != null) throw duplicateEmailOf(present)
+        }
+        val nickname = userNicknameService.generateUniqueRandomNickname()
         val user =
             User(
                 email = response.email,
-                isEmailVerified = response.email != null && response.isEmailVerified,
-                nickname = userNicknameService.generateUniqueRandomNickname(),
+                isEmailVerified = false,
+                nickname = nickname.name,
+                nicknameTag = nickname.tag,
             )
-        save(user, ErrorType.DUPLICATE_SOCIAL_ACCOUNT)
+        conflictAs(ErrorType.DUPLICATE_SOCIAL_ACCOUNT) { userRepository.saveAndFlush(user) }
         insertSocialAuth(user.id!!, provider, response)
         eventPublisher.publishEvent(UserRegisteredEvent(user.id!!))
         return user
@@ -302,17 +323,6 @@ class AuthService(
                 ),
             )
         }
-
-    private fun save(
-        user: User,
-        onConflict: ErrorType,
-    ) {
-        conflictAs(onConflict) { userRepository.saveAndFlush(user) }
-    }
-
-    private fun publishCredentialChanged(user: User) {
-        eventPublisher.publishEvent(UserCredentialChangedEvent(user.id!!))
-    }
 
     private fun generateRefreshToken(): String {
         val bytes = ByteArray(32)

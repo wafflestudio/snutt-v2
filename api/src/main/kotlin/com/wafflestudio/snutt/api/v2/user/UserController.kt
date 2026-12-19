@@ -1,6 +1,6 @@
 package com.wafflestudio.snutt.api.v2.user
 
-import com.wafflestudio.snutt.api.auth.CurrentUser
+import com.wafflestudio.snutt.api.auth.CurrentUserId
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
@@ -21,11 +21,12 @@ import org.springframework.web.bind.annotation.RestController
 
 data class UserResponse(
     val id: Long,
+    val localId: String?,
     val nickname: String,
-    val nicknameTag: Int?,
+    val nicknameTag: String,
     val email: String?,
     val isEmailVerified: Boolean,
-    val authProviders: List<String>,
+    val authProviders: List<AuthProvider>,
     val isAdmin: Boolean,
 )
 
@@ -36,11 +37,12 @@ data class UpdateUserRequest(
 private fun User.toResponse(authProviders: List<AuthProvider>) =
     UserResponse(
         id = id!!,
-        nickname = nicknameWithoutTag,
+        localId = localId,
+        nickname = nickname,
         nicknameTag = nicknameTag,
         email = email,
         isEmailVerified = isEmailVerified,
-        authProviders = authProviders.map { it.value },
+        authProviders = authProviders,
         isAdmin = isAdmin,
     )
 
@@ -53,20 +55,20 @@ class UserController(
 ) {
     @GetMapping("/me")
     fun getMe(
-        @CurrentUser user: User,
-    ): UserResponse = user.toResponse(authService.getAuthProviders(user))
+        @CurrentUserId userId: Long,
+    ): UserResponse = userService.get(userId).toResponse(authService.getAuthProviders(userId))
 
     @PatchMapping("/me")
     fun updateMe(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @Valid @RequestBody request: UpdateUserRequest,
-    ): UserResponse = userService.updateNickname(user, request.nickname).toResponse(authService.getAuthProviders(user))
+    ): UserResponse = userService.updateNickname(userId, request.nickname).toResponse(authService.getAuthProviders(userId))
 
     @DeleteMapping("/me")
     fun deleteMe(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
     ) {
-        userService.deactivate(user)
+        userService.deactivate(userId)
     }
 
     data class SendVerificationEmailRequest(
@@ -83,31 +85,26 @@ class UserController(
 
     @PostMapping("/me/email/verification")
     fun sendVerificationEmail(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestBody body: SendVerificationEmailRequest,
     ) {
-        emailVerificationService.sendVerificationCode(user, body.email)
+        emailVerificationService.sendVerificationCode(userId, body.email)
     }
-
-    @GetMapping("/me/email/verification")
-    fun getEmailVerification(
-        @CurrentUser user: User,
-    ): EmailVerificationResultResponse = EmailVerificationResultResponse(user.isEmailVerified)
 
     @DeleteMapping("/me/email/verification")
     fun resetEmailVerification(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
     ): EmailVerificationResultResponse {
-        emailVerificationService.resetEmailVerification(user)
+        emailVerificationService.resetEmailVerification(userId)
         return EmailVerificationResultResponse(false)
     }
 
     @PostMapping("/me/email/verification/code")
     fun confirmEmailVerification(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestBody body: VerificationCodeRequest,
     ): EmailVerificationResultResponse {
-        emailVerificationService.verifyEmail(user, body.code)
+        emailVerificationService.verifyEmail(userId, body.code)
         return EmailVerificationResultResponse(true)
     }
 
@@ -132,46 +129,57 @@ class UserController(
 
     data class AuthProvidersResponse(
         val authProviders: List<AuthProvider>,
+        val accessToken: String,
+        val refreshToken: String,
     )
 
     @PostMapping("/me/password")
     fun attachLocal(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestBody body: AttachLocalRequest,
     ): AuthProvidersResponse {
-        authService.attachLocal(user, body.localId, body.password)
-        return AuthProvidersResponse(authService.getAuthProviders(user))
+        val user = authService.attachLocal(userId, body.localId, body.password)
+        return authProvidersResponse(user)
     }
 
     @PatchMapping("/me/password")
     fun changePassword(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestBody body: ChangePasswordRequest,
     ): ChangePasswordResponse {
-        val tokens = authService.changePassword(user, body.currentPassword, body.newPassword)
+        val user = authService.changePassword(userId, body.currentPassword, body.newPassword)
+        val tokens = authService.issueTokens(user)
         return ChangePasswordResponse(accessToken = tokens.accessToken, refreshToken = tokens.refreshToken)
     }
 
     @PostMapping("/me/social/{provider}")
     fun attachSocial(
-        @CurrentUser user: User,
-        @PathVariable provider: String,
+        @CurrentUserId userId: Long,
+        @PathVariable provider: AuthProvider,
         @RequestBody body: SocialTokenRequest,
     ): AuthProvidersResponse {
-        authService.attachSocial(user, parseSocialProvider(provider), body.token)
-        return AuthProvidersResponse(authService.getAuthProviders(user))
+        val user = authService.attachSocial(userId, provider.requireSocial(), body.token)
+        return authProvidersResponse(user)
     }
 
     @DeleteMapping("/me/social/{provider}")
     fun detachSocial(
-        @CurrentUser user: User,
-        @PathVariable provider: String,
+        @CurrentUserId userId: Long,
+        @PathVariable provider: AuthProvider,
     ): AuthProvidersResponse {
-        authService.detachSocial(user, parseSocialProvider(provider))
-        return AuthProvidersResponse(authService.getAuthProviders(user))
+        val user = authService.detachSocial(userId, provider.requireSocial())
+        return authProvidersResponse(user)
     }
 
-    private fun parseSocialProvider(value: String): AuthProvider =
-        AuthProvider.from(value)?.takeIf { it != AuthProvider.LOCAL }
-            ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
+    private fun authProvidersResponse(user: User): AuthProvidersResponse {
+        val tokens = authService.issueTokens(user)
+        return AuthProvidersResponse(
+            authProviders = authService.getAuthProviders(user.id!!),
+            accessToken = tokens.accessToken,
+            refreshToken = tokens.refreshToken,
+        )
+    }
+
+    private fun AuthProvider.requireSocial(): AuthProvider =
+        takeIf { it != AuthProvider.LOCAL } ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
 }

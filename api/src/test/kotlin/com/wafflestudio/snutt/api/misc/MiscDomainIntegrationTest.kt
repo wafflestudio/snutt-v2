@@ -1,91 +1,48 @@
 package com.wafflestudio.snutt.api.misc
 
-import com.wafflestudio.snutt.api.AbstractMysqlIntegrationTest
+import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.domain.clientconfig.repository.ClientConfigRepository
+import com.wafflestudio.snutt.core.common.storage.FileUploadUri
+import com.wafflestudio.snutt.core.common.storage.StorageSource
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
-import com.wafflestudio.snutt.core.domain.friend.repository.FriendRepository
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRepository
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
-import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
-import com.wafflestudio.snutt.core.domain.popup.repository.PopupRepository
-import com.wafflestudio.snutt.core.domain.pushpreference.repository.PushPreferenceRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
-import com.wafflestudio.snutt.core.domain.vacancy.repository.VacancyNotificationRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.http.ResponseEntity
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.springframework.web.client.RestClient
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun mysqlProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url") { mysqlJdbcUrl("misc_test") }
-            registry.add("spring.datasource.username") { mysql.username }
-            registry.add("spring.datasource.password") { mysql.password }
-        }
-    }
-
+class MiscDomainIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var coursebookRepository: CoursebookRepository
 
     @Autowired
     lateinit var lectureRepository: LectureRepository
 
-    @Autowired lateinit var lectureClassTimeRepository: LectureClassTimeRepository
+    @Autowired
+    lateinit var lectureClassTimeRepository: LectureClassTimeRepository
 
     @Autowired
     lateinit var userRepository: UserRepository
-
-    @Autowired
-    lateinit var friendRepository: FriendRepository
-
-    @Autowired
-    lateinit var vacancyNotificationRepository: VacancyNotificationRepository
-
-    @Autowired
-    lateinit var notificationRepository: NotificationRepository
-
-    @Autowired
-    lateinit var popupRepository: PopupRepository
-
-    @Autowired
-    lateinit var configRepository: ClientConfigRepository
-
-    @Autowired
-    lateinit var pushPreferenceRepository: PushPreferenceRepository
-
-    @LocalServerPort
-    var port = 0
 
     private lateinit var userAToken: String
     private lateinit var userBToken: String
     private lateinit var adminToken: String
     private var lectureId: Long = 0L
 
-    @BeforeAll
-    fun seedDatabase() {
+    @BeforeEach
+    fun seed() {
         coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
         lectureId =
             saveLectureWithTimes(
@@ -109,100 +66,25 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
                 listOf(ClassPlaceAndTime(DayOfWeek.THURSDAY, "71-1-214", 540, 590)),
             ).id!!
 
-        userAToken = register("miscuserA", "misca@snu.ac.kr")
-        userBToken = register("miscuserB", "miscb@snu.ac.kr")
-        adminToken = register("miscadmin", "miscadmin@snu.ac.kr")
-        userRepository.findByLocalIdAndActiveTrue("miscadmin")?.let { user ->
+        userAToken = register("miscuserA")
+        userBToken = register("miscuserB")
+        adminToken = register("miscadmin")
+        userRepository.findByLocalIdAndActiveTrue("miscadmin")!!.let { user ->
             user.isAdmin = true
             userRepository.save(user)
         }
     }
 
-    @BeforeEach
-    fun cleanDomainTables() {
-        friendRepository.deleteAll()
-        vacancyNotificationRepository.deleteAll()
-        notificationRepository.deleteAll()
-        popupRepository.deleteAll()
-        configRepository.deleteAll()
-        pushPreferenceRepository.deleteAll()
-    }
-
-    private fun register(
-        localId: String,
-        email: String,
-    ): String {
-        val response =
-            post(
-                "/v2/auth/register",
-                """{"localId":"$localId","password":"password1","email":"$email"}""",
-            )
-        assertEquals(200, response.statusCode.value())
-        return body(response)["accessToken"].asString()
-    }
-
-    private fun client(): RestClient =
-        RestClient
-            .builder()
-            .baseUrl("http://localhost:$port")
-            .defaultStatusHandler({ true }) { _, _ -> }
-            .defaultHeader("x-client-platform", "ios")
-            .defaultHeader("x-client-key", "test-ios-key")
-            .defaultHeader("Content-Type", "application/json")
-            .build()
-
-    private fun post(
-        uri: String,
-        body: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().post().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.body(body).retrieve().toEntity(String::class.java)
-    }
-
-    private fun get(
-        uri: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().get().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private fun patch(
-        uri: String,
-        body: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().patch().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.body(body).retrieve().toEntity(String::class.java)
-    }
-
-    private fun delete(
-        uri: String,
-        token: String? = null,
-    ): ResponseEntity<String> {
-        val spec = client().delete().uri(uri)
-        token?.let { spec.headers { h -> h.setBearerAuth(it) } }
-        return spec.retrieve().toEntity(String::class.java)
-    }
-
-    private val jsonMapper = JsonMapper.builder().build()
-
-    private fun body(response: ResponseEntity<String>): JsonNode = jsonMapper.readTree(response.body!!)
-
     @Test
     fun `친구 요청 수락과 표시 이름`() {
-        val request = post("/v2/friends", """{"nickname":"${getNickname("miscuserB")}"}""", userAToken)
+        val request = post("/v2/friends", nicknameRequest("miscuserB"), userAToken)
         assertEquals(200, request.statusCode.value())
 
         val requested = body(get("/v2/friends?state=REQUESTED", userBToken))
         assertEquals(1, requested.size())
         val friendId = requested[0]["id"].asString()
 
-        val duplicate = post("/v2/friends", """{"nickname":"${getNickname("miscuserB")}"}""", userAToken)
+        val duplicate = post("/v2/friends", nicknameRequest("miscuserB"), userAToken)
         assertEquals(409, duplicate.statusCode.value())
 
         assertEquals(200, post("/v2/friends/$friendId/accept", """{}""", userBToken).statusCode.value())
@@ -253,6 +135,51 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
     }
 
     @Test
+    fun `관리자 이미지 업로드 URI를 발급한다`() {
+        val issued =
+            listOf(
+                FileUploadUri("https://upload/1", "s3://snutt-asset/popup-images/1.jpg", "https://cdn/1.jpg"),
+                FileUploadUri("https://upload/2", "s3://snutt-asset/popup-images/2.jpg", "https://cdn/2.jpg"),
+            )
+        whenever(uploadUriIssuer.issue(StorageSource.POPUP, 2)).thenReturn(issued)
+
+        val response = post("/v2/admin/images/POPUP/upload-uris?count=2", "", adminToken)
+        assertEquals(200, response.statusCode.value())
+        val uris = body(response)
+        assertEquals(2, uris.size())
+        assertEquals("s3://snutt-asset/popup-images/1.jpg", uris[0]["fileOriginUri"].asString())
+        assertEquals("https://cdn/1.jpg", uris[0]["fileUri"].asString())
+        verify(uploadUriIssuer).issue(StorageSource.POPUP, 2)
+
+        val forbidden = post("/v2/admin/images/POPUP/upload-uris?count=2", "", userAToken)
+        assertEquals(403, forbidden.statusCode.value())
+    }
+
+    @Test
+    fun `관리자 알림의 영문 문구가 비어 있으면 한글로 돌아간다`() {
+        val filled =
+            post(
+                "/v2/admin/notifications",
+                """{"title":"전체공지","titleEn":"Announcement","message":"안녕하세요","messageEn":"Hello","type":0}""",
+                adminToken,
+            )
+        assertEquals(200, filled.statusCode.value())
+        val blank =
+            post(
+                "/v2/admin/notifications",
+                """{"title":"점검 안내","titleEn":"","message":"내용","messageEn":"  ","type":0}""",
+                adminToken,
+            )
+        assertEquals(200, blank.statusCode.value())
+
+        val english = body(get("/v2/notifications", userAToken, Language.EN))["content"]
+        assertEquals("점검 안내", english[0]["title"].asString())
+        assertEquals("내용", english[0]["message"].asString())
+        assertEquals("Announcement", english[1]["title"].asString())
+        assertEquals("Hello", english[1]["message"].asString())
+    }
+
+    @Test
     fun `알림함 조회와 읽음 처리`() {
         val broadcast =
             post(
@@ -262,14 +189,14 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
             )
         assertEquals(200, broadcast.statusCode.value())
 
-        val notifications = body(get("/v2/notifications", userAToken))
+        val notifications = body(get("/v2/notifications", userAToken))["content"]
         assertEquals(1, notifications.size())
         assertEquals("전체공지", notifications[0]["title"].asString())
 
         val count = body(get("/v2/notifications/count", userAToken))
         assertEquals(1, count["count"].asInt())
 
-        body(get("/v2/notifications?explicit=1", userAToken))
+        body(get("/v2/notifications?explicit=true", userAToken))
         val after = body(get("/v2/notifications/count", userAToken))
         assertEquals(0, after["count"].asInt())
     }
@@ -291,7 +218,7 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
         val config =
             post(
                 "/v2/admin/configs/notice",
-                """{"value":"{\"text\":\"공지\"}","minIosVersion":"3.0.0","maxIosVersion":"4.0.0"}""",
+                """{"value":{"text":"공지"},"osType":"ios","minVersion":"3.0.0","maxVersion":"4.0.0"}""",
                 adminToken,
             )
         assertEquals(200, config.statusCode.value())
@@ -300,7 +227,7 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
             client()
                 .get()
                 .uri("/v2/configs")
-                .header("x-client-platform", "ios")
+                .header("x-os-type", "ios")
                 .header("x-client-key", "test-ios-key")
                 .header("x-app-version", "3.5.0")
                 .retrieve()
@@ -313,7 +240,7 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
             client()
                 .get()
                 .uri("/v2/configs")
-                .header("x-client-platform", "ios")
+                .header("x-os-type", "ios")
                 .header("x-client-key", "test-ios-key")
                 .header("x-app-version", "5.0.0")
                 .retrieve()
@@ -327,7 +254,7 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
     fun `푸시 프리퍼런스 저장과 조회`() {
         val saved =
             post(
-                "/v2/push/preferences",
+                "/v2/users/me/push-preferences",
                 """{"pushPreferences":[{"type":"LECTURE_UPDATE","isEnabled":false}]}""",
                 userAToken,
             )
@@ -349,7 +276,6 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
         assertEquals(200, member.statusCode.value())
         assertTrue(member.body!!.contains("<html"))
 
-        // 기본 HTTP 클라이언트는 301을 따라가므로 구 경로도 결국 페이지를 서빙한다
         val legacy =
             client()
                 .get()
@@ -360,5 +286,8 @@ class MiscDomainIntegrationTest : AbstractMysqlIntegrationTest() {
         assertTrue(legacy.body!!.contains("<html"))
     }
 
-    private fun getNickname(localId: String): String = userRepository.findByLocalIdAndActiveTrue(localId)!!.nickname
+    private fun nicknameRequest(localId: String): String {
+        val user = userRepository.findByLocalIdAndActiveTrue(localId)!!
+        return """{"nickname":"${user.nickname}","nicknameTag":"${user.nicknameTag}"}"""
+    }
 }

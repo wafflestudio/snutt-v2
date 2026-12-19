@@ -3,6 +3,7 @@ package com.wafflestudio.snutt.core.domain.timetable.dto
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
+import com.wafflestudio.snutt.core.domain.theme.dto.TimetableThemeDisplay
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
 import com.wafflestudio.snutt.core.domain.timetable.model.TimetableLecture
@@ -10,7 +11,10 @@ import java.time.Instant
 
 data class TimetableLectureDisplay(
     val id: Long,
+    val idV1: String,
+    val lectureIdV1: String?,
     val lectureId: Long?,
+    val courseId: Long?,
     val academicYear: String?,
     val category: String?,
     val categoryPre2025: String?,
@@ -25,8 +29,10 @@ data class TimetableLectureDisplay(
     val credit: Int?,
     val remark: String?,
     val classPlaceAndTimes: List<ClassPlaceAndTime>,
-    val color: ColorSet?,
-    val colorIndex: Int,
+    val color: ColorSet,
+    val customColor: ColorSet?,
+    val paletteIndex: Int,
+    val legacyColorIndex: Int?,
     val courseTitleEn: String?,
     val instructorEn: String?,
     val departmentEn: String?,
@@ -40,11 +46,15 @@ fun TimetableLectureDisplay(
     timetableLecture: TimetableLecture,
     lecture: Lecture?,
     classTimes: List<ClassPlaceAndTime>,
+    theme: TimetableThemeDisplay,
 ): TimetableLectureDisplay {
     val overrides = timetableLecture.overrides
     return TimetableLectureDisplay(
         id = checkNotNull(timetableLecture.id),
+        idV1 = timetableLecture.idV1,
+        lectureIdV1 = lecture?.idV1,
         lectureId = lecture?.id,
+        courseId = lecture?.courseId,
         academicYear = overrides?.academicYear ?: lecture?.academicYear,
         category = overrides?.category ?: lecture?.category,
         categoryPre2025 = overrides?.categoryPre2025 ?: lecture?.categoryPre2025,
@@ -59,25 +69,29 @@ fun TimetableLectureDisplay(
         credit = overrides?.credit ?: lecture?.credit,
         remark = overrides?.remark ?: lecture?.remark,
         classPlaceAndTimes = overrides?.classPlaceAndTimes ?: classTimes,
-        color = timetableLecture.color,
-        colorIndex = timetableLecture.colorIndex,
-        courseTitleEn = lecture?.courseTitleEn,
-        instructorEn = lecture?.instructorEn,
+        color = timetableLecture.customColor ?: theme.colors[timetableLecture.paletteIndex],
+        customColor = timetableLecture.customColor,
+        paletteIndex = timetableLecture.paletteIndex,
+        legacyColorIndex = timetableLecture.legacyColorIndex,
+        courseTitleEn = lecture?.courseTitleEn.takeIf { overrides?.courseTitle == null },
+        instructorEn = lecture?.instructorEn.takeIf { overrides?.instructor == null },
         departmentEn = lecture?.departmentEn,
-        academicYearEn = lecture?.academicYearEn,
-        categoryEn = lecture?.categoryEn,
-        classificationEn = lecture?.classificationEn,
-        remarkEn = lecture?.remarkEn,
+        academicYearEn = lecture?.academicYearEn.takeIf { overrides?.academicYear == null },
+        categoryEn = lecture?.categoryEn.takeIf { overrides?.category == null },
+        classificationEn = lecture?.classificationEn.takeIf { overrides?.classification == null },
+        remarkEn = lecture?.remarkEn.takeIf { overrides?.remark == null },
     )
 }
 
 data class TimetableDisplay(
     val timetable: Timetable,
+    val theme: TimetableThemeDisplay,
     val lectures: List<TimetableLectureDisplay>,
 )
 
 data class TimetableBriefDto(
     val id: Long,
+    val idV1: String,
     val year: Int,
     val semester: Semester,
     val title: String,
@@ -91,6 +105,7 @@ fun TimetableBriefDto(
     totalCredit: Int,
 ) = TimetableBriefDto(
     id = checkNotNull(timetable.id),
+    idV1 = timetable.idV1,
     year = timetable.year,
     semester = timetable.semester,
     title = timetable.title,

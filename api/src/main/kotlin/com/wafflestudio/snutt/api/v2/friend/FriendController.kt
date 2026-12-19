@@ -1,18 +1,22 @@
 package com.wafflestudio.snutt.api.v2.friend
 
-import com.wafflestudio.snutt.api.auth.CurrentUser
+import com.wafflestudio.snutt.api.auth.CurrentUserId
+import com.wafflestudio.snutt.api.v2.coursebook.YearAndSemesterResponse
+import com.wafflestudio.snutt.api.v2.coursebook.toResponse
 import com.wafflestudio.snutt.api.v2.timetable.TimetableResponse
 import com.wafflestudio.snutt.api.v2.timetable.toResponse
+import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.error.ErrorType
-import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.domain.friend.model.Friend
 import com.wafflestudio.snutt.core.domain.friend.service.FriendService
 import com.wafflestudio.snutt.core.domain.friend.service.FriendState
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableService
+import com.wafflestudio.snutt.core.domain.user.model.Nickname
 import com.wafflestudio.snutt.core.domain.user.model.User
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -29,12 +33,13 @@ data class FriendResponse(
     val userId: Long,
     val displayName: String?,
     val nickname: String,
-    val nicknameTag: Int?,
+    val nicknameTag: String,
     val createdAt: Long,
 )
 
 data class FriendRequest(
     @field:NotBlank val nickname: String,
+    @field:Pattern(regexp = "[0-9]{4}") val nicknameTag: String,
 )
 
 data class UpdateFriendDisplayNameRequest(
@@ -47,24 +52,17 @@ data class FriendRequestLinkResponse(
     val requestToken: String,
 )
 
-data class FriendCoursebookResponse(
-    val year: Int,
-    val semester: Int,
-)
-
-private fun FriendResponse(
-    friend: Friend,
-    user: User,
-    displayName: String?,
-): FriendResponse =
-    FriendResponse(
+private fun Pair<Friend, User>.toResponse(myUserId: Long): FriendResponse {
+    val (friend, partner) = this
+    return FriendResponse(
         id = friend.id!!,
-        userId = user.id!!,
-        displayName = displayName,
-        nickname = user.nicknameWithoutTag,
-        nicknameTag = user.nicknameTag,
+        userId = partner.id!!,
+        displayName = friend.getPartnerDisplayName(myUserId),
+        nickname = partner.nickname,
+        nicknameTag = partner.nicknameTag,
         createdAt = checkNotNull(friend.createdAt).toEpochMilli(),
     )
+}
 
 @RestController
 @RequestMapping("/v2/friends")
@@ -74,104 +72,78 @@ class FriendController(
 ) {
     @GetMapping("")
     fun getFriends(
-        @CurrentUser user: User,
-        @RequestParam state: String,
-    ): List<FriendResponse> {
-        val friendState =
-            FriendState.entries.firstOrNull { it.name == state.uppercase() }
-                ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        return friendService.getMyFriends(user.id!!, friendState).map { (friend, partner) ->
-            FriendResponse(friend, partner, friend.getPartnerDisplayName(user.id!!))
-        }
-    }
+        @CurrentUserId userId: Long,
+        @RequestParam state: FriendState,
+    ): List<FriendResponse> = friendService.getMyFriends(userId, state).map { it.toResponse(userId) }
 
     @PostMapping("")
     fun requestFriend(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @Valid @RequestBody body: FriendRequest,
-    ) {
-        friendService.requestFriend(user.id!!, body.nickname)
-    }
+    ): FriendResponse = friendService.requestFriend(userId, Nickname(body.nickname, body.nicknameTag)).toResponse(userId)
 
     @PostMapping("/{friendId}/accept")
     fun acceptFriend(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
-    ) {
-        friendService.acceptFriend(friendId, user.id!!)
-    }
+    ): FriendResponse = friendService.acceptFriend(friendId, userId).toResponse(userId)
 
     @PostMapping("/{friendId}/decline")
     fun declineFriend(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
     ) {
-        friendService.declineFriend(friendId, user.id!!)
+        friendService.declineFriend(friendId, userId)
     }
 
     @PatchMapping("/{friendId}/display-name")
     fun updateFriendDisplayName(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
         @Valid @RequestBody body: UpdateFriendDisplayNameRequest,
-    ) {
-        friendService.updateFriendDisplayName(user.id!!, friendId, body.displayName)
-    }
+    ): FriendResponse = friendService.updateFriendDisplayName(userId, friendId, body.displayName).toResponse(userId)
 
     @DeleteMapping("/{friendId}")
     fun breakFriend(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
     ) {
-        friendService.breakFriend(friendId, user.id!!)
+        friendService.breakFriend(friendId, userId)
     }
 
     @GetMapping("/generate-link")
     fun generateFriendLink(
-        @CurrentUser user: User,
-    ): FriendRequestLinkResponse = FriendRequestLinkResponse(requestToken = friendService.generateFriendRequestLink(user.id!!))
+        @CurrentUserId userId: Long,
+    ): FriendRequestLinkResponse = FriendRequestLinkResponse(requestToken = friendService.generateFriendRequestLink(userId))
 
     @PostMapping("/accept-link/{requestToken}")
     fun acceptFriendByLink(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable requestToken: String,
-    ): FriendResponse {
-        val (friend, partner) = friendService.acceptFriendByLink(user.id!!, requestToken)
-        return FriendResponse(friend, partner, friend.getPartnerDisplayName(user.id!!))
-    }
+    ): FriendResponse = friendService.acceptFriendByLink(userId, requestToken).toResponse(userId)
 
     @GetMapping("/{friendId}/primary-table")
     fun getPrimaryTable(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
         @RequestParam year: Int,
-        @RequestParam semester: Int,
+        @RequestParam semester: Semester,
+        @CurrentClient clientInfo: ClientInfo,
     ): TimetableResponse {
-        val friend = getAcceptedFriend(user.id!!, friendId)
-        val partnerId = friend.getPartnerUserId(user.id!!)
-        val timetable = timetableService.getUserPrimaryTable(partnerId, year, parseSemester(semester))
-        return timetableService.getTimetableDisplay(partnerId, timetable.id!!).toResponse()
+        val friend = friendService.getAccepted(userId, friendId)
+        val partnerId = friend.getPartnerUserId(userId)
+        val timetable = timetableService.getUserPrimaryTable(partnerId, year, semester)
+        return timetableService.displayOf(timetable).toResponse(clientInfo.language)
     }
 
     @GetMapping("/{friendId}/coursebooks")
-    fun getCoursebooks(
-        @CurrentUser user: User,
+    fun getFriendCoursebooks(
+        @CurrentUserId userId: Long,
         @PathVariable friendId: Long,
-    ): List<FriendCoursebookResponse> {
-        val friend = getAcceptedFriend(user.id!!, friendId)
+    ): List<YearAndSemesterResponse> {
+        val friend = friendService.getAccepted(userId, friendId)
         return timetableService
-            .getCoursebooksWithPrimaryTable(friend.getPartnerUserId(user.id!!))
-            .map { FriendCoursebookResponse(year = it.first, semester = it.second.value) }
+            .getCoursebooksWithPrimaryTable(friend.getPartnerUserId(userId))
+            .map { it.toResponse() }
     }
-
-    private fun getAcceptedFriend(
-        userId: Long,
-        friendId: Long,
-    ): Friend {
-        val friend = friendService.get(friendId) ?: throw SnuttException(ErrorType.FRIEND_NOT_FOUND)
-        if (!friend.isAccepted || !friend.includes(userId)) throw SnuttException(ErrorType.FRIEND_NOT_FOUND)
-        return friend
-    }
-
-    private fun parseSemester(value: Int) = Semester.getOfValue(value) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
 }

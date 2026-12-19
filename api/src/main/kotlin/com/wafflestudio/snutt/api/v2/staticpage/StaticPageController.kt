@@ -1,16 +1,16 @@
 package com.wafflestudio.snutt.api.v2.staticpage
 
 import com.wafflestudio.snutt.api.auth.Public
+import io.swagger.v3.oas.annotations.Hidden
 import org.springframework.core.io.Resource
 import org.springframework.core.io.ResourceLoader
 import org.springframework.http.CacheControl
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 import java.time.Duration
 
+@Hidden
 @Public
 @RestController
 class StaticPageController(
@@ -34,21 +34,5 @@ class StaticPageController(
     @GetMapping("/v2/static/terms-of-service", produces = ["text/html; charset=utf-8"])
     fun termsOfService(): ResponseEntity<Resource> = serve("terms_of_service.html")
 
-    // 루트 경로는 앱스토어 심사 링크 등 외부 참조 호환을 위해 영구 리다이렉트로 유지한다
-    @GetMapping("/member")
-    fun memberLegacy(): ResponseEntity<Void> = permanentRedirectTo("/v2/static/member")
-
-    @GetMapping("/privacy_policy")
-    fun privacyPolicyLegacy(): ResponseEntity<Void> = permanentRedirectTo("/v2/static/privacy-policy")
-
-    @GetMapping("/terms_of_service")
-    fun termsOfServiceLegacy(): ResponseEntity<Void> = permanentRedirectTo("/v2/static/terms-of-service")
-
     private fun serve(name: String): ResponseEntity<Resource> = staticResponse.body(resourceLoader.getResource("$RESOURCE_PATH/$name"))
-
-    private fun permanentRedirectTo(location: String): ResponseEntity<Void> =
-        ResponseEntity
-            .status(HttpStatus.MOVED_PERMANENTLY)
-            .header(HttpHeaders.LOCATION, location)
-            .build()
 }

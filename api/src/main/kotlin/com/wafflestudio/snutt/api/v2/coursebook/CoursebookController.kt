@@ -2,8 +2,6 @@ package com.wafflestudio.snutt.api.v2.coursebook
 
 import com.wafflestudio.snutt.api.auth.Public
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.error.ErrorType
-import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.util.SugangSnuUrlUtils
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.service.CoursebookService
@@ -22,7 +20,6 @@ data class CoursebookResponse(
 
 data class CoursebookOfficialResponse(
     val url: String,
-    val proxyUrl: String?,
 )
 
 private fun Coursebook.toResponse() =
@@ -51,17 +48,11 @@ class CoursebookController(
     @GetMapping("/official")
     fun getCoursebookOfficial(
         @RequestParam year: Int,
-        @RequestParam semester: Int,
+        @RequestParam semester: Semester,
         @RequestParam courseNumber: String,
         @RequestParam lectureNumber: String,
     ): CoursebookOfficialResponse {
-        val semesterValue =
-            Semester.getOfValue(semester) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        val syllabusPath =
-            SugangSnuUrlUtils.parseSyllabusPath(year, semesterValue, courseNumber, lectureNumber)
-        return CoursebookOfficialResponse(
-            url = SugangSnuUrlUtils.SUGANG_SNU_BASE_URL + syllabusPath,
-            proxyUrl = syllabusProxyBaseUrl.takeIf { it.isNotBlank() }?.plus(syllabusPath),
-        )
+        val syllabusPath = SugangSnuUrlUtils.parseSyllabusPath(year, semester, courseNumber, lectureNumber)
+        return CoursebookOfficialResponse(url = syllabusProxyBaseUrl + syllabusPath)
     }
 }

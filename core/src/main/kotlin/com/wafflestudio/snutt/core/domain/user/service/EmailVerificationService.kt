@@ -2,60 +2,78 @@ package com.wafflestudio.snutt.core.domain.user.service
 
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.common.error.conflictAs
-import com.wafflestudio.snutt.core.common.mail.MailClient
-import com.wafflestudio.snutt.core.common.mail.MailType
+import com.wafflestudio.snutt.core.common.mail.UserMailType
 import com.wafflestudio.snutt.core.common.util.CodeChallengeStore
 import com.wafflestudio.snutt.core.common.util.VerificationCode
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
+import com.wafflestudio.snutt.core.domain.auth.service.AuthService
+import com.wafflestudio.snutt.core.domain.maillog.service.MailLogService
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.json.JsonMapper
 
 @Service
 class EmailVerificationService(
     redisTemplate: StringRedisTemplate,
+    jsonMapper: JsonMapper,
     private val userRepository: UserRepository,
-    private val mailClient: MailClient,
+    private val mailLogService: MailLogService,
+    private val authService: AuthService,
 ) {
-    private val store = CodeChallengeStore(redisTemplate, "verification")
+    private val store = CodeChallengeStore(redisTemplate, jsonMapper, "verification")
 
     companion object {
-        private val snuMailRegex = Regex("^[a-zA-Z0-9._%+-]+@snu\\.ac\\.kr$")
+        private val snuMailRegex = Regex("^[a-zA-Z0-9._%+-]+@snu\\.ac\\.kr$", RegexOption.IGNORE_CASE)
+        private const val MAX_EMAIL_LENGTH = 255
     }
 
-    @Transactional
     fun sendVerificationCode(
-        user: User,
+        userId: Long,
         email: String,
     ) {
-        val trimmed = email.trim()
+        val user = getUser(userId)
+        val normalized = normalizeEmail(email)
         if (user.isEmailVerified) throw SnuttException(ErrorType.EMAIL_ALREADY_VERIFIED)
-        if (!snuMailRegex.matches(trimmed)) throw SnuttException(ErrorType.INVALID_EMAIL)
-        if (userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(trimmed) != null) {
-            throw SnuttException(ErrorType.DUPLICATE_EMAIL)
+        if (normalized.length > MAX_EMAIL_LENGTH || !snuMailRegex.matches(normalized)) throw SnuttException(ErrorType.INVALID_EMAIL)
+        userRepository.findByEmailAndIsEmailVerifiedTrueAndActiveTrue(normalized)?.let { throw authService.duplicateEmailOf(it) }
+        val code = VerificationCode.generateEmailVerificationCode()
+        mailLogService.send(UserMailType.VERIFICATION, normalized, listOf(userId)) {
+            store.store(userId, code, payload = normalized)
+            mapOf("code" to code)
         }
-        val code = VerificationCode.generate()
-        store.store(user.id!!, code, payload = trimmed)
-        mailClient.sendCodeMail(MailType.VERIFICATION, trimmed, code)
     }
 
     @Transactional
     fun verifyEmail(
-        user: User,
+        userId: Long,
         code: String,
     ) {
-        val email = store.verify(user.id!!, code)
+        val user = getUser(userId)
+        val email = normalizeEmail(store.verify(userId, code))
+        userRepository
+            .findByEmailAndIsEmailVerifiedTrueAndActiveTrue(email)
+            ?.takeIf { it.id != userId }
+            ?.let { throw authService.duplicateEmailOf(it) }
         user.email = email
         user.isEmailVerified = true
-        conflictAs(ErrorType.DUPLICATE_EMAIL) { userRepository.save(user) }
-        store.clear(user.id!!)
+        try {
+            userRepository.saveAndFlush(user)
+        } catch (e: DataIntegrityViolationException) {
+            throw authService.duplicateEmailAfterConflict(email, userId)
+        }
+        store.clear(userId)
     }
 
     @Transactional
-    fun resetEmailVerification(user: User) {
+    fun resetEmailVerification(userId: Long) {
+        val user = getUser(userId)
         user.isEmailVerified = false
         userRepository.save(user)
     }
+
+    private fun getUser(userId: Long): User = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
 }

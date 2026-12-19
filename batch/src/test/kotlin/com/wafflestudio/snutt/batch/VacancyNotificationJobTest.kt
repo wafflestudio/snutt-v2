@@ -2,8 +2,10 @@ package com.wafflestudio.snutt.batch
 
 import com.wafflestudio.snutt.batch.vacancy.RegistrationStatus
 import com.wafflestudio.snutt.batch.vacancy.SugangSnuRegistrationStatusCrawler
+import com.wafflestudio.snutt.batch.vacancy.VacancyNotificationJob
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.push.RecordingPushClient
+import com.wafflestudio.snutt.core.common.push.TargetedPushMessage
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.device.model.UserDevice
@@ -25,46 +27,41 @@ import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import com.wafflestudio.snutt.core.domain.vacancy.model.VacancyNotification
 import com.wafflestudio.snutt.core.domain.vacancy.repository.VacancyNotificationRepository
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.batch.core.BatchStatus
-import org.springframework.batch.core.configuration.JobRegistry
-import org.springframework.batch.core.job.parameters.JobParameters
-import org.springframework.batch.core.job.parameters.JobParametersBuilder
-import org.springframework.batch.core.launch.JobOperator
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import java.time.Clock
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-@SpringBootTest
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Import(VacancyNotificationJobTest.ClockConfig::class)
 class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
-    @MockitoBean
-    lateinit var crawler: SugangSnuRegistrationStatusCrawler
-
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun mysqlProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url") { mysqlJdbcUrl("batch_vacancy_test") }
-            registry.add("spring.datasource.username") { mysql.username }
-            registry.add("spring.datasource.password") { mysql.password }
-        }
+    @TestConfiguration(proxyBeanMethods = false)
+    class ClockConfig {
+        @Bean
+        @Primary
+        fun fixedClock(): Clock = Clock.fixed(Instant.parse("2026-09-12T02:30:00Z"), ZoneId.of("Asia/Seoul"))
     }
 
     @Autowired
-    lateinit var jobOperator: JobOperator
+    lateinit var clock: Clock
+
+    @MockitoBean
+    lateinit var crawler: SugangSnuRegistrationStatusCrawler
 
     @Autowired
-    lateinit var jobRegistry: JobRegistry
+    lateinit var vacancyNotificationJob: VacancyNotificationJob
 
     @Autowired
     lateinit var lectureRepository: LectureRepository
@@ -82,9 +79,6 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
     lateinit var notificationRepository: NotificationRepository
 
     @Autowired
-    lateinit var recordingPushClient: RecordingPushClient
-
-    @Autowired
     lateinit var userDeviceRepository: UserDeviceRepository
 
     @Autowired
@@ -95,26 +89,21 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
         SemesterRegistrationPeriodService
 
     @BeforeEach
-    fun cleanTables() {
-        lectureRegistrationStatusRepository.deleteAll()
-        lectureRepository.deleteAll()
-        vacancyNotificationRepository.deleteAll()
-        notificationRepository.deleteAll()
-        userDeviceRepository.deleteAll()
-        recordingPushClient.sentMessages.clear()
-
-        if (!coursebookRepository.existsByYearAndSemester(2026, Semester.AUTUMN)) {
-            coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
-        }
-        val now = ZonedDateTime.now(ZoneId.of("Asia/Seoul"))
-        val currentMinute = now.hour * 60 + now.minute
+    fun seed() {
+        coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
+        val now = ZonedDateTime.now(clock)
         semesterRegistrationPeriodService.upsert(
             2026,
             Semester.AUTUMN,
             listOf(
                 RegistrationDate(
                     date = now.toLocalDate(),
-                    vacantSeatRegistrationTimes = listOf(RegistrationTimeSlot(currentMinute, currentMinute + 1)),
+                    vacantSeatRegistrationTimes =
+                        listOf(
+                            RegistrationTimeSlot(10 * 60, 11 * 60),
+                            RegistrationTimeSlot(13 * 60, 14 * 60),
+                            RegistrationTimeSlot(17 * 60, 18 * 60),
+                        ),
                     phase = RegistrationPhase.COURSE_CHANGE,
                 ),
             ),
@@ -129,10 +118,14 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
                     email = "vacancy@snu.ac.kr",
                     isEmailVerified = true,
                     nickname = "vacancyuser",
+                    nicknameTag = "0000",
                     localId = "vacancyuser",
                 ),
             )
         userDeviceRepository.save(UserDevice(user = user, osType = "ios", fcmRegistrationId = "fcm-token-1"))
+        userDeviceRepository.save(
+            UserDevice(user = user, osType = "ios", fcmRegistrationId = "fcm-token-1-en", language = Language.EN),
+        )
         val lecture =
             lectureRepository.save(
                 Lecture(
@@ -141,6 +134,7 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
                     courseNumber = "2114.408A",
                     lectureNumber = "001",
                     courseTitle = "HCI이론 및 실습",
+                    courseTitleEn = "Theories and Practices of HCI",
                     instructor = "임하진",
                     department = "언론정보학과(연합전공 정보문화학)",
                     academicYear = "4학년",
@@ -155,16 +149,74 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
         vacancyNotificationRepository.save(VacancyNotification(userId = user.id!!, lectureId = lecture.id!!))
         whenever(crawler.getPageCount(any(), any())).thenReturn(1)
         whenever(crawler.getRegistrationStatus(any(), any(), any()))
-            .thenReturn(listOf(RegistrationStatus("2114.408A", "001", registrationCount = 24, wasFull = true)))
+            .thenReturn(
+                listOf(RegistrationStatus("2114.408A", "001", registrationCount = 24, wasFull = true)),
+                listOf(RegistrationStatus("2114.408A", "001", registrationCount = 0, wasFull = false)),
+            )
 
-        val status = jobOperator.start(jobRegistry.getJob("vacancyNotificationJob")!!, runIdParameters()).status
-        assertEquals(BatchStatus.COMPLETED, status)
+        vacancyNotificationJob.run(null)
 
-        assertTrue(recordingPushClient.sentMessages.isNotEmpty())
-        assertEquals("fcm-token-1", recordingPushClient.sentMessages[0].fcmRegistrationId)
-        assertTrue(recordingPushClient.sentMessages[0].body.contains("빈자리"))
+        val sent = sentMessages().associateBy { it.fcmRegistrationId }
+        assertEquals(setOf("fcm-token-1", "fcm-token-1-en"), sent.keys)
+        assertEquals("빈자리 알림", sent.getValue("fcm-token-1").message.title)
+        assertEquals(
+            "\"HCI이론 및 실습 (001)\" 강의에 빈자리가 생겼습니다.\n13:00에 수강신청 사이트를 확인해보세요!",
+            sent.getValue("fcm-token-1").message.body,
+        )
+        assertEquals("Vacancy alert", sent.getValue("fcm-token-1-en").message.title)
+        assertEquals(
+            "A seat has opened up in \"Theories and Practices of HCI (001)\".\n" +
+                "Check the course registration site at 13:00!",
+            sent.getValue("fcm-token-1-en").message.body,
+        )
         assertEquals(24, lectureRegistrationStatusRepository.findById(lecture.id!!).get().registrationCount)
-        assertEquals(1, notificationRepository.findAll().size)
+        val notification = notificationRepository.findAll().single()
+        assertEquals("빈자리 알림", notification.title)
+        assertEquals("Vacancy alert", notification.titleEn)
+    }
+
+    @Test
+    fun `처음 보이는 강의는 상태만 저장하고 푸시하지 않는다`() {
+        val user =
+            userRepository.save(
+                User(
+                    email = "firstseen@snu.ac.kr",
+                    isEmailVerified = true,
+                    nickname = "firstseen",
+                    nicknameTag = "0000",
+                    localId = "firstseen",
+                ),
+            )
+        userDeviceRepository.save(UserDevice(user = user, osType = "ios", fcmRegistrationId = "fcm-token-3"))
+        val lecture =
+            lectureRepository.save(
+                Lecture(
+                    year = 2026,
+                    semester = Semester.AUTUMN,
+                    courseNumber = "400.301",
+                    lectureNumber = "001",
+                    courseTitle = "운영체제",
+                    instructor = "김준우",
+                    department = "컴퓨터공학부",
+                    academicYear = "3학년",
+                    classification = "전선",
+                    credit = 3,
+                    quota = 24,
+                ),
+            )
+        vacancyNotificationRepository.save(VacancyNotification(userId = user.id!!, lectureId = lecture.id!!))
+        whenever(crawler.getPageCount(any(), any())).thenReturn(1)
+        whenever(crawler.getRegistrationStatus(any(), any(), any()))
+            .thenReturn(
+                listOf(RegistrationStatus("400.301", "001", registrationCount = 23, wasFull = true)),
+                listOf(RegistrationStatus("400.301", "001", registrationCount = 0, wasFull = false)),
+            )
+
+        vacancyNotificationJob.run(null)
+
+        verify(pushClient, never()).sendMessages(any())
+        assertEquals(0, notificationRepository.findAll().size)
+        assertEquals(23, lectureRegistrationStatusRepository.findById(lecture.id!!).get().registrationCount)
     }
 
     @Test
@@ -175,6 +227,7 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
                     email = "vacancyoff@snu.ac.kr",
                     isEmailVerified = true,
                     nickname = "vacancyoff",
+                    nicknameTag = "0000",
                     localId = "vacancyoff",
                 ),
             )
@@ -205,16 +258,23 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
         vacancyNotificationRepository.save(VacancyNotification(userId = user.id!!, lectureId = lecture.id!!))
         whenever(crawler.getPageCount(any(), any())).thenReturn(1)
         whenever(crawler.getRegistrationStatus(any(), any(), any()))
-            .thenReturn(listOf(RegistrationStatus("F31.113", "001", registrationCount = 49, wasFull = true)))
+            .thenReturn(
+                listOf(RegistrationStatus("F31.113", "001", registrationCount = 49, wasFull = true)),
+                listOf(RegistrationStatus("F31.113", "001", registrationCount = 0, wasFull = false)),
+            )
 
-        jobOperator.start(jobRegistry.getJob("vacancyNotificationJob")!!, runIdParameters())
+        vacancyNotificationJob.run(null)
 
-        assertTrue(recordingPushClient.sentMessages.isEmpty())
+        verify(pushClient, never()).sendMessages(any())
         assertEquals(1, notificationRepository.findAll().size)
     }
 
     @Autowired
     lateinit var pushPreferenceRepository: PushPreferenceRepository
 
-    private fun runIdParameters(): JobParameters = JobParametersBuilder().addLong("run.id", System.currentTimeMillis()).toJobParameters()
+    private fun sentMessages(): List<TargetedPushMessage> {
+        val captor = argumentCaptor<List<TargetedPushMessage>>()
+        verify(pushClient).sendMessages(captor.capture())
+        return captor.firstValue
+    }
 }

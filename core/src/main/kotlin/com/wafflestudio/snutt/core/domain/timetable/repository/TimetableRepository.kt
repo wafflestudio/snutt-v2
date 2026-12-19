@@ -7,11 +7,16 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import java.time.Instant
+
+data class PrimaryTimetableTarget(
+    val timetableId: Long,
+    val userId: Long,
+)
 
 interface TimetableRepository : JpaRepository<Timetable, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT t FROM Timetable t WHERE t.id = :id AND t.userId = :userId")
-    fun findByIdAndUserIdForUpdate(
+    fun findForUpdateByIdAndUserId(
         id: Long,
         userId: Long,
     ): Timetable?
@@ -29,21 +34,14 @@ interface TimetableRepository : JpaRepository<Timetable, Long> {
         semester: Semester,
     ): List<Timetable>
 
-    fun findByYearAndSemester(
-        year: Int,
-        semester: Semester,
-    ): List<Timetable>
-
-    fun findByYearAndSemesterAndIsPrimaryTrue(
-        year: Int,
-        semester: Semester,
-    ): List<Timetable>
-
     fun findFirstByUserIdOrderByUpdatedAtDesc(userId: Long): Timetable?
 
-    @Modifying
-    @Query("UPDATE Timetable t SET t.updatedAt = CURRENT_TIMESTAMP WHERE t.id = :timetableId")
-    fun touchUpdatedAt(timetableId: Long)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Timetable t SET t.updatedAt = :updatedAt WHERE t.id IN :timetableIds")
+    fun touchUpdatedAt(
+        timetableIds: Collection<Long>,
+        updatedAt: Instant,
+    )
 
     fun findByUserIdAndYearAndSemesterAndTitle(
         userId: Long,
@@ -60,10 +58,22 @@ interface TimetableRepository : JpaRepository<Timetable, Long> {
 
     fun findByUserIdAndIsPrimaryTrue(userId: Long): List<Timetable>
 
-    fun findByUserIdAndThemeId(
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    fun findForUpdateByUserIdAndThemeId(
         userId: Long,
         themeId: Long,
     ): List<Timetable>
+
+    @Query(
+        """
+        SELECT new com.wafflestudio.snutt.core.domain.timetable.repository.PrimaryTimetableTarget(t.id, t.userId)
+        FROM Timetable t WHERE t.year = :year AND t.semester = :semester AND t.isPrimary = true
+        """,
+    )
+    fun findPrimaryTargetsByYearAndSemester(
+        year: Int,
+        semester: Semester,
+    ): List<PrimaryTimetableTarget>
 
     fun countByUserId(userId: Long): Long
 }

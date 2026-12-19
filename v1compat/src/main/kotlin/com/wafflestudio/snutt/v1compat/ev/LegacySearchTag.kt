@@ -1,33 +1,23 @@
 package com.wafflestudio.snutt.v1compat.ev
 
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.domain.coursebook.service.YearAndSemester
-import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
-import jakarta.persistence.Column
+import com.wafflestudio.snutt.core.common.model.YearAndSemester
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
-import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Service
 
 @Entity
-@Table(name = "legacy_search_tag")
 class LegacySearchTag(
     @Id
     val id: Long,
-    @Column(name = "group_name", nullable = false)
     val groupName: String,
-    @Column(name = "group_ordering", nullable = false)
     val groupOrdering: Int,
-    @Column(name = "group_color")
     val groupColor: String? = null,
-    @Column(nullable = false)
     val name: String,
-    @Column(nullable = false)
     val ordering: Int,
-    @Column(name = "int_value")
     val intValue: Int? = null,
-    @Column(name = "string_value")
     val stringValue: String? = null,
 )
 
@@ -66,16 +56,16 @@ class LegacySearchTagService(
 
     fun toCriteria(
         query: String,
-        page: Int,
         tagIds: List<Long>,
-    ): CourseSearchCriteria {
-        if (tagIds.isEmpty()) return CourseSearchCriteria(query = query, page = page)
+        language: Language,
+    ): LegacyCourseSearchCriteria {
+        if (tagIds.isEmpty()) return LegacyCourseSearchCriteria(query = query, language = language)
         val byGroup = repository.findAllByIdIn(tagIds).groupBy { it.groupName }
 
         fun strings(group: String) = byGroup[group].orEmpty().mapNotNull { it.stringValue ?: it.name }
-        return CourseSearchCriteria(
+        return LegacyCourseSearchCriteria(
             query = query,
-            page = page,
+            language = language,
             academicYear = strings(GROUP_ACADEMIC_YEAR),
             classification = strings(GROUP_CLASSIFICATION),
             department = strings(GROUP_DEPARTMENT),
@@ -87,7 +77,8 @@ class LegacySearchTagService(
 
     private fun String.toYearAndSemester(): YearAndSemester? {
         val (year, semester) = split(",").takeIf { it.size == 2 } ?: return null
-        val semesterValue = semester.trim().toIntOrNull()?.let(Semester::getOfValue) ?: return null
+        val semesterValue =
+            semester.trim().toIntOrNull()?.let { value -> Semester.entries.firstOrNull { it.value == value } } ?: return null
         return YearAndSemester(year.trim().toIntOrNull() ?: return null, semesterValue)
     }
 

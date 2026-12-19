@@ -1,10 +1,14 @@
 package com.wafflestudio.snutt.api.v2.notification
 
-import com.wafflestudio.snutt.api.auth.CurrentUser
+import com.wafflestudio.snutt.api.auth.CurrentUserId
+import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
+import com.wafflestudio.snutt.core.common.client.Language
+import com.wafflestudio.snutt.core.common.client.select
+import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.model.NotificationType
 import com.wafflestudio.snutt.core.domain.notification.service.NotificationService
-import com.wafflestudio.snutt.core.domain.user.model.User
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -31,24 +35,28 @@ class NotificationController(
 ) {
     @GetMapping("")
     fun getNotifications(
-        @CurrentUser user: User,
-        @RequestParam(defaultValue = "0") offset: Long,
+        @CurrentUserId userId: Long,
+        @RequestParam(required = false) cursor: String?,
         @RequestParam(defaultValue = "20") limit: Int,
-        @RequestParam(defaultValue = "0") explicit: Int,
-    ): List<NotificationResponse> = notificationService.getNotifications(user, offset, limit, explicit > 0).map { it.toResponse() }
+        @RequestParam(defaultValue = "false") explicit: Boolean,
+        @CurrentClient clientInfo: ClientInfo,
+    ): CursorPage<NotificationResponse> {
+        val page = notificationService.getNotifications(userId, cursor, limit, explicit)
+        return page.map { it.toResponse(clientInfo.language) }
+    }
 
     @GetMapping("/count")
     fun getUnreadCount(
-        @CurrentUser user: User,
-    ): NotificationCountResponse = NotificationCountResponse(notificationService.getUnreadCount(user))
+        @CurrentUserId userId: Long,
+    ): NotificationCountResponse = NotificationCountResponse(notificationService.getUnreadCount(userId))
 }
 
-private fun Notification.toResponse(): NotificationResponse =
+private fun Notification.toResponse(language: Language): NotificationResponse =
     NotificationResponse(
         id = id!!,
         userId = userId,
-        title = title,
-        message = message,
+        title = language.select(title, titleEn),
+        message = language.select(message, messageEn),
         type = type,
         deeplink = deeplink,
         createdAt = checkNotNull(createdAt).toEpochMilli(),

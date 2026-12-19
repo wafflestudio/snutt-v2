@@ -1,18 +1,21 @@
 package com.wafflestudio.snutt.api.v2.evaluation
 
-import com.wafflestudio.snutt.api.auth.CurrentUser
+import com.wafflestudio.snutt.api.auth.CurrentUserId
 import com.wafflestudio.snutt.api.auth.EmailVerifiedRequired
+import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.CurrentClient
+import com.wafflestudio.snutt.core.common.client.Language
+import com.wafflestudio.snutt.core.common.client.select
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.error.ErrorType
-import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
+import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSort
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationTag
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationReportRequest
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationService
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationUpdateRequest
 import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationWriteRequest
 import com.wafflestudio.snutt.core.domain.evaluation.service.LectureTakenByUser
-import com.wafflestudio.snutt.core.domain.user.model.User
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -46,25 +49,43 @@ data class TakenLectureResponse(
     val classification: String?,
     val takenYear: Int,
     val takenSemester: Semester,
+    val avgRating: Double?,
+    val evalCount: Long,
+    @param:Schema(
+        description =
+            "해당 강의에 해당 학기(`takenYear`, `takenSemester`)에 본인이 강의평을 썼으면 true, " +
+                "강의평이 없거나 다른 학기에만 썼으면 false다.",
+    )
+    val myEvaluationExists: Boolean,
+    @param:Schema(description = "해당 강의에 달린 강의평 중 최근 학기 순으로 최대 2개다. 수강 학기와 작성자를 구분하지 않는다.")
+    val recentEvaluations: List<EvaluationResponse>,
 )
 
-internal fun LectureTakenByUser.toResponse() =
-    TakenLectureResponse(
-        id = requireNotNull(course.id),
-        lectureId = lectureId,
-        title = course.title,
-        instructor = course.instructor,
-        courseNumber = course.courseNumber,
-        department = course.department,
-        credit = course.credit,
-        academicYear = course.academicYear,
-        category = course.category,
-        classification = course.classification,
-        takenYear = takenYear,
-        takenSemester = takenSemester,
-    )
+internal fun LectureTakenByUser.toResponse(
+    name: CourseName,
+    language: Language,
+    recentEvaluations: List<EvaluationResponse>,
+) = TakenLectureResponse(
+    id = requireNotNull(course.id),
+    lectureId = lectureId,
+    title = name.title,
+    instructor = name.instructor,
+    courseNumber = course.courseNumber,
+    department = language.select(lecture.department, lecture.departmentEn),
+    credit = lecture.credit,
+    academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
+    category = language.select(lecture.category, lecture.categoryEn),
+    classification = language.select(lecture.classification, lecture.classificationEn),
+    takenYear = takenYear,
+    takenSemester = takenSemester,
+    avgRating = course.avgRating,
+    evalCount = course.evalCount,
+    myEvaluationExists = myEvaluationExists,
+    recentEvaluations = recentEvaluations,
+)
 
 data class EvaluationUpdateRequestBody(
+    val lectureId: Long? = null,
     val content: String? = null,
     val gradeSatisfaction: Double? = null,
     val teachingSkill: Double? = null,
@@ -79,6 +100,9 @@ data class EvaluationReportRequestBody(
 
 data class EvaluationResponse(
     val id: Long,
+    val courseId: Long,
+    val courseTitle: String,
+    val instructor: String,
     val content: String,
     val gradeSatisfaction: Double?,
     val teachingSkill: Double?,
@@ -86,30 +110,16 @@ data class EvaluationResponse(
     val lifeBalance: Double?,
     val rating: Double,
     val likeCount: Long,
-    val isHidden: Boolean,
-    val isReported: Boolean,
     val isLiked: Boolean,
     val fromSnuev: Boolean,
     val year: Int,
     val semester: Semester,
-    val isModifiable: Boolean,
-    val isReportable: Boolean,
+    val isMine: Boolean,
 )
 
-data class LectureEvaluationSummaryResponse(
-    val id: Long,
-    val title: String,
-    val instructor: String?,
-    val department: String?,
-    val courseNumber: String,
-    val credit: Int,
-    val academicYear: String?,
-    val category: String?,
-    val classification: String?,
-    val evaluation: EvaluationAveragesResponse,
-)
-
-data class EvaluationAveragesResponse(
+data class CourseEvaluationDetailsResponse(
+    val courseId: Long,
+    val evalCount: Long,
     val avgGradeSatisfaction: Double?,
     val avgTeachingSkill: Double?,
     val avgGains: Double?,
@@ -127,23 +137,32 @@ data class EvaluationTagResponse(
 @EmailVerifiedRequired
 class EvaluationController(
     private val evaluationService: EvaluationService,
+    private val evaluationResponseMapper: EvaluationResponseMapper,
 ) {
-    @GetMapping("/v2/lectures/{lectureId}/evaluations")
-    fun getEvaluationsOfLecture(
-        @CurrentUser user: User,
-        @PathVariable lectureId: Long,
+    @GetMapping("/v2/courses/{courseId}/evaluations")
+    fun getEvaluationsOfCourse(
+        @CurrentUserId userId: Long,
+        @PathVariable courseId: Long,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<EvaluationResponse> = evaluationService.getEvaluationsOfLecture(user.id!!, lectureId, cursor).toEvaluationResponsePage()
+        @RequestParam(defaultValue = "LATEST") sort: EvaluationSort,
+        @RequestParam(required = false) year: Int?,
+        @RequestParam(required = false) semester: Semester?,
+        @CurrentClient clientInfo: ClientInfo,
+    ): CursorPage<EvaluationResponse> =
+        evaluationService
+            .getEvaluationsOfCourse(userId, courseId, cursor, sort, year, semester, includeMine = true)
+            .let { evaluationResponseMapper.toResponse(it, clientInfo.language) }
 
     @PostMapping("/v2/lectures/{lectureId}/evaluations")
     fun createEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable lectureId: Long,
         @Valid @RequestBody body: EvaluationWriteRequestBody,
+        @CurrentClient clientInfo: ClientInfo,
     ): EvaluationResponse =
         evaluationService
             .createEvaluation(
-                user.id!!,
+                userId,
                 lectureId,
                 EvaluationWriteRequest(
                     content = body.content,
@@ -153,120 +172,126 @@ class EvaluationController(
                     lifeBalance = body.lifeBalance,
                     rating = body.rating,
                 ),
-            ).toEvaluationResponse()
+            ).let { evaluationResponseMapper.toResponse(it, clientInfo.language) }
 
-    @GetMapping("/v2/lectures/{lectureId}/evaluations/me")
-    fun getMyEvaluationsOfLecture(
-        @CurrentUser user: User,
-        @PathVariable lectureId: Long,
-    ): List<EvaluationResponse> = evaluationService.getMyEvaluationsOfLecture(user.id!!, lectureId).toEvaluationResponses()
+    @GetMapping("/v2/courses/{courseId}/evaluations/me")
+    fun getMyEvaluationsOfCourse(
+        @CurrentUserId userId: Long,
+        @PathVariable courseId: Long,
+        @CurrentClient clientInfo: ClientInfo,
+    ): List<EvaluationResponse> =
+        evaluationService.getMyEvaluationsOfCourse(userId, courseId).let {
+            evaluationResponseMapper.toResponse(it, clientInfo.language)
+        }
 
-    @GetMapping("/v2/lectures/{lectureId}/evaluation-summary")
-    fun getEvaluationSummaryOfLecture(
-        @CurrentUser user: User,
-        @PathVariable lectureId: Long,
-    ): LectureEvaluationSummaryResponse {
-        val display = evaluationService.getEvaluationSummaryOfLecture(lectureId)
-        val lecture = display.lecture
-        return LectureEvaluationSummaryResponse(
-            id = lecture.id!!,
-            title = lecture.courseTitle,
-            instructor = lecture.instructor,
-            department = lecture.department,
-            courseNumber = lecture.courseNumber,
-            credit = lecture.credit,
-            academicYear = lecture.academicYear,
-            category = lecture.category,
-            classification = lecture.classification,
-            evaluation =
-                display.averages?.let {
-                    EvaluationAveragesResponse(
-                        avgGradeSatisfaction = it.avgGradeSatisfaction,
-                        avgTeachingSkill = it.avgTeachingSkill,
-                        avgGains = it.avgGains,
-                        avgLifeBalance = it.avgLifeBalance,
-                        avgRating = it.avgRating,
-                    )
-                } ?: EvaluationAveragesResponse(null, null, null, null, null),
+    @GetMapping("/v2/courses/{courseId}/evaluation-summary")
+    fun getEvaluationSummaryOfCourse(
+        @PathVariable courseId: Long,
+    ): CourseEvaluationDetailsResponse {
+        val course = evaluationService.getCourse(courseId)
+        return CourseEvaluationDetailsResponse(
+            courseId = courseId,
+            evalCount = course.evalCount,
+            avgGradeSatisfaction = course.avgGradeSatisfaction,
+            avgTeachingSkill = course.avgTeachingSkill,
+            avgGains = course.avgGains,
+            avgLifeBalance = course.avgLifeBalance,
+            avgRating = course.avgRating,
         )
     }
 
     @GetMapping("/v2/evaluations/me")
     fun getMyEvaluations(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<EvaluationResponse> = evaluationService.getMyEvaluations(user.id!!, cursor).toEvaluationResponsePage()
+        @CurrentClient clientInfo: ClientInfo,
+    ): CursorPage<EvaluationResponse> =
+        evaluationService.getMyEvaluations(userId, cursor).let {
+            evaluationResponseMapper.toResponse(it, clientInfo.language)
+        }
 
     @GetMapping("/v2/evaluations/tags")
     fun getEvaluationTags(
-        @CurrentUser user: User,
+        @CurrentClient clientInfo: ClientInfo,
     ): List<EvaluationTagResponse> =
-        EvaluationTag.entries.map { EvaluationTagResponse(key = it.key, title = it.title, description = it.description) }
+        EvaluationTag.entries.map {
+            EvaluationTagResponse(
+                key = it.name,
+                title = it.title.of(clientInfo.language),
+                description = it.description.of(clientInfo.language),
+            )
+        }
 
-    @GetMapping("/v2/evaluations/tags/{tagKey}")
+    @GetMapping("/v2/evaluations/tags/{tag}")
     fun getEvaluationsByTag(
-        @CurrentUser user: User,
-        @PathVariable tagKey: String,
+        @CurrentUserId userId: Long,
+        @PathVariable tag: EvaluationTag,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<EvaluationResponse> {
-        val tag = EvaluationTag.fromKey(tagKey) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        return evaluationService.getEvaluationsByTag(user.id!!, tag, cursor).toEvaluationResponsePage()
-    }
+        @CurrentClient clientInfo: ClientInfo,
+    ): CursorPage<EvaluationResponse> =
+        evaluationService.getEvaluationsByTag(userId, tag, cursor).let {
+            evaluationResponseMapper.toResponse(it, clientInfo.language)
+        }
 
     @GetMapping("/v2/evaluations/{evaluationId}")
     fun getEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable evaluationId: Long,
-    ): EvaluationResponse = evaluationService.getEvaluation(user.id!!, evaluationId).toEvaluationResponse()
+        @CurrentClient clientInfo: ClientInfo,
+    ): EvaluationResponse =
+        evaluationService.getEvaluation(userId, evaluationId).let {
+            evaluationResponseMapper.toResponse(it, clientInfo.language)
+        }
 
     @PatchMapping("/v2/evaluations/{evaluationId}")
     fun updateEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable evaluationId: Long,
         @RequestBody body: EvaluationUpdateRequestBody,
-    ): EvaluationResponse =
-        evaluationService
-            .updateEvaluation(
-                user.id!!,
-                evaluationId,
-                EvaluationUpdateRequest(
-                    content = body.content,
-                    gradeSatisfaction = body.gradeSatisfaction,
-                    teachingSkill = body.teachingSkill,
-                    gains = body.gains,
-                    lifeBalance = body.lifeBalance,
-                    rating = body.rating,
-                ),
-            ).toEvaluationResponse()
+        @CurrentClient clientInfo: ClientInfo,
+    ): EvaluationResponse {
+        val request =
+            EvaluationUpdateRequest(
+                moveToLectureId = body.lectureId,
+                content = body.content,
+                gradeSatisfaction = body.gradeSatisfaction,
+                teachingSkill = body.teachingSkill,
+                gains = body.gains,
+                lifeBalance = body.lifeBalance,
+                rating = body.rating,
+            )
+        return evaluationResponseMapper.toResponse(evaluationService.updateEvaluation(userId, evaluationId, request), clientInfo.language)
+    }
 
     @DeleteMapping("/v2/evaluations/{evaluationId}")
     fun deleteEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable evaluationId: Long,
     ) {
-        evaluationService.deleteEvaluation(user.id!!, evaluationId)
+        evaluationService.deleteEvaluation(userId, evaluationId)
     }
 
     @PostMapping("/v2/evaluations/{evaluationId}/report")
     fun reportEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable evaluationId: Long,
         @Valid @RequestBody body: EvaluationReportRequestBody,
-    ): Long = evaluationService.reportEvaluation(user.id!!, evaluationId, EvaluationReportRequest(content = body.content)).id!!
+    ) {
+        evaluationService.reportEvaluation(userId, evaluationId, EvaluationReportRequest(content = body.content))
+    }
 
     @PostMapping("/v2/evaluations/{evaluationId}/like")
     fun likeEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable evaluationId: Long,
-    ) {
-        evaluationService.likeEvaluation(user.id!!, evaluationId)
-    }
+        @CurrentClient clientInfo: ClientInfo,
+    ): EvaluationResponse = evaluationResponseMapper.toResponse(evaluationService.likeEvaluation(userId, evaluationId), clientInfo.language)
 
     @DeleteMapping("/v2/evaluations/{evaluationId}/like")
     fun cancelLikeEvaluation(
-        @CurrentUser user: User,
+        @CurrentUserId userId: Long,
         @PathVariable evaluationId: Long,
-    ) {
-        evaluationService.cancelLikeEvaluation(user.id!!, evaluationId)
-    }
+        @CurrentClient clientInfo: ClientInfo,
+    ): EvaluationResponse =
+        evaluationResponseMapper.toResponse(evaluationService.cancelLikeEvaluation(userId, evaluationId), clientInfo.language)
 }

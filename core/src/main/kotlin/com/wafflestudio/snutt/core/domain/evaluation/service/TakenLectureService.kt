@@ -1,79 +1,83 @@
 package com.wafflestudio.snutt.core.domain.evaluation.service
 
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.common.model.YearAndSemester
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationRepository
-import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
-import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableLectureRepository
-import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
+import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 data class LectureTakenByUser(
     val course: Course,
-    val lectureId: Long,
+    val lecture: Lecture,
     val takenYear: Int,
     val takenSemester: Semester,
-)
+    val myEvaluationExists: Boolean,
+    val recentEvaluations: List<EvaluationDisplay>,
+) {
+    val lectureId: Long get() = checkNotNull(lecture.id)
+}
 
 @Service
 class TakenLectureService(
     private val coursebookRepository: CoursebookRepository,
-    private val timetableRepository: TimetableRepository,
-    private val timetableLectureRepository: TimetableLectureRepository,
-    private val lectureRepository: LectureRepository,
     private val courseRepository: CourseRepository,
     private val evaluationRepository: EvaluationRepository,
+    private val evaluationService: EvaluationService,
 ) {
+    companion object {
+        private const val RECENT_EVALUATION_COUNT = 2
+    }
+
     @Transactional(readOnly = true)
     fun getMyLatestLectures(
         userId: Long,
         excludeEvaluated: Boolean,
     ): List<LectureTakenByUser> {
-        val coursebooks =
+        val targetSemesters =
             coursebookRepository
                 .findAllByOrderByYearDescSemesterDesc()
                 .drop(1)
                 .take(2)
-        if (coursebooks.isEmpty()) return emptyList()
+                .map { YearAndSemester(it.year, it.semester) }
+        if (targetSemesters.isEmpty()) return emptyList()
 
-        val timetables =
-            coursebooks.flatMap { coursebook ->
-                timetableRepository
-                    .findByUserIdAndYearAndSemester(userId, coursebook.year, coursebook.semester)
-                    .map { it to coursebook }
-            }
-        if (timetables.isEmpty()) return emptyList()
-
-        val timetableSemester = timetables.associate { (timetable, coursebook) -> timetable.id to coursebook }
-        val timetableLectures = timetableLectureRepository.findByTimetableIdIn(timetableSemester.keys.filterNotNull())
-        val lecturesById =
-            lectureRepository
-                .findAllById(timetableLectures.mapNotNull { it.lectureId }.distinct())
-                .associateBy { it.id }
-        val coursesById =
+        val rows =
             courseRepository
-                .findAllById(lecturesById.values.mapNotNull { it.courseId }.distinct())
-                .associateBy { it.id }
+                .findTakenLectures(userId, targetSemesters)
+                .distinctBy { Triple(it.course.id, it.year, it.semester) }
+        if (rows.isEmpty()) return emptyList()
 
-        val taken =
-            timetableLectures
-                .mapNotNull { timetableLecture ->
-                    val coursebook = timetableSemester[timetableLecture.timetableId] ?: return@mapNotNull null
-                    val lecture = timetableLecture.lectureId?.let { lecturesById[it] } ?: return@mapNotNull null
-                    val course = lecture.courseId?.let { coursesById[it] } ?: return@mapNotNull null
-                    LectureTakenByUser(course, lecture.id!!, coursebook.year, coursebook.semester)
-                }.distinctBy { Triple(it.course.id, it.takenYear, it.takenSemester) }
+        val evaluated =
+            evaluationRepository
+                .findEvaluatedCourseSemesters(userId, rows.map { it.course.id!! }.distinct())
+                .map { Triple(it.courseId, it.year, it.semester) }
+                .toSet()
+        val targetRows =
+            if (excludeEvaluated) {
+                rows.filterNot { Triple(it.course.id, it.year, it.semester) in evaluated }
+            } else {
+                rows
+            }
+        if (targetRows.isEmpty()) return emptyList()
 
-        if (!excludeEvaluated) return taken
-        return taken.filterNot { entry ->
-            evaluationRepository.existsByCourseIdAndYearAndSemesterAndUserIdAndIsHiddenFalse(
-                requireNotNull(entry.course.id),
-                entry.takenYear,
-                entry.takenSemester,
+        val recentEvaluations =
+            evaluationService.getRecentEvaluationsOfCourses(
                 userId,
+                targetRows.map { it.course.id!! }.distinct(),
+                RECENT_EVALUATION_COUNT,
+            )
+        return targetRows.map { row ->
+            LectureTakenByUser(
+                course = row.course,
+                lecture = row.lecture,
+                takenYear = row.year,
+                takenSemester = row.semester,
+                myEvaluationExists = Triple(row.course.id, row.year, row.semester) in evaluated,
+                recentEvaluations = recentEvaluations[row.course.id].orEmpty(),
             )
         }
     }

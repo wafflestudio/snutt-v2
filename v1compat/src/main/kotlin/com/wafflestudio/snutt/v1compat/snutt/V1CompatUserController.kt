@@ -12,8 +12,7 @@ import com.wafflestudio.snutt.core.domain.user.service.EmailVerificationService
 import com.wafflestudio.snutt.core.domain.user.service.UserService
 import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
-import com.wafflestudio.snutt.v1compat.snutt.dto.KST
-import com.wafflestudio.snutt.v1compat.snutt.dto.toLegacyLocalDateTime
+import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyOkResponse
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -23,14 +22,13 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import java.time.LocalDateTime
-import java.time.ZonedDateTime
+import java.time.Instant
 
 data class LegacyUserDto(
     val id: String,
     val isAdmin: Boolean,
-    val regDate: LocalDateTime,
-    val notificationCheckedAt: LocalDateTime,
+    val regDate: Instant,
+    val notificationCheckedAt: Instant,
     val email: String?,
     val localId: String?,
     val fbName: String?,
@@ -39,8 +37,8 @@ data class LegacyUserDto(
 
 data class LegacyUserInfoDto(
     val isAdmin: Boolean,
-    val regDate: ZonedDateTime,
-    val notificationCheckedAt: ZonedDateTime,
+    val regDate: Instant,
+    val notificationCheckedAt: Instant,
     val email: String?,
     @param:JsonProperty("local_id")
     val localId: String?,
@@ -58,12 +56,15 @@ data class LegacyUpdateUserRequest(
 )
 
 data class LegacyAttachLocalRequest(
+    @param:JsonAlias("user_id")
     val id: String,
     val password: String,
 )
 
 data class LegacyChangePasswordRequest(
+    @param:JsonProperty("old_password")
     val currentPassword: String,
+    @param:JsonProperty("new_password")
     val newPassword: String,
 )
 
@@ -80,6 +81,7 @@ data class LegacySocialProvidersResponse(
 )
 
 data class LegacyEmailVerificationResponse(
+    @get:JsonProperty("is_email_verified")
     val isEmailVerified: Boolean,
 )
 
@@ -88,18 +90,15 @@ data class LegacyTokenResponse(
 )
 
 @RestController
-@RequestMapping("/v1/users")
+@RequestMapping("/v1/users", "/users")
 class V1CompatUsersController(
     private val userService: UserService,
     private val userSocialAuthRepository: UserSocialAuthRepository,
 ) {
-    private fun legacyFbName(userId: Long): String? =
-        userSocialAuthRepository.findByUserIdAndProvider(userId, AuthProvider.FACEBOOK)?.displayName
-
     @GetMapping("/me")
     fun getMe(
         @V1CurrentUser user: User,
-    ): LegacyUserDto = user.toLegacyUserDto(legacyFbName(user.id!!))
+    ): LegacyUserDto = user.toLegacyUserDto(userSocialAuthRepository.facebookName(user.id!!))
 
     @PatchMapping("/me")
     fun updateMe(
@@ -107,8 +106,8 @@ class V1CompatUsersController(
         @RequestBody body: LegacyUpdateUserRequest,
     ): LegacyUserDto {
         val nickname = body.nickname?.trim().orEmpty()
-        if (nickname.isEmpty() || nickname == user.nicknameWithoutTag) return user.toLegacyUserDto(legacyFbName(user.id!!))
-        return userService.updateNickname(user, nickname).toLegacyUserDto(legacyFbName(user.id!!))
+        if (nickname.isEmpty() || nickname == user.nickname) return user.toLegacyUserDto(userSocialAuthRepository.facebookName(user.id!!))
+        return userService.updateNickname(user.id!!, nickname).toLegacyUserDto(userSocialAuthRepository.facebookName(user.id!!))
     }
 
     @GetMapping("/me/social_providers", "/me/auth-providers")
@@ -127,7 +126,7 @@ class V1CompatUsersController(
 }
 
 @RestController
-@RequestMapping("/v1/user")
+@RequestMapping("/v1/user", "/user")
 class V1CompatUserController(
     private val userService: UserService,
     private val emailVerificationService: EmailVerificationService,
@@ -138,21 +137,23 @@ class V1CompatUserController(
     @GetMapping("/info")
     fun getUserInfo(
         @V1CurrentUser user: User,
-    ): LegacyUserInfoDto = user.toLegacyUserInfoDto(legacyFbName(user.id!!))
+    ): LegacyUserInfoDto = user.toLegacyUserInfoDto(userSocialAuthRepository.facebookName(user.id!!))
 
     @DeleteMapping("/account")
     fun deleteAccount(
         @V1CurrentUser user: User,
-    ) {
-        userService.deactivate(user)
+    ): LegacyOkResponse {
+        userService.deactivate(user.id!!)
+        return LegacyOkResponse()
     }
 
     @PostMapping("/email/verification")
     fun sendVerificationEmail(
         @V1CurrentUser user: User,
         @RequestBody body: SendVerificationEmailRequest,
-    ) {
-        emailVerificationService.sendVerificationCode(user, body.email)
+    ): LegacyOkResponse {
+        emailVerificationService.sendVerificationCode(user.id!!, body.email)
+        return LegacyOkResponse()
     }
 
     @GetMapping("/email/verification")
@@ -164,7 +165,7 @@ class V1CompatUserController(
     fun resetEmailVerification(
         @V1CurrentUser user: User,
     ): LegacyEmailVerificationResponse {
-        emailVerificationService.resetEmailVerification(user)
+        emailVerificationService.resetEmailVerification(user.id!!)
         return LegacyEmailVerificationResponse(isEmailVerified = false)
     }
 
@@ -173,7 +174,7 @@ class V1CompatUserController(
         @V1CurrentUser user: User,
         @RequestBody body: VerificationCodeRequest,
     ): LegacyEmailVerificationResponse {
-        emailVerificationService.verifyEmail(user, body.code)
+        emailVerificationService.verifyEmail(user.id!!, body.code)
         return LegacyEmailVerificationResponse(isEmailVerified = true)
     }
 
@@ -182,7 +183,7 @@ class V1CompatUserController(
         @V1CurrentUser user: User,
         @RequestBody body: LegacyAttachLocalRequest,
     ): LegacyTokenResponse {
-        authService.attachLocal(user, body.id, body.password)
+        authService.attachLocal(user.id!!, body.id, body.password)
         return LegacyTokenResponse(token = legacyTokenService.issue(user))
     }
 
@@ -191,7 +192,7 @@ class V1CompatUserController(
         @V1CurrentUser user: User,
         @RequestBody body: LegacyChangePasswordRequest,
     ): LegacyTokenResponse {
-        authService.changePassword(user, body.currentPassword, body.newPassword)
+        authService.changePassword(user.id!!, body.currentPassword, body.newPassword)
         return LegacyTokenResponse(token = legacyTokenService.issue(user))
     }
 
@@ -201,7 +202,7 @@ class V1CompatUserController(
         @PathVariable provider: String,
         @RequestBody body: LegacySocialTokenRequest,
     ): LegacyTokenResponse {
-        authService.attachSocial(user, socialProvider(provider), body.token)
+        authService.attachSocial(user.id!!, socialProvider(provider), body.token)
         return LegacyTokenResponse(token = legacyTokenService.issue(user))
     }
 
@@ -210,35 +211,35 @@ class V1CompatUserController(
         @V1CurrentUser user: User,
         @PathVariable provider: String,
     ): LegacyTokenResponse {
-        authService.detachSocial(user, socialProvider(provider))
+        authService.detachSocial(user.id!!, socialProvider(provider))
         return LegacyTokenResponse(token = legacyTokenService.issue(user))
     }
-
-    private fun legacyFbName(userId: Long): String? =
-        userSocialAuthRepository.findByUserIdAndProvider(userId, AuthProvider.FACEBOOK)?.displayName
 
     private fun socialProvider(value: String): AuthProvider =
         AuthProvider.from(value)?.takeIf { it != AuthProvider.LOCAL }
             ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
 }
 
+private fun UserSocialAuthRepository.facebookName(userId: Long): String? =
+    findByUserIdAndProvider(userId, AuthProvider.FACEBOOK)?.displayName
+
 internal fun User.toLegacyUserDto(fbName: String?) =
     LegacyUserDto(
-        id = id!!.toString(),
+        id = idV1,
         isAdmin = isAdmin,
-        regDate = checkNotNull(createdAt).toLegacyLocalDateTime(),
-        notificationCheckedAt = notificationCheckedAt.toLegacyLocalDateTime(),
+        regDate = checkNotNull(createdAt),
+        notificationCheckedAt = notificationCheckedAt,
         email = email,
         localId = localId,
         fbName = fbName,
-        nickname = LegacyNicknameDto(nickname = nicknameWithoutTag, tag = nicknameTag?.toString()),
+        nickname = LegacyNicknameDto(nickname = nickname, tag = nicknameTag),
     )
 
 internal fun User.toLegacyUserInfoDto(fbName: String?) =
     LegacyUserInfoDto(
         isAdmin = isAdmin,
-        regDate = checkNotNull(createdAt).atZone(KST),
-        notificationCheckedAt = notificationCheckedAt.atZone(KST),
+        regDate = checkNotNull(createdAt),
+        notificationCheckedAt = notificationCheckedAt,
         email = email,
         localId = localId,
         fbName = fbName,

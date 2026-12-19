@@ -1,9 +1,10 @@
 package com.wafflestudio.snutt.core.domain.timetable.service
 
-import com.wafflestudio.snutt.core.common.enums.BasicThemeType
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
+import com.wafflestudio.snutt.core.common.model.YearAndSemester
+import com.wafflestudio.snutt.core.common.util.CopyTitle
 import com.wafflestudio.snutt.core.domain.coursebook.service.CoursebookService
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
@@ -14,7 +15,9 @@ import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
 import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableLectureRepository
 import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
+import com.wafflestudio.snutt.core.domain.user.event.UserRegisteredEvent
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
+import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -28,6 +31,10 @@ class TimetableService(
     private val timetableThemeService: TimetableThemeService,
     private val userRepository: UserRepository,
 ) {
+    companion object {
+        private const val TITLE_MAX_LENGTH = 100
+    }
+
     fun getTimetables(userId: Long): List<Timetable> = timetableRepository.findByUserId(userId)
 
     fun getMostRecentlyUpdatedTimetable(userId: Long): Timetable =
@@ -49,31 +56,40 @@ class TimetableService(
         timetableId: Long,
     ): TimetableDisplay = displayOf(getTimetable(userId, timetableId))
 
-    fun displayOf(timetable: Timetable): TimetableDisplay =
-        TimetableDisplay(
-            timetable = timetable,
-            lectures = displaysOf(listOf(timetable))[timetable.id!!].orEmpty(),
-        )
+    fun displayOf(timetable: Timetable): TimetableDisplay = displaysOf(listOf(timetable)).getValue(timetable.id!!)
 
     fun toBriefs(timetables: List<Timetable>): List<TimetableBriefDto> {
         val displays = displaysOf(timetables)
         return timetables.map { timetable ->
-            TimetableBriefDto(timetable, displays[timetable.id]?.sumOf { it.credit ?: 0 } ?: 0)
+            TimetableBriefDto(timetable, displays.getValue(timetable.id!!).lectures.sumOf { it.credit ?: 0 })
         }
     }
 
-    fun displaysOf(timetables: List<Timetable>): Map<Long, List<TimetableLectureDisplay>> {
-        val timetableIds = timetables.mapNotNull { it.id }
-        val lectures = timetableLectureRepository.findByTimetableIdIn(timetableIds)
+    fun displaysOf(timetables: List<Timetable>): Map<Long, TimetableDisplay> {
+        val themes = timetableThemeService.getThemesByIds(timetables.map { it.themeId })
+        val entries = timetableLectureRepository.findByTimetableIdIn(timetables.mapNotNull { it.id })
         val lectureMap =
-            lectureRepository.findAllById(lectures.mapNotNull { it.lectureId }).associateBy { it.id!! }
+            lectureRepository.findAllById(entries.mapNotNull { it.lectureId }).associateBy { it.id!! }
         val classTimesMap =
-            lectureService.classTimesByLectureId(lectures.mapNotNull { it.lectureId })
-        return lectures
-            .groupBy { it.timetableId }
-            .mapValues { (_, lectureList) ->
-                lectureList.map { TimetableLectureDisplay(it, lectureMap[it.lectureId], classTimesMap[it.lectureId].orEmpty()) }
-            }
+            lectureService.classTimesByLectureId(entries.mapNotNull { it.lectureId })
+        val entriesByTimetableId = entries.groupBy { it.timetableId }
+        return timetables.associate { timetable ->
+            val theme = themes.getValue(timetable.themeId)
+            timetable.id!! to
+                TimetableDisplay(
+                    timetable = timetable,
+                    theme = theme,
+                    lectures =
+                        entriesByTimetableId[timetable.id].orEmpty().map {
+                            TimetableLectureDisplay(
+                                it,
+                                lectureMap[it.lectureId],
+                                classTimesMap[it.lectureId].orEmpty(),
+                                theme,
+                            )
+                        },
+                )
+        }
     }
 
     @Transactional
@@ -83,7 +99,10 @@ class TimetableService(
         semester: Semester,
         title: String,
     ): Timetable {
-        validateTimetableTitle(userId, year, semester, title)
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        validateTitleAndSemester(year, semester, title)
+        val existing = timetableRepository.findByUserIdAndYearAndSemester(userId, year, semester)
+        if (existing.any { it.title == title }) throw SnuttException(ErrorType.DUPLICATE_TIMETABLE_TITLE)
         return timetableRepository.save(
             Timetable(
                 userId = userId,
@@ -91,7 +110,7 @@ class TimetableService(
                 semester = semester,
                 title = title,
                 themeId = timetableThemeService.getDefaultThemeId(userId),
-                isPrimary = timetableRepository.findByUserIdAndYearAndSemester(userId, year, semester).isEmpty(),
+                isPrimary = existing.isEmpty(),
             ),
         )
     }
@@ -102,8 +121,9 @@ class TimetableService(
         timetableId: Long,
         title: String,
     ): Timetable {
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val timetable = getTimetable(userId, timetableId)
-        validateTimetableTitle(userId, timetable.year, timetable.semester, title)
+        validateTimetableTitle(userId, timetable.year, timetable.semester, title, timetable.id)
         timetable.title = title
         return timetable
     }
@@ -113,7 +133,8 @@ class TimetableService(
         userId: Long,
         timetableId: Long,
     ) {
-        if (timetableRepository.countByUserId(userId) <= 1L) throw SnuttException(ErrorType.TABLE_DELETE_ERROR)
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        if (timetableRepository.countByUserId(userId) <= 1L) throw SnuttException(ErrorType.CANNOT_DELETE_LAST_TIMETABLE)
         timetableRepository.delete(getTimetable(userId, timetableId))
     }
 
@@ -123,26 +144,18 @@ class TimetableService(
         timetableId: Long,
         title: String? = null,
     ): Timetable {
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val timetable = getTimetable(userId, timetableId)
-        val baseTitle = (title ?: timetable.title).replace(COPY_NUMBER_REGEX, "")
-        val copyNumber = Regex("^${Regex.escape(baseTitle)} \\((\\d+)\\)$")
-        val lastCopiedNumber =
-            timetableRepository
-                .findByUserIdAndYearAndSemester(userId, timetable.year, timetable.semester)
-                .mapNotNull {
-                    copyNumber
-                        .find(it.title)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.toIntOrNull()
-                }.maxOrNull() ?: 0
+        val siblingTitles = timetableRepository.findByUserIdAndYearAndSemester(userId, timetable.year, timetable.semester).map { it.title }
+        val copiedTitle = CopyTitle.next(title ?: timetable.title, siblingTitles)
+        if (copiedTitle.length > TITLE_MAX_LENGTH) throw SnuttException(ErrorType.INVALID_TIMETABLE_TITLE)
         val copied =
             timetableRepository.save(
                 Timetable(
                     userId = userId,
                     year = timetable.year,
                     semester = timetable.semester,
-                    title = "$baseTitle (${lastCopiedNumber + 1})",
+                    title = copiedTitle,
                     themeId = timetable.themeId,
                     isPrimary = false,
                 ),
@@ -160,22 +173,17 @@ class TimetableService(
         timetableId: Long,
         themeId: Long,
     ): TimetableDisplay {
-        val timetable = getTimetable(userId, timetableId)
-        val theme = timetableThemeService.findThemeAvailableToUser(userId, themeId)
-        timetable.themeId = theme.id!!
+        val timetable =
+            timetableRepository.findForUpdateByIdAndUserId(timetableId, userId)
+                ?: throw SnuttException(ErrorType.TIMETABLE_NOT_FOUND)
+        val theme = timetableThemeService.getTheme(userId, themeId)
+        timetable.themeId = theme.id
 
-        val lectures = timetableLectureRepository.findByTimetableId(timetable.id!!)
-        if (theme.isBuiltin) {
-            lectures.forEachIndexed { index, timetableLecture ->
-                timetableLecture.color = null
-                timetableLecture.colorIndex = (index % BasicThemeType.COLOR_COUNT) + 1
-            }
-        } else {
-            val colors = theme.colors
-            lectures.forEachIndexed { index, timetableLecture ->
-                timetableLecture.color = colors[index % colors.size]
-                timetableLecture.colorIndex = 0
-            }
+        val lectures = timetableLectureRepository.findForUpdateByTimetableIdIn(listOf(timetable.id!!))
+        lectures.forEachIndexed { index, timetableLecture ->
+            timetableLecture.paletteIndex = index % theme.colors.size
+            timetableLecture.customColor = null
+            timetableLecture.legacyColorIndex = null
         }
         return displayOf(timetable)
     }
@@ -185,7 +193,7 @@ class TimetableService(
         userId: Long,
         timetableId: Long,
     ) {
-        userRepository.findByIdForUpdate(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val newPrimary = getTimetable(userId, timetableId)
         if (newPrimary.isPrimary) return
         timetableRepository
@@ -212,26 +220,36 @@ class TimetableService(
         timetableRepository.findByUserIdAndYearAndSemesterAndIsPrimaryTrue(userId, year, semester)
             ?: throw SnuttException(ErrorType.PRIMARY_TIMETABLE_NOT_FOUND)
 
-    fun getCoursebooksWithPrimaryTable(userId: Long): List<Pair<Int, Semester>> =
+    fun getCoursebooksWithPrimaryTable(userId: Long): List<YearAndSemester> =
         timetableRepository
             .findByUserIdAndIsPrimaryTrue(userId)
-            .map { it.year to it.semester }
+            .map { YearAndSemester(it.year, it.semester) }
             .distinct()
-            .sortedWith(compareByDescending<Pair<Int, Semester>> { it.first }.thenByDescending { it.second.value })
+            .sortedWith(compareByDescending<YearAndSemester> { it.year }.thenByDescending { it.semester.value })
 
+    @EventListener
     @Transactional
-    fun createDefaultTable(userId: Long): Timetable {
-        val coursebook = coursebookService.getLatestCoursebook()
-        val defaultThemeId = timetableThemeService.getDefaultThemeId(userId)
-        return timetableRepository.save(
+    fun createDefaultTimetable(event: UserRegisteredEvent) {
+        val coursebook = coursebookService.findLatestCoursebook() ?: return
+        timetableRepository.save(
             Timetable(
-                userId = userId,
+                userId = event.userId,
                 year = coursebook.year,
                 semester = coursebook.semester,
                 title = "나의 시간표",
-                themeId = defaultThemeId,
+                themeId = timetableThemeService.getDefaultThemeId(event.userId),
+                isPrimary = true,
             ),
         )
+    }
+
+    private fun validateTitleAndSemester(
+        year: Int,
+        semester: Semester,
+        title: String,
+    ) {
+        if (title.isEmpty() || title.length > TITLE_MAX_LENGTH) throw SnuttException(ErrorType.INVALID_TIMETABLE_TITLE)
+        if (!coursebookService.existsCoursebook(year, semester)) throw SnuttException(ErrorType.INVALID_TIMETABLE_SEMESTER)
     }
 
     private fun validateTimetableTitle(
@@ -239,15 +257,12 @@ class TimetableService(
         year: Int,
         semester: Semester,
         title: String,
+        excludeTimetableId: Long? = null,
     ) {
-        if (title.isEmpty()) throw SnuttException(ErrorType.INVALID_TIMETABLE_TITLE)
-        if (!coursebookService.existsCoursebook(year, semester)) throw SnuttException(ErrorType.INVALID_TIMETABLE_SEMESTER)
-        if (timetableRepository.findByUserIdAndYearAndSemesterAndTitle(userId, year, semester, title) != null) {
+        validateTitleAndSemester(year, semester, title)
+        val duplicate = timetableRepository.findByUserIdAndYearAndSemesterAndTitle(userId, year, semester, title)
+        if (duplicate != null && duplicate.id != excludeTimetableId) {
             throw SnuttException(ErrorType.DUPLICATE_TIMETABLE_TITLE)
         }
-    }
-
-    companion object {
-        private val COPY_NUMBER_REGEX = """\s\(\d+\)$""".toRegex()
     }
 }

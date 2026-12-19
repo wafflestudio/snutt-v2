@@ -1,6 +1,5 @@
 package com.wafflestudio.snutt.api.v2.auth
 
-import com.wafflestudio.snutt.api.auth.CurrentSessionId
 import com.wafflestudio.snutt.api.auth.Public
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
@@ -8,6 +7,7 @@ import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
 import com.wafflestudio.snutt.core.domain.auth.service.TokenPair
 import com.wafflestudio.snutt.core.domain.user.service.PasswordResetService
+import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import org.springframework.web.bind.annotation.PathVariable
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 data class RegisterLocalRequest(
     @field:NotBlank val localId: String,
     @field:NotBlank val password: String,
-    val email: String? = null,
+    @field:NotBlank val email: String,
 )
 
 data class LoginLocalRequest(
@@ -31,21 +31,38 @@ data class SocialLoginRequest(
     @field:NotBlank val token: String,
 )
 
+data class LegacyTokenExchangeRequest(
+    @field:NotBlank val legacyToken: String,
+)
+
 data class RefreshRequest(
     @field:NotBlank val refreshToken: String,
 )
 
 data class LogoutRequest(
+    @field:NotBlank val refreshToken: String,
     val fcmRegistrationId: String? = null,
 )
 
 data class RequestPasswordResetRequest(
-    @field:NotBlank val email: String,
+    @field:NotBlank val localId: String,
+)
+
+data class RequestPasswordResetResponse(
+    val email: String,
+)
+
+data class VerifyPasswordResetCodeRequest(
+    @field:NotBlank val localId: String,
+    @field:NotBlank val code: String,
+)
+
+data class VerifyPasswordResetCodeResponse(
+    val resetToken: String,
 )
 
 data class ConfirmPasswordResetRequest(
-    @field:NotBlank val email: String,
-    @field:NotBlank val code: String,
+    @field:NotBlank val resetToken: String,
     @field:NotBlank val newPassword: String,
 )
 
@@ -71,6 +88,7 @@ private fun TokenPair.toResponse(userId: Long) =
 class AuthController(
     private val authService: AuthService,
     private val passwordResetService: PasswordResetService,
+    private val legacyTokenService: LegacyTokenService,
 ) {
     @Public
     @PostMapping("/register")
@@ -93,13 +111,20 @@ class AuthController(
     @Public
     @PostMapping("/login/{provider}")
     fun loginSocial(
-        @PathVariable provider: String,
+        @PathVariable provider: AuthProvider,
         @Valid @RequestBody request: SocialLoginRequest,
     ): TokenResponse {
-        val authProvider =
-            AuthProvider.from(provider)?.takeIf { it != AuthProvider.LOCAL }
-                ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        val user = authService.loginSocial(authProvider, request.token)
+        if (provider == AuthProvider.LOCAL) throw SnuttException(ErrorType.INVALID_PARAMETER)
+        val user = authService.loginSocial(provider, request.token)
+        return authService.issueTokens(user).toResponse(user.id!!)
+    }
+
+    @Public
+    @PostMapping("/token/exchange")
+    fun exchangeLegacyToken(
+        @Valid @RequestBody request: LegacyTokenExchangeRequest,
+    ): TokenResponse {
+        val user = legacyTokenService.authenticate(request.legacyToken)
         return authService.issueTokens(user).toResponse(user.id!!)
     }
 
@@ -112,20 +137,30 @@ class AuthController(
         return tokens.toResponse(user.id!!)
     }
 
+    @Public
     @PostMapping("/logout")
     fun logout(
-        @CurrentSessionId sessionId: Long,
-        @RequestBody(required = false) request: LogoutRequest?,
+        @Valid @RequestBody request: LogoutRequest,
     ) {
-        authService.logout(sessionId, request?.fcmRegistrationId)
+        authService.logout(request.refreshToken, request.fcmRegistrationId)
     }
 
     @Public
     @PostMapping("/password/reset/request")
     fun requestPasswordReset(
         @Valid @RequestBody body: RequestPasswordResetRequest,
-    ) {
-        passwordResetService.requestResetQuietly(body.email)
+    ): RequestPasswordResetResponse {
+        val email = passwordResetService.requestResetByLocalId(body.localId)
+        return RequestPasswordResetResponse(email = email)
+    }
+
+    @Public
+    @PostMapping("/password/reset/verify")
+    fun verifyPasswordResetCode(
+        @Valid @RequestBody body: VerifyPasswordResetCodeRequest,
+    ): VerifyPasswordResetCodeResponse {
+        val resetToken = passwordResetService.verifyResetCodeByLocalId(body.localId, body.code)
+        return VerifyPasswordResetCodeResponse(resetToken = resetToken)
     }
 
     @Public
@@ -133,7 +168,7 @@ class AuthController(
     fun confirmPasswordReset(
         @Valid @RequestBody body: ConfirmPasswordResetRequest,
     ) {
-        passwordResetService.confirmResetQuietly(body.email, body.code, body.newPassword)
+        passwordResetService.confirmResetWithToken(body.resetToken, body.newPassword)
     }
 
     @Public
@@ -141,6 +176,6 @@ class AuthController(
     fun findId(
         @Valid @RequestBody body: FindIdRequest,
     ) {
-        passwordResetService.sendLocalIdToEmailQuietly(body.email)
+        passwordResetService.sendLocalIdToEmail(body.email)
     }
 }

@@ -2,11 +2,11 @@ package com.wafflestudio.snutt.core.domain.notification.model
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
-import com.wafflestudio.snutt.core.common.model.BaseEntity
+import com.wafflestudio.snutt.core.common.compat.V1Entity
+import com.wafflestudio.snutt.core.common.push.LocalizedPushMessage
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
-import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 
@@ -31,13 +31,29 @@ enum class NotificationType(
 }
 
 @Entity
-@Table(name = "notification")
 class Notification(
     var userId: Long? = null,
     var title: String,
+    var titleEn: String? = null,
     @JdbcTypeCode(SqlTypes.LONGVARCHAR)
     var message: String,
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    var messageEn: String? = null,
     @Enumerated(EnumType.STRING)
     var type: NotificationType = NotificationType.NORMAL,
     var deeplink: String? = null,
-) : BaseEntity()
+) : V1Entity()
+
+fun LocalizedPushMessage.toNotification(
+    userId: Long?,
+    type: NotificationType,
+): Notification =
+    Notification(
+        userId = userId,
+        title = title.ko,
+        titleEn = title.en,
+        message = body.ko,
+        messageEn = body.en,
+        type = type,
+        deeplink = urlScheme,
+    )

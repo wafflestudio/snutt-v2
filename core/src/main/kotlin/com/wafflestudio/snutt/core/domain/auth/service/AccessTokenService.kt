@@ -13,17 +13,19 @@ import java.util.Date
 
 data class AccessTokenPayload(
     val userId: Long,
-    val sessionId: Long,
+    val tokenVersion: Int,
 )
 
 @Service
 class AccessTokenService(
     private val es256Keys: Es256Keys,
-    @param:Value("\${snutt.auth.jwt.access-token-ttl:PT2H}") private val accessTokenTtl: Duration,
+    @param:Value("\${snutt.auth.jwt.access-token-ttl}") private val accessTokenTtl: Duration,
 ) {
     companion object {
         private const val ISSUER = "snutt"
-        private const val SESSION_CLAIM = "sid"
+        private const val TYPE_CLAIM = "typ"
+        private const val TOKEN_TYPE = "access"
+        private const val TOKEN_VERSION_CLAIM = "ver"
     }
 
     fun issue(payload: AccessTokenPayload): String {
@@ -32,7 +34,8 @@ class AccessTokenService(
             .builder()
             .issuer(ISSUER)
             .subject(payload.userId.toString())
-            .claim(SESSION_CLAIM, payload.sessionId.toString())
+            .claim(TYPE_CLAIM, TOKEN_TYPE)
+            .claim(TOKEN_VERSION_CLAIM, payload.tokenVersion)
             .issuedAt(Date.from(now))
             .expiration(Date.from(now + accessTokenTtl))
             .signWith(es256Keys.privateKey, Jwts.SIG.ES256)
@@ -46,17 +49,20 @@ class AccessTokenService(
                     .parser()
                     .verifyWith(es256Keys.publicKey)
                     .requireIssuer(ISSUER)
+                    .require(TYPE_CLAIM, TOKEN_TYPE)
                     .build()
                     .parseSignedClaims(token)
                     .payload
             } catch (e: ExpiredJwtException) {
                 throw SnuttException(ErrorType.EXPIRED_ACCESS_TOKEN)
             } catch (e: Exception) {
-                throw SnuttException(ErrorType.WRONG_USER_TOKEN)
+                throw SnuttException(ErrorType.INVALID_ACCESS_TOKEN)
             }
         return AccessTokenPayload(
-            userId = claims.subject?.toLongOrNull() ?: throw SnuttException(ErrorType.WRONG_USER_TOKEN),
-            sessionId = (claims[SESSION_CLAIM] as? String)?.toLongOrNull() ?: throw SnuttException(ErrorType.WRONG_USER_TOKEN),
+            userId = claims.subject?.toLongOrNull() ?: throw SnuttException(ErrorType.INVALID_ACCESS_TOKEN),
+            tokenVersion =
+                claims.get(TOKEN_VERSION_CLAIM, Int::class.javaObjectType)
+                    ?: throw SnuttException(ErrorType.INVALID_ACCESS_TOKEN),
         )
     }
 }

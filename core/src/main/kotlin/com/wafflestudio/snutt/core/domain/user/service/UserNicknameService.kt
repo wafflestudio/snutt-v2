@@ -2,7 +2,7 @@ package com.wafflestudio.snutt.core.domain.user.service
 
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.domain.user.model.User
+import com.wafflestudio.snutt.core.domain.user.model.Nickname
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.springframework.core.io.Resource
 import org.springframework.core.io.ResourceLoader
@@ -35,22 +35,20 @@ class UserNicknameService(
             .map { it.trimEnd('\r') }
             .filter { it.isNotBlank() }
 
-    fun generateUniqueRandomNickname(): String = appendNewTag(nicknames.random())
+    fun generateUniqueRandomNickname(): Nickname = generate(nicknames.random())
 
-    fun appendNewTag(nickname: String): String {
+    fun generate(nickname: String): Nickname {
         if (!isValidNickname(nickname)) throw SnuttException(ErrorType.INVALID_NICKNAME)
 
-        val existingTags =
-            userRepository
-                .findAllByNicknameStartingWithAndActiveTrue(nickname)
-                .mapNotNull { it.nicknameTag }
-                .toSet()
+        val existingTags = userRepository.findActiveNicknameTags(nickname).toSet()
         val newTag =
-            generateSequence { (0 until NICKNAME_TAG_LENGTH_BOUND).random() }
-                .filter { it !in existingTags }
-                .first()
+            (0 until NICKNAME_TAG_LENGTH_BOUND)
+                .map { it.toString().padStart(4, '0') }
+                .filterNot { it in existingTags }
+                .randomOrNull()
+                ?: throw SnuttException(ErrorType.DUPLICATE_NICKNAME)
 
-        return "$nickname${User.NICKNAME_TAG_DELIMITER}%04d".format(newTag)
+        return Nickname(nickname, newTag)
     }
 
     private fun isValidNickname(nickname: String): Boolean =

@@ -6,15 +6,11 @@ import com.wafflestudio.snutt.core.common.enums.Semester
 
 enum class LectureSort(
     val fullName: String,
+    val fullNameEn: String,
 ) {
-    DEFAULT("기본값"),
-    RATING_DESC("평점 높은 순"),
-    COUNT_DESC("강의평 많은 순"),
-    ;
-
-    companion object {
-        fun getOfName(name: String?): LectureSort? = entries.firstOrNull { it.fullName == name }
-    }
+    DEFAULT("기본값", "Default"),
+    RATING_DESC("평점 높은 순", "Highest rating"),
+    COUNT_DESC("강의평 많은 순", "Most reviews"),
 }
 
 data class SearchTime(
@@ -38,7 +34,10 @@ data class LectureSearchCriteria(
     val etcTags: List<String>? = null,
     val times: List<SearchTime>? = null,
     val timesToExclude: List<SearchTime>? = null,
-    val offset: Long = 0,
-    val limit: Int = 20,
     val sort: LectureSort = LectureSort.DEFAULT,
+)
+
+data class LectureSearchCursor(
+    val sort: LectureSort,
+    val lectureId: Long,
 )

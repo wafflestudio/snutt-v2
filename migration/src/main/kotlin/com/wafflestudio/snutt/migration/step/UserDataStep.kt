@@ -1,31 +1,34 @@
 package com.wafflestudio.snutt.migration.step
 
-import com.wafflestudio.snutt.migration.AbstractMigrationStep
 import com.wafflestudio.snutt.migration.IdSequence
 import com.wafflestudio.snutt.migration.MigrationContext
+import com.wafflestudio.snutt.migration.MigrationStep
+import com.wafflestudio.snutt.migration.MigrationSupport
 import com.wafflestudio.snutt.migration.MongoSource
 import com.wafflestudio.snutt.migration.bool
 import com.wafflestudio.snutt.migration.docs
 import com.wafflestudio.snutt.migration.id
 import com.wafflestudio.snutt.migration.instant
-import com.wafflestudio.snutt.migration.int
 import com.wafflestudio.snutt.migration.oid
 import com.wafflestudio.snutt.migration.oids
 import com.wafflestudio.snutt.migration.orNow
+import com.wafflestudio.snutt.migration.requireInt
+import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
 import org.bson.Document
+import org.bson.types.ObjectId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.time.Instant
+import java.time.ZoneId
 
 @Component
 class UserDataStep(
     jdbc: JdbcTemplate,
     context: MigrationContext,
     private val mongo: MongoSource,
-) : AbstractMigrationStep(jdbc, context) {
-    override val name = "userdata"
+) : MigrationStep(jdbc, context) {
     override val tables =
         listOf(
             "bookmark_lecture",
@@ -34,6 +37,8 @@ class UserDataStep(
             "push_preference",
             "friend",
             "diary_submission",
+            "diary_submission_daily_class_type",
+            "diary_submission_answer",
         )
 
     override fun run() {
@@ -47,26 +52,29 @@ class UserDataStep(
 
     private fun migrateBookmarks() {
         val ids = IdSequence()
-        var lectureCount = 0L
+        val bookmarked = HashSet<Pair<Long, Long>>()
         writer(
             "bookmark_lecture",
-            listOf("id", "user_id", "year", "semester", "lecture_id", "created_at", "updated_at"),
+            listOf("id", "user_id", "lecture_id", "created_at", "updated_at"),
         ).use { out ->
             mongo.each("bookmarks") { doc ->
-                val userId = context.userIds[doc.oid("user_id")] ?: return@each
+                val lectureRefs = doc.docs("lectures").map { it.id() }.distinct()
+                val userId = context.userIds[doc.oid("user_id")]
+                if (userId == null) {
+                    context.resolved(MigrationSupport.ResolutionReasons.BOOKMARK_USER_MISSING, lectureRefs.size)
+                    return@each
+                }
+                val lectureIds = lectureRefs.mapNotNull(context.lectureIds::get)
+                context.resolved(MigrationSupport.ResolutionReasons.BOOKMARK_LECTURE_MISSING, lectureRefs.size - lectureIds.size)
+                val newLectureIds = lectureIds.filter { bookmarked.add(userId to it) }
+                context.resolved(MigrationSupport.ResolutionReasons.BOOKMARK_LECTURE_MERGED, lectureIds.size - newLectureIds.size)
                 val now = Instant.now().toSqlTimestamp()
-                doc
-                    .docs("lectures")
-                    .mapNotNull { context.lectureIds[it.id()] }
-                    .distinct()
-                    .forEach { lectureId ->
-                        out.add(ids.next(), userId, doc.int("year") ?: 0, doc.int("semester") ?: 1, lectureId, now, now)
-                        lectureCount++
-                    }
+                newLectureIds.forEach { lectureId ->
+                    out.add(ids.next(), userId, lectureId, now, now)
+                }
             }
         }
-        alignAutoIncrement("bookmark_lecture", ids.peek())
-        log.info("북마크 이관: 담긴 강의 {}건", lectureCount)
+        log.info("북마크 이관: 담긴 강의 {}건", ids.peek() - 1)
     }
 
     private fun migrateVacancyNotifications() {
@@ -77,34 +85,37 @@ class UserDataStep(
             listOf("id", "user_id", "lecture_id", "created_at", "updated_at"),
         ).use { out ->
             mongo.each("vacancy_notifications") { doc ->
-                val userId = context.userIds[doc.oid("userId")] ?: return@each
-                val lectureId = context.lectureIds[doc.oid("lectureId")] ?: return@each
+                val userId = context.userIds[doc.oid("userId")]
+                if (userId == null) {
+                    context.resolved(MigrationSupport.ResolutionReasons.VACANCY_USER_MISSING)
+                    return@each
+                }
+                val lectureId = context.lectureIds[doc.oid("lectureId")]
+                if (lectureId == null) {
+                    context.resolved(MigrationSupport.ResolutionReasons.VACANCY_LECTURE_MISSING)
+                    return@each
+                }
                 if (!seen.add("$userId\u0000$lectureId")) {
-                    context.resolved("같은 사용자·강의의 빈자리 알림이 중복되어 제외")
+                    context.resolved(MigrationSupport.ResolutionReasons.VACANCY_DUPLICATE)
                     return@each
                 }
                 val now = Instant.now().toSqlTimestamp()
                 out.add(ids.next(), userId, lectureId, now, now)
             }
         }
-        alignAutoIncrement("vacancy_notification", ids.peek())
         log.info("빈자리 알림 이관: {}건", ids.peek() - 1)
     }
 
     private fun migrateUserDevices() {
-        val devices = mutableListOf<Document>()
-        mongo.each("userDevice", devices::add)
-        val activeOwnerByRegistrationId =
-            devices.indices
-                .filter { index ->
-                    val doc = devices[index]
-                    context.userIds[doc.oid("userId")] != null &&
-                        !doc.bool("isDeleted") &&
-                        !doc.str("fcmRegistrationId").isNullOrBlank()
-                }.groupBy { devices[it].str("fcmRegistrationId").orEmpty() }
-                .mapValues { (_, indexes) ->
-                    indexes.maxWith(compareBy<Int> { devices[it].instant("updatedAt") ?: Instant.EPOCH }.thenBy { it })
-                }
+        val activeOwner = HashMap<String, Pair<Instant, String>>()
+        mongo.each("userDevice") { doc ->
+            val userId = context.userIds[doc.oid("userId")]
+            if (userId == null || userId in context.inactiveUserIds || doc.bool("isDeleted")) return@each
+            val registrationId = doc.requireStr("fcmRegistrationId")
+            val updatedAt = doc.instant("updatedAt") ?: Instant.EPOCH
+            val owner = activeOwner[registrationId]
+            if (owner == null || updatedAt >= owner.first) activeOwner[registrationId] = updatedAt to doc.id()
+        }
 
         val ids = IdSequence()
         writer(
@@ -124,16 +135,20 @@ class UserDataStep(
                 "updated_at",
             ),
         ).use { out ->
-            devices.forEachIndexed { index, doc ->
-                val userId = context.userIds[doc.oid("userId")] ?: return@forEachIndexed
-                val registrationId = doc.str("fcmRegistrationId").orEmpty()
+            mongo.each("userDevice") { doc ->
+                val userId = context.userIds[doc.oid("userId")]
+                if (userId == null) {
+                    context.resolved(MigrationSupport.ResolutionReasons.DEVICE_USER_MISSING)
+                    return@each
+                }
+                val registrationId = doc.requireStr("fcmRegistrationId")
+                val inactiveUser = !doc.bool("isDeleted") && userId in context.inactiveUserIds
                 val duplicateActiveRegistrationId =
-                    !doc.bool("isDeleted") &&
-                        registrationId.isNotBlank() &&
-                        activeOwnerByRegistrationId[registrationId] != index
+                    !doc.bool("isDeleted") && !inactiveUser && activeOwner.getValue(registrationId).second != doc.id()
                 val missingRegistrationId = !doc.bool("isDeleted") && registrationId.isBlank()
-                if (duplicateActiveRegistrationId) context.resolved("같은 FCM 등록 토큰의 활성 기기가 중복되어 이전 항목을 비활성화")
-                if (missingRegistrationId) context.resolved("FCM 등록 토큰이 없는 기기를 비활성화")
+                if (inactiveUser) context.resolved(MigrationSupport.ResolutionReasons.DEVICE_USER_INACTIVE)
+                if (duplicateActiveRegistrationId) context.resolved(MigrationSupport.ResolutionReasons.DEVICE_REGISTRATION_DUPLICATE)
+                if (missingRegistrationId) context.resolved(MigrationSupport.ResolutionReasons.DEVICE_REGISTRATION_MISSING)
                 out.add(
                     ids.next(),
                     userId,
@@ -144,13 +159,12 @@ class UserDataStep(
                     doc.str("appType"),
                     doc.str("appVersion"),
                     registrationId,
-                    doc.bool("isDeleted") || duplicateActiveRegistrationId || missingRegistrationId,
+                    doc.bool("isDeleted") || inactiveUser || duplicateActiveRegistrationId || missingRegistrationId,
                     doc.instant("createdAt").orNow().toSqlTimestamp(),
                     doc.instant("updatedAt").orNow().toSqlTimestamp(),
                 )
             }
         }
-        alignAutoIncrement("user_device", ids.peek())
         log.info("기기 이관: {}건", ids.peek() - 1)
     }
 
@@ -158,37 +172,43 @@ class UserDataStep(
         val ids = IdSequence()
         writer("push_preference", listOf("id", "user_id", "type", "is_enabled", "created_at", "updated_at")).use { out ->
             mongo.each("pushPreference") { doc ->
-                val userId = context.userIds[doc.oid("userId")] ?: return@each
+                val userId = context.userIds[doc.oid("userId")]
+                val preferences = doc.docs("pushPreferences")
+                if (userId == null) {
+                    context.resolved(MigrationSupport.ResolutionReasons.PUSH_PREFERENCE_USER_MISSING, preferences.size)
+                    return@each
+                }
                 val now = Instant.now().toSqlTimestamp()
-                doc
-                    .docs("pushPreferences")
-                    .mapNotNull { preference -> preference.str("type")?.let { it to preference.bool("isEnabled") } }
-                    .distinctBy { it.first }
-                    .filter { (type, _) -> type in PUSH_PREFERENCE_TYPES }
-                    .forEach { (type, enabled) -> out.add(ids.next(), userId, type, enabled, now, now) }
+                preferences.forEach { preference ->
+                    out.add(ids.next(), userId, preference.requireStr("type"), preference.bool("isEnabled"), now, now)
+                }
             }
         }
-        alignAutoIncrement("push_preference", ids.peek())
         log.info("푸시 설정 이관: {}건", ids.peek() - 1)
     }
 
     private fun migrateFriends() {
-        val winners = LinkedHashMap<String, org.bson.Document>()
+        val friends = LinkedHashMap<String, Document>()
         mongo.each("friend") { doc ->
-            val fromUserId = context.userIds[doc.oid("fromUserId")] ?: return@each
-            val toUserId = context.userIds[doc.oid("toUserId")] ?: return@each
-            val key = "${minOf(fromUserId, toUserId)}\u0000${maxOf(fromUserId, toUserId)}"
-            val previous = winners[key]
-            if (previous == null) {
-                winners[key] = doc
+            val fromUserId = context.userIds[doc.oid("fromUserId")]
+            val toUserId = context.userIds[doc.oid("toUserId")]
+            if (fromUserId == null || toUserId == null) {
+                context.resolved(MigrationSupport.ResolutionReasons.FRIEND_USER_MISSING)
                 return@each
             }
-            context.resolved("같은 사용자 쌍의 친구 관계가 중복되어 하나만 남김")
-            val previousWins =
-                previous.bool("isAccepted") ||
-                    !doc.bool("isAccepted") &&
-                    previous.instant("createdAt").orNow() <= doc.instant("createdAt").orNow()
-            if (!previousWins) winners[key] = doc
+            if (fromUserId in context.inactiveUserIds || toUserId in context.inactiveUserIds) {
+                context.resolved(MigrationSupport.ResolutionReasons.FRIEND_USER_INACTIVE)
+                return@each
+            }
+            val key = "${minOf(fromUserId, toUserId)}\u0000${maxOf(fromUserId, toUserId)}"
+            // v1은 친구 요청·링크 수락 때 중복 확인과 저장 사이에 경합이 있어 같은 두 사용자의 친구 문서가 여럿인 경우가 있다.
+            // v1 친구 목록에 보이던 수락된 관계를 우선하고, 그중 가장 최근에 수정한 것을 남긴다.
+            val previous = friends[key]
+            if (previous != null) {
+                context.resolved(MigrationSupport.ResolutionReasons.FRIEND_DUPLICATE)
+                if (FRIEND_PRIORITY.compare(doc, previous) <= 0) return@each
+            }
+            friends[key] = doc
         }
 
         val ids = IdSequence()
@@ -196,6 +216,7 @@ class UserDataStep(
             "friend",
             listOf(
                 "id",
+                "idv1",
                 "from_user_id",
                 "to_user_id",
                 "from_display_name",
@@ -205,9 +226,11 @@ class UserDataStep(
                 "updated_at",
             ),
         ).use { out ->
-            winners.values.forEach { doc ->
+            friends.values.forEach { doc ->
+                val id = ids.next()
                 out.add(
-                    ids.next(),
+                    id,
+                    doc.id(),
                     context.userIds.getValue(doc.oid("fromUserId")!!),
                     context.userIds.getValue(doc.oid("toUserId")!!),
                     doc.str("fromUserDisplayName"),
@@ -218,8 +241,7 @@ class UserDataStep(
                 )
             }
         }
-        alignAutoIncrement("friend", ids.peek())
-        log.info("친구 이관: {}건", winners.size)
+        log.info("친구 이관: {}건", friends.size)
     }
 
     private fun migrateDiarySubmissions() {
@@ -230,12 +252,14 @@ class UserDataStep(
             "diary_submission",
             listOf(
                 "id",
+                "idv1",
                 "user_id",
                 "year",
                 "semester",
                 "lecture_id",
                 "course_title",
                 "comment",
+                "class_date",
                 "created_at",
                 "updated_at",
             ),
@@ -243,44 +267,62 @@ class UserDataStep(
             writer(
                 "diary_submission_daily_class_type",
                 listOf("id", "submission_id", "daily_class_type_id", "created_at", "updated_at"),
+                parent = out,
             ).use { dctOut ->
                 writer(
                     "diary_submission_answer",
                     listOf("id", "submission_id", "question_id", "answer_index", "created_at", "updated_at"),
+                    parent = out,
                 ).use { answerOut ->
                     mongo.each("diarySubmission") { doc ->
-                        val userId = context.userIds[doc.oid("userId")] ?: return@each
+                        val userId = context.userIds[doc.oid("userId")]
+                        if (userId == null) {
+                            context.resolved(MigrationSupport.ResolutionReasons.DIARY_USER_MISSING)
+                            return@each
+                        }
                         val createdAt = doc.instant("createdAt").orNow().toSqlTimestamp()
                         val submissionId = ids.next()
                         out.add(
                             submissionId,
+                            doc.id(),
                             userId,
-                            doc.int("year") ?: 0,
-                            doc.int("semester") ?: 1,
+                            doc.requireInt("year"),
+                            doc.requireInt("semester"),
                             doc.oid("lectureId")?.let(context.lectureIds::get),
-                            doc.str("courseTitle").orEmpty(),
+                            doc.requireStr("courseTitle"),
                             doc.str("comment"),
+                            // 구 서버는 LocalDate 를 서버 시간대 자정의 Date 로 저장한다. UTC~KST 어느 쪽 자정이든 KST 로 보면 같은 날이다.
+                            doc.instant("classDate")?.atZone(KST)?.toLocalDate(),
                             createdAt,
                             createdAt,
                         )
-                        doc.oids("dailyClassTypeIds").mapNotNull(context.diaryClassTypeIds::get).forEach { typeId ->
-                            dctOut.add(dctIds.next(), submissionId, typeId, createdAt, createdAt)
+                        doc.oids("dailyClassTypeIds").forEach { typeId ->
+                            dctOut.add(dctIds.next(), submissionId, context.diaryClassTypeIds.getValue(typeId), createdAt, createdAt)
                         }
                         doc.docs("questionAnswers").forEach { answer ->
-                            val questionId = answer.str("questionId")?.let(context.diaryQuestionIds::get) ?: return@forEach
-                            answerOut.add(answerIds.next(), submissionId, questionId, answer.int("answerIndex") ?: 0, createdAt, createdAt)
+                            val questionId = context.diaryQuestionIds.getValue(answer.requireStr("questionId"))
+                            answerOut.add(
+                                answerIds.next(),
+                                submissionId,
+                                questionId,
+                                answer.requireInt("answerIndex"),
+                                createdAt,
+                                createdAt,
+                            )
                         }
                     }
                 }
             }
         }
-        alignAutoIncrement("diary_submission", ids.peek())
-        alignAutoIncrement("diary_submission_daily_class_type", dctIds.peek())
-        alignAutoIncrement("diary_submission_answer", answerIds.peek())
         log.info("강의 일기장 기록 이관: {}건", ids.peek() - 1)
     }
 
     companion object {
-        private val PUSH_PREFERENCE_TYPES = setOf("NORMAL", "LECTURE_UPDATE", "VACANCY_NOTIFICATION", "DIARY")
+        private val KST: ZoneId = ZoneId.of("Asia/Seoul")
+        private val FRIEND_PRIORITY =
+            compareBy<Document> { it.bool("isAccepted") }
+                .thenBy(nullsFirst()) { it.instant("updatedAt") }
+                .thenBy(nullsFirst()) { it.instant("createdAt") }
+                .thenBy { ObjectId(it.id()) }
     }
 }

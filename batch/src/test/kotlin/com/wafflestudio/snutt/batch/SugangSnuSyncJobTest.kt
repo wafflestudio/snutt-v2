@@ -1,9 +1,11 @@
 package com.wafflestudio.snutt.batch
 
-import com.wafflestudio.snutt.batch.sugangsnu.LectureBuildingSync
+import com.wafflestudio.snutt.batch.sugangsnu.RegistrationPeriodExtractor
+import com.wafflestudio.snutt.batch.sugangsnu.SnuMapApi
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuCoursebookCondition
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuLectureApi
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuLectureEnricher
+import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuSyncJob
 import com.wafflestudio.snutt.batch.sugangsnu.SugangSnuXlsxParser
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
@@ -14,7 +16,6 @@ import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRepository
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
-import com.wafflestudio.snutt.core.domain.lecture.repository.LectureVocabularyRepository
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
 import com.wafflestudio.snutt.core.domain.timetable.model.TimetableLecture
@@ -24,39 +25,17 @@ import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
 import org.mockito.Mockito
-import org.springframework.batch.core.BatchStatus
-import org.springframework.batch.core.configuration.JobRegistry
-import org.springframework.batch.core.job.parameters.JobParametersBuilder
-import org.springframework.batch.core.launch.JobOperator
+import org.mockito.kotlin.any
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
-@SpringBootTest
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun mysqlProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url") { mysqlJdbcUrl("batch_sync_test") }
-            registry.add("spring.datasource.username") { mysql.username }
-            registry.add("spring.datasource.password") { mysql.password }
-        }
-    }
-
     @Autowired
-    lateinit var jobOperator: JobOperator
-
-    @Autowired
-    lateinit var jobRegistry: JobRegistry
+    lateinit var sugangSnuSyncJob: SugangSnuSyncJob
 
     @Autowired
     lateinit var coursebookRepository: CoursebookRepository
@@ -69,9 +48,6 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
 
     @Autowired
     lateinit var courseRepository: CourseRepository
-
-    @Autowired
-    lateinit var lectureVocabularyRepository: LectureVocabularyRepository
 
     @Autowired
     lateinit var notificationRepository: NotificationRepository
@@ -92,28 +68,15 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
     lateinit var sugangSnuLectureEnricher: SugangSnuLectureEnricher
 
     @MockitoBean
-    lateinit var lectureBuildingSync: LectureBuildingSync
+    lateinit var registrationPeriodExtractor: RegistrationPeriodExtractor
 
-    @BeforeAll
-    fun seedCoursebook() {
-        coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
-    }
+    @MockitoBean
+    lateinit var snuMapApi: SnuMapApi
 
     @BeforeEach
-    fun cleanTables() {
-        Mockito
-            .`when`(
-                sugangSnuLectureEnricher.enrich(
-                    org.mockito.kotlin.any(),
-                    org.mockito.kotlin.any(),
-                    org.mockito.kotlin.any(),
-                ),
-            ).thenAnswer { it.getArgument<Any>(2) }
-        lectureClassTimeRepository.deleteAll()
-        lectureRepository.deleteAll()
-        courseRepository.deleteAll()
-        notificationRepository.deleteAll()
-        timetableRepository.deleteAll()
+    fun seed() {
+        coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
+        whenever(sugangSnuLectureEnricher.enrich(any(), any(), any())).thenAnswer { it.getArgument<Any>(2) }
     }
 
     private fun stubCurrentCoursebook() {
@@ -124,47 +87,42 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
             .getCoursebookCondition()
     }
 
-    private fun runJob(): BatchStatus =
-        jobOperator
-            .start(
-                jobRegistry.getJob("sugangSnuMigrationJob")!!,
-                JobParametersBuilder().addLong("run.id", System.currentTimeMillis()).toJobParameters(),
-            ).status
+    private fun runJob() = sugangSnuSyncJob.run(null)
 
     @Autowired
     lateinit var sugangSnuXlsxParser: SugangSnuXlsxParser
 
     @Test
     fun `xlsx 파싱과 신규 강의 upsert`() {
-        val xlsx =
-            SugangXlsxFixture.xlsx(
-                listOf(
-                    SugangXlsxFixture.RowData(
-                        courseNumber = "400.320",
-                        lectureNumber = "002",
-                        courseTitle = "공학연구의 실습 1",
-                    ),
-                    SugangXlsxFixture.RowData(
-                        classification = "전필",
-                        department = "언론정보학과(연합전공 정보문화학)",
-                        academicYear = "4학년",
-                        courseNumber = "2114.408A",
-                        lectureNumber = "001",
-                        courseTitle = "HCI이론 및 실습",
-                        credit = 3,
-                        classTime = "화(14:00~16:50)",
-                        place = "83-601",
-                        instructor = "임하진",
-                        quota = 25,
-                    ),
+        val rows =
+            listOf(
+                SugangXlsxFixture.RowData(
+                    courseNumber = "400.320",
+                    lectureNumber = "002",
+                    courseTitle = "공학연구의 실습 1",
+                ),
+                SugangXlsxFixture.RowData(
+                    classification = "전필",
+                    department = "언론정보학과(연합전공 정보문화학)",
+                    academicYear = "4학년",
+                    courseNumber = "2114.408A",
+                    lectureNumber = "001",
+                    courseTitle = "HCI이론 및 실습",
+                    credit = 3,
+                    classTime = "화(14:00~16:50)",
+                    place = "83-601",
+                    instructor = "임하진",
+                    quota = 25,
                 ),
             )
+        val xlsx = SugangXlsxFixture.xlsx(rows)
+        val englishXlsx = SugangXlsxFixture.englishXlsx(rows)
         Mockito.doReturn(xlsx).`when`(sugangSnuLectureApi).downloadLectureXlsx(2026, Semester.AUTUMN, "ko")
-        Mockito.doReturn(xlsx).`when`(sugangSnuLectureApi).downloadLectureXlsx(2026, Semester.AUTUMN, "en")
+        Mockito.doReturn(englishXlsx).`when`(sugangSnuLectureApi).downloadLectureXlsx(2026, Semester.AUTUMN, "en")
         stubCurrentCoursebook()
-        assertEquals(2, sugangSnuXlsxParser.parse(xlsx).size)
+        assertEquals(2, sugangSnuXlsxParser.parse(xlsx, englishXlsx).size)
 
-        assertEquals(BatchStatus.COMPLETED, runJob())
+        runJob()
 
         val lectures = lectureRepository.findByYearAndSemester(2026, Semester.AUTUMN)
         assertEquals(2, lectures.size)
@@ -179,7 +137,7 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
         assertEquals("이제희", courseRepository.findById(first.courseId!!).get().instructor)
 
         val vocabulary =
-            lectureVocabularyRepository.findVocabulary(
+            lectureRepository.findVocabulary(
                 2026,
                 Semester.AUTUMN,
                 Language.KO,
@@ -197,6 +155,7 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
                     email = "sync@snu.ac.kr",
                     isEmailVerified = true,
                     nickname = "syncuser",
+                    nicknameTag = "0000",
                     localId = "syncuser",
                 ),
             )
@@ -231,29 +190,29 @@ class SugangSnuSyncJobTest : AbstractBatchIntegrationTest() {
             TimetableLecture(timetableId = timetable.id!!, lectureId = oldLecture.id),
         )
 
-        val xlsx =
-            SugangXlsxFixture.xlsx(
-                listOf(
-                    SugangXlsxFixture.RowData(
-                        classification = "교양",
-                        department = "국어국문학과",
-                        academicYear = "1학년",
-                        courseNumber = "F27.301",
-                        lectureNumber = "001",
-                        courseTitle = "고급한국어",
-                        credit = 3,
-                        classTime = "월(09:30~10:45)",
-                        place = "3-106",
-                        instructor = "황현동",
-                        quota = 20,
-                    ),
+        val rows =
+            listOf(
+                SugangXlsxFixture.RowData(
+                    classification = "교양",
+                    department = "국어국문학과",
+                    academicYear = "1학년",
+                    courseNumber = "F27.301",
+                    lectureNumber = "001",
+                    courseTitle = "고급한국어",
+                    credit = 3,
+                    classTime = "월(09:30~10:45)",
+                    place = "3-106",
+                    instructor = "황현동",
+                    quota = 20,
                 ),
             )
+        val xlsx = SugangXlsxFixture.xlsx(rows)
+        val englishXlsx = SugangXlsxFixture.englishXlsx(rows)
         Mockito.doReturn(xlsx).`when`(sugangSnuLectureApi).downloadLectureXlsx(2026, Semester.AUTUMN, "ko")
-        Mockito.doReturn(xlsx).`when`(sugangSnuLectureApi).downloadLectureXlsx(2026, Semester.AUTUMN, "en")
+        Mockito.doReturn(englishXlsx).`when`(sugangSnuLectureApi).downloadLectureXlsx(2026, Semester.AUTUMN, "en")
         stubCurrentCoursebook()
 
-        assertEquals(BatchStatus.COMPLETED, runJob())
+        runJob()
 
         val lectures = lectureRepository.findByYearAndSemester(2026, Semester.AUTUMN)
         assertEquals(1, lectures.size)

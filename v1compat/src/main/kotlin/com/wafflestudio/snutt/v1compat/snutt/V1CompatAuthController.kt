@@ -4,10 +4,12 @@ import com.fasterxml.jackson.annotation.JsonAlias
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
+import com.wafflestudio.snutt.core.common.util.EmailMask
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
 import com.wafflestudio.snutt.core.domain.device.service.DeviceService
 import com.wafflestudio.snutt.core.domain.user.model.User
+import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import com.wafflestudio.snutt.core.domain.user.service.PasswordResetService
 import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
@@ -22,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController
 data class LegacyLocalRegisterRequest(
     val id: String,
     val password: String,
-    val email: String? = null,
+    val email: String,
 )
 
 data class LegacyLocalLoginRequest(
@@ -34,13 +36,6 @@ data class LegacyLocalLoginRequest(
 data class LegacySocialLoginRequest(
     @param:JsonAlias("fb_token", "apple_token")
     val token: String,
-)
-
-data class LegacyFacebookLoginRequest(
-    @param:JsonProperty("fb_id")
-    val fbId: String? = null,
-    @param:JsonProperty("fb_token")
-    val fbToken: String,
 )
 
 data class LegacyLogoutRequest(
@@ -71,27 +66,18 @@ data class LegacyMaskedEmailRequest(
     val userId: String,
 )
 
-data class LegacyTokenExchangeRequest(
-    val legacyToken: String,
-)
-
-data class LegacyTokenExchangeResponse(
-    val userId: String,
-    val accessToken: String,
-    val refreshToken: String,
-)
-
 data class LegacyMaskedEmailResponse(
     val email: String,
 )
 
 @RestController
-@RequestMapping("/v1/auth")
+@RequestMapping("/v1/auth", "/auth")
 class V1CompatAuthController(
     private val authService: AuthService,
     private val legacyTokenService: LegacyTokenService,
     private val deviceService: DeviceService,
     private val passwordResetService: PasswordResetService,
+    private val userRepository: UserRepository,
 ) {
     @V1Public
     @PostMapping("/register_local")
@@ -130,20 +116,6 @@ class V1CompatAuthController(
     ): LegacyLoginResponse = socialLogin(AuthProvider.APPLE, body.token)
 
     @V1Public
-    @PostMapping("/token/exchange")
-    fun exchangeLegacyToken(
-        @RequestBody body: LegacyTokenExchangeRequest,
-    ): LegacyTokenExchangeResponse {
-        val user = legacyTokenService.authenticate(body.legacyToken)
-        val tokens = authService.issueTokens(user)
-        return LegacyTokenExchangeResponse(
-            userId = user.id!!.toString(),
-            accessToken = tokens.accessToken,
-            refreshToken = tokens.refreshToken,
-        )
-    }
-
-    @V1Public
     @PostMapping("/id/find")
     fun findId(
         @RequestBody body: LegacySendEmailRequest,
@@ -157,7 +129,10 @@ class V1CompatAuthController(
     fun sendResetPasswordCode(
         @RequestBody body: LegacySendEmailRequest,
     ): LegacyOkResponse {
-        passwordResetService.requestReset(body.email)
+        val email = body.email.trim()
+        // v1과 같은 판정: 이미 마스킹된 모양(/email/check 응답을 그대로 보낸 구 웹)이면 업데이트를 안내한다.
+        if (EmailMask.mask(email) == email) throw SnuttException(ErrorType.UPDATE_APP_VERSION)
+        if (!passwordResetService.requestReset(email)) throw SnuttException(ErrorType.USER_NOT_FOUND)
         return LegacyOkResponse()
     }
 
@@ -165,17 +140,18 @@ class V1CompatAuthController(
     @PostMapping("/password/reset/email/check")
     fun getMaskedEmail(
         @RequestBody body: LegacyMaskedEmailRequest,
-    ): LegacyMaskedEmailResponse = LegacyMaskedEmailResponse(email = passwordResetService.getMaskedEmailByLocalId(body.userId))
+    ): LegacyMaskedEmailResponse {
+        val email = activeUserByLocalId(body.userId).email ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        return LegacyMaskedEmailResponse(email = EmailMask.mask(email))
+    }
 
     @V1Public
     @PostMapping("/password/reset/verification/code")
     fun verifyResetPasswordCode(
         @RequestBody body: LegacyVerifyResetCodeRequest,
     ): LegacyOkResponse {
-        passwordResetService.verifyResetCodeByLocalId(
-            body.localId ?: throw SnuttException(ErrorType.INVALID_PARAMETER),
-            body.code,
-        )
+        val localId = body.localId ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
+        passwordResetService.verifyResetCode(activeUserByLocalId(localId).id!!, body.code)
         return LegacyOkResponse()
     }
 
@@ -184,7 +160,7 @@ class V1CompatAuthController(
     fun resetPassword(
         @RequestBody body: LegacyResetPasswordRequest,
     ): LegacyOkResponse {
-        passwordResetService.confirmResetByLocalId(body.userId, body.code, body.password)
+        passwordResetService.confirmReset(activeUserByLocalId(body.userId).id!!, body.code, body.password)
         return LegacyOkResponse()
     }
 
@@ -195,7 +171,7 @@ class V1CompatAuthController(
     ): LegacyOkResponse {
         val registrationId = body?.registrationId
         if (!registrationId.isNullOrBlank()) {
-            deviceService.removeRegistrationId(user, registrationId)
+            deviceService.removeRegistrationId(user.id!!, registrationId)
         }
         return LegacyOkResponse()
     }
@@ -205,5 +181,8 @@ class V1CompatAuthController(
         token: String,
     ): LegacyLoginResponse = authService.loginSocial(provider, token).toLoginResponse()
 
-    private fun User.toLoginResponse() = LegacyLoginResponse(userId = id!!.toString(), token = legacyTokenService.issue(this))
+    private fun activeUserByLocalId(localId: String): User =
+        userRepository.findByLocalIdAndActiveTrue(localId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+
+    private fun User.toLoginResponse() = LegacyLoginResponse(userId = idV1, token = legacyTokenService.issue(this))
 }

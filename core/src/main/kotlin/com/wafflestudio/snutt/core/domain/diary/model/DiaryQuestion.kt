@@ -1,13 +1,11 @@
 package com.wafflestudio.snutt.core.domain.diary.model
 
-import com.wafflestudio.snutt.core.common.model.BaseEntity
+import com.wafflestudio.snutt.core.common.compat.V1Entity
 import jakarta.persistence.Entity
-import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 
 @Entity
-@Table(name = "diary_question")
 class DiaryQuestion(
     var question: String,
     var shortQuestion: String,
@@ -16,4 +14,4 @@ class DiaryQuestion(
     @JdbcTypeCode(SqlTypes.JSON)
     var shortAnswerList: List<String>,
     var active: Boolean = true,
-) : BaseEntity()
+) : V1Entity()

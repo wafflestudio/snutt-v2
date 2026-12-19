@@ -1,47 +1,47 @@
 package com.wafflestudio.snutt.migration
 
+import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import org.bson.Document
 import org.bson.types.ObjectId
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.BatchPreparedStatementSetter
+import org.springframework.jdbc.core.ConnectionCallback
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
-import tools.jackson.databind.json.JsonMapper
 import java.sql.PreparedStatement
 import java.sql.Timestamp
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Date
-
-interface MigrationStep {
-    val name: String
-
-    val tables: List<String>
-
-    fun run()
-}
 
 @Component
 class MigrationContext {
     val userIds = HashMap<String, Long>(256_000)
+    val inactiveUserIds = HashSet<Long>()
     val lectureIds = HashMap<String, Long>(256_000)
+    val timetableIds = HashMap<String, Long>(512_000)
     val themeIds = HashMap<String, Long>()
+    val themePalettes = HashMap<Long, List<ColorSet>>()
     val diaryClassTypeIds = HashMap<String, Long>()
     val diaryQuestionIds = HashMap<String, Long>()
-    val timetableLectureIds = HashMap<String, Long>(1_024_000)
+    val timetableLectureIds = HashMap<Pair<String, String>, Long>(1_024_000)
+    val legacyTokenOwners = HashMap<String, MutableList<String>>()
 
     val courseIds = HashMap<String, Long>(64_000)
+    val courseIdRemap = HashMap<Long, Long>()
 
     val lectureSnapshots = HashMap<Long, LectureSnapshot>(256_000)
+    val lectureSemesters = HashSet<Pair<Int, Int>>()
 
     val resolutions = LinkedHashMap<String, Long>()
 
     private val stringPool = HashMap<String, String>(64_000)
 
-    fun resolved(reason: String) {
-        resolutions[reason] = (resolutions[reason] ?: 0L) + 1L
+    fun resolved(
+        reason: String,
+        count: Int = 1,
+    ) {
+        resolutions.merge(reason, count.toLong(), Long::plus)
     }
 
     fun intern(value: String?): String? {
@@ -79,7 +79,7 @@ class BatchWriter(
             "VALUES (${columns.joinToString(",") { "?" }})"
     private val buffer = ArrayList<Array<Any?>>(batchSize)
 
-    var written: Long = 0
+    var count: Long = 0
         private set
 
     fun add(vararg values: Any?) {
@@ -88,6 +88,7 @@ class BatchWriter(
         }
         @Suppress("UNCHECKED_CAST")
         buffer.add(values as Array<Any?>)
+        count++
         if (buffer.size >= batchSize) flush()
     }
 
@@ -107,7 +108,6 @@ class BatchWriter(
                 }
             },
         )
-        written += buffer.size
         buffer.clear()
     }
 
@@ -124,39 +124,91 @@ class IdSequence(
     fun peek(): Long = next
 }
 
-abstract class AbstractMigrationStep(
+abstract class MigrationStep(
     protected val jdbc: JdbcTemplate,
     protected val context: MigrationContext,
-) : MigrationStep {
+) {
     protected val log: Logger = LoggerFactory.getLogger(javaClass)
+
+    abstract val tables: List<String>
+
+    abstract fun run()
 
     protected fun writer(
         table: String,
         columns: List<String>,
         parent: BatchWriter? = null,
     ) = BatchWriter(jdbc, table, columns, parent = parent)
-
-    protected fun alignAutoIncrement(
-        table: String,
-        next: Long,
-    ) {
-        jdbc.execute("ALTER TABLE `$table` AUTO_INCREMENT = ${maxOf(next, 1L)}")
-    }
 }
 
 object MigrationSupport {
-    private val KST: ZoneId = ZoneId.of("Asia/Seoul")
+    object ResolutionReasons {
+        const val TIMETABLE_USER_MISSING = "사용자가 없는 시간표를 제외"
+        const val BOOKMARK_USER_MISSING = "사용자가 없는 북마크 항목을 제외"
+        const val BOOKMARK_LECTURE_MISSING = "강의를 찾을 수 없는 북마크 항목을 제외"
+        const val BOOKMARK_LECTURE_MERGED = "하나로 합쳐진 강의를 가리키는 북마크 항목을 제외"
+        const val VACANCY_USER_MISSING = "사용자가 없는 빈자리 알림을 제외"
+        const val VACANCY_LECTURE_MISSING = "강의를 찾을 수 없는 빈자리 알림을 제외"
+        const val VACANCY_DUPLICATE = "같은 사용자·강의의 빈자리 알림이 중복되어 제외"
+        const val DIARY_USER_MISSING = "사용자가 없는 강의 일기장 기록을 제외"
+        const val LOCAL_ID_DUPLICATE = "같은 아이디를 쓰는 활성 계정이 여럿이라 로컬 로그인 수단을 제거"
+        const val VERIFIED_EMAIL_DUPLICATE = "같은 이메일이 인증된 활성 계정이 여럿이라 인증 상태를 해제"
+        const val SOCIAL_AUTH_DUPLICATE = "같은 소셜 계정을 쓰는 활성 계정이 여럿이라 소셜 로그인 수단을 제거"
+        const val EV_COURSE_DUPLICATE = "구 ev course 중복을 하나로 합쳐 이관"
+        const val EV_LECTURE_DUPLICATE = "하나로 합쳐진 구 ev course의 같은 학기 강의가 중복되어 하나로 합침"
+        const val COURSE_UNUSED = "강의와 강의평이 모두 없는 course를 제외"
+        const val THEME_USER_MISSING = "사용자가 없는 테마를 제외"
+        const val PUBLISHED_THEME_USER_MISSING = "사용자가 없는 공개 테마를 제외"
+        const val THEME_DOWNLOAD_DUPLICATE = "같은 공개 테마를 여러 번 다운로드해 최근 것만 남기고 시간표를 그 테마로 연결"
+        const val PUBLISHED_THEME_ARCHIVED = "기존 다운로드 내용을 비공개 스냅샷으로 보존"
+        const val THEME_MISSING = "테마를 찾을 수 없어 기본 테마로 대체"
+        const val TIMETABLE_TITLE_TOO_LONG = "시간표 제목이 255자를 넘어 앞 255자만 남김"
+        const val TIMETABLE_TITLE_DUPLICATE = "같은 학기에 제목이 중복되어 번호를 붙임"
+        const val TIMETABLE_LECTURE_DUPLICATE = "한 시간표 안에 같은 강의 항목이 여러 번 들어 있어 첫 번째만 남김"
+        const val TIMETABLE_LECTURE_USER_MISSING = "사용자가 없는 시간표의 강의를 제외"
+        const val DEVICE_USER_MISSING = "사용자가 없는 기기를 제외"
+        const val DEVICE_REGISTRATION_DUPLICATE = "같은 FCM 등록 토큰의 활성 기기가 중복되어 이전 항목을 비활성화"
+        const val DEVICE_REGISTRATION_MISSING = "FCM 등록 토큰이 없는 기기를 비활성화"
+        const val DEVICE_USER_INACTIVE = "탈퇴한 사용자의 기기를 비활성화"
+        const val PUSH_PREFERENCE_USER_MISSING = "사용자가 없는 푸시 설정을 제외"
+        const val FRIEND_USER_MISSING = "사용자를 찾을 수 없는 친구 관계를 제외"
+        const val FRIEND_DUPLICATE = "같은 두 사용자의 친구 관계가 여럿이라 수락된 것 중 최근 것만 남김"
+        const val FRIEND_USER_INACTIVE = "탈퇴한 사용자의 친구 관계를 제외"
+        const val NOTIFICATION_USER_MISSING = "사용자가 없는 알림을 제외"
+        const val EVALUATION_LIKE_USER_MISSING = "사용자가 없는 강의평 공감을 제외"
+        const val EVALUATION_REPORT_USER_MISSING = "사용자가 없는 강의평 신고를 제외"
+        const val LEGACY_TOKEN_AMBIGUOUS = "같은 구 토큰을 가진 활성 계정이 여럿이라 토큰을 이관하지 않음"
+        const val PALETTE_INDEX_OUT_OF_RANGE = "범위 밖의 구 팔레트 번호를 정규화"
+        const val REMINDER_TIMETABLE_LECTURE_MISSING = "시간표 강의를 찾을 수 없는 리마인더를 제외"
+        const val DEEPLINK_TARGET_MISSING = "대상을 찾을 수 없는 알림 deeplink를 제거"
+        const val PRIMARY_TIMETABLE_DUPLICATE = "같은 학기의 대표 시간표가 여럿이라 가장 최근에 수정한 시간표만 대표로 남김"
+        const val INVALID_CUSTOM_COLOR = "올바르지 않은 사용자 지정 색상 대신 팔레트 색상을 사용"
+    }
 
     fun truncate(
         jdbc: JdbcTemplate,
         tables: List<String>,
     ) {
-        jdbc.execute("SET FOREIGN_KEY_CHECKS = 0")
-        try {
-            tables.forEach { jdbc.execute("TRUNCATE TABLE `$it`") }
-        } finally {
-            jdbc.execute("SET FOREIGN_KEY_CHECKS = 1")
-        }
+        jdbc.execute(
+            ConnectionCallback { connection ->
+                connection.createStatement().use { statement ->
+                    val foreignKeyChecks =
+                        statement.executeQuery("SELECT @@SESSION.FOREIGN_KEY_CHECKS").use { result ->
+                            check(result.next())
+                            result.getInt(1)
+                        }
+                    statement.execute("SET FOREIGN_KEY_CHECKS = 0")
+                    try {
+                        tables.forEach { table ->
+                            val filter = migratedRowFilter(table)
+                            statement.execute(if (filter.isEmpty()) "TRUNCATE TABLE `$table`" else "DELETE FROM `$table`$filter")
+                        }
+                    } finally {
+                        statement.execute("SET FOREIGN_KEY_CHECKS = $foreignKeyChecks")
+                    }
+                }
+            },
+        )
     }
 
     fun requireEmpty(
@@ -164,14 +216,14 @@ object MigrationSupport {
         tables: List<String>,
     ) {
         tables.forEach { table ->
-            val count = jdbc.queryForObject("SELECT COUNT(*) FROM `$table`", Long::class.java) ?: 0L
+            val count = jdbc.queryForObject("SELECT COUNT(*) FROM `$table`${migratedRowFilter(table)}", Long::class.java)!!
             check(count == 0L) {
                 "$table 에 이미 $count 행이 있다. 부분 재실행은 행을 중복시키므로 --truncate 로 비우고 다시 실행한다"
             }
         }
     }
 
-    fun toLocalDate(instant: Instant): LocalDate = instant.atZone(KST).toLocalDate()
+    private fun migratedRowFilter(table: String): String = if (table == "timetable_theme") " WHERE builtin_code IS NULL" else ""
 }
 
 fun Document.oid(key: String): String? =
@@ -181,11 +233,19 @@ fun Document.oid(key: String): String? =
         else -> null
     }
 
-fun Document.id(): String = oid("_id") ?: error("_id 없는 문서: ${toJson()}")
+fun Document.requireOid(key: String): String = oid(key) ?: missing(key)
+
+fun Document.id(): String = oid("_id") ?: missing("_id")
+
+private fun Document.missing(key: String): Nothing = error("$key 없는 문서: ${oid("_id") ?: toJson()}")
 
 fun Document.str(key: String): String? = get(key)?.takeIf { it !is Document && it !is List<*> }?.toString()
 
+fun Document.requireStr(key: String): String = str(key) ?: missing(key)
+
 fun Document.int(key: String): Int? = (get(key) as? Number)?.toInt()
+
+fun Document.requireInt(key: String): Int = int(key) ?: missing(key)
 
 fun Document.long(key: String): Long? = (get(key) as? Number)?.toLong()
 
@@ -195,10 +255,8 @@ fun Document.bool(key: String): Boolean = get(key) as? Boolean ?: false
 
 fun Document.doc(key: String): Document? = get(key) as? Document
 
-@Suppress("UNCHECKED_CAST")
 fun Document.docs(key: String): List<Document> = (get(key) as? List<*>)?.filterIsInstance<Document>() ?: emptyList()
 
-@Suppress("UNCHECKED_CAST")
 fun Document.strings(key: String): List<String> = (get(key) as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
 
 fun Document.oids(key: String): List<String> =
@@ -218,14 +276,8 @@ fun Document.instant(key: String): Instant? =
         else -> null
     }
 
+fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
+
 fun Instant?.orNow(): Instant = this ?: Instant.now()
 
 fun Instant.toSqlTimestamp(): Timestamp = Timestamp.from(this)
-
-object Json {
-    private val mapper: JsonMapper = JsonMapper.builder().findAndAddModules().build()
-
-    fun write(value: Any?): String? = value?.let { mapper.writeValueAsString(it) }
-
-    fun writeRequired(value: Any): String = mapper.writeValueAsString(value)
-}

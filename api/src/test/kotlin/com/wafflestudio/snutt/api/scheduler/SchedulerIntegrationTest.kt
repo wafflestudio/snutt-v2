@@ -1,15 +1,19 @@
 package com.wafflestudio.snutt.api.scheduler
 
-import com.wafflestudio.snutt.api.AbstractMysqlIntegrationTest
+import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
+import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
-import com.wafflestudio.snutt.core.common.push.RecordingPushClient
-import com.wafflestudio.snutt.core.common.util.SemesterCalendar
+import com.wafflestudio.snutt.core.common.model.YearAndSemester
+import com.wafflestudio.snutt.core.common.push.TargetedPushMessage
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.device.model.UserDevice
 import com.wafflestudio.snutt.core.domain.device.repository.UserDeviceRepository
+import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
+import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRepository
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
@@ -25,29 +29,14 @@ import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-@SpringBootTest
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun mysqlProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url") { mysqlJdbcUrl("scheduler_test") }
-            registry.add("spring.datasource.username") { mysql.username }
-            registry.add("spring.datasource.password") { mysql.password }
-        }
-    }
-
+class SchedulerIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var reminderScheduler: ReminderScheduler
 
@@ -76,24 +65,18 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
     lateinit var lectureRepository: LectureRepository
 
     @Autowired
-    lateinit var coursebookRepository: CoursebookRepository
+    lateinit var lectureClassTimeRepository: LectureClassTimeRepository
 
     @Autowired
-    lateinit var recordingPushClient: RecordingPushClient
+    lateinit var coursebookRepository: CoursebookRepository
 
     @Autowired
     lateinit var notificationRepository: NotificationRepository
 
-    @BeforeEach
-    fun cleanTables() {
-        timetableLectureReminderRepository.deleteAll()
-        timetableLectureReminderScheduleRepository.deleteAll()
-        timetableLectureRepository.deleteAll()
-        timetableRepository.deleteAll()
-        lectureRepository.deleteAll()
-        userDeviceRepository.deleteAll()
-        coursebookRepository.deleteAll()
-        recordingPushClient.sentMessages.clear()
+    private fun sentMessages(): List<TargetedPushMessage> {
+        val captor = argumentCaptor<List<TargetedPushMessage>>()
+        verify(pushClient).sendMessages(captor.capture())
+        return captor.firstValue
     }
 
     @Test
@@ -104,10 +87,14 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
                     email = "reminder@snu.ac.kr",
                     isEmailVerified = true,
                     nickname = "reminderuser",
+                    nicknameTag = "0000",
                     localId = "reminderuser",
                 ),
             )
         userDeviceRepository.save(UserDevice(user = user, osType = "ios", fcmRegistrationId = "fcm-reminder"))
+        userDeviceRepository.save(
+            UserDevice(user = user, osType = "ios", fcmRegistrationId = "fcm-reminder-en", language = Language.EN),
+        )
         val lecture =
             lectureRepository.save(
                 Lecture(
@@ -116,6 +103,7 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
                     courseNumber = "2114.408A",
                     lectureNumber = "001",
                     courseTitle = "HCI이론 및 실습",
+                    courseTitleEn = "Theories and Practices of HCI",
                     instructor = "임하진",
                     department = "언론정보학과(연합전공 정보문화학)",
                     academicYear = "4학년",
@@ -137,7 +125,7 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
             )
         val timetableLecture =
             timetableLectureRepository.save(
-                TimetableLecture(timetableId = timetable.id!!, lectureId = lecture.id, colorIndex = 1),
+                TimetableLecture(timetableId = timetable.id!!, lectureId = lecture.id, paletteIndex = 0),
             )
         val timetableLectureId = timetableLecture.id!!
 
@@ -152,29 +140,33 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
         timetableLectureReminderScheduleRepository.save(
             TimetableLectureReminderSchedule(
                 reminderId = reminder.id!!,
-                day = DayOfWeek.getOfValue(now.dayOfWeek.value - 1)!!,
+                day = DayOfWeek.fromValue(now.dayOfWeek.value - 1),
                 minute = now.hour * 60 + now.minute,
             ),
         )
 
-        reminderScheduler.fireDueReminders(now, SemesterCalendar.YearSemester(2026, Semester.AUTUMN))
+        reminderScheduler.fireDueReminders(now, YearAndSemester(2026, Semester.AUTUMN))
 
-        assertTrue(recordingPushClient.sentMessages.isNotEmpty())
-        assertEquals("fcm-reminder", recordingPushClient.sentMessages[0].fcmRegistrationId)
-        assertTrue(recordingPushClient.sentMessages[0].title.contains("리마인더"))
-        assertTrue(recordingPushClient.sentMessages[0].body.contains("HCI이론 및 실습"))
-        assertTrue(recordingPushClient.sentMessages[0].body.contains("10분 전"))
+        val sent = sentMessages().associateBy { it.fcmRegistrationId }
+        assertEquals(setOf("fcm-reminder", "fcm-reminder-en"), sent.keys)
+        val korean = sent.getValue("fcm-reminder").message
+        assertTrue(korean.title.contains("리마인더"))
+        assertTrue(korean.body.contains("HCI이론 및 실습"))
+        assertTrue(korean.body.contains("10분 전"))
+        val english = sent.getValue("fcm-reminder-en").message
+        assertEquals("📚 Class reminder", english.title)
+        assertEquals("Theories and Practices of HCI starts in 10 minutes.", english.body)
 
         val after = timetableLectureReminderRepository.findByTimetableLectureId(timetableLectureId)!!
         val schedule =
             timetableLectureReminderScheduleRepository
                 .findByReminderId(after.id!!)
-                .single { it.day == DayOfWeek.getOfValue(now.dayOfWeek.value - 1)!! && it.minute == now.hour * 60 + now.minute }
+                .single { it.day == DayOfWeek.fromValue(now.dayOfWeek.value - 1) && it.minute == now.hour * 60 + now.minute }
         assertNotNull(schedule.recentNotifiedAt)
     }
 
     @Test
-    fun `일기장 알림이 대표 시간표 사용자에게 간다`() {
+    fun `일기장 알림은 그날 수업이 있는 강의로 마지막 수업이 끝난 뒤에 간다`() {
         coursebookRepository.save(Coursebook(year = 2026, semester = Semester.AUTUMN))
         val user =
             userRepository.save(
@@ -182,26 +174,11 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
                     email = "diarysched@snu.ac.kr",
                     isEmailVerified = true,
                     nickname = "diarysched",
+                    nicknameTag = "0000",
                     localId = "diarysched",
                 ),
             )
         userDeviceRepository.save(UserDevice(user = user, osType = "ios", fcmRegistrationId = "fcm-diary"))
-        val lecture =
-            lectureRepository.save(
-                Lecture(
-                    year = 2026,
-                    semester = Semester.AUTUMN,
-                    courseNumber = "400.320",
-                    lectureNumber = "002",
-                    courseTitle = "공학연구의 실습 1",
-                    instructor = "이제희",
-                    department = "컴퓨터공학부",
-                    academicYear = "3학년",
-                    classification = "전선",
-                    credit = 1,
-                    quota = 20,
-                ),
-            )
         val timetable =
             timetableRepository.save(
                 Timetable(
@@ -213,47 +190,45 @@ class SchedulerIntegrationTest : AbstractMysqlIntegrationTest() {
                     isPrimary = true,
                 ),
             )
-        val more =
-            listOf(
+        val wednesday =
+            saveLectureWithTimes(
+                lectureRepository,
+                lectureClassTimeRepository,
                 Lecture(
                     year = 2026,
                     semester = Semester.AUTUMN,
-                    courseNumber = "E43.101",
-                    lectureNumber = "001",
-                    courseTitle = "건강과 삶",
-                    instructor = "김부석",
-                    department = "체육교육과",
-                    academicYear = "1학년",
-                    category = "예술과 체육",
-                    categoryPre2025 = "체육",
-                    classification = "교양",
+                    courseNumber = "400.320",
+                    lectureNumber = "002",
+                    courseTitle = "공학연구의 실습 1",
                     credit = 1,
-                    quota = 30,
                 ),
+                listOf(ClassPlaceAndTime(DayOfWeek.WEDNESDAY, "301-118", 900, 975)),
+            )
+        val thursday =
+            saveLectureWithTimes(
+                lectureRepository,
+                lectureClassTimeRepository,
                 Lecture(
                     year = 2026,
                     semester = Semester.AUTUMN,
-                    courseNumber = "F31.113",
+                    courseNumber = "4190.101",
                     lectureNumber = "001",
-                    courseTitle = "경영학을 위한 수학",
-                    instructor = "안명숙",
-                    department = "수리과학부",
-                    academicYear = "1학년",
-                    category = "수학과학컴퓨팅",
-                    classification = "교양",
+                    courseTitle = "컴퓨터 신기술 특강",
                     credit = 3,
-                    quota = 50,
                 ),
-            ).map(lectureRepository::save)
-        (listOf(lecture) + more).forEach {
-            timetableLectureRepository.save(TimetableLecture(timetableId = timetable.id!!, lectureId = it.id, colorIndex = 1))
+                listOf(ClassPlaceAndTime(DayOfWeek.THURSDAY, "302-208", 900, 975)),
+            )
+        listOf(wednesday, thursday).forEach {
+            timetableLectureRepository.save(TimetableLecture(timetableId = timetable.id!!, lectureId = it.id, paletteIndex = 0))
         }
+        val wednesdayMorning = ZonedDateTime.of(2026, 11, 4, 6, 0, 0, 0, ZoneId.of("Asia/Seoul"))
 
-        diaryScheduler.sendDiaryNotifications()
+        diaryScheduler.planDiaryNotifications(wednesdayMorning, YearAndSemester(2026, Semester.AUTUMN))
+        diaryScheduler.sendDueDiaryNotifications(wednesdayMorning.withHour(17).withMinute(45))
 
-        assertTrue(recordingPushClient.sentMessages.isNotEmpty())
-        assertTrue(recordingPushClient.sentMessages[0].title.contains("강의일기"))
-        assertTrue(recordingPushClient.sentMessages[0].body.contains("강의일기를 작성해보세요"))
+        val sent = sentMessages().single()
+        assertEquals("fcm-diary", sent.fcmRegistrationId)
+        assertTrue(sent.message.body.contains("공학연구의 실습 1"))
         assertTrue(notificationRepository.findAll().none { it.userId == user.id })
     }
 }

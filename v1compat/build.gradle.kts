@@ -13,12 +13,9 @@ noArg {
 
 dependencies {
     implementation(project(":core"))
+    implementation("org.mongodb:bson")
 
     implementation("org.springframework.boot:spring-boot-starter-web")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-flyway")
-
-    implementation("io.jsonwebtoken:jjwt-api:0.13.0")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    implementation("io.swagger.core.v3:swagger-annotations:3.0.0")
 }

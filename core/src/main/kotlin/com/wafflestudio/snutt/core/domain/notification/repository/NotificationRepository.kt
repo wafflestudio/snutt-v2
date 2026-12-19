@@ -5,17 +5,30 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import java.time.Instant
 
-interface NotificationRepository : JpaRepository<Notification, Long> {
+interface NotificationRepository :
+    JpaRepository<Notification, Long>,
+    NotificationBatchRepository {
     @Query(
-        value =
-            "SELECT * FROM notification n WHERE (n.user_id = :userId OR n.user_id IS NULL) " +
-                "AND n.created_at > :registeredAt ORDER BY n.created_at DESC LIMIT :limit OFFSET :offset",
+        value = """
+            SELECT * FROM (
+                (SELECT * FROM notification n WHERE n.user_id = :userId AND n.created_at > :registeredAt
+                   AND (:cursorCreatedAt IS NULL OR n.created_at < :cursorCreatedAt
+                        OR (n.created_at = :cursorCreatedAt AND n.id < :cursorId))
+                 ORDER BY n.created_at DESC, n.id DESC LIMIT :limit)
+                UNION ALL
+                (SELECT * FROM notification n WHERE n.user_id IS NULL AND n.created_at > :registeredAt
+                   AND (:cursorCreatedAt IS NULL OR n.created_at < :cursorCreatedAt
+                        OR (n.created_at = :cursorCreatedAt AND n.id < :cursorId))
+                 ORDER BY n.created_at DESC, n.id DESC LIMIT :limit)
+            ) n ORDER BY n.created_at DESC, n.id DESC LIMIT :limit
+        """,
         nativeQuery = true,
     )
     fun findNotifications(
         userId: Long,
         registeredAt: Instant,
-        offset: Long,
+        cursorCreatedAt: Instant?,
+        cursorId: Long?,
         limit: Int,
     ): List<Notification>
 
