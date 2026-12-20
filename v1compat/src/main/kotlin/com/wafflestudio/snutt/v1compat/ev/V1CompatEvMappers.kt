@@ -187,16 +187,19 @@ internal fun legacyMainTagGroup(language: Language): LegacyEvTagGroupDto =
 
 internal fun evaluationTagOfLegacyId(tagId: Long): EvaluationTag? = legacyMainTags.firstOrNull { it.id == tagId }?.tag
 
-internal fun EvaluationDisplay.toLegacyWithSemester(userIdV1: String?): LegacyEvaluationWithSemesterDto {
+internal fun EvaluationDisplay.toLegacyWithSemester(
+    userIdV1: String?,
+    missingScore: Double? = 0.0,
+): LegacyEvaluationWithSemesterDto {
     val e = evaluation
     return LegacyEvaluationWithSemesterDto(
         id = e.id,
         userId = userIdV1,
         content = e.content,
-        gradeSatisfaction = e.gradeSatisfaction,
-        teachingSkill = e.teachingSkill,
-        gains = e.gains,
-        lifeBalance = e.lifeBalance,
+        gradeSatisfaction = e.gradeSatisfaction ?: missingScore,
+        teachingSkill = e.teachingSkill ?: missingScore,
+        gains = e.gains ?: missingScore,
+        lifeBalance = e.lifeBalance ?: missingScore,
         rating = e.rating,
         likeCount = e.likeCount,
         isHidden = e.isHidden,
@@ -221,10 +224,10 @@ internal fun EvaluationDisplay.toLegacyWithLecture(
         id = e.id,
         userId = userIdV1,
         content = e.content,
-        gradeSatisfaction = e.gradeSatisfaction,
-        teachingSkill = e.teachingSkill,
-        gains = e.gains,
-        lifeBalance = e.lifeBalance,
+        gradeSatisfaction = e.gradeSatisfaction ?: 0.0,
+        teachingSkill = e.teachingSkill ?: 0.0,
+        gains = e.gains ?: 0.0,
+        lifeBalance = e.lifeBalance ?: 0.0,
         rating = e.rating,
         likeCount = e.likeCount,
         isHidden = e.isHidden,
