@@ -170,7 +170,7 @@ class VacancyNotificationJob(
             val currentMinute = now.hour * 60 + now.minute
             val startMinute =
                 vacantSeatRegistrationTimes
-                    .filter { it.endMinute > currentMinute }
+                    .filter { it.startMinute > currentMinute }
                     .minOfOrNull { it.startMinute }
                     ?: return LocalizedMessage(ko = "다음 수강신청 일자", en = "the next registration date")
             return LocalizedMessage.same("%02d:%02d".format(startMinute / 60, startMinute % 60))
