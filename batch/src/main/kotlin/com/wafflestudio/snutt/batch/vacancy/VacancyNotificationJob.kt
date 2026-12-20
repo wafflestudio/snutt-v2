@@ -83,6 +83,7 @@ class VacancyNotificationJob(
             lectureRegistrationStatusRepository.findByYearAndSemester(year, semester).associateBy { it.lectureId }
 
         var processedChunks = 0
+        var zeroPages = 0
         (1..pageCount).chunked(maxOf(1, pageCount / 20)).forEach { pages ->
             val statuses =
                 runCatching { crawler.getRegistrationStatus(year, semester, pages) }
@@ -90,11 +91,13 @@ class VacancyNotificationJob(
                         log.error("수강스누 페이지 크롤링 실패, 해당 청크는 건너뛴다: {}", it.message)
                         return@forEach
                     }
-            processedChunks++
-            if (statuses.all { it.registrationCount == 0 }) {
-                log.info("수강신청이 시작되지 않아 종료한다")
-                return false
+            Thread.sleep(DELAY_PER_CHUNK_MS)
+            if (statuses.isEmpty()) return@forEach
+            if (statuses.all { it.registrationCount == 0 && !it.wasFull }) {
+                zeroPages += pages.size
+                return@forEach
             }
+            processedChunks++
             val pendingPushes =
                 TransactionTemplate(transactionManager)
                     .execute { processChunk(lectureMap, storedStatuses, statuses, window) }
@@ -104,7 +107,10 @@ class VacancyNotificationJob(
                 type = NotificationType.LECTURE_VACANCY,
                 preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
             )
-            Thread.sleep(DELAY_PER_CHUNK_MS)
+        }
+        if (zeroPages == pageCount) {
+            log.info("수강신청이 시작되지 않아 종료한다")
+            return false
         }
         if (processedChunks == 0) {
             log.error("수강스누 페이지를 하나도 읽지 못했다, 잠시 뒤 다시 조회한다")
