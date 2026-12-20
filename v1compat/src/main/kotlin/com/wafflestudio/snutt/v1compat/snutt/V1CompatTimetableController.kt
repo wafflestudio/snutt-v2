@@ -333,13 +333,7 @@ class V1CompatTimetableController(
         val value = color?.toColorSet() ?: return null to null
         val theme = timetableThemeService.getTheme(userId, timetable.themeId)
         if (theme.kind == ThemeKind.BUILTIN) return null to value
-        val palette = theme.colors
-        val index =
-            palette.indices
-                .filter {
-                    palette[it].backgroundColor.equals(value.backgroundColor, true) &&
-                        palette[it].foregroundColor.equals(value.foregroundColor, true)
-                }.singleOrNull()
+        val index = value.paletteIndexIn(theme.colors)
         return if (index == null) null to value else index to null
     }
 
