@@ -239,7 +239,7 @@ class V1CompatEvController(
                 rating = body.rating,
             )
         val display = evaluationService.updateEvaluation(user.id!!, evaluationId, request)
-        return display.toLegacyWithSemester(display.evaluation.userId?.let { v1Ids.v1Id(V1IdTable.USER, it) })
+        return display.toLegacyWithSemester(display.evaluation.userId?.let { v1Ids.v1Id(V1IdTable.USER, it) }, missingScore = null)
     }
 
     @DeleteMapping("/evaluations/{evaluationId}")
