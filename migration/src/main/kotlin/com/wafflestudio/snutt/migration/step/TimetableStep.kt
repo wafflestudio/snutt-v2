@@ -240,14 +240,7 @@ class TimetableStep(
         // v1 은 사용자 테마에서 colorIndex 와 color 를 따로 저장하므로 둘 다 보존한다.
         // PC 웹은 colorIndex 만 보내 color 가 {} 로 남는다. color 가 비어도 번호는 남겨야 구 클라이언트가 0(나만의 색)으로 읽지 않는다.
         val legacyColor = if (userTheme && colorIndex in 1..9) customColor() else null
-        val matchedIndex =
-            color?.let { old ->
-                palette.indices
-                    .filter {
-                        palette[it].backgroundColor.equals(old.backgroundColor, true) &&
-                            palette[it].foregroundColor.equals(old.foregroundColor, true)
-                    }.singleOrNull()
-            }
+        val matchedIndex = color?.paletteIndexIn(palette)
         val oldIndex = (colorIndex - 1).coerceAtLeast(0)
         val paletteIndex = matchedIndex ?: (oldIndex % palette.size)
         if (matchedIndex == null && oldIndex >= palette.size) {
