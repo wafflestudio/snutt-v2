@@ -23,6 +23,7 @@ data class SugangLectureRow(
     val freshmanQuota: Int?,
     val classPlaceAndTimes: List<ClassPlaceAndTime>,
     val categoryPre2025: String? = null,
+    val hasEnglishRow: Boolean = false,
     val courseTitleEn: String? = null,
     val instructorEn: String? = null,
     val departmentEn: String? = null,
@@ -48,7 +49,9 @@ class SugangSnuXlsxParser {
 
     private fun parseEnglish(englishXlsx: Resource): Map<Pair<String, String>, SugangLectureRowEnglish> =
         WorkbookFactory.create(englishXlsx.inputStream).use { workbook ->
+            if (workbook.numberOfSheets == 0) return emptyMap()
             val sheet = workbook.getSheetAt(0)
+            if ((sheet.getRow(2)?.physicalNumberOfCells ?: 0) == 0) return emptyMap()
             val headerIndex = headerIndex(sheet, REQUIRED_ENGLISH_HEADERS)
             (3..sheet.lastRowNum)
                 .mapNotNull { rowNum ->
@@ -80,7 +83,7 @@ class SugangSnuXlsxParser {
         koreanXlsx: Resource,
         englishXlsx: Resource,
     ): List<SugangLectureRow> {
-        val englishByKey = parseEnglish(englishXlsx)
+        val englishByKey = if (englishXlsx.contentLength() == 0L) emptyMap() else parseEnglish(englishXlsx)
         return WorkbookFactory.create(koreanXlsx.inputStream).use { workbook ->
             val sheet = workbook.getSheetAt(0)
             val headerIndex = headerIndex(sheet, REQUIRED_KOREAN_HEADERS)
@@ -97,10 +100,8 @@ class SugangSnuXlsxParser {
         sheet: Sheet,
         requiredHeaders: Set<String>,
     ): Map<String, Int> {
-        val headerIndex =
-            sheet
-                .getRow(2)
-                .let { row -> (0 until row.lastCellNum).associate { row.getCell(it)?.stringCellValue.orEmpty() to it } }
+        val row = requireNotNull(sheet.getRow(2)) { "xlsx에 헤더 행이 없다" }
+        val headerIndex = (0 until row.lastCellNum).associate { row.getCell(it)?.stringCellValue.orEmpty() to it }
         val missing = requiredHeaders - headerIndex.keys
         if (missing.isNotEmpty()) throw IllegalArgumentException("xlsx 필수 컬럼이 없다: ${missing.sorted()}")
         return headerIndex
@@ -164,6 +165,7 @@ class SugangSnuXlsxParser {
             quota = quota,
             freshmanQuota = freshmanQuota,
             classPlaceAndTimes = SugangSnuClassTimeUtils.convertTextToClassTimeObject(classTimeTexts, locationTexts),
+            hasEnglishRow = english != null,
             courseTitleEn = english?.courseTitleEn,
             instructorEn = english?.instructorEn,
             departmentEn = english?.departmentEn,
