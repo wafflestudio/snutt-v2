@@ -23,7 +23,6 @@ class DeviceController(
         @PathVariable registrationId: String,
         @CurrentClient clientInfo: ClientInfo,
     ) {
-        if (registrationId.isBlank()) throw SnuttException(ErrorType.INVALID_PARAMETER)
         deviceService.addRegistrationId(userId, registrationId, clientInfo)
     }
 
