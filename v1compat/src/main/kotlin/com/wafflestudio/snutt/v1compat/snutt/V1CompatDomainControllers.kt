@@ -24,7 +24,9 @@ import com.wafflestudio.snutt.core.domain.friend.service.FriendState
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
 import com.wafflestudio.snutt.core.domain.notification.service.NotificationService
 import com.wafflestudio.snutt.core.domain.popup.service.PopupService
+import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
 import com.wafflestudio.snutt.core.domain.pushpreference.service.PushPreferenceDto
+import com.wafflestudio.snutt.core.domain.pushpreference.service.PushPreferenceItem
 import com.wafflestudio.snutt.core.domain.pushpreference.service.PushPreferenceService
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableService
@@ -575,7 +577,11 @@ class V1CompatPushPreferenceController(
     @GetMapping("")
     fun getPushPreferences(
         @V1CurrentUser user: User,
-    ): PushPreferenceDto = pushPreferenceService.getPushPreferences(user.id!!)
+    ): PushPreferenceDto {
+        val saved = pushPreferenceService.getPushPreferences(user.id!!).pushPreferences.associateBy { it.type }
+        val types = PushPreferenceType.entries.filter { it != PushPreferenceType.NORMAL || it in saved }
+        return PushPreferenceDto(types.map { saved[it] ?: PushPreferenceItem(it, isEnabled = true) })
+    }
 
     @PostMapping("")
     fun savePushPreferences(
