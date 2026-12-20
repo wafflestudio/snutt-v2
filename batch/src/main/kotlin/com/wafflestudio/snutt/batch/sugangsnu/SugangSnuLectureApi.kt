@@ -122,7 +122,7 @@ class SugangSnuLectureApi(
                 .accept(MediaType.TEXT_HTML)
                 .retrieve()
                 .body(ByteArray::class.java)
-                ?: throw IllegalStateException("수강스누 xlsx 다운로드 실패")
+                ?: byteArrayOf()
         return ByteArrayResource(bytes)
     }
 

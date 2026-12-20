@@ -129,7 +129,7 @@ class SugangSnuSyncService(
         val updated =
             newMap.mapNotNull { (key, row) ->
                 val old = oldMap[key] ?: return@mapNotNull null
-                val new = row.toLecture(year, semester)
+                val new = row.toLecture(year, semester, previousEnglish = old.takeUnless { row.hasEnglishRow })
                 val oldTimes = oldClassTimesMap[old.id].orEmpty()
                 val changes = changedFields(old, new, oldTimes, row.classPlaceAndTimes)
                 if (changes.isEmpty()) return@mapNotNull null
@@ -470,6 +470,7 @@ class SugangSnuSyncService(
     private fun SugangLectureRow.toLecture(
         year: Int,
         semester: Semester,
+        previousEnglish: Lecture? = null,
     ) = Lecture(
         year = year,
         semester = semester,
@@ -486,13 +487,13 @@ class SugangSnuSyncService(
         freshmanQuota = freshmanQuota,
         remark = remark.nullIfBlank(),
         categoryPre2025 = categoryPre2025.nullIfBlank(),
-        courseTitleEn = courseTitleEn.nullIfBlank(),
-        instructorEn = instructorEn.nullIfBlank(),
-        departmentEn = departmentEn.nullIfBlank(),
-        academicYearEn = academicYearEn.nullIfBlank(),
-        categoryEn = categoryEn.nullIfBlank(),
-        classificationEn = classificationEn.nullIfBlank(),
-        remarkEn = remarkEn.nullIfBlank(),
+        courseTitleEn = courseTitleEn.nullIfBlank() ?: previousEnglish?.courseTitleEn,
+        instructorEn = instructorEn.nullIfBlank() ?: previousEnglish?.instructorEn,
+        departmentEn = departmentEn.nullIfBlank() ?: previousEnglish?.departmentEn,
+        academicYearEn = academicYearEn.nullIfBlank() ?: previousEnglish?.academicYearEn,
+        categoryEn = categoryEn.nullIfBlank() ?: previousEnglish?.categoryEn,
+        classificationEn = classificationEn.nullIfBlank() ?: previousEnglish?.classificationEn,
+        remarkEn = remarkEn.nullIfBlank() ?: previousEnglish?.remarkEn,
     )
 
     private fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
