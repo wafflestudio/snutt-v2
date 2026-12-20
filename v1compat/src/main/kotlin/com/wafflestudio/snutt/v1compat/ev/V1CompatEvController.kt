@@ -130,7 +130,7 @@ class V1CompatEvController(
             evaluationService.getEvaluationsOfCourse(
                 userId = user.id!!,
                 courseId = lectureId,
-                cursor = cursor,
+                cursor = cursor?.ifEmpty { null },
                 sort = legacyEvaluationSort(sort),
                 year = year,
                 semester = semester,
@@ -203,7 +203,7 @@ class V1CompatEvController(
         @RequestParam(required = false) cursor: String?,
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
-        val page = evaluationService.getMyEvaluations(user.id!!, cursor)
+        val page = evaluationService.getMyEvaluations(user.id!!, cursor?.ifEmpty { null })
         val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
         val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
         return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
@@ -291,7 +291,7 @@ class V1CompatEvController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
         val tag = evaluationTagOfLegacyId(tagId) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor)
+        val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor?.ifEmpty { null })
         val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
         val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
         return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
