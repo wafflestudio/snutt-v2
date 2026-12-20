@@ -49,6 +49,7 @@ fun TimetableLectureDisplay(
     theme: TimetableThemeDisplay,
 ): TimetableLectureDisplay {
     val overrides = timetableLecture.overrides
+    val paletteIndex = timetableLecture.paletteIndex.mod(theme.colors.size)
     return TimetableLectureDisplay(
         id = checkNotNull(timetableLecture.id),
         idV1 = timetableLecture.idV1,
@@ -69,9 +70,9 @@ fun TimetableLectureDisplay(
         credit = overrides?.credit ?: lecture?.credit,
         remark = overrides?.remark ?: lecture?.remark,
         classPlaceAndTimes = overrides?.classPlaceAndTimes ?: classTimes,
-        color = timetableLecture.customColor ?: theme.colors[timetableLecture.paletteIndex],
+        color = timetableLecture.customColor ?: theme.colors[paletteIndex],
         customColor = timetableLecture.customColor,
-        paletteIndex = timetableLecture.paletteIndex,
+        paletteIndex = paletteIndex,
         legacyColorIndex = timetableLecture.legacyColorIndex,
         courseTitleEn = lecture?.courseTitleEn.takeIf { overrides?.courseTitle == null },
         instructorEn = lecture?.instructorEn.takeIf { overrides?.instructor == null },
