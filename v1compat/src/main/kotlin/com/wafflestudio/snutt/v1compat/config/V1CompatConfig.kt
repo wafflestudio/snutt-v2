@@ -31,8 +31,9 @@ class V1CompatConfig(
 
     companion object {
         // v1은 모든 컨트롤러를 /v1 없는 경로에도 매핑했고, iOS 3.11.0 등 구앱이 그 경로를 부른다.
-        private val UNPREFIXED_ROOTS =
-            listOf(
+        private val ROOTS =
+            setOf(
+                "v1",
                 "admin",
                 "auth",
                 "bookmarks",
@@ -56,7 +57,9 @@ class V1CompatConfig(
                 "users",
                 "vacancy-notifications",
             )
-        val PATH_PATTERNS = arrayOf("/v1/**") + UNPREFIXED_ROOTS.map { "/$it/**" }
+        val PATH_PATTERNS = ROOTS.map { "/$it/**" }.toTypedArray()
+
+        fun matches(path: String): Boolean = path.removePrefix("/").substringBefore('/') in ROOTS
     }
 }
 

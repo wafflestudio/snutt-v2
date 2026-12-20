@@ -7,9 +7,14 @@ import com.wafflestudio.snutt.core.common.client.languageOf
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.UpstreamException
+import com.wafflestudio.snutt.v1compat.config.V1CompatConfig
+import com.wafflestudio.snutt.v1compat.error.V1ErrorResponse
+import com.wafflestudio.snutt.v1compat.error.toV1ErrorResponse
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.ErrorResponse
 import org.springframework.web.bind.MethodArgumentNotValidException
@@ -31,9 +36,10 @@ class SnuttExceptionHandler {
     fun handleSnuttException(
         e: SnuttException,
         request: HttpServletRequest,
-    ): ErrorResponse {
+    ): Any {
         if (e is UpstreamException) logUpstreamFailure(e, request)
         val language = request.language
+        if (V1CompatConfig.matches(request.servletPath)) return e.error.toV1ErrorResponse(language, e.displayMessage(language))
         return errorResponse(e, e.error, language, e.displayMessage(language))
     }
 
@@ -88,10 +94,25 @@ class SnuttExceptionHandler {
     fun handleUnexpectedException(
         e: Exception,
         request: HttpServletRequest,
-    ): ErrorResponse {
-        if (e is ErrorResponse) return e
-        log.error("unhandled exception", e)
-        return ErrorResponse.create(e, HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE.of(request.language))
+    ): Any {
+        val error = e as? ErrorResponse
+        val status = error?.statusCode ?: HttpStatus.INTERNAL_SERVER_ERROR
+        if (status.is5xxServerError) log.error("unhandled exception", e)
+        val language = request.language
+        val message = INTERNAL_ERROR_MESSAGE.of(language)
+        if (!V1CompatConfig.matches(request.servletPath)) return error ?: ErrorResponse.create(e, status, message)
+        return ResponseEntity
+            .status(status)
+            .headers(error?.headers)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(
+                V1ErrorResponse(
+                    errcode = 0,
+                    title = V1_ERROR_TITLE.of(language),
+                    message = error?.body?.title ?: "API 호출에 실패하였습니다",
+                    displayMessage = message,
+                ),
+            )
     }
 
     private fun errorResponse(
@@ -107,6 +128,7 @@ class SnuttExceptionHandler {
             .build()
 
     companion object {
+        private val V1_ERROR_TITLE = LocalizedMessage(ko = "요청 실패", en = "Request failed")
         private val INTERNAL_ERROR_MESSAGE =
             LocalizedMessage(ko = "서버에 문제가 있으니, 잠시 후 다시 시도해주세요", en = "Something went wrong on our end. Please try again in a moment")
     }
