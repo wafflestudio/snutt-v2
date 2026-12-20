@@ -58,6 +58,13 @@ interface TimetableRepository : JpaRepository<Timetable, Long> {
 
     fun findByUserIdAndIsPrimaryTrue(userId: Long): List<Timetable>
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Timetable t SET t.isPrimary = :primary WHERE t.id = :timetableId")
+    fun updatePrimary(
+        timetableId: Long,
+        primary: Boolean,
+    )
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findForUpdateByUserIdAndThemeId(
         userId: Long,
