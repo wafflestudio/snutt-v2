@@ -22,6 +22,7 @@ import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
+import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableLectureRepository
 import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableService
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
@@ -71,6 +72,7 @@ class DiaryService(
     private val diarySubmissionDailyClassTypeRepository: DiarySubmissionDailyClassTypeRepository,
     private val diarySubmissionAnswerRepository: DiarySubmissionAnswerRepository,
     private val timetableRepository: TimetableRepository,
+    private val timetableLectureRepository: TimetableLectureRepository,
     private val lectureRepository: LectureRepository,
     private val timetableService: TimetableService,
     private val lectureService: LectureService,
@@ -267,7 +269,10 @@ class DiaryService(
         userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val nowInKst = now.atZone(KST)
         val lectureId = lecture.id!!
-        val classPlaceAndTimes = lectureService.classTimesByLectureId(listOf(lectureId))[lectureId].orEmpty()
+        val primary = timetableRepository.findByUserIdAndYearAndSemesterAndIsPrimaryTrue(userId, lecture.year, lecture.semester)
+        val entry = primary?.let { timetableLectureRepository.findByTimetableId(it.id!!).firstOrNull { it.lectureId == lectureId } }
+        val classPlaceAndTimes =
+            entry?.overrides?.classPlaceAndTimes ?: lectureService.classTimesByLectureId(listOf(lectureId))[lectureId].orEmpty()
         val semesterDateRange = SemesterCalendar.dateRange(lecture.year, lecture.semester)
         val defaultClassDate = defaultClassDate(classPlaceAndTimes, semesterDateRange, nowInKst)
         // 서버가 정해 주는 날짜이거나, 학기 안에서 이미 수업이 시작된 날이면 유효하다.
