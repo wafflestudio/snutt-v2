@@ -24,10 +24,11 @@ class DeviceService(
         registrationId: String,
         clientInfo: ClientInfo,
     ) {
+        if (registrationId.isBlank() || registrationId.length > 512) throw SnuttException(ErrorType.INVALID_PARAMETER)
         val user = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val deviceByRegistrationId = userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse(registrationId)
-        val deviceByDeviceId =
-            clientInfo.deviceId?.let { userDeviceRepository.findByUserIdAndDeviceIdAndIsDeletedFalse(userId, it) }
+        val deviceId = clientInfo.deviceId?.take(128)
+        val deviceByDeviceId = deviceId?.let { userDeviceRepository.findByUserIdAndDeviceIdAndIsDeletedFalse(userId, it) }
         val device =
             if (deviceByRegistrationId?.user?.id == userId) {
                 if (deviceByDeviceId != null && deviceByDeviceId.id != deviceByRegistrationId.id) {
@@ -44,11 +45,11 @@ class DeviceService(
         val previousLanguage = if (device.id == null) null else device.language
         device.fcmRegistrationId = registrationId
         device.osType = clientInfo.osType.value
-        device.osVersion = clientInfo.osVersion
-        device.deviceId = clientInfo.deviceId
-        device.deviceModel = clientInfo.deviceModel
-        device.appType = clientInfo.appType
-        device.appVersion = clientInfo.appVersion
+        device.osVersion = clientInfo.osVersion?.take(32)
+        device.deviceId = deviceId
+        device.deviceModel = clientInfo.deviceModel?.take(64)
+        device.appType = clientInfo.appType?.take(16)
+        device.appVersion = clientInfo.appVersion?.take(32)
         device.language = clientInfo.language
         userDeviceRepository.save(device)
         afterCommit { pushClient.subscribeGlobalTopic(registrationId, clientInfo.language, previousLanguage) }
