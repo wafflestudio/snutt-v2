@@ -310,8 +310,8 @@ class V1CompatThemeController(
         @V1CurrentUser user: User,
         @PathVariable basicThemeTypeValue: Int,
     ): LegacyThemeDto {
-        legacyBuiltinCode(basicThemeTypeValue)
-        return defaultTheme(user).toLegacy(user.idV1, null)
+        val themeId = timetableThemeService.builtinThemeId(legacyBuiltinCode(basicThemeTypeValue))
+        return timetableThemeService.setDefault(user.id!!, themeId).toLegacy(user.idV1, null)
     }
 
     @DeleteMapping("/basic/{basicThemeTypeValue}/default")
@@ -319,12 +319,8 @@ class V1CompatThemeController(
         @V1CurrentUser user: User,
         @PathVariable basicThemeTypeValue: Int,
     ): LegacyThemeDto {
-        val builtinCode = legacyBuiltinCode(basicThemeTypeValue)
-        val current = defaultTheme(user)
-        if (current.kind != ThemeKind.BUILTIN || current.builtinCode != builtinCode) {
-            throw SnuttException(ErrorType.NOT_DEFAULT_THEME)
-        }
-        return current.toLegacy(user.idV1, null)
+        val themeId = timetableThemeService.builtinThemeId(legacyBuiltinCode(basicThemeTypeValue))
+        return timetableThemeService.unsetDefault(user.id!!, themeId).toLegacy(user.idV1, null)
     }
 
     private fun themePageable(page: Int): PageRequest {
@@ -338,9 +334,6 @@ class V1CompatThemeController(
         user: User,
         themeId: Long,
     ): List<PublishedTheme> = publishedThemeRepository.findByAuthorIdAndSourceThemeIdInAndListedTrue(user.id!!, listOf(themeId))
-
-    private fun defaultTheme(user: User): TimetableThemeDisplay =
-        timetableThemeService.getTheme(user.id!!, timetableThemeService.getDefaultThemeId(user.id!!))
 
     private fun wrap(publications: List<PublishedTheme>): LegacyPageResponse<LegacyThemeDto> {
         if (publications.isEmpty()) return LegacyPageResponse(content = emptyList(), totalCount = 0)
