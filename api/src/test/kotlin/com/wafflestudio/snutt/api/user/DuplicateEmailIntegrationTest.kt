@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.user
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.domain.auth.OAuth2Client
 import com.wafflestudio.snutt.core.domain.auth.OAuth2UserResponse
@@ -82,7 +81,6 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/auth/register_local")
-                .header("x-access-apikey", legacyApiKey())
                 .body("""{"id":"v1newuser","password":"password1","email":"taken@snu.ac.kr"}""")
                 .retrieve()
                 .toEntity(String::class.java)

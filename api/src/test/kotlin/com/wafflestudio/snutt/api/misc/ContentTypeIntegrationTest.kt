@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.misc
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -54,7 +53,7 @@ class ContentTypeIntegrationTest : AbstractApiIntegrationTest() {
         accept: String = "application/problem+json, application/json",
     ): ResponseEntity<String> {
         val spec = client().get().uri(uri).header("Accept", accept)
-        if (v1) spec.header("x-access-apikey", legacyApiKey("ios", "0"))
+        if (v1) spec.header("x-os-type", "ios")
         token?.let { spec.headers { h -> h.setBearerAuth(it) } }
         return spec.retrieve().toEntity(String::class.java)
     }

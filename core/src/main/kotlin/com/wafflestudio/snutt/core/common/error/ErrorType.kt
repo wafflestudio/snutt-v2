@@ -199,11 +199,6 @@ enum class ErrorType(
         LocalizedMessage(ko = "프로덕션 환경에서는 사용할 수 없는 기능입니다", en = "This feature isn't available in production"),
         LocalizedMessage(ko = "요청 실패", en = "Request failed"),
     ),
-    WRONG_API_KEY(
-        HttpStatus.FORBIDDEN,
-        LocalizedMessage(ko = "API 키가 잘못되었습니다", en = "The API key is invalid"),
-        LocalizedMessage(ko = "로그인 실패", en = "Sign-in failed"),
-    ),
     INVALID_ACCESS_TOKEN(
         HttpStatus.UNAUTHORIZED,
         LocalizedMessage(ko = "앱을 완전히 종료한 뒤, 로그인을 다시 시도해 주시기 바랍니다", en = "Please close the app completely and sign in again"),

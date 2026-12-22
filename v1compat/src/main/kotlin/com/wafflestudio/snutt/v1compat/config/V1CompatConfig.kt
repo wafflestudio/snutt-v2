@@ -1,7 +1,7 @@
 package com.wafflestudio.snutt.v1compat.config
 
 import com.wafflestudio.snutt.core.domain.user.model.User
-import com.wafflestudio.snutt.v1compat.auth.V1ApiKeyInterceptor
+import com.wafflestudio.snutt.v1compat.auth.V1ClientInfoInterceptor
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
 import com.wafflestudio.snutt.v1compat.auth.V1UserAuthInterceptor
 import org.springframework.context.annotation.Configuration
@@ -16,12 +16,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @Configuration
 class V1CompatConfig(
-    private val apiKeyInterceptor: V1ApiKeyInterceptor,
+    private val clientInfoInterceptor: V1ClientInfoInterceptor,
     private val userAuthInterceptor: V1UserAuthInterceptor,
     private val currentUserArgumentResolver: V1CurrentUserArgumentResolver,
 ) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
-        registry.addInterceptor(apiKeyInterceptor).addPathPatterns(*PATH_PATTERNS).order(1)
+        registry.addInterceptor(clientInfoInterceptor).addPathPatterns(*PATH_PATTERNS).order(1)
         registry.addInterceptor(userAuthInterceptor).addPathPatterns(*PATH_PATTERNS).order(2)
     }
 

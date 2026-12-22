@@ -1,7 +1,7 @@
 package com.wafflestudio.snutt.api.config
 
+import com.wafflestudio.snutt.api.auth.ClientInfoInterceptor
 import com.wafflestudio.snutt.api.auth.CurrentUserArgumentResolver
-import com.wafflestudio.snutt.api.auth.PlatformKeyInterceptor
 import com.wafflestudio.snutt.api.auth.UserAuthInterceptor
 import com.wafflestudio.snutt.core.common.client.CurrentClientArgumentResolver
 import com.wafflestudio.snutt.core.common.enums.Semester
@@ -19,14 +19,14 @@ import tools.jackson.databind.json.JsonMapper
 
 @Configuration
 class WebConfig(
-    private val platformKeyInterceptor: PlatformKeyInterceptor,
+    private val clientInfoInterceptor: ClientInfoInterceptor,
     private val userAuthInterceptor: UserAuthInterceptor,
     private val currentUserArgumentResolver: CurrentUserArgumentResolver,
     private val jsonMapper: JsonMapper,
 ) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry
-            .addInterceptor(platformKeyInterceptor)
+            .addInterceptor(clientInfoInterceptor)
             .addPathPatterns("/v2/**")
             .excludePathPatterns("/v2/static/member", "/v2/static/privacy-policy", "/v2/static/terms-of-service")
             .order(1)

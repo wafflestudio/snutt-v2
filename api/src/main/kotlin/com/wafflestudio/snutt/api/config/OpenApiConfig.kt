@@ -56,26 +56,28 @@ class OpenApiConfig {
     private fun v2Group(builder: GroupedOpenApi.Builder): GroupedOpenApi =
         builder
             .addOpenApiCustomizer {
-                it.components.securitySchemes(securitySchemes(OS_TYPE, CLIENT_KEY, BEARER))
+                it.components.securitySchemes(securitySchemes(BEARER))
                 it.addProblemDetailsResponses()
-                it.info.description(clientHeadersDescription(CLIENT_HEADERS))
+                it.info.description(clientHeadersDescription(listOf(OS_TYPE_HEADER) + CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
-                val requirement = SecurityRequirement().addList(OS_TYPE).addList(CLIENT_KEY)
-                if (!handler.has(Public::class.java)) requirement.addList(BEARER)
-                operation.addSecurityItem(requirement)
+                if (!handler.has(Public::class.java)) {
+                    operation.addSecurityItem(SecurityRequirement().addList(BEARER))
+                }
+                operation
             }.build()
 
     private fun v1CompatGroup(builder: GroupedOpenApi.Builder): GroupedOpenApi =
         builder
             .addOpenApiCustomizer {
-                it.components.securitySchemes(securitySchemes(LEGACY_API_KEY, LEGACY_TOKEN))
-                it.info.description(clientHeadersDescription(listOf("x-os-type") + CLIENT_HEADERS))
+                it.components.securitySchemes(securitySchemes(LEGACY_TOKEN))
+                it.info.description(clientHeadersDescription(listOf(OS_TYPE_HEADER) + CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
-                val requirement = SecurityRequirement().addList(LEGACY_API_KEY)
-                if (!handler.has(V1Public::class.java)) requirement.addList(LEGACY_TOKEN)
-                operation.addSecurityItem(requirement)
+                if (!handler.has(V1Public::class.java)) {
+                    operation.addSecurityItem(SecurityRequirement().addList(LEGACY_TOKEN))
+                }
+                operation
             }.build()
 
     private fun securitySchemes(vararg names: String): Map<String, SecurityScheme> = names.associateWith { SECURITY_SCHEMES.getValue(it) }
@@ -99,10 +101,8 @@ class OpenApiConfig {
         hasMethodAnnotation(annotation) || beanType.isAnnotationPresent(annotation)
 
     companion object {
-        private const val OS_TYPE = "osType"
-        private const val CLIENT_KEY = "clientKey"
+        private const val OS_TYPE_HEADER = "x-os-type"
         private const val BEARER = "bearer"
-        private const val LEGACY_API_KEY = "legacyApiKey"
         private const val LEGACY_TOKEN = "legacyToken"
 
         private const val V2_ADMIN_PATHS = "/v2/admin/**"
@@ -110,10 +110,7 @@ class OpenApiConfig {
 
         private val SECURITY_SCHEMES =
             mapOf(
-                OS_TYPE to headerScheme("x-os-type"),
-                CLIENT_KEY to headerScheme("x-client-key"),
                 BEARER to SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"),
-                LEGACY_API_KEY to headerScheme("x-access-apikey"),
                 LEGACY_TOKEN to headerScheme("x-access-token"),
             )
 
