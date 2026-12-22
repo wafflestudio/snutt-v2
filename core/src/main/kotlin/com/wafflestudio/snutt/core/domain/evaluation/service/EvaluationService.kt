@@ -80,6 +80,7 @@ class EvaluationService(
         val lecture = getLecture(lectureId)
         val courseId = lecture.courseId ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
         val course = courseRepository.findForUpdateById(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
+        if (course.instructor.isBlank()) throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
         ensureNotEvaluated(courseId, lecture.year, lecture.semester, userId)
         val evaluation =
@@ -152,7 +153,7 @@ class EvaluationService(
         userId: Long,
         cursor: String?,
     ): CursorPage<EvaluationDisplay> {
-        val totalCount = evaluationRepository.countByUserIdAndIsHiddenFalse(userId)
+        val totalCount = evaluationRepository.countMine(userId)
         val page = evaluationRepository.findMine(userId, decodeEvaluationIdCursor(cursor), Limit.of(PAGE_SIZE + 1))
         return cursorCodec.pageOf(page, PAGE_SIZE, totalCount, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
     }
@@ -170,7 +171,7 @@ class EvaluationService(
         userId: Long,
         evaluationId: Long,
     ): EvaluationDisplay =
-        (evaluationRepository.findByIdAndIsHiddenFalse(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND))
+        (evaluationRepository.findVisibleById(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND))
             .toDisplay(userId)
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -237,7 +238,7 @@ class EvaluationService(
     ): EvaluationReport {
         if (request.content.isBlank()) throw SnuttException(ErrorType.EVALUATION_REPORT_CONTENT_BLANK)
         val evaluation =
-            evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
+            evaluationRepository.findVisibleById(evaluationId)
                 ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
         if (evaluation.userId == userId) throw SnuttException(ErrorType.MY_EVALUATION_REPORT)
         return conflictAs(ErrorType.DUPLICATE_EVALUATION_REPORT) {
@@ -272,13 +273,14 @@ class EvaluationService(
         return evaluation.toDisplay(userId, isLiked = false)
     }
 
-    fun getCourse(courseId: Long): Course = courseRepository.findByIdOrNull(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
+    fun getCourse(courseId: Long): Course =
+        courseRepository.findWithInstructor(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
 
     private fun getLecture(lectureId: Long): Lecture =
         lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
 
     private fun lockEvaluation(evaluationId: Long): Evaluation =
-        evaluationRepository.findForUpdateByIdAndIsHiddenFalse(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
+        evaluationRepository.findVisibleForUpdate(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
 
     private fun lockMyEvaluation(
         userId: Long,

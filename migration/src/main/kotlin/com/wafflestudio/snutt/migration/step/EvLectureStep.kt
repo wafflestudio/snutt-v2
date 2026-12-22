@@ -39,17 +39,18 @@ class EvLectureStep(
                         return@query
                     }
                     val courseNumber = rs.getString("course_number").trim()
+                    val instructor = rs.getString("instructor").trim().nullIfBlank()
                     val lectureNumber = lectureNumbers.merge(Triple(year, semester, courseNumber), 1, Int::plus)!!
                     out.add(
                         ids.next(),
                         ObjectId().toHexString(),
-                        courseId,
+                        courseId.takeIf { instructor != null },
                         year,
                         semester,
                         courseNumber,
                         lectureNumber.toString().padStart(3, '0'),
                         rs.getString("title"),
-                        rs.getString("instructor").trim().nullIfBlank(),
+                        instructor,
                         rs.getString("department").nullIfBlank(),
                         rs.getString("academic_year").nullIfBlank(),
                         rs.getString("category").nullIfBlank(),

@@ -18,6 +18,9 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 
+private const val VISIBLE_EVALUATIONS =
+    "FROM Evaluation e WHERE e.isHidden = false AND EXISTS (SELECT 1 FROM Course c WHERE c.id = e.courseId AND TRIM(c.instructor) <> '')"
+
 interface EvaluationRepository :
     JpaRepository<Evaluation, Long>,
     KotlinJdslJpqlExecutor {
@@ -56,12 +59,15 @@ interface EvaluationRepository :
         limit: Int,
     ): List<Evaluation>
 
-    fun countByUserIdAndIsHiddenFalse(userId: Long): Long
+    @Query("SELECT COUNT(e) $VISIBLE_EVALUATIONS AND e.userId = :userId")
+    fun countMine(userId: Long): Long
 
-    fun findByIdAndIsHiddenFalse(id: Long): Evaluation?
+    @Query("SELECT e $VISIBLE_EVALUATIONS AND e.id = :id")
+    fun findVisibleById(id: Long): Evaluation?
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    fun findForUpdateByIdAndIsHiddenFalse(id: Long): Evaluation?
+    @Query("SELECT e $VISIBLE_EVALUATIONS AND e.id = :id")
+    fun findVisibleForUpdate(id: Long): Evaluation?
 
     @Query(
         "SELECT new com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluatedCourseSemester(e.courseId, e.year, e.semester) " +
@@ -73,8 +79,7 @@ interface EvaluationRepository :
     ): List<EvaluatedCourseSemester>
 
     @Query(
-        "SELECT e FROM Evaluation e WHERE e.userId = :userId AND e.isHidden = false " +
-            "AND (:cursorId IS NULL OR e.id < :cursorId) ORDER BY e.id DESC",
+        "SELECT e $VISIBLE_EVALUATIONS AND e.userId = :userId AND (:cursorId IS NULL OR e.id < :cursorId) ORDER BY e.id DESC",
     )
     fun findMine(
         userId: Long,
@@ -176,18 +181,12 @@ interface EvaluationRepository :
                 predicates += path(Evaluation::isHidden).equal(false)
                 cursorId?.let { predicates += path(Evaluation::id).lessThan(it) }
                 tagPredicate(tag)?.let { predicates += it }
-                val query = select(entity(Evaluation::class))
-                val from =
-                    if (tag != EvaluationTag.RECENT && tag != EvaluationTag.LIBERAL_EDUCATION) {
-                        query.from(
-                            entity(Evaluation::class),
-                            join(Course::class).on(path(Course::id).equal(path(Evaluation::courseId))),
-                        )
-                    } else {
-                        query.from(entity(Evaluation::class))
-                    }
-                from
-                    .where(and(*predicates.toTypedArray()))
+                predicates += trim(path(Course::instructor)).notEqual("")
+                select(entity(Evaluation::class))
+                    .from(
+                        entity(Evaluation::class),
+                        join(Course::class).on(path(Course::id).equal(path(Evaluation::courseId))),
+                    ).where(and(*predicates.toTypedArray()))
                     .orderBy(path(Evaluation::id).desc())
             }
         }.filterNotNull()

@@ -53,7 +53,7 @@ class CourseSearchService(
         courseId: Long,
         userId: Long,
     ): CourseWithLectures {
-        val course = courseRepository.findById(courseId).orElseThrow { SnuttException(ErrorType.COURSE_NOT_FOUND) }
+        val course = courseRepository.findWithInstructor(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         val evaluated = evaluationRepository.findEvaluatedCourseSemesters(userId, listOf(courseId)).map { it.year to it.semester }.toSet()
         return CourseWithLectures(
             course,

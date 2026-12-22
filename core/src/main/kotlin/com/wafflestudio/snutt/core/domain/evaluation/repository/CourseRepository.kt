@@ -49,6 +49,9 @@ interface CourseRepository :
         instructor: String,
     ): Course?
 
+    @Query("select c from Course c where c.id = :courseId and trim(c.instructor) <> ''")
+    fun findWithInstructor(courseId: Long): Course?
+
     fun findAllByCourseNumberIn(courseNumbers: Collection<String>): List<Course>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -100,7 +103,7 @@ interface CourseRepository :
     ): List<Course> =
         findAll(offset = 0, limit = limit) {
             jpql {
-                val conditions = mutableListOf<Predicate>()
+                val conditions = mutableListOf<Predicate>(trim(path(Course::instructor)).notEqual(""))
                 val filters = lectureFilters(criteria)
                 // 학점·학년·구분·학기 단독 검색은 MySQL이 과목 순서로 읽다가 한 페이지에서 멈출 수 있다.
                 val joinLectures =
@@ -226,6 +229,7 @@ interface CourseRepository :
                 ).where(
                     and(
                         path(Timetable::userId).equal(userId),
+                        trim(path(Course::instructor)).notEqual(""),
                         or(
                             *semesters
                                 .map {
@@ -256,6 +260,7 @@ interface CourseRepository :
                     jpql {
                         selectDistinct(path(Lecture::credit))
                             .from(entity(Lecture::class))
+                            .where(path(Lecture::courseId).isNotNull())
                             .orderBy(path(Lecture::credit).asc())
                     }
                 }.filterNotNull(),
@@ -266,6 +271,7 @@ interface CourseRepository :
                     jpql {
                         selectNew<YearAndSemester>(path(Lecture::year), path(Lecture::semester))
                             .from(entity(Lecture::class))
+                            .where(path(Lecture::courseId).isNotNull())
                             .groupBy(path(Lecture::year), path(Lecture::semester))
                             .orderBy(path(Lecture::year).desc(), path(Lecture::semester).desc())
                     }
@@ -284,7 +290,7 @@ interface CourseRepository :
             jpql {
                 selectDistinct(path(property))
                     .from(entity(Lecture::class))
-                    .where(and(path(property).isNotNull(), path(property).notEqual("")))
+                    .where(and(path(Lecture::courseId).isNotNull(), path(property).isNotNull(), path(property).notEqual("")))
                     .orderBy(path(property).asc())
             }
         }.filterNotNull()
