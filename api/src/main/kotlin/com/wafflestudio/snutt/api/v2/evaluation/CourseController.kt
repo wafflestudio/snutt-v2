@@ -14,6 +14,7 @@ import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.service.CourseSearchService
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -70,6 +71,7 @@ class CourseController(
     @GetMapping("")
     fun searchCourses(
         @RequestParam(required = false, defaultValue = "") query: String,
+        // OpenAPI 문서에는 파라미터를 그대로 노출하고, 값은 쉼표 분리를 피해 요청에서 원문으로 읽는다.
         @RequestParam(required = false) classification: List<String>?,
         @RequestParam(required = false) department: List<String>?,
         @RequestParam(required = false) academicYear: List<String>?,
@@ -79,6 +81,7 @@ class CourseController(
         @RequestParam(required = false) year: Int?,
         @RequestParam(required = false) semester: Semester?,
         @RequestParam(required = false) cursor: String?,
+        request: HttpServletRequest,
         @CurrentClient clientInfo: ClientInfo,
     ): CursorPage<CourseResponse> {
         if ((year == null) != (semester == null)) throw SnuttException(ErrorType.INVALID_PARAMETER)
@@ -88,18 +91,20 @@ class CourseController(
                 CourseSearchCriteria(
                     query = query,
                     language = clientInfo.language,
-                    classification = classification.orEmpty(),
-                    department = department.orEmpty(),
-                    academicYear = academicYear.orEmpty(),
+                    classification = request.rawValues("classification"),
+                    department = request.rawValues("department"),
+                    academicYear = request.rawValues("academicYear"),
                     credit = credit.orEmpty(),
-                    category = category.orEmpty(),
-                    categoryPre2025 = categoryPre2025.orEmpty().map(LectureCategoryPre2025::toKorean),
+                    category = request.rawValues("category"),
+                    categoryPre2025 = request.rawValues("categoryPre2025").map(LectureCategoryPre2025::toKorean),
                     yearSemesters = yearSemesters,
                 ),
                 cursor,
             )
         return page.map { it.toResponse(it.nameIn(clientInfo.language)) }
     }
+
+    private fun HttpServletRequest.rawValues(name: String): List<String> = getParameterValues(name)?.filter { it.isNotBlank() }.orEmpty()
 
     @GetMapping("/{courseId}")
     fun getCourse(
