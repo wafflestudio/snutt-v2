@@ -1,10 +1,12 @@
 package com.wafflestudio.snutt.api.evaluation
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
+import com.wafflestudio.snutt.api.error.problemType
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
@@ -211,6 +213,30 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals(200, report.statusCode.value())
         val duplicateReport = post("/v2/evaluations/$evaluationId/report", """{"content":"신고"}""", secondVerifiedToken)
         assertEquals(409, duplicateReport.statusCode.value())
+    }
+
+    @Test
+    fun `강의평 내용이 최대 길이를 넘으면 내용 초과 오류를 돌려준다`() {
+        val tooLong = "가".repeat(10_001)
+        val create = post("/v2/lectures/$lectureId/evaluations", evalBody(content = tooLong), verifiedToken)
+        assertEquals(400, create.statusCode.value())
+        assertEquals(ErrorType.EVALUATION_CONTENT_TOO_LONG.problemType.toString(), body(create)["type"].asString())
+
+        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        val evaluationId = body(created)["id"].asLong()
+        val update = patch("/v2/evaluations/$evaluationId", """{"content":"$tooLong"}""", verifiedToken)
+        assertEquals(400, update.statusCode.value())
+        assertEquals(ErrorType.EVALUATION_CONTENT_TOO_LONG.problemType.toString(), body(update)["type"].asString())
+    }
+
+    @Test
+    fun `신고 내용이 최대 길이를 넘으면 내용 초과 오류를 돌려준다`() {
+        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        val evaluationId = body(created)["id"].asLong()
+        val tooLong = "가".repeat(1_001)
+        val response = post("/v2/evaluations/$evaluationId/report", """{"content":"$tooLong"}""", secondVerifiedToken)
+        assertEquals(400, response.statusCode.value())
+        assertEquals(ErrorType.EVALUATION_REPORT_CONTENT_TOO_LONG.problemType.toString(), body(response)["type"].asString())
     }
 
     @Test
