@@ -256,19 +256,19 @@ interface CourseRepository :
     fun getVocabulary(language: Language): CourseVocabulary {
         val english = language == Language.EN
         return CourseVocabulary(
-            classification = distinctStrings(if (english) Lecture::classificationEn else Lecture::classification),
-            department = distinctStrings(if (english) Lecture::departmentEn else Lecture::department),
-            academicYear = distinctStrings(if (english) Lecture::academicYearEn else Lecture::academicYear),
+            classification = distinctCourseStrings(if (english) Course::classificationEn else Course::classification),
+            department = distinctCourseStrings(if (english) Course::departmentEn else Course::department),
+            academicYear = distinctCourseStrings(if (english) Course::academicYearEn else Course::academicYear),
             credit =
                 findAll {
                     jpql {
-                        selectDistinct(path(Lecture::credit))
-                            .from(entity(Lecture::class))
-                            .orderBy(path(Lecture::credit).asc())
+                        selectDistinct(path(Course::credit))
+                            .from(entity(Course::class))
+                            .orderBy(path(Course::credit).asc())
                     }
                 }.filterNotNull(),
-            category = distinctStrings(if (english) Lecture::categoryEn else Lecture::category),
-            categoryPre2025 = distinctStrings(Lecture::categoryPre2025),
+            category = distinctCourseStrings(if (english) Course::categoryEn else Course::category),
+            categoryPre2025 = distinctCourseStrings(Course::categoryPre2025),
             semesters =
                 findAll {
                     jpql {
@@ -287,11 +287,11 @@ interface CourseRepository :
         )
     }
 
-    private fun distinctStrings(property: KProperty1<Lecture, String?>): List<String> =
+    private fun distinctCourseStrings(property: KProperty1<Course, String?>): List<String> =
         findAll {
             jpql {
                 selectDistinct(path(property))
-                    .from(entity(Lecture::class))
+                    .from(entity(Course::class))
                     .where(and(path(property).isNotNull(), path(property).notEqual("")))
                     .orderBy(path(property).asc())
             }
