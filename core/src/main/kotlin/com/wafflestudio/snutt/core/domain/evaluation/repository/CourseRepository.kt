@@ -101,7 +101,25 @@ interface CourseRepository :
         findAll(offset = 0, limit = limit) {
             jpql {
                 val conditions = mutableListOf<Predicate>()
-                conditions += lectureFilters(criteria)
+                val filters = lectureFilters(criteria)
+                // 학점·학년·구분·학기 단독 검색은 MySQL이 과목 순서로 읽다가 한 페이지에서 멈출 수 있다.
+                val joinLectures =
+                    filters.size == 1 && criteria.department.isEmpty() && criteria.category.isEmpty() && criteria.categoryPre2025.isEmpty()
+                val courses =
+                    if (joinLectures) {
+                        conditions += filters
+                        selectDistinct(entity(Course::class)).from(
+                            entity(Course::class),
+                            join(Lecture::class).on(path(Lecture::courseId).equal(path(Course::id))),
+                        )
+                    } else {
+                        if (filters.isNotEmpty()) {
+                            val ids =
+                                jpql { select(path(Lecture::courseId)).from(entity(Lecture::class)).where(and(*filters.toTypedArray())) }
+                            conditions += path(Course::id).`in`(ids.asSubquery())
+                        }
+                        select(entity(Course::class)).from(entity(Course::class))
+                    }
                 criteria.query.split(' ').filter { it.isNotBlank() }.forEach { word ->
                     val alternatives = mutableListOf<Predicate>()
                     when (val intent = SearchKeywordClassifier.classify(word, criteria.language)) {
@@ -128,8 +146,7 @@ interface CourseRepository :
                             and(path(Course::evalCount).equal(it.evalCount), path(Course::id).greaterThan(it.courseId)),
                         )
                 }
-                select(entity(Course::class))
-                    .from(entity(Course::class))
+                courses
                     .where(and(*conditions.toTypedArray()))
                     .orderBy(path(Course::evalCount).desc(), path(Course::id).asc())
             }
@@ -137,57 +154,32 @@ interface CourseRepository :
 
     private fun Jpql.lectureFilters(criteria: CourseSearchCriteria): List<Predicate> {
         val english = criteria.language == Language.EN
-        val conditions = mutableListOf<Predicate>()
+        val filters = mutableListOf<Predicate>()
+        if (criteria.yearSemesters.isNotEmpty()) {
+            filters +=
+                or(
+                    *criteria.yearSemesters
+                        .map {
+                            and(path(Lecture::year).equal(it.year), path(Lecture::semester).equal(it.semester))
+                        }.toTypedArray(),
+                )
+        }
         criteria.department.takeIf { it.isNotEmpty() }?.let {
-            conditions += path(if (english) Course::departmentEn else Course::department).`in`(it)
+            filters += path(if (english) Lecture::departmentEn else Lecture::department).`in`(it)
         }
-        if (criteria.yearSemesters.isEmpty()) {
-            criteria.credit.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::credit).`in`(it) }
-            criteria.academicYear.takeIf { it.isNotEmpty() }?.let {
-                conditions += path(if (english) Course::academicYearEn else Course::academicYear).`in`(it)
-            }
-            criteria.classification.takeIf { it.isNotEmpty() }?.let {
-                conditions += path(if (english) Course::classificationEn else Course::classification).`in`(it)
-            }
-            criteria.category.takeIf { it.isNotEmpty() }?.let {
-                conditions += path(if (english) Course::categoryEn else Course::category).`in`(it)
-            }
-            criteria.categoryPre2025.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::categoryPre2025).`in`(it) }
-        } else {
-            conditions += scopedLectures(criteria, english)
+        criteria.credit.takeIf { it.isNotEmpty() }?.let { filters += path(Lecture::credit).`in`(it) }
+        criteria.academicYear.takeIf { it.isNotEmpty() }?.let {
+            filters += path(if (english) Lecture::academicYearEn else Lecture::academicYear).`in`(it)
         }
-        return conditions
+        criteria.classification.takeIf { it.isNotEmpty() }?.let {
+            filters += path(if (english) Lecture::classificationEn else Lecture::classification).`in`(it)
+        }
+        criteria.category.takeIf { it.isNotEmpty() }?.let {
+            filters += path(if (english) Lecture::categoryEn else Lecture::category).`in`(it)
+        }
+        criteria.categoryPre2025.takeIf { it.isNotEmpty() }?.let { filters += path(Lecture::categoryPre2025).`in`(it) }
+        return filters
     }
-
-    private fun Jpql.scopedLectures(
-        criteria: CourseSearchCriteria,
-        english: Boolean,
-    ): Predicate =
-        path(Course::id).`in`(
-            jpql {
-                val scoped = entity(Lecture::class, "scoped")
-                val filters = mutableListOf<Predicate>()
-                filters +=
-                    or(
-                        *criteria.yearSemesters
-                            .map {
-                                and(scoped.path(Lecture::year).equal(it.year), scoped.path(Lecture::semester).equal(it.semester))
-                            }.toTypedArray(),
-                    )
-                criteria.credit.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::credit).`in`(it) }
-                criteria.academicYear.takeIf { it.isNotEmpty() }?.let {
-                    filters += scoped.path(if (english) Lecture::academicYearEn else Lecture::academicYear).`in`(it)
-                }
-                criteria.classification.takeIf { it.isNotEmpty() }?.let {
-                    filters += scoped.path(if (english) Lecture::classificationEn else Lecture::classification).`in`(it)
-                }
-                criteria.category.takeIf { it.isNotEmpty() }?.let {
-                    filters += scoped.path(if (english) Lecture::categoryEn else Lecture::category).`in`(it)
-                }
-                criteria.categoryPre2025.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::categoryPre2025).`in`(it) }
-                select(scoped.path(Lecture::courseId)).from(scoped).where(and(*filters.toTypedArray()))
-            }.asSubquery(),
-        )
 
     private fun Jpql.text(
         conditions: MutableList<Predicate>,
@@ -256,19 +248,19 @@ interface CourseRepository :
     fun getVocabulary(language: Language): CourseVocabulary {
         val english = language == Language.EN
         return CourseVocabulary(
-            classification = distinctCourseStrings(if (english) Course::classificationEn else Course::classification),
-            department = distinctCourseStrings(if (english) Course::departmentEn else Course::department),
-            academicYear = distinctCourseStrings(if (english) Course::academicYearEn else Course::academicYear),
+            classification = distinctStrings(if (english) Lecture::classificationEn else Lecture::classification),
+            department = distinctStrings(if (english) Lecture::departmentEn else Lecture::department),
+            academicYear = distinctStrings(if (english) Lecture::academicYearEn else Lecture::academicYear),
             credit =
                 findAll {
                     jpql {
-                        selectDistinct(path(Course::credit))
-                            .from(entity(Course::class))
-                            .orderBy(path(Course::credit).asc())
+                        selectDistinct(path(Lecture::credit))
+                            .from(entity(Lecture::class))
+                            .orderBy(path(Lecture::credit).asc())
                     }
                 }.filterNotNull(),
-            category = distinctCourseStrings(if (english) Course::categoryEn else Course::category),
-            categoryPre2025 = distinctCourseStrings(Course::categoryPre2025),
+            category = distinctStrings(if (english) Lecture::categoryEn else Lecture::category),
+            categoryPre2025 = distinctStrings(Lecture::categoryPre2025),
             semesters =
                 findAll {
                     jpql {
@@ -287,11 +279,11 @@ interface CourseRepository :
         )
     }
 
-    private fun distinctCourseStrings(property: KProperty1<Course, String?>): List<String> =
+    private fun distinctStrings(property: KProperty1<Lecture, String?>): List<String> =
         findAll {
             jpql {
                 selectDistinct(path(property))
-                    .from(entity(Course::class))
+                    .from(entity(Lecture::class))
                     .where(and(path(property).isNotNull(), path(property).notEqual("")))
                     .orderBy(path(property).asc())
             }

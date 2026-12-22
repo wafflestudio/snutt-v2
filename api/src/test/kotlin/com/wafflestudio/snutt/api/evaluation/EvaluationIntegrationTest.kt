@@ -19,7 +19,6 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -442,53 +441,32 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `과목 필터 목록은 최신 강의 값으로 만든다`() {
-        val course = courseRepository.save(Course(courseNumber = "VOC.101", instructor = "교수", title = "어휘과목"))
+    fun `과목 검색은 같은 강좌의 개설 학기와 필터를 함께 확인한다`() {
+        val lecture = lectureRepository.findById(lectureId).orElseThrow()
         lectureRepository.save(
             Lecture(
                 year = 2025,
                 semester = Semester.SPRING,
-                courseNumber = "VOC.101",
+                courseNumber = lecture.courseNumber,
                 lectureNumber = "001",
-                courseTitle = "어휘과목",
-                instructor = "교수",
+                courseTitle = lecture.courseTitle,
+                instructor = lecture.instructor,
                 department = "옛학과",
-                academicYear = "1학년",
                 classification = "교양",
-                category = "옛영역",
                 credit = 2,
-                courseId = course.id,
+                courseId = courseId,
             ),
         )
-        lectureRepository.save(
-            Lecture(
-                year = 2026,
-                semester = Semester.AUTUMN,
-                courseNumber = "VOC.101",
-                lectureNumber = "001",
-                courseTitle = "어휘과목",
-                instructor = "교수",
-                department = "새학과",
-                academicYear = "2학년",
-                classification = "전필",
-                category = "새영역",
-                credit = 3,
-                courseId = course.id,
-            ),
-        )
-        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(course.id!!)) }
-        val tags = body(get("/v2/tags/courses", verifiedToken))
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(courseId)) }
+        val departments = body(get("/v2/tags/courses", verifiedToken))["department"].values().map { it.asString() }
+        assertTrue(departments.containsAll(listOf("옛학과", "컴퓨터공학부")))
 
-        fun values(name: String) = tags[name].values().map { it.asString() }
-        assertFalse(values("department").contains("옛학과"))
-        assertTrue(values("department").contains("새학과"))
-        assertFalse(values("classification").contains("교양"))
-        assertTrue(values("classification").contains("전필"))
-        assertFalse(values("academicYear").contains("1학년"))
-        assertTrue(values("academicYear").contains("2학년"))
-        assertFalse(values("category").contains("옛영역"))
-        assertTrue(values("category").contains("새영역"))
-        assertFalse(tags["credit"].values().map { it.asInt() }.contains(2))
-        assertTrue(tags["credit"].values().map { it.asInt() }.contains(3))
+        fun search(filters: String) = body(get("/v2/courses?$filters", verifiedToken))["content"].values().map { it["id"].asLong() }
+        assertEquals(listOf(courseId), search("department=옛학과"))
+        assertEquals(listOf(courseId), search("credit=2"))
+        assertEquals(listOf(courseId), search("department=옛학과&credit=2&classification=교양&year=2025&semester=1"))
+        assertEquals(emptyList<Long>(), search("department=옛학과&credit=3"))
+        assertEquals(emptyList<Long>(), search("department=옛학과&year=2026&semester=3"))
+        assertEquals(listOf(courseId), search("department=옛학과&department=컴퓨터공학부"))
     }
 }
