@@ -6,6 +6,7 @@ import com.wafflestudio.snutt.migration.MigrationContext
 import com.wafflestudio.snutt.migration.MigrationStep
 import com.wafflestudio.snutt.migration.MigrationSupport
 import com.wafflestudio.snutt.migration.MongoSource
+import com.wafflestudio.snutt.migration.nullIfBlank
 import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
@@ -62,7 +63,7 @@ class CourseStep(
         return writer("course", COLUMNS).use { out ->
             mongo.each("lectures") { doc ->
                 val courseNumber = doc.requireStr("course_number").trim()
-                val instructor = doc.str("instructor").orEmpty().trim()
+                val instructor = doc.str("instructor")?.trim().nullIfBlank() ?: return@each
                 val key = context.courseKey(courseNumber, instructor)
                 if (context.courseIds.containsKey(key)) return@each
                 val id = ids.next()

@@ -54,8 +54,7 @@ class LectureStep(
                         context.lectureSemesters += doc.requireInt("year") to doc.requireInt("semester")
 
                         val instructor = doc.str("instructor").nullIfBlank()
-                        val courseId =
-                            context.courseIds[context.courseKey(doc.str("course_number"), instructor)]
+                        val courseId = instructor?.let { context.courseIds[context.courseKey(doc.str("course_number"), it)] }
                         val places = doc.docs("class_time_json")
 
                         lectures.add(
