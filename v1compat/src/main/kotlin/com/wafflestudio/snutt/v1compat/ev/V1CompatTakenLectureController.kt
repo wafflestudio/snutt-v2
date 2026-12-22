@@ -6,7 +6,6 @@ import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.core.common.client.select
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.evaluation.service.CourseSearchService
 import com.wafflestudio.snutt.core.domain.evaluation.service.LectureTakenByUser
@@ -245,21 +244,18 @@ class V1CompatCourseSearchController(
         val language = clientInfo.language
         val result = courseSearchService.getCourseWithLectures(courseId, user.id!!)
         val course = result.course
-        val latestLecture = course.latestLectureId?.let { id -> result.lectures.firstOrNull { it.lecture.id == id }?.lecture }
-        val next = SemesterCalendar.next()
         return LegacyCourseWithSemestersResponse(
             id = course.id,
-            title = language.select(course.title, latestLecture?.courseTitleEn),
-            instructor = language.select(course.instructor, latestLecture?.instructorEn),
-            department = language.select(latestLecture?.department, latestLecture?.departmentEn),
+            title = language.select(course.title, course.titleEn),
+            instructor = language.select(course.instructor, course.instructorEn),
+            department = language.select(course.department, course.departmentEn),
             courseNumber = course.courseNumber,
-            credit = latestLecture?.credit,
-            academicYear = language.select(latestLecture?.academicYear, latestLecture?.academicYearEn),
-            category = language.select(latestLecture?.category, latestLecture?.categoryEn),
-            classification = language.select(latestLecture?.classification, latestLecture?.classificationEn),
+            credit = course.credit,
+            academicYear = language.select(course.academicYear, course.academicYearEn),
+            category = language.select(course.category, course.categoryEn),
+            classification = language.select(course.classification, course.classificationEn),
             semesterLectures =
                 result.lectures
-                    .filterNot { it.lecture.year == next.year && it.lecture.semester == next.semester }
                     .groupBy { it.lecture.year to it.lecture.semester }
                     .values
                     .map { group ->

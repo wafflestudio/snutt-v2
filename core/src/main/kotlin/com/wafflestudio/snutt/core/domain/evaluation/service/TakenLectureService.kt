@@ -2,6 +2,7 @@ package com.wafflestudio.snutt.core.domain.evaluation.service
 
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.model.YearAndSemester
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
@@ -41,6 +42,7 @@ class TakenLectureService(
             coursebookRepository
                 .findAllByOrderByYearDescSemesterDesc()
                 .drop(1)
+                .filter { SemesterCalendar.hasStarted(it.year, it.semester) }
                 .take(2)
                 .map { YearAndSemester(it.year, it.semester) }
         if (targetSemesters.isEmpty()) return emptyList()
