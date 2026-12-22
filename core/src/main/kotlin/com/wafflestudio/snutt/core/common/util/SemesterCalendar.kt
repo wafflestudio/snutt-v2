@@ -26,6 +26,12 @@ object SemesterCalendar {
         return YearAndSemester(date.year + 1, Semester.SPRING)
     }
 
+    fun hasStarted(
+        year: Int,
+        semester: Semester,
+        date: LocalDate = LocalDate.now(KST),
+    ): Boolean = date >= dateRange(year, semester).start
+
     fun dateRange(
         year: Int,
         semester: Semester,
