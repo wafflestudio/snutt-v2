@@ -126,7 +126,7 @@ enum class ErrorType(
     ),
     EVALUATION_CONTENT_TOO_LONG(
         HttpStatus.BAD_REQUEST,
-        LocalizedMessage(ko = "강의평은 최대 10,000자까지 작성할 수 있습니다", en = "Course reviews can be up to 10,000 characters"),
+        LocalizedMessage(ko = "강의평은 최대 1,000자까지 작성할 수 있습니다", en = "Course reviews can be up to 1,000 characters"),
         LocalizedMessage(ko = "강의평 내용 초과", en = "Review too long"),
     ),
     EVALUATION_RATING_OUT_OF_RANGE(

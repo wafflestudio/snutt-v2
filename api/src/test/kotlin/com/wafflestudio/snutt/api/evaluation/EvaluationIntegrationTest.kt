@@ -217,12 +217,13 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
 
     @Test
     fun `강의평 내용이 최대 길이를 넘으면 내용 초과 오류를 돌려준다`() {
-        val tooLong = "가".repeat(10_001)
+        val tooLong = "가".repeat(1_001)
         val create = post("/v2/lectures/$lectureId/evaluations", evalBody(content = tooLong), verifiedToken)
         assertEquals(400, create.statusCode.value())
         assertEquals(ErrorType.EVALUATION_CONTENT_TOO_LONG.problemType.toString(), body(create)["type"].asString())
 
-        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(content = "가".repeat(1_000)), verifiedToken)
+        assertEquals(200, created.statusCode.value())
         val evaluationId = body(created)["id"].asLong()
         val update = patch("/v2/evaluations/$evaluationId", """{"content":"$tooLong"}""", verifiedToken)
         assertEquals(400, update.statusCode.value())
