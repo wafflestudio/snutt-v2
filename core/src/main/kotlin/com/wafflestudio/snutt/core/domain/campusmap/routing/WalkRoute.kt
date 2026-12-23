@@ -8,12 +8,6 @@ data class WalkStep(
     val forward: Boolean,
 )
 
-data class WalkSegment(
-    val kind: WalkEdgeKind,
-    val estimated: Boolean,
-    val points: List<GeoCoordinate>,
-)
-
 data class ElevationPoint(
     val distanceM: Double,
     val elevationM: Double,
@@ -30,9 +24,6 @@ data class WalkRoute(
     val descentM: Double,
     val stairsM: Double,
     val stairFlights: Int,
-    val indoorM: Double,
-    val estimatedM: Double,
     val points: List<GeoCoordinate>,
-    val segments: List<WalkSegment>,
     val elevationProfile: List<ElevationPoint>,
 )
