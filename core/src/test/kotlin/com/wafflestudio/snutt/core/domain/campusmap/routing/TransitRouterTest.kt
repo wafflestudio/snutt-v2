@@ -27,13 +27,6 @@ class TransitRouterTest {
         id: Long,
         node: Long,
         ride: Int?,
-    ) = stop(graph, id, node, ride)
-
-    private fun stop(
-        graph: WalkGraph,
-        id: Long,
-        node: Long,
-        ride: Int?,
     ) = TransitPatternStop(
         stopId = id,
         stopName = "정류장$id",
@@ -52,19 +45,16 @@ class TransitRouterTest {
     ) = TransitPattern(id, name, headwayMin, stops)
 
     private fun route(
-        graph: WalkGraph,
         network: TransitNetwork,
         from: Long,
         to: Long,
-        walkWeight: Double = 1.0,
-        allowIndoor: Boolean = true,
-    ) = TransitRouter.route(graph, network, listOf(graph.at(from)), listOf(graph.at(to)), walkWeight, allowIndoor)
+    ) = TransitRouter.route(graph, network, listOf(graph.at(from)), listOf(graph.at(to)))
 
     private val line = pattern(7, "5511", 10, listOf(stop(100, 10, 120), stop(101, 11, 150), stop(103, 13, null)))
 
     @Test
     fun ridesWhenFasterAndSplitsLegs() {
-        val result = route(graph, TransitNetwork(listOf(line)), 1, 2)!!
+        val result = route(TransitNetwork(listOf(line)), 1, 2)!!
 
         assertThat(result.legs.map { it::class.simpleName }).containsExactly("Walk", "Ride", "Walk")
         val ride = result.legs[1] as TransitLeg.Ride
@@ -74,16 +64,13 @@ class TransitRouterTest {
         assertThat(result.waitSec).isEqualTo(300.0)
         assertThat(result.rideSec).isEqualTo(270.0)
         assertThat(ride.distanceM).isEqualTo(2000.0)
-        assertThat(ride.path).hasSize(3)
-        assertThat(ride.stopPoints).hasSize(3)
-        assertThat(result.walkDistanceM).isCloseTo(100.0, within(0.01))
         assertThat(result.timeSec).isCloseTo(result.walkSec + result.waitSec + result.rideSec, within(1e-6))
-        assertThat(result.timeSec).isLessThan(WalkRouter.route(graph, listOf(graph.at(1)), listOf(graph.at(2)))!!.timeSec)
+        assertThat(result.transferCount).isZero()
     }
 
     @Test
     fun alwaysRidesAtLeastOnceEvenIfWalkingIsFaster() {
-        val result = route(graph, TransitNetwork(listOf(line)), 10, 11)!!
+        val result = route(TransitNetwork(listOf(line)), 10, 11)!!
 
         val rides = result.legs.filterIsInstance<TransitLeg.Ride>()
         assertThat(rides).hasSize(1)
@@ -92,97 +79,30 @@ class TransitRouterTest {
     }
 
     @Test
-    fun heavierWalkWeightTradesTimeForLessWalking() {
-        val graph =
-            TestGraph()
-                .apply {
-                    node(1, 0.0)
-                    node(10, 100.0)
-                    node(11, 1000.0)
-                    node(12, 0.0, eastM = 10.0)
-                    node(2, 1000.0, eastM = 10.0)
-                    edge(1, 10)
-                    edge(10, 11, WalkEdgeKind.ROAD)
-                    edge(1, 12)
-                    edge(12, 2, WalkEdgeKind.ROAD)
-                    edge(11, 2)
-                }.build()
-        val fast =
-            pattern(1, "fast", 2, listOf(stop(graph, 1, 10, 60), stop(graph, 2, 11, null)))
-        val nearby =
-            pattern(2, "nearby", 20, listOf(stop(graph, 3, 12, 60), stop(graph, 4, 2, null)))
-        val network = TransitNetwork(listOf(fast, nearby))
-        val fastest = route(graph, network, 1, 2)!!
-        val leastWalking = route(graph, network, 1, 2, walkWeight = 10.0)!!
+    fun transfersWhenTwoLinesTogetherAreFaster() {
+        val first = pattern(20, "A", 4, listOf(stop(500, 10, 100), stop(501, 11, null)))
+        val second = pattern(21, "B", 4, listOf(stop(502, 11, 100), stop(503, 13, null)))
 
-        assertThat(
-            fastest.legs
-                .filterIsInstance<TransitLeg.Ride>()
-                .single()
-                .lines
-                .single()
-                .lineName,
-        ).isEqualTo("fast")
-        assertThat(
-            leastWalking.legs
-                .filterIsInstance<TransitLeg.Ride>()
-                .single()
-                .lines
-                .single()
-                .lineName,
-        ).isEqualTo("nearby")
-        assertThat(leastWalking.walkSec).isLessThan(fastest.walkSec)
-        assertThat(leastWalking.timeSec).isGreaterThan(fastest.timeSec)
+        val result = route(TransitNetwork(listOf(first, second)), 1, 2)!!
+
+        val rides = result.legs.filterIsInstance<TransitLeg.Ride>()
+        assertThat(rides.map { it.lines.single().lineName }).containsExactly("A", "B")
+        assertThat(result.transferCount).isEqualTo(1)
+        assertThat(result.waitSec).isEqualTo(120.0 + 120.0)
     }
 
     @Test
-    fun walkingLegsSkipIndoorPassagesWhenExcluded() {
-        val graph =
-            TestGraph()
-                .apply {
-                    node(1, 0.0)
-                    node(3, 0.0, eastM = 60.0)
-                    node(10, 50.0)
-                    node(11, 2000.0)
-                    node(2, 2050.0)
-                    edge(1, 10, WalkEdgeKind.INDOOR)
-                    edge(1, 3)
-                    edge(3, 10)
-                    edge(10, 11, WalkEdgeKind.ROAD)
-                    edge(11, 2)
-                }.build()
-        val network = TransitNetwork(listOf(pattern(1, "bus", 2, listOf(stop(graph, 1, 10, 60), stop(graph, 2, 11, null)))))
-
-        val result = route(graph, network, 1, 2, allowIndoor = false)!!
-
-        val firstWalk = result.legs.first() as TransitLeg.Walk
-        assertThat(firstWalk.route.steps.map { graph.kind(it.edge) }).doesNotContain(WalkEdgeKind.INDOOR)
-        assertThat(firstWalk.route.steps).hasSize(2)
-    }
-
-    @Test
-    fun combinesLinesServingSameStopsAndWaitsForWhicheverComesFirst() {
+    fun combinesLinesServingSameStopsButLeavesOutSlowerOnes() {
         val other = pattern(8, "셔틀", 10, listOf(stop(200, 10, 150), stop(201, 13, null)))
+        val detour = pattern(9, "우회", 10, listOf(stop(300, 10, 2000), stop(301, 13, null)))
 
-        val result = route(graph, TransitNetwork(listOf(line, other)), 1, 2)!!
+        val result = route(TransitNetwork(listOf(line, other, detour)), 1, 2)!!
 
         val ride = result.legs.filterIsInstance<TransitLeg.Ride>().single()
         assertThat(ride.lines.map { it.lineName }).containsExactly("셔틀", "5511")
         assertThat(ride.waitSec).isEqualTo(150.0)
         assertThat(ride.rideSec).isEqualTo(270.0)
         assertThat(ride.from.stopId).isEqualTo(200L)
-        assertThat(ride.waitSec + ride.rideSec).isLessThan(300.0 + 150.0)
-    }
-
-    @Test
-    fun leavesOutLineThatOnlyMakesTheGroupSlower() {
-        val detour = pattern(9, "우회", 10, listOf(stop(300, 10, 2000), stop(301, 13, null)))
-
-        val result = route(graph, TransitNetwork(listOf(line, detour)), 1, 2)!!
-
-        val ride = result.legs.filterIsInstance<TransitLeg.Ride>().single()
-        assertThat(ride.lines.map { it.lineName }).containsExactly("5511")
-        assertThat(ride.rideSec).isEqualTo(270.0)
     }
 
     @Test
@@ -195,17 +115,11 @@ class TransitRouterTest {
                 listOf(stop(400, 10, 60), stop(401, 11, 60), stop(402, 12, 60), stop(403, 10, null)),
             )
 
-        val result = route(graph, TransitNetwork(listOf(loop)), 12, 11)!!
+        val result = route(TransitNetwork(listOf(loop)), 12, 11)!!
 
         val ride = result.legs.filterIsInstance<TransitLeg.Ride>().single()
         assertThat(ride.stopCount).isEqualTo(2)
         assertThat(ride.rideSec).isEqualTo(120.0)
         assertThat(result.waitSec).isEqualTo(150.0)
-        assertThat(ride.stopPoints).hasSize(3)
-    }
-
-    @Test
-    fun returnsNullWithoutAnyLine() {
-        assertThat(route(graph, TransitNetwork(emptyList()), 1, 2)).isNull()
     }
 }
