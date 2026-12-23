@@ -148,13 +148,12 @@ class CampusMapIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals(1166.2, walk.distanceM, 1.0)
         assertEquals(2, walk.steps.size)
 
-        val transit = routes.fastestTransit!!
+        val transit = routes.transit!!
         val ride = transit.legs.single() as TransitLeg.Ride
         assertEquals(listOf("셔틀"), ride.lines.map { it.lineName })
         assertEquals("정문", ride.from.displayName)
         assertEquals(180.0 + 60.0, transit.timeSec, 1e-9)
 
-        assertEquals(transit, routes.leastWalkingTransit)
         assertNull(routeService.routes(first, PlaceInfo(Campus.GWANAK, "없는동")))
     }
 
@@ -196,8 +195,7 @@ class CampusMapIntegrationTest : AbstractApiIntegrationTest() {
         val routes = routeService.routes(first, second)!!
 
         assertTrue(routes.walk!!.timeSec < 1800.0 + 60.0)
-        assertNull(routes.fastestTransit)
-        assertNull(routes.leastWalkingTransit)
+        assertNull(routes.transit)
     }
 
     @Test
