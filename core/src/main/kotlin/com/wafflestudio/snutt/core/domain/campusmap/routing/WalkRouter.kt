@@ -65,14 +65,9 @@ object WalkRouter {
         var descent = 0.0
         var stairs = 0.0
         var flights = 0
-        var indoor = 0.0
-        var estimated = 0.0
         val points = ArrayList<GeoCoordinate>(steps.size + 1).apply { add(graph.coordinate(start)) }
         val profile = ArrayList<ElevationPoint>(steps.size + 1)
-        val segments = ArrayList<WalkSegment>()
-        var segmentPoints = mutableListOf(graph.coordinate(start))
         var previousKind: WalkEdgeKind? = null
-        var previousEstimated = false
         var end = start
         for ((index, step) in steps.withIndex()) {
             val edge = step.edge
@@ -89,19 +84,10 @@ object WalkRouter {
                 stairs += length
                 if (previousKind != WalkEdgeKind.STEPS) flights++
             }
-            if (kind == WalkEdgeKind.INDOOR) indoor += length
-            if (graph.isEstimated(edge)) estimated += length
-            if (index > 0 && (kind != previousKind || graph.isEstimated(edge) != previousEstimated)) {
-                segments.add(WalkSegment(previousKind!!, previousEstimated, segmentPoints))
-                segmentPoints = mutableListOf(graph.coordinate(from))
-            }
-            segmentPoints.add(graph.coordinate(end))
             previousKind = kind
-            previousEstimated = graph.isEstimated(edge)
             profile.add(ElevationPoint(distance, graph.elevation(end), kind))
             points.add(graph.coordinate(end))
         }
-        if (previousKind != null) segments.add(WalkSegment(previousKind, previousEstimated, segmentPoints))
         return WalkRoute(
             start = start,
             end = end,
@@ -112,10 +98,7 @@ object WalkRouter {
             descentM = descent,
             stairsM = stairs,
             stairFlights = flights,
-            indoorM = indoor,
-            estimatedM = estimated,
             points = points,
-            segments = segments,
             elevationProfile = profile,
         )
     }

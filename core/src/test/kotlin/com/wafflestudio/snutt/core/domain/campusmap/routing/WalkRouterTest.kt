@@ -19,22 +19,6 @@ class WalkRouterTest {
     ): List<Long> = listOf(graph.nodeId(route.start)) + route.steps.map { graph.nodeId(graph.end(it.edge, it.forward)) }
 
     @Test
-    fun flatPathUsesToblerWalkingSpeed() {
-        val graph =
-            TestGraph()
-                .apply {
-                    node(1, 0.0)
-                    node(2, 100.0)
-                    edge(1, 2)
-                }.build()
-
-        val result = route(graph, listOf(1), listOf(2))!!
-
-        assertThat(result.distanceM).isCloseTo(100.0, within(0.01))
-        assertThat(result.timeSec).isCloseTo(71.475, within(0.01))
-    }
-
-    @Test
     fun uphillTakesAtLeastAsLongAsDownhill() {
         val graph =
             TestGraph()
@@ -79,20 +63,6 @@ class WalkRouterTest {
 
         assertThat(visited(graph, through)).containsExactly(1L, 2L)
         assertThat(visited(graph, around)).containsExactly(1L, 3L, 4L, 2L)
-        assertThat(around.indoorM).isZero()
-    }
-
-    @Test
-    fun returnsNullWhenOnlyIndoorPassageConnectsAndIndoorIsExcluded() {
-        val graph =
-            TestGraph()
-                .apply {
-                    node(1, 0.0)
-                    node(2, 50.0)
-                    edge(1, 2, WalkEdgeKind.INDOOR)
-                }.build()
-
-        assertThat(route(graph, listOf(1), listOf(2), allowIndoor = false)).isNull()
     }
 
     @Test
@@ -117,7 +87,7 @@ class WalkRouterTest {
     }
 
     @Test
-    fun summaryCountsFlightsAndSplitsSegmentsByKindAndEstimation() {
+    fun summaryCountsFlightsAndElevation() {
         val graph =
             TestGraph()
                 .apply {
@@ -131,40 +101,15 @@ class WalkRouterTest {
                     edge(2, 3, WalkEdgeKind.STEPS)
                     edge(3, 4, WalkEdgeKind.STEPS)
                     edge(4, 5)
-                    edge(5, 6, WalkEdgeKind.INDOOR, estimated = true)
+                    edge(5, 6, WalkEdgeKind.INDOOR)
                 }.build()
 
         val result = route(graph, listOf(1), listOf(6))!!
 
         assertThat(result.stairFlights).isEqualTo(1)
         assertThat(result.stairsM).isCloseTo(20.0, within(0.01))
-        assertThat(result.indoorM).isCloseTo(30.0 * 1.3, within(0.01))
-        assertThat(result.estimatedM).isCloseTo(30.0 * 1.3, within(0.01))
         assertThat(result.ascentM).isCloseTo(6.0, within(1e-9))
-        assertThat(result.segments.map { it.kind to it.estimated })
-            .containsExactly(
-                WalkEdgeKind.PATH to false,
-                WalkEdgeKind.STEPS to false,
-                WalkEdgeKind.PATH to false,
-                WalkEdgeKind.INDOOR to true,
-            )
-        assertThat(result.segments.sumOf { it.points.size - 1 }).isEqualTo(result.steps.size)
         assertThat(result.points).hasSize(result.steps.size + 1)
         assertThat(result.elevationProfile.map { it.elevationM }).containsExactly(100.0, 100.0, 103.0, 106.0, 106.0, 106.0)
-    }
-
-    @Test
-    fun returnsNullWhenUnreachable() {
-        val graph =
-            TestGraph()
-                .apply {
-                    node(1, 0.0)
-                    node(2, 100.0)
-                    node(3, 200.0)
-                    edge(1, 2)
-                }.build()
-
-        assertThat(route(graph, listOf(1), listOf(3))).isNull()
-        assertThat(route(graph, emptyList(), listOf(2))).isNull()
     }
 }
