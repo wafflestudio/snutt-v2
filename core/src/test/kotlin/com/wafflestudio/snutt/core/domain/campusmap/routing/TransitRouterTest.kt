@@ -93,14 +93,14 @@ class TransitRouterTest {
 
     @Test
     fun combinesLinesServingSameStopsButLeavesOutSlowerOnes() {
-        val other = pattern(8, "셔틀", 10, listOf(stop(200, 10, 150), stop(201, 13, null)))
+        val other = pattern(8, "셔틀", 10, listOf(stop(200, 10, 250), stop(201, 13, null)))
         val detour = pattern(9, "우회", 10, listOf(stop(300, 10, 2000), stop(301, 13, null)))
 
         val result = route(TransitNetwork(listOf(line, other, detour)), 1, 2)!!
 
         val ride = result.legs.filterIsInstance<TransitLeg.Ride>().single()
         assertThat(ride.lines.map { it.lineName }).containsExactly("셔틀", "5511")
-        assertThat(ride.waitSec).isEqualTo(150.0)
+        assertThat(ride.waitSec).isCloseTo(200.0, within(1e-6))
         assertThat(ride.rideSec).isEqualTo(270.0)
         assertThat(ride.from.stopId).isEqualTo(200L)
     }
