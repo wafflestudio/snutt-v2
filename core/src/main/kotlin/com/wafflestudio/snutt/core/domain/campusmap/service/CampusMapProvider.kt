@@ -15,30 +15,40 @@ class CampusMapProvider(
     @Volatile
     private var current: CampusMap? = null
 
+    @Volatile
+    private var nextRefreshAt: Instant = Instant.MIN
+
     fun current(): CampusMap {
         val map = current
-        if (map != null && !map.isExpired()) return map
-        return refreshIfExpired()
+        if (map != null && Instant.now() < nextRefreshAt) return map
+        return refreshIfDue()
     }
 
     @Synchronized
     fun refresh(): CampusMap {
         val next = loader.load()
         current = next
+        nextRefreshAt = next.loadedAt.plus(RELOAD_INTERVAL)
         log.info("캠퍼스 지도를 읽었다 (정점 {}, 간선 {})", next.graph.nodeCount, next.graph.edgeCount)
         return next
     }
 
     @Synchronized
-    private fun refreshIfExpired(): CampusMap {
+    private fun refreshIfDue(): CampusMap {
         val map = current
-        if (map != null && !map.isExpired()) return map
-        return refresh()
+        if (map != null && Instant.now() < nextRefreshAt) return map
+        if (map == null) return refresh()
+        return try {
+            refresh()
+        } catch (e: Exception) {
+            nextRefreshAt = Instant.now().plus(RETRY_INTERVAL)
+            log.warn("캠퍼스 지도를 다시 읽지 못해 읽어 둔 지도를 계속 쓴다", e)
+            map
+        }
     }
-
-    private fun CampusMap.isExpired(): Boolean = Duration.between(loadedAt, Instant.now()) >= RELOAD_INTERVAL
 
     companion object {
         private val RELOAD_INTERVAL: Duration = Duration.ofDays(1)
+        private val RETRY_INTERVAL: Duration = Duration.ofMinutes(10)
     }
 }

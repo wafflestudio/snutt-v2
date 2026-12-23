@@ -75,6 +75,7 @@ class CampusMapLoader(
                 estimatedByStructure[building.structureId]
                     .orEmpty()
                     .mapNotNull { graph.indexOf(it) }
+                    .filter { graph.hasEdges(it) }
                     .distinct()
             PlaceInfo(building.campus, building.buildingNumber) to
                 CampusMapBuilding(
