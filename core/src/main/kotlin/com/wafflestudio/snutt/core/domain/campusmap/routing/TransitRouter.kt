@@ -34,6 +34,7 @@ data class TransitRoute(
     val waitSec: Double,
     val rideSec: Double,
     val walkDistanceM: Double,
+    val transferCount: Int,
     val legs: List<TransitLeg>,
 )
 
@@ -45,7 +46,6 @@ object TransitRouter {
         network: TransitNetwork,
         sources: Collection<Int>,
         targets: Collection<Int>,
-        walkWeight: Double = 1.0,
         allowIndoor: Boolean = true,
     ): TransitRoute? {
         if (sources.isEmpty() || targets.isEmpty() || network.hops.isEmpty()) return null
@@ -77,8 +77,7 @@ object TransitRouter {
                 if (!allowIndoor && graph.kind(edge) == WalkEdgeKind.INDOOR) return@forEachEdge
                 val forward = graph.isForward(edge, w)
                 val v = layer + graph.end(edge, forward)
-                val time = graph.edgeTimeSec(edge, forward)
-                val next = c + time * walkWeight
+                val next = c + graph.edgeTimeSec(edge, forward)
                 if (next < cost[v]) {
                     cost[v] = next
                     prev[v] = u
@@ -139,6 +138,7 @@ object TransitRouter {
             waitSec = waitSec,
             rideSec = rideSec,
             walkDistanceM = walks.sumOf { it.route.distanceM },
+            transferCount = rides.size - 1,
             legs = legs,
         )
     }

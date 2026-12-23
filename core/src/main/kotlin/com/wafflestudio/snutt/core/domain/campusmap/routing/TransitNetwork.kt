@@ -1,6 +1,7 @@
 package com.wafflestudio.snutt.core.domain.campusmap.routing
 
 import com.wafflestudio.snutt.core.domain.building.model.GeoCoordinate
+import kotlin.math.pow
 
 data class TransitPatternStop(
     val stopId: Long,
@@ -67,9 +68,23 @@ class TransitHop(
         val groups =
             (2..byRide.size).map { size ->
                 val group = byRide.take(size)
-                HopChoice(group, 1 / group.sumOf { 1 / it.pattern.expectedWaitSec }, group.last().rideSec)
+                HopChoice(group, expectedFirstWaitSec(group.map { it.pattern.headwayMin * 60.0 }), group.last().rideSec)
             }
         choice = (singles + groups).minWith(compareBy<HopChoice> { it.timeSec }.thenByDescending { it.options.size })
+    }
+
+    private fun expectedFirstWaitSec(headwaysSec: List<Double>): Double {
+        var poly = doubleArrayOf(1.0)
+        for (headway in headwaysSec) {
+            val next = DoubleArray(poly.size + 1)
+            for (i in poly.indices) {
+                next[i] += poly[i]
+                next[i + 1] -= poly[i] / headway
+            }
+            poly = next
+        }
+        val end = headwaysSec.min()
+        return poly.indices.sumOf { poly[it] * end.pow(it + 1) / (it + 1) }
     }
 }
 
