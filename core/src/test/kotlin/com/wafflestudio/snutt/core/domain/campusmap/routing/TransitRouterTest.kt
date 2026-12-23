@@ -156,7 +156,7 @@ class TransitRouterTest {
         val result = route(graph, network, 1, 2, allowIndoor = false)!!
 
         val firstWalk = result.legs.first() as TransitLeg.Walk
-        assertThat(firstWalk.route.indoorM).isZero()
+        assertThat(firstWalk.route.steps.map { graph.kind(it.edge) }).doesNotContain(WalkEdgeKind.INDOOR)
         assertThat(firstWalk.route.steps).hasSize(2)
     }
 
