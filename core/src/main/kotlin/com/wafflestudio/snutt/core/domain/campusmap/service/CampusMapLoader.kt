@@ -1,5 +1,6 @@
 package com.wafflestudio.snutt.core.domain.campusmap.service
 
+import com.wafflestudio.snutt.core.domain.building.model.Campus
 import com.wafflestudio.snutt.core.domain.building.model.GeoCoordinate
 import com.wafflestudio.snutt.core.domain.building.model.PlaceInfo
 import com.wafflestudio.snutt.core.domain.campusmap.model.MapSource
@@ -64,7 +65,7 @@ class CampusMapLoader(
         val (estimatedEntrances, entrances) = entranceRepository.findAll().partition { it.source == MapSource.ESTIMATED }
         val confirmedByStructure = entrances.groupBy({ it.structureId }, { it.nodeId })
         val estimatedByStructure = estimatedEntrances.groupBy({ it.structureId }, { it.nodeId })
-        return buildingRepository.findAll().associate { building ->
+        return buildingRepository.findAll().filter { it.campus == Campus.GWANAK }.associate { building ->
             val connected =
                 confirmedByStructure[building.structureId]
                     .orEmpty()

@@ -29,7 +29,6 @@ import com.wafflestudio.snutt.core.domain.campusmap.service.CampusRouteService
 import com.wafflestudio.snutt.core.domain.campusmap.service.RoutePoint
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -199,21 +198,15 @@ class CampusMapIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun sameBuildingNumberOnAnotherCampusIsSeparateBuilding() {
+    fun noRouteToBuildingOutsideGwanak() {
         seedMap()
-        val yeongeon =
-            buildingRepository.save(
-                MapBuilding("1", Campus.YEONGEON, "연건1", "", 37.58, 127.0, structureWithoutPolygon("연건1"), MapSource.OSM),
-            )
+        buildingRepository.save(
+            MapBuilding("1", Campus.YEONGEON, "연건1", "", 37.58, 127.0, structureWithoutPolygon("연건1"), MapSource.OSM),
+        )
         val map = provider.refresh()
 
-        assertEquals(yeongeon.id, map.building(PlaceInfo(Campus.YEONGEON, "1"))!!.buildingId)
-        assertNotEquals(yeongeon.id, map.building(first)!!.buildingId)
-        assertThrows<DataAccessException> {
-            buildingRepository.save(
-                MapBuilding("1", Campus.YEONGEON, "중복", "", 37.58, 127.0, structureWithoutPolygon("중복"), MapSource.OSM),
-            )
-        }
+        assertNull(map.building(PlaceInfo(Campus.YEONGEON, "1")))
+        assertNull(routeService.routes(first, PlaceInfo(Campus.YEONGEON, "1")))
     }
 
     @Test
