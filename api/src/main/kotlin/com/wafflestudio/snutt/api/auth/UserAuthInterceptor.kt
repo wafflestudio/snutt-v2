@@ -3,6 +3,7 @@ package com.wafflestudio.snutt.api.auth
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.domain.auth.service.AccessTokenService
+import com.wafflestudio.snutt.core.domain.auth.service.RefreshConfirmer
 import com.wafflestudio.snutt.core.domain.user.service.UserService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -14,6 +15,7 @@ import org.springframework.web.servlet.HandlerInterceptor
 class UserAuthInterceptor(
     private val accessTokenService: AccessTokenService,
     private val userService: UserService,
+    private val refreshConfirmer: RefreshConfirmer,
 ) : HandlerInterceptor {
     companion object {
         const val USER_ID_ATTRIBUTE = "userId"
@@ -44,6 +46,7 @@ class UserAuthInterceptor(
             if (emailVerifiedRequired && !user.isEmailVerified) throw SnuttException(ErrorType.EMAIL_NOT_VERIFIED)
         }
 
+        payload.refreshReceipt?.let(refreshConfirmer::confirm)
         request.setAttribute(USER_ID_ATTRIBUTE, payload.userId)
         return true
     }

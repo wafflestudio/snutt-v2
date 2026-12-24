@@ -130,6 +130,13 @@ class AuthService(
         return user to TokenPair(accessToken = accessToken, refreshToken = newRefreshToken)
     }
 
+    /** 갱신으로 받은 access token이 쓰였으므로 함께 나간 refresh token을 확정한다. 이미 확정됐거나 지난 세대면 아무 일도 하지 않는다. */
+    @Transactional
+    fun confirmRefresh(receipt: RefreshReceipt) {
+        val refreshTokenRecord = refreshTokenRepository.findForUpdateById(receipt.refreshTokenId) ?: return
+        if (refreshTokenRecord.generation + 1 == receipt.generation) refreshTokenRecord.confirmPending()
+    }
+
     @Transactional
     fun issueTokens(user: User): TokenPair {
         val refreshToken = generateRefreshToken()
