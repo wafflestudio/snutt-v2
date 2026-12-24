@@ -15,4 +15,10 @@ class RefreshToken(
     @Column(nullable = false, columnDefinition = "char(64)")
     var tokenHash: String,
     var expiresAt: Instant,
+    var generation: Int = 0,
+    @Column(columnDefinition = "char(64)")
+    var pendingTokenHash: String? = null,
+    @Column(columnDefinition = "char(64)")
+    var pendingSalt: String? = null,
+    var pendingExpiresAt: Instant? = null,
 ) : BaseEntity()
