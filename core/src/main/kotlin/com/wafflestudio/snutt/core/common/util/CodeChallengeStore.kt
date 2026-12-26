@@ -43,6 +43,7 @@ class CodeChallengeStore(
         payload: String = "",
     ) {
         throttleSend(key)
+        redisTemplate.delete(attemptPrefix + key)
         val stored = Stored(payload = payload, code = code)
         redisTemplate.opsForValue().set(codePrefix + key, jsonMapper.writeValueAsString(stored), ttl)
     }
