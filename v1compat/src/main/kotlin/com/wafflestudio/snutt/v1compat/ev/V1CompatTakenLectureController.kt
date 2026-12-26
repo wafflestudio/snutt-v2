@@ -244,16 +244,29 @@ class V1CompatCourseSearchController(
         val language = clientInfo.language
         val result = courseSearchService.getCourseWithLectures(courseId, user.id!!)
         val course = result.course
+        val representative = result.lectures.firstOrNull()?.lecture
         return LegacyCourseWithSemestersResponse(
             id = course.id,
-            title = language.select(course.title, course.titleEn),
-            instructor = language.select(course.instructor, course.instructorEn),
-            department = language.select(course.department, course.departmentEn),
+            title = language.select(course.title, representative?.courseTitleEn ?: course.titleEn),
+            instructor = language.select(course.instructor, representative?.instructorEn ?: course.instructorEn),
+            department =
+                language.select(
+                    representative?.department ?: course.department,
+                    representative?.departmentEn ?: course.departmentEn,
+                ),
             courseNumber = course.courseNumber,
-            credit = course.credit,
-            academicYear = language.select(course.academicYear, course.academicYearEn),
-            category = language.select(course.category, course.categoryEn),
-            classification = language.select(course.classification, course.classificationEn),
+            credit = representative?.credit ?: course.credit,
+            academicYear =
+                language.select(
+                    representative?.academicYear ?: course.academicYear,
+                    representative?.academicYearEn ?: course.academicYearEn,
+                ),
+            category = language.select(representative?.category ?: course.category, representative?.categoryEn ?: course.categoryEn),
+            classification =
+                language.select(
+                    representative?.classification ?: course.classification,
+                    representative?.classificationEn ?: course.classificationEn,
+                ),
             semesterLectures =
                 result.lectures
                     .groupBy { it.lecture.year to it.lecture.semester }

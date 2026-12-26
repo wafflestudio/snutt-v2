@@ -1,10 +1,13 @@
 package com.wafflestudio.snutt.api.evaluation
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
+import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
+import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
@@ -18,7 +21,9 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRep
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
+import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -27,6 +32,12 @@ import org.springframework.transaction.support.TransactionTemplate
 class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var courseRepository: CourseRepository
+
+    @Autowired
+    lateinit var coursebookRepository: CoursebookRepository
+
+    @Autowired
+    lateinit var legacyTokenService: LegacyTokenService
 
     @Autowired
     lateinit var lectureRepository: LectureRepository
@@ -466,5 +477,104 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
         val tags = body(get("/v2/evaluations/tags", verifiedToken, Language.EN))
         assertEquals("Easy A", tags.single { it["key"].asString() == "SWEET" }["title"].asString())
         assertEquals("꿀강", body(get("/v2/evaluations/tags", verifiedToken)).single { it["key"].asString() == "SWEET" }["title"].asString())
+    }
+
+    @Test
+    fun `개강 전 학기 강좌는 강의평 등록과 학기 변경이 거절되고 상세 목록에서 빠진다`() {
+        val futureYear =
+            java.time.LocalDate
+                .now(java.time.ZoneId.of("Asia/Seoul"))
+                .year + 2
+        val futureLectureId =
+            saveLectureWithTimes(
+                lectureRepository,
+                lectureClassTimeRepository,
+                Lecture(
+                    year = futureYear,
+                    semester = Semester.SPRING,
+                    courseNumber = "FUTURE.001",
+                    lectureNumber = "001",
+                    courseTitle = "미래학기강좌",
+                    instructor = "미래교수",
+                    department = "컴퓨터공학부",
+                    credit = 4,
+                    courseId = courseId,
+                ),
+                listOf(ClassPlaceAndTime(DayOfWeek.MONDAY, "301", 600, 675)),
+            ).id!!
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(courseId)) }
+
+        val create = post("/v2/lectures/$futureLectureId/evaluations", evalBody(), verifiedToken)
+        assertEquals(400, create.statusCode.value())
+        assertTrue(create.body!!.contains("evaluation-semester-not-started"))
+
+        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        assertEquals(200, created.statusCode.value())
+        val evaluationId = body(created)["id"].asLong()
+        val move = patch("/v2/evaluations/$evaluationId", """{"lectureId":$futureLectureId}""", verifiedToken)
+        assertEquals(400, move.statusCode.value())
+
+        val detail = body(get("/v2/courses/$courseId", verifiedToken))["lectures"].values().map { it["id"].asLong() }
+        assertTrue(lectureId in detail)
+        assertTrue(futureLectureId !in detail)
+
+        val v1Token = legacyTokenService.issue(userRepository.findByLocalIdAndActiveTrue("evaluser1")!!)
+        val v1Move =
+            client()
+                .patch()
+                .uri("/v1/ev-service/v1/evaluations/$evaluationId")
+                .header("x-access-apikey", legacyApiKey("ios", "0"))
+                .header("x-access-token", v1Token)
+                .body("""{"semester_lecture_id":"$futureLectureId"}""")
+                .retrieve()
+                .onStatus({ true }) { _, _ -> }
+                .toEntity(String::class.java)
+        assertEquals(400, v1Move.statusCode.value(), "body=${v1Move.body}")
+        assertEquals(40040L, body(v1Move)["errcode"].asLong())
+    }
+
+    @Test
+    fun `최근 수강 강의는 미래 수강편람이 섞여 있어도 개강한 학기 중 최신 2개만 반환한다`() {
+        val now = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"))
+        val futureYear = now.year + 2
+        coursebookRepository.save(Coursebook(year = futureYear, semester = Semester.AUTUMN))
+        coursebookRepository.save(Coursebook(year = futureYear, semester = Semester.SPRING))
+
+        val targetSemesters =
+            listOf(
+                Triple(now.year - 1, Semester.AUTUMN, "2학기"),
+                Triple(now.year - 1, Semester.SPRING, "1학기"),
+                Triple(now.year - 2, Semester.AUTUMN, "2학기"),
+            )
+        for ((year, semester, label) in targetSemesters) {
+            coursebookRepository.save(Coursebook(year = year, semester = semester))
+            val l =
+                saveLectureWithTimes(
+                    lectureRepository,
+                    lectureClassTimeRepository,
+                    Lecture(
+                        year = year,
+                        semester = semester,
+                        courseNumber = "TAKEN.$year.${semester.value}",
+                        lectureNumber = "001",
+                        courseTitle = "$year-${label}강좌",
+                        instructor = "교수",
+                        credit = 3,
+                        courseId = courseId,
+                    ),
+                    listOf(ClassPlaceAndTime(DayOfWeek.TUESDAY, "101", 600, 675)),
+                )
+            val title = "수강$year-${semester.value}"
+            val table = post("/v2/timetables", """{"year":$year,"semester":${semester.value},"title":"$title"}""", verifiedToken)
+            assertEquals(200, table.statusCode.value(), "body=${table.body}")
+            val tableId = body(table).first { it["title"].asString() == title }["id"].asLong()
+            val added = post("/v2/timetables/$tableId/lectures", """{"lectureId":${l.id}}""", verifiedToken)
+            assertEquals(200, added.statusCode.value(), "body=${added.body}")
+        }
+
+        val response = get("/v2/users/me/lectures/latest", verifiedToken)
+        assertEquals(200, response.statusCode.value())
+        assertEquals(2, body(response).size())
+        assertEquals(setOf(now.year - 1), body(response).values().map { it["takenYear"].asInt() }.toSet())
     }
 }
