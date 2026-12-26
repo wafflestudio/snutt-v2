@@ -189,6 +189,8 @@ class V1CompatExceptionHandler {
             mapOf(
                 ErrorType.INVALID_CURSOR to 20001L,
                 ErrorType.EVALUATION_CONTENT_TOO_SHORT to 20004L,
+                ErrorType.EVALUATION_CONTENT_TOO_LONG to 20006L,
+                ErrorType.EVALUATION_REPORT_CONTENT_TOO_LONG to 20007L,
                 ErrorType.INVALID_EVALUATION_SORT to 20005L,
                 ErrorType.NOT_MY_EVALUATION to 23001L,
                 ErrorType.LECTURE_NOT_FOUND to 24001L,
