@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.v1compat
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
@@ -50,7 +49,7 @@ class V1CompatOrderTest : AbstractApiIntegrationTest() {
                 .builder()
                 .baseUrl("http://localhost:$port")
                 .defaultStatusHandler({ true }) { _, _ -> }
-                .defaultHeader("x-access-apikey", legacyApiKey("android", "0"))
+                .defaultHeader("x-os-type", "android")
                 .defaultHeader("Content-Type", "application/json")
                 .defaultHeader("x-access-token", legacyToken)
                 .build()
@@ -71,7 +70,7 @@ class V1CompatOrderTest : AbstractApiIntegrationTest() {
                 .builder()
                 .baseUrl("http://localhost:$port")
                 .defaultStatusHandler({ true }) { _, _ -> }
-                .defaultHeader("x-access-apikey", legacyApiKey("android", "0"))
+                .defaultHeader("x-os-type", "android")
                 .defaultHeader("Content-Type", "application/json")
                 .build()
                 .post()

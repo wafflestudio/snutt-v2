@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.user
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -89,7 +88,6 @@ class EmailVerificationIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/auth/register_local")
-                .header("x-access-apikey", legacyApiKey())
                 .body("""{"id":"v1emailuser","password":"password1","email":"v1temp@snu.ac.kr"}""")
                 .retrieve()
                 .toEntity(String::class.java)
@@ -99,7 +97,6 @@ class EmailVerificationIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/user/email/verification")
-                .header("x-access-apikey", legacyApiKey())
                 .header("x-access-token", v1Token)
                 .body("""{"email":"v1email@snu.ac.kr"}""")
                 .retrieve()
@@ -111,7 +108,6 @@ class EmailVerificationIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/user/email/verification/code")
-                .header("x-access-apikey", legacyApiKey())
                 .header("x-access-token", v1Token)
                 .body("""{"code":"$code"}""")
                 .retrieve()

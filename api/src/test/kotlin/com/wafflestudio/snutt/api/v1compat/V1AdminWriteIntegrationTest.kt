@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.v1compat
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.common.push.PushMessage
 import com.wafflestudio.snutt.core.common.storage.FileUploadUri
 import com.wafflestudio.snutt.core.common.storage.StorageSource
@@ -51,7 +50,6 @@ class V1AdminWriteIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/auth/login_local")
-                .header("x-access-apikey", legacyApiKey("web"))
                 .body("""{"id":"$localId","password":"password1"}""")
                 .retrieve()
                 .toEntity(String::class.java)
@@ -69,7 +67,6 @@ class V1AdminWriteIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .method(method)
                 .uri(uri)
-                .header("x-access-apikey", legacyApiKey("web"))
                 .header("x-access-token", token)
         body?.let { spec.body(it) }
         return spec.retrieve().toEntity(String::class.java)
