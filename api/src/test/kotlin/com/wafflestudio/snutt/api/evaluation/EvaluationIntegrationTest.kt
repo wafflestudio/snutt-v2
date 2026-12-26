@@ -469,4 +469,27 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals(emptyList<Long>(), search("department=옛학과&year=2026&semester=3"))
         assertEquals(listOf(courseId), search("department=옛학과&department=컴퓨터공학부"))
     }
+
+    @Test
+    fun `영문 요청의 과목 필터는 영문 강좌 정보로 조회한다`() {
+        val lecture = lectureRepository.findById(lectureId).orElseThrow()
+        lecture.departmentEn = "Computer Science and Engineering"
+        lecture.classificationEn = "Major Elective"
+        lecture.academicYearEn = "Undergraduate"
+        lecture.categoryEn = "General Education"
+        lectureRepository.save(lecture)
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(courseId)) }
+
+        fun search(filters: String): List<Long> {
+            val content = body(get("/v2/courses?$filters", verifiedToken, Language.EN))["content"]
+            return content.values().map { it["id"].asLong() }
+        }
+
+        val department = java.net.URLEncoder.encode("Computer Science and Engineering", "UTF-8")
+        val classification = java.net.URLEncoder.encode("Major Elective", "UTF-8")
+        val koreanDepartment = java.net.URLEncoder.encode("컴퓨터공학부", "UTF-8")
+        assertEquals(listOf(courseId), search("department=$department"))
+        assertEquals(listOf(courseId), search("classification=$classification"))
+        assertEquals(emptyList<Long>(), search("department=$koreanDepartment"))
+    }
 }

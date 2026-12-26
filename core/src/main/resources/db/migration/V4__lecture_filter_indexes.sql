@@ -11,4 +11,8 @@ ALTER TABLE lecture
     ADD INDEX idx_lecture_category_pre2025_course (category_pre2025, course_id),
     ADD INDEX idx_lecture_credit_course (credit, classification, academic_year, course_id),
     ADD INDEX idx_lecture_classification_course (classification, course_id, credit, academic_year),
+    ADD INDEX idx_lecture_department_en_course (department_en, course_id, year, semester, credit, classification_en),
+    ADD INDEX idx_lecture_academic_year_en_course (academic_year_en, credit, classification_en, course_id),
+    ADD INDEX idx_lecture_category_en_course (category_en, course_id, credit),
+    ADD INDEX idx_lecture_classification_en_course (classification_en, course_id, credit, academic_year_en),
     ALGORITHM=INPLACE, LOCK=NONE;
