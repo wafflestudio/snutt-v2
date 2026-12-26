@@ -402,7 +402,7 @@ enum class ErrorType(
         HttpStatus.CONFLICT,
         // 기존 계정의 로그인 수단에 따라 문구가 달라 duplicateEmailException()이 메시지를 채운다
         LocalizedMessage(ko = "%s", en = "%s"),
-        LocalizedMessage(ko = "회원가입 실패", en = "Sign-up failed"),
+        LocalizedMessage(ko = "이메일 중복", en = "Email already in use"),
     ),
     DUPLICATE_FRIEND(
         HttpStatus.CONFLICT,

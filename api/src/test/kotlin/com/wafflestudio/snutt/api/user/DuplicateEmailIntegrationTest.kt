@@ -98,7 +98,12 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
 
         val response = post("/v2/users/me/email/verification", """{"email":"CaseUser@SNU.ac.kr"}""", token)
         assertEquals(409, response.statusCode.value())
+        assertEquals("이메일 중복", body(response)["title"].asString())
         assertEquals("이미 구글과(와) 연동된 계정이 있습니다.", body(response)["detail"].asString())
+
+        val english = post("/v2/users/me/email/verification", """{"email":"CaseUser@SNU.ac.kr"}""", token, Language.EN)
+        assertEquals(409, english.statusCode.value())
+        assertEquals("Email already in use", body(english)["title"].asString())
     }
 
     @Test
