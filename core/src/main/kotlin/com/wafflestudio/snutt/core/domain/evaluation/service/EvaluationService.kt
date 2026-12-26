@@ -68,6 +68,7 @@ class EvaluationService(
     companion object {
         private const val PAGE_SIZE = 20
         private const val MIN_CONTENT_LENGTH = 20
+        private const val MAX_CONTENT_LENGTH = 1_000
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -236,6 +237,7 @@ class EvaluationService(
         request: EvaluationReportRequest,
     ): EvaluationReport {
         if (request.content.isBlank()) throw SnuttException(ErrorType.EVALUATION_REPORT_CONTENT_BLANK)
+        if (request.content.length > MAX_CONTENT_LENGTH) throw SnuttException(ErrorType.EVALUATION_REPORT_CONTENT_TOO_LONG)
         val evaluation =
             evaluationRepository.findByIdAndIsHiddenFalse(evaluationId)
                 ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
@@ -302,6 +304,7 @@ class EvaluationService(
     private fun normalizeContent(content: String): String =
         content.trim().also {
             if (it.length < MIN_CONTENT_LENGTH) throw SnuttException(ErrorType.EVALUATION_CONTENT_TOO_SHORT)
+            if (it.length > MAX_CONTENT_LENGTH) throw SnuttException(ErrorType.EVALUATION_CONTENT_TOO_LONG)
         }
 
     private fun validateRatings(vararg ratings: Double?) {
