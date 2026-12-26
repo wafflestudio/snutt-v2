@@ -144,6 +144,11 @@ enum class ErrorType(
         LocalizedMessage(ko = "강좌의 시간이 올바르게 설정되었는지 확인해 주시기 바랍니다", en = "Please check that the lecture's time is set correctly"),
         LocalizedMessage(ko = "시간대 겹침", en = "Time conflict"),
     ),
+    EVALUATION_SEMESTER_NOT_STARTED(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(ko = "학기가 시작된 후에 강의평을 작성해 주세요", en = "You can write a review once the semester starts"),
+        LocalizedMessage(ko = "강의평 작성 불가", en = "Semester has not started"),
+    ),
     INVALID_EVALUATION_SORT(
         HttpStatus.BAD_REQUEST,
         LocalizedMessage(ko = "sort는 latest 또는 recommended 여야 합니다", en = "sort must be either latest or recommended"),

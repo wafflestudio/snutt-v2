@@ -60,6 +60,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.EVALUATION_REPORT_CONTENT_BLANK -> V1Error(HttpStatus.BAD_REQUEST, 40030)
             ErrorType.INVALID_TIMETABLE_TITLE -> V1Error(HttpStatus.BAD_REQUEST, 0x1007)
             ErrorType.INVALID_CLASS_TIME -> V1Error(HttpStatus.BAD_REQUEST, 0x100C)
+            ErrorType.EVALUATION_SEMESTER_NOT_STARTED -> V1Error(HttpStatus.BAD_REQUEST, 40040)
             ErrorType.INVALID_EVALUATION_SORT -> V1Error(HttpStatus.BAD_REQUEST, 40034)
             ErrorType.INVALID_CURSOR -> V1Error(HttpStatus.BAD_REQUEST, 40035)
             ErrorType.DIARY_SUBMISSION_TOO_FREQUENT -> V1Error(HttpStatus.BAD_REQUEST, 40028)

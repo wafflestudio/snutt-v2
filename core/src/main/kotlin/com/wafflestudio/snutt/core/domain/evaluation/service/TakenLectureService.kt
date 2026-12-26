@@ -2,6 +2,7 @@ package com.wafflestudio.snutt.core.domain.evaluation.service
 
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.model.YearAndSemester
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
@@ -37,11 +38,10 @@ class TakenLectureService(
         userId: Long,
         excludeEvaluated: Boolean,
     ): List<LectureTakenByUser> {
+        val latestStarted = SemesterCalendar.latestStarted() ?: return emptyList()
         val targetSemesters =
             coursebookRepository
-                .findAllByOrderByYearDescSemesterDesc()
-                .drop(1)
-                .take(2)
+                .findLatestTwoUpTo(latestStarted.year, latestStarted.semester)
                 .map { YearAndSemester(it.year, it.semester) }
         if (targetSemesters.isEmpty()) return emptyList()
 

@@ -20,6 +20,19 @@ interface CoursebookRepository : JpaRepository<Coursebook, Long> {
 
     fun findFirstByOrderByYearDescSemesterDesc(): Coursebook?
 
+    @Query(
+        """
+        SELECT c FROM Coursebook c
+        WHERE c.year < :year OR (c.year = :year AND c.semester <= :semester)
+        ORDER BY c.year DESC, c.semester DESC
+        LIMIT 2
+        """,
+    )
+    fun findLatestTwoUpTo(
+        year: Int,
+        semester: Semester,
+    ): List<Coursebook>
+
     fun findAllByOrderByYearDescSemesterDesc(): List<Coursebook>
 
     fun existsByYearAndSemester(

@@ -4,6 +4,7 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCursor
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
@@ -57,9 +58,10 @@ class CourseSearchService(
         val evaluated = evaluationRepository.findEvaluatedCourseSemesters(userId, listOf(courseId)).map { it.year to it.semester }.toSet()
         return CourseWithLectures(
             course,
-            lectureRepository.findByCourseIdOrderByYearDescSemesterDesc(courseId).map {
-                CourseLectureDisplay(it, (it.year to it.semester) in evaluated)
-            },
+            lectureRepository
+                .findByCourseIdOrderByYearDescSemesterDesc(courseId)
+                .filter { SemesterCalendar.hasStarted(it.year, it.semester) }
+                .map { CourseLectureDisplay(it, (it.year to it.semester) in evaluated) },
         )
     }
 
