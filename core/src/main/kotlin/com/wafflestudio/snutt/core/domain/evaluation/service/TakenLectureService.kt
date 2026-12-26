@@ -38,12 +38,10 @@ class TakenLectureService(
         userId: Long,
         excludeEvaluated: Boolean,
     ): List<LectureTakenByUser> {
+        val latestStarted = SemesterCalendar.latestStarted() ?: return emptyList()
         val targetSemesters =
             coursebookRepository
-                .findAllByOrderByYearDescSemesterDesc()
-                .drop(1)
-                .filter { SemesterCalendar.hasStarted(it.year, it.semester) }
-                .take(2)
+                .findLatestTwoUpTo(latestStarted.year, latestStarted.semester)
                 .map { YearAndSemester(it.year, it.semester) }
         if (targetSemesters.isEmpty()) return emptyList()
 

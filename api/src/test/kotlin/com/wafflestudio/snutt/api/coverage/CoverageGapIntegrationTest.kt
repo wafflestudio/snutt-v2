@@ -32,6 +32,7 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Year
 
 class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
@@ -246,7 +247,11 @@ class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `최근 수강 강의를 강의평 작성 대상으로 돌려준다`() {
+    fun `미래 수강편람이 있어도 개강한 최근 수강 강의를 돌려준다`() {
+        val futureYear = Year.now().value + 2
+        coursebookRepository.save(Coursebook(year = futureYear, semester = Semester.AUTUMN))
+        coursebookRepository.save(Coursebook(year = futureYear, semester = Semester.SPRING))
+
         transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(courseRepository.findAll().map { it.id!! }) }
         val table = post("/v2/timetables", """{"year":2026,"semester":1,"title":"수강내역"}""", userAToken)
         assertEquals(200, table.statusCode.value())
