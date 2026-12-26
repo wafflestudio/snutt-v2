@@ -200,6 +200,7 @@ class V1CompatCourseSearchController(
         @RequestParam("course_number") courseNumber: String,
         @RequestParam instructor: String,
     ): LegacyLectureIdResponse {
+        if (instructor.isBlank()) throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
         val course =
             courseRepository.findByCourseNumberAndInstructor(courseNumber, instructor)
                 ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)

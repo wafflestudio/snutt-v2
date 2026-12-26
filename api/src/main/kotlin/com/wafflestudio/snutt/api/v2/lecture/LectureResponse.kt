@@ -57,5 +57,5 @@ fun Lecture.toResponse(
     freshmanQuota = freshmanQuota,
     remark = language.select(remark, remarkEn),
     classPlaceAndTimes = classTimes,
-    evaluationSummary = evaluationSummary,
+    evaluationSummary = evaluationSummary.takeIf { courseId != null },
 )

@@ -92,7 +92,7 @@ interface LegacyCourseRepository :
                     path(Course::categoryEn),
                     path(Course::classificationEn),
                 ).from(entity(Course::class))
-                    .where(path(Course::id).`in`(courseIds))
+                    .where(and(path(Course::id).`in`(courseIds), trim(path(Course::instructor)).notEqual("")))
             }
         }.filterNotNull().associateBy { it.id }
     }
@@ -144,7 +144,7 @@ interface LegacyCourseRepository :
         }.first()!!
 
     private fun Jpql.predicates(criteria: LegacyCourseSearchCriteria): List<Predicate> {
-        val conditions = mutableListOf<Predicate>()
+        val conditions = mutableListOf<Predicate>(trim(path(Course::instructor)).notEqual(""))
         criteria.department.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::department).`in`(it) }
         if (criteria.yearSemesters.isEmpty()) {
             criteria.credit.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::credit).`in`(it) }

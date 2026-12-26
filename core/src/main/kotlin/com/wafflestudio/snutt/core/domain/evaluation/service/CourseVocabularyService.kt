@@ -24,7 +24,7 @@ class CourseVocabularyService(
     private fun key(language: Language): String = "$PREFIX:$language"
 
     companion object {
-        private const val PREFIX = "course-vocabulary"
+        private const val PREFIX = "course-vocabulary:v2"
         private val TTL: Duration = Duration.ofDays(1)
     }
 }
