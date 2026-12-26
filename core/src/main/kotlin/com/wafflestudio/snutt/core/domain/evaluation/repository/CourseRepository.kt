@@ -138,10 +138,10 @@ interface CourseRepository :
     private fun Jpql.lectureFilters(criteria: CourseSearchCriteria): List<Predicate> {
         val english = criteria.language == Language.EN
         val conditions = mutableListOf<Predicate>()
-        criteria.department.takeIf { it.isNotEmpty() }?.let {
-            conditions += path(if (english) Course::departmentEn else Course::department).`in`(it)
-        }
         if (criteria.yearSemesters.isEmpty()) {
+            criteria.department.takeIf { it.isNotEmpty() }?.let {
+                conditions += path(if (english) Course::departmentEn else Course::department).`in`(it)
+            }
             criteria.credit.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::credit).`in`(it) }
             criteria.academicYear.takeIf { it.isNotEmpty() }?.let {
                 conditions += path(if (english) Course::academicYearEn else Course::academicYear).`in`(it)
@@ -174,6 +174,9 @@ interface CourseRepository :
                                 and(scoped.path(Lecture::year).equal(it.year), scoped.path(Lecture::semester).equal(it.semester))
                             }.toTypedArray(),
                     )
+                criteria.department.takeIf { it.isNotEmpty() }?.let {
+                    filters += scoped.path(if (english) Lecture::departmentEn else Lecture::department).`in`(it)
+                }
                 criteria.credit.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::credit).`in`(it) }
                 criteria.academicYear.takeIf { it.isNotEmpty() }?.let {
                     filters += scoped.path(if (english) Lecture::academicYearEn else Lecture::academicYear).`in`(it)
