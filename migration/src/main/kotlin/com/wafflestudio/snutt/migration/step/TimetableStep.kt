@@ -164,7 +164,11 @@ class TimetableStep(
                     }
                     val schedules =
                         doc.docs("schedules").map { schedule ->
-                            DayOfWeek.fromValue(schedule.requireInt("day")).value to schedule.requireInt("minute")
+                            Triple(
+                                DayOfWeek.fromValue(schedule.requireInt("day")).value,
+                                schedule.requireInt("minute"),
+                                schedule.instant("recentNotifiedAt")?.toSqlTimestamp(),
+                            )
                         }
 
                     val now = Instant.now().toSqlTimestamp()
@@ -176,13 +180,13 @@ class TimetableStep(
                         now,
                         now,
                     )
-                    schedules.forEach { (day, minute) ->
+                    schedules.forEach { (day, minute, recentNotifiedAt) ->
                         scheduleOut.add(
                             scheduleIds.next(),
                             reminderId,
                             day,
                             minute,
-                            null,
+                            recentNotifiedAt,
                             now,
                             now,
                         )

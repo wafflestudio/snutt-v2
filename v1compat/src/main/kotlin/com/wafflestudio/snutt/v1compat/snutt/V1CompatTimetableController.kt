@@ -204,7 +204,16 @@ class V1CompatTimetableController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
         val timetable = timetableService.getTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
-        val (paletteIndex, customColor) = colorSelection(user.id!!, timetable, body.color, body.colorIndex)
+        val theme = timetableThemeService.getTheme(user.id!!, timetable.themeId)
+        val legacyColorIndex =
+            body.colorIndex?.takeIf { it > 0 && theme.kind != ThemeKind.BUILTIN }
+        val (paletteIndex, customColor) =
+            if (legacyColorIndex != null) {
+                if (legacyColorIndex - 1 !in theme.colors.indices) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
+                null to (body.color?.toColorSet() ?: theme.colors[legacyColorIndex - 1])
+            } else {
+                colorSelection(user.id!!, timetable, body.color, body.colorIndex)
+            }
         val display =
             timetableLectureService.addCustomLecture(
                 user.id!!,
@@ -217,6 +226,7 @@ class V1CompatTimetableController(
                     remark = body.remark,
                     customColor = customColor,
                     paletteIndex = paletteIndex,
+                    legacyColorIndex = legacyColorIndex,
                     isForced = isForced ?: body.isForced ?: false,
                 ),
             )
@@ -366,7 +376,7 @@ class V1CompatTimetableController(
         user: User,
         timetable: Timetable,
         language: Language,
-    ): LegacyTimetableDto = toLegacy(user, timetableService.getTimetableDisplay(user.id!!, timetable.id!!), language)
+    ): LegacyTimetableDto = toLegacy(user, timetableService.displayOf(timetable), language)
 
     private fun toLegacy(
         user: User,

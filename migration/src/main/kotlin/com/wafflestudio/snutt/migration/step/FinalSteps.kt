@@ -81,11 +81,9 @@ class LegacyTokenStep(
     jdbc: JdbcTemplate,
     context: MigrationContext,
 ) : MigrationStep(jdbc, context) {
-    override val tables = emptyList<String>()
+    override val tables = listOf("legacy_access_token")
 
     override fun run() {
-        jdbc.execute("DELETE FROM legacy_access_token")
-
         val ids = IdSequence()
         writer("legacy_access_token", listOf("id", "user_id", "token_hash", "created_at", "updated_at")).use { out ->
             context.legacyTokenOwners.forEach { (token, externalIds) ->
