@@ -145,8 +145,8 @@ interface LegacyCourseRepository :
 
     private fun Jpql.predicates(criteria: LegacyCourseSearchCriteria): List<Predicate> {
         val conditions = mutableListOf<Predicate>()
-        criteria.department.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::department).`in`(it) }
         if (criteria.yearSemesters.isEmpty()) {
+            criteria.department.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::department).`in`(it) }
             criteria.credit.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::credit).`in`(it) }
             criteria.classification.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::classification).`in`(it) }
             criteria.academicYear.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::academicYear).`in`(it) }
@@ -164,6 +164,7 @@ interface LegacyCourseRepository :
                                         and(scoped.path(Lecture::year).equal(it.year), scoped.path(Lecture::semester).equal(it.semester))
                                     }.toTypedArray(),
                             )
+                        criteria.department.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::department).`in`(it) }
                         criteria.credit.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::credit).`in`(it) }
                         criteria.classification.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::classification).`in`(it) }
                         criteria.academicYear.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::academicYear).`in`(it) }
