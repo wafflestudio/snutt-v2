@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.v1compat
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.OsType
@@ -147,7 +146,7 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
                 .builder()
                 .baseUrl("http://localhost:$port")
                 .defaultStatusHandler({ true }) { _, _ -> }
-                .defaultHeader("x-access-apikey", legacyApiKey("ios", "0"))
+                .defaultHeader("x-os-type", "ios")
                 .defaultHeader("Content-Type", "application/json")
         language?.let { builder.defaultHeader("x-language", it.name.lowercase()) }
         return builder.build()
@@ -250,26 +249,6 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val v2Token = body(v2Login)["accessToken"].asString()
         val rejected = v1Get("/v1/users/me", v2Token)
         assertEquals(403, rejected.statusCode.value())
-    }
-
-    @Test
-    fun `구 백엔드 apikey JWT로 v1 API를 호출할 수 있다`() {
-        fun callWith(apiKey: String): ResponseEntity<String> =
-            RestClient
-                .builder()
-                .baseUrl("http://localhost:$port")
-                .defaultStatusHandler({ true }) { _, _ -> }
-                .defaultHeader("x-access-apikey", apiKey)
-                .defaultHeader("Content-Type", "application/json")
-                .build()
-                .post()
-                .uri("/v1/auth/login_local")
-                .body("""{"id":"v1user","password":"password1"}""")
-                .retrieve()
-                .toEntity(String::class.java)
-
-        assertEquals(200, callWith(legacyApiKey("ios", "0")).statusCode.value())
-        assertEquals(403, callWith(legacyApiKey("ios", "9")).statusCode.value())
     }
 
     @Test
@@ -790,7 +769,6 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
                 .get()
                 .uri("/v2/configs")
                 .header("x-os-type", "ios")
-                .header("x-client-key", "test-ios-key")
                 .header("x-app-version", "3.5.0")
                 .retrieve()
                 .toEntity(String::class.java)
