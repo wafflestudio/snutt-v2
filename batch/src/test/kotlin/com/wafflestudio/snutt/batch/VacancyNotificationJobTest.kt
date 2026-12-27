@@ -1,6 +1,7 @@
 package com.wafflestudio.snutt.batch
 
 import com.wafflestudio.snutt.batch.vacancy.RegistrationStatus
+import com.wafflestudio.snutt.batch.vacancy.RegistrationStatusResult
 import com.wafflestudio.snutt.batch.vacancy.SugangSnuRegistrationStatusCrawler
 import com.wafflestudio.snutt.batch.vacancy.VacancyNotificationJob
 import com.wafflestudio.snutt.core.common.client.Language
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -150,8 +152,8 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
         whenever(crawler.getPageCount(any(), any())).thenReturn(1)
         whenever(crawler.getRegistrationStatus(any(), any(), any()))
             .thenReturn(
-                listOf(RegistrationStatus("2114.408A", "001", registrationCount = 24, wasFull = true)),
-                listOf(RegistrationStatus("2114.408A", "001", registrationCount = 0, wasFull = false)),
+                statusResult(RegistrationStatus("2114.408A", "001", registrationCount = 24, wasFull = true)),
+                statusResult(RegistrationStatus("2114.408A", "001", registrationCount = 0, wasFull = false)),
             )
 
         vacancyNotificationJob.run(null)
@@ -208,8 +210,8 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
         whenever(crawler.getPageCount(any(), any())).thenReturn(1)
         whenever(crawler.getRegistrationStatus(any(), any(), any()))
             .thenReturn(
-                listOf(RegistrationStatus("400.301", "001", registrationCount = 23, wasFull = true)),
-                listOf(RegistrationStatus("400.301", "001", registrationCount = 0, wasFull = false)),
+                statusResult(RegistrationStatus("400.301", "001", registrationCount = 23, wasFull = true)),
+                statusResult(RegistrationStatus("400.301", "001", registrationCount = 0, wasFull = false)),
             )
 
         vacancyNotificationJob.run(null)
@@ -259,8 +261,8 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
         whenever(crawler.getPageCount(any(), any())).thenReturn(1)
         whenever(crawler.getRegistrationStatus(any(), any(), any()))
             .thenReturn(
-                listOf(RegistrationStatus("F31.113", "001", registrationCount = 49, wasFull = true)),
-                listOf(RegistrationStatus("F31.113", "001", registrationCount = 0, wasFull = false)),
+                statusResult(RegistrationStatus("F31.113", "001", registrationCount = 49, wasFull = true)),
+                statusResult(RegistrationStatus("F31.113", "001", registrationCount = 0, wasFull = false)),
             )
 
         vacancyNotificationJob.run(null)
@@ -272,9 +274,44 @@ class VacancyNotificationJobTest : AbstractBatchIntegrationTest() {
     @Autowired
     lateinit var pushPreferenceRepository: PushPreferenceRepository
 
+    @Test
+    fun `읽지 못한 페이지가 있는 0명 청크는 수강신청 미시작으로 종료하지 않는다`() {
+        val lecture =
+            lectureRepository.save(
+                Lecture(
+                    year = 2026,
+                    semester = Semester.AUTUMN,
+                    courseNumber = "200.105",
+                    lectureNumber = "001",
+                    courseTitle = "통계학개론",
+                    instructor = "이상",
+                    department = "통계학과",
+                    academicYear = "2학년",
+                    classification = "전필",
+                    credit = 3,
+                    quota = 50,
+                ),
+            )
+        lectureRegistrationStatusRepository.save(
+            LectureRegistrationStatus(lectureId = lecture.id!!, registrationCount = 0, wasFull = false),
+        )
+        whenever(crawler.getPageCount(any(), any())).thenReturn(1)
+        whenever(crawler.getRegistrationStatus(any(), any(), any()))
+            .thenReturn(
+                RegistrationStatusResult(listOf(RegistrationStatus("200.105", "001", 0, false)), hasFailure = true),
+                statusResult(RegistrationStatus("200.105", "001", 0, false)),
+            )
+
+        vacancyNotificationJob.run(null)
+
+        verify(crawler, times(2)).getRegistrationStatus(any(), any(), any())
+    }
+
     private fun sentMessages(): List<TargetedPushMessage> {
         val captor = argumentCaptor<List<TargetedPushMessage>>()
         verify(pushClient).sendMessages(captor.capture())
         return captor.firstValue
     }
+
+    private fun statusResult(status: RegistrationStatus) = RegistrationStatusResult(listOf(status), hasFailure = false)
 }

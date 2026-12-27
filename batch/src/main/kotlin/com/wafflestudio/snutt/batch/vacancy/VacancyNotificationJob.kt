@@ -83,28 +83,31 @@ class VacancyNotificationJob(
             lectureRegistrationStatusRepository.findByYearAndSemester(year, semester).associateBy { it.lectureId }
 
         var processedChunks = 0
+        var allZero = true
         (1..pageCount).chunked(maxOf(1, pageCount / 20)).forEach { pages ->
-            val statuses =
-                runCatching { crawler.getRegistrationStatus(year, semester, pages) }
-                    .getOrElse {
-                        log.error("수강스누 페이지 크롤링 실패, 해당 청크는 건너뛴다: {}", it.message)
-                        return@forEach
-                    }
+            val result = crawler.getRegistrationStatus(year, semester, pages)
+            if (result.hasFailure) allZero = false
+            if (result.statuses.isEmpty()) return@forEach
             processedChunks++
-            if (statuses.all { it.registrationCount == 0 }) {
-                log.info("수강신청이 시작되지 않아 종료한다")
-                return false
+            if (result.statuses.any { it.registrationCount > 0 }) {
+                allZero = false
+                runCatching {
+                    TransactionTemplate(transactionManager).execute {
+                        val pendingPushes = processChunk(lectureMap, storedStatuses, result.statuses, window)
+                        pushService.sendBatchPushAndNotification(
+                            pushes = pendingPushes,
+                            type = NotificationType.LECTURE_VACANCY,
+                            preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
+                        )
+                    }
+                }.onFailure { log.error("빈자리 상태 반영/알림 실패, 해당 청크는 넘기고 계속한다", it) }
             }
-            val pendingPushes =
-                TransactionTemplate(transactionManager)
-                    .execute { processChunk(lectureMap, storedStatuses, statuses, window) }
-                    .orEmpty()
-            pushService.sendBatchPushAndNotification(
-                pushes = pendingPushes,
-                type = NotificationType.LECTURE_VACANCY,
-                preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
-            )
             Thread.sleep(DELAY_PER_CHUNK_MS)
+        }
+        // 계절학기는 청크가 1페이지(강의 10개)라서 청크 하나가 0명이어도 미시작으로 판단하지 않는다.
+        if (allZero) {
+            log.info("수강신청이 시작되지 않아 종료한다")
+            return false
         }
         if (processedChunks == 0) {
             log.error("수강스누 페이지를 하나도 읽지 못했다, 잠시 뒤 다시 조회한다")
