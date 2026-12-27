@@ -2,6 +2,7 @@ package com.wafflestudio.snutt.api.config
 
 import com.wafflestudio.snutt.api.auth.CurrentUserId
 import com.wafflestudio.snutt.api.auth.Public
+import com.wafflestudio.snutt.api.auth.hasAnnotation
 import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
 import com.wafflestudio.snutt.v1compat.auth.V1Public
@@ -14,7 +15,6 @@ import org.springdoc.core.models.GroupedOpenApi
 import org.springdoc.core.utils.SpringDocUtils
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.web.method.HandlerMethod
 
 @Configuration
 class OpenApiConfig {
@@ -61,7 +61,7 @@ class OpenApiConfig {
                 it.info.description(clientHeadersDescription(listOf(OS_TYPE_HEADER) + CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
-                if (!handler.has(Public::class.java)) {
+                if (!handler.hasAnnotation(Public::class.java)) {
                     operation.addSecurityItem(SecurityRequirement().addList(BEARER))
                 }
                 operation
@@ -74,7 +74,7 @@ class OpenApiConfig {
                 it.info.description(clientHeadersDescription(listOf(OS_TYPE_HEADER) + CLIENT_HEADERS))
                 it.dropNullVariants()
             }.addOperationCustomizer { operation, handler ->
-                if (!handler.has(V1Public::class.java)) {
+                if (!handler.hasAnnotation(V1Public::class.java)) {
                     operation.addSecurityItem(SecurityRequirement().addList(LEGACY_TOKEN))
                 }
                 operation
@@ -96,9 +96,6 @@ class OpenApiConfig {
         val nonNull = variants.filterNot { it.type == "null" || it.types == setOf("null") }
         return if (nonNull.size == 1 && nonNull.size < variants.size) nonNull.single() else this
     }
-
-    private fun HandlerMethod.has(annotation: Class<out Annotation>): Boolean =
-        hasMethodAnnotation(annotation) || beanType.isAnnotationPresent(annotation)
 
     companion object {
         private const val OS_TYPE_HEADER = "x-os-type"

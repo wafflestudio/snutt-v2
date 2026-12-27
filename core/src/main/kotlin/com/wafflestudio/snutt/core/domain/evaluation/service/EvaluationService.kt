@@ -305,7 +305,7 @@ class EvaluationService(
         }
 
     private fun validateRatings(vararg ratings: Double?) {
-        if (ratings.filterNotNull().any { it < 1.0 || it > 5.0 }) {
+        if (ratings.filterNotNull().any { !it.isFinite() || it < 1.0 || it > 5.0 }) {
             throw SnuttException(ErrorType.EVALUATION_RATING_OUT_OF_RANGE)
         }
     }

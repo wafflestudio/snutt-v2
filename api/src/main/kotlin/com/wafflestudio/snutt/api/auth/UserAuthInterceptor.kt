@@ -25,7 +25,7 @@ class UserAuthInterceptor(
         handler: Any,
     ): Boolean {
         if (handler !is HandlerMethod) return true
-        if (handler.has(Public::class.java)) return true
+        if (handler.hasAnnotation(Public::class.java)) return true
 
         val authorization =
             request.getHeader("Authorization") ?: throw SnuttException(ErrorType.MISSING_ACCESS_TOKEN)
@@ -34,8 +34,8 @@ class UserAuthInterceptor(
                 ?: throw SnuttException(ErrorType.MISSING_ACCESS_TOKEN)
 
         val payload = accessTokenService.verify(token)
-        val adminOnly = handler.has(AdminOnly::class.java)
-        val emailVerifiedRequired = handler.has(EmailVerifiedRequired::class.java)
+        val adminOnly = handler.hasAnnotation(AdminOnly::class.java)
+        val emailVerifiedRequired = handler.hasAnnotation(EmailVerifiedRequired::class.java)
         if (adminOnly || emailVerifiedRequired) {
             val user =
                 userService.findActive(payload.userId)?.takeIf { it.tokenVersion == payload.tokenVersion }
@@ -47,7 +47,4 @@ class UserAuthInterceptor(
         request.setAttribute(USER_ID_ATTRIBUTE, payload.userId)
         return true
     }
-
-    private fun HandlerMethod.has(annotation: Class<out Annotation>) =
-        hasMethodAnnotation(annotation) || beanType.isAnnotationPresent(annotation)
 }

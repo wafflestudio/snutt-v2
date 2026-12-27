@@ -94,7 +94,7 @@ private fun TimetableBriefDto.toResponse() =
         totalCredit = totalCredit,
     )
 
-internal fun TimetableDisplay.toResponse(language: Language = Language.KO) =
+internal fun TimetableDisplay.toResponse(language: Language) =
     TimetableResponse(
         id = timetable.id!!,
         year = timetable.year,
@@ -106,7 +106,7 @@ internal fun TimetableDisplay.toResponse(language: Language = Language.KO) =
         lectures = lectures.map { it.toResponse(language) },
     )
 
-internal fun TimetableLectureDisplay.toResponse(language: Language = Language.KO) =
+internal fun TimetableLectureDisplay.toResponse(language: Language) =
     TimetableLectureResponse(
         id = id,
         lectureId = lectureId,
