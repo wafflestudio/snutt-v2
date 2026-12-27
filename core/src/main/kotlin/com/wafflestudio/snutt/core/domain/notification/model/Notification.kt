@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonValue
 import com.wafflestudio.snutt.core.common.compat.V1Entity
 import com.wafflestudio.snutt.core.common.push.LocalizedPushMessage
+import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -28,6 +29,14 @@ enum class NotificationType(
         fun fromValue(value: Int): NotificationType =
             entries.find { it.value == value } ?: throw IllegalArgumentException("unknown notification type: $value")
     }
+
+    fun pushPreference(): PushPreferenceType =
+        when (this) {
+            LECTURE_UPDATE -> PushPreferenceType.LECTURE_UPDATE
+            LECTURE_VACANCY -> PushPreferenceType.VACANCY_NOTIFICATION
+            DIARY -> PushPreferenceType.DIARY
+            else -> PushPreferenceType.NORMAL
+        }
 }
 
 @Entity

@@ -4,7 +4,9 @@ import com.wafflestudio.snutt.core.domain.user.model.User
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import java.time.Instant
 
 interface UserRepository : JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -37,4 +39,11 @@ interface UserRepository : JpaRepository<User, Long> {
     fun findAllByEmailAndActiveTrue(email: String): List<User>
 
     fun existsByLocalIdAndActiveTrue(localId: String): Boolean
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE User u SET u.notificationCheckedAt = :now WHERE u.id = :userId AND u.notificationCheckedAt < :now")
+    fun markNotificationChecked(
+        userId: Long,
+        now: Instant,
+    )
 }

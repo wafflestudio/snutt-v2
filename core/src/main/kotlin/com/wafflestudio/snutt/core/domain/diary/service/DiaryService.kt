@@ -391,7 +391,11 @@ class DiaryService(
         targetDailyClassTypes: List<String>,
         active: Boolean = true,
     ) {
-        val targetIds = diaryDailyClassTypeRepository.findAllByNameIn(targetDailyClassTypes).map { it.id!! }
+        val distinctTypes = targetDailyClassTypes.distinct()
+        val targets = diaryDailyClassTypeRepository.findAllByNameIn(distinctTypes)
+        if (targets.size != distinctTypes.size) throw SnuttException(ErrorType.DIARY_DAILY_CLASS_TYPE_NOT_FOUND)
+        if (answers.size != shortAnswers.size) throw SnuttException(ErrorType.INVALID_DIARY_QUESTION)
+        val targetIds = targets.map { it.id!! }
         val questionEntity =
             diaryQuestionRepository.save(
                 DiaryQuestion(

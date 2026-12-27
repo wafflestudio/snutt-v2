@@ -4,6 +4,7 @@ import com.wafflestudio.snutt.core.common.compat.V1Entity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Table
+import org.hibernate.annotations.DynamicUpdate
 import java.time.Instant
 
 data class Nickname(
@@ -12,6 +13,7 @@ data class Nickname(
 )
 
 @Entity
+@DynamicUpdate
 @Table(name = "`user`")
 class User(
     var email: String? = null,

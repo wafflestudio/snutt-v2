@@ -37,6 +37,10 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class NotificationIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
@@ -63,6 +67,9 @@ class NotificationIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var namedJdbc: NamedParameterJdbcTemplate
 
+    @Autowired
+    lateinit var transactionManager: PlatformTransactionManager
+
     private fun saveLecture(): Lecture =
         saveLectureWithTimes(
             lectureRepository,
@@ -77,6 +84,19 @@ class NotificationIntegrationTest : AbstractApiIntegrationTest() {
             ),
             listOf(ClassPlaceAndTime(DayOfWeek.MONDAY, "3-106", 570, 645)),
         )
+
+    @Test
+    fun `이미 더 늦게 읽음 처리된 시각은 되돌아가지 않는다`() {
+        val token = register("notiuser")
+        val userId = userRepository.findByLocalIdAndActiveTrue("notiuser")!!.id!!
+        val future = Instant.now().plusSeconds(60).truncatedTo(ChronoUnit.MICROS)
+        TransactionTemplate(transactionManager).executeWithoutResult {
+            userRepository.markNotificationChecked(userId, future)
+        }
+
+        assertEquals(200, get("/v2/notifications?explicit=true", token).statusCode.value())
+        assertEquals(future, userRepository.findById(userId).get().notificationCheckedAt)
+    }
 
     @Test
     fun `알림함은 요청 언어로 문구를 고르고 영문이 없으면 한글로 돌아간다`() {

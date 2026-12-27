@@ -31,14 +31,13 @@ class PushPreferenceService(
         userId: Long,
         dto: PushPreferenceDto,
     ) {
-        val items = dto.pushPreferences
-        val user = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        val requested = dto.pushPreferences.associate { it.type to it.isEnabled }
+        val user = userRepository.findForUpdateByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val existing = pushPreferenceRepository.findAllByUserId(userId).associateBy { it.type }
-        val requestedTypes = items.map { it.type }.toSet()
-        pushPreferenceRepository.deleteAll(existing.values.filter { it.type !in requestedTypes })
-        items.forEach { item ->
-            val preference = existing[item.type] ?: PushPreference(user = user, type = item.type)
-            preference.isEnabled = item.isEnabled
+        pushPreferenceRepository.deleteAll(existing.values.filter { it.type !in requested })
+        requested.forEach { (type, isEnabled) ->
+            val preference = existing[type] ?: PushPreference(user = user, type = type)
+            preference.isEnabled = isEnabled
             pushPreferenceRepository.save(preference)
         }
     }

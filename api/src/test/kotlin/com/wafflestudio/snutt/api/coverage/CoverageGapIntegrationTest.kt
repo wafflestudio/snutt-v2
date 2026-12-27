@@ -28,12 +28,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.support.TransactionTemplate
 
 class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
+    private val syncTimeoutMs = 5_000L
+
     @Autowired
     lateinit var coursebookRepository: CoursebookRepository
 
@@ -132,13 +135,13 @@ class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
     fun `기기 등록과 해제가 FCM 토픽 구독까지 반영한다`() {
         val registered = registerDevice("fcm-token-abc", "device-1", userAToken)
         assertEquals(200, registered.statusCode.value())
-        verify(pushClient).subscribeGlobalTopic("fcm-token-abc", Language.KO, null)
+        verify(pushClient, timeout(syncTimeoutMs)).syncGlobalTopic("fcm-token-abc", Language.KO)
 
         registerDevice("fcm-token-ko2", "device-2", userAToken)
-        verify(pushClient).subscribeGlobalTopic("fcm-token-ko2", Language.KO, null)
+        verify(pushClient, timeout(syncTimeoutMs)).syncGlobalTopic("fcm-token-ko2", Language.KO)
         registerDevice("fcm-token-ko2", "device-2", userAToken, Language.EN)
         assertEquals(Language.EN, userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse("fcm-token-ko2")!!.language)
-        verify(pushClient).subscribeGlobalTopic("fcm-token-ko2", Language.EN, Language.KO)
+        verify(pushClient, timeout(syncTimeoutMs)).syncGlobalTopic("fcm-token-ko2", Language.EN)
 
         registerDevice("fcm-token-def", "device-1", userAToken)
         assertEquals(1, activeDeviceCount("device-1"))
@@ -146,7 +149,7 @@ class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
         val removed = delete("/v2/users/me/devices/fcm-token-def", userAToken)
         assertEquals(200, removed.statusCode.value())
         assertEquals(0, activeDeviceCount("device-1"))
-        verify(pushClient).unsubscribeGlobalTopic("fcm-token-def")
+        verify(pushClient, timeout(syncTimeoutMs)).syncGlobalTopic("fcm-token-def", null)
     }
 
     @Test
@@ -161,7 +164,7 @@ class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
                 .retrieve()
                 .toEntity(String::class.java)
         assertEquals(200, response.statusCode.value())
-        verify(pushClient).subscribeGlobalTopic("legacy-fcm-token", Language.KO, null)
+        verify(pushClient, timeout(syncTimeoutMs)).syncGlobalTopic("legacy-fcm-token", Language.KO)
     }
 
     @Test

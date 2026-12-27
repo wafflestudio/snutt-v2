@@ -24,7 +24,6 @@ import com.wafflestudio.snutt.core.domain.notification.service.NotificationServi
 import com.wafflestudio.snutt.core.domain.notification.service.PushService
 import com.wafflestudio.snutt.core.domain.popup.service.PopupService
 import com.wafflestudio.snutt.core.domain.popup.service.PopupWriteRequest
-import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
 import com.wafflestudio.snutt.core.domain.registrationperiod.model.RegistrationDate
 import com.wafflestudio.snutt.core.domain.registrationperiod.model.SemesterRegistrationPeriod
 import com.wafflestudio.snutt.core.domain.registrationperiod.service.SemesterRegistrationPeriodService
@@ -149,15 +148,6 @@ data class LegacyDiaryAddQuestionRequest(
 private fun SemesterRegistrationPeriod.toLegacy() =
     LegacyRegistrationPeriodDto(idV1, year, semester, registrationPeriodList, createdAt, updatedAt)
 
-// v1처럼 알림 유형에 맞는 푸시 설정을 따른다.
-private fun NotificationType.pushPreference() =
-    when (this) {
-        NotificationType.LECTURE_UPDATE -> PushPreferenceType.LECTURE_UPDATE
-        NotificationType.LECTURE_VACANCY -> PushPreferenceType.VACANCY_NOTIFICATION
-        NotificationType.DIARY -> PushPreferenceType.DIARY
-        else -> PushPreferenceType.NORMAL
-    }
-
 /** v1 설정 하나로 묶인 iOS·Android 행. id는 묶음에서 가장 작은 v2 id다. */
 private fun List<ClientConfig>.toLegacyConfig(): LegacyAdminConfigDto {
     val ios = firstOrNull { it.osType == OsType.IOS }
@@ -197,7 +187,7 @@ class V1AdminController(
     fun insertNotification(
         @RequestBody body: LegacyInsertNotificationRequest,
     ): LegacyOkResponse {
-        val userId = body.userId?.let { userService.get(v1Ids.id(V1IdTable.USER, it)).id!! }
+        val userId = body.userId?.let { v1Ids.id(V1IdTable.USER, it).also { id -> userService.get(id) } }
         val message =
             LocalizedPushMessage(
                 title = LocalizedMessage(ko = body.title, en = body.title),
@@ -286,9 +276,6 @@ class V1AdminController(
     fun insertDiaryQuestion(
         @RequestBody body: LegacyDiaryAddQuestionRequest,
     ): LegacyOkResponse {
-        val knownTypes = diaryService.getAllDailyClassTypes().map { it.name }.toSet()
-        if (!knownTypes.containsAll(body.targetDailyClassTypes)) throw SnuttException(ErrorType.DIARY_DAILY_CLASS_TYPE_NOT_FOUND)
-        if (body.answers.size != body.shortAnswers.size) throw SnuttException(ErrorType.INVALID_DIARY_QUESTION)
         diaryService.addQuestion(
             question = body.question,
             shortQuestion = body.shortQuestion,

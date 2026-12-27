@@ -30,6 +30,7 @@ import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableService
 import com.wafflestudio.snutt.core.domain.user.model.Nickname
 import com.wafflestudio.snutt.core.domain.user.model.User
+import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import com.wafflestudio.snutt.core.domain.vacancy.service.VacancyNotificationService
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
 import com.wafflestudio.snutt.v1compat.auth.V1Public
@@ -340,6 +341,7 @@ class V1CompatNotificationController(
     private val v1Ids: V1IdRepository,
     private val notificationService: NotificationService,
     private val legacyNotificationRepository: LegacyNotificationRepository,
+    private val userRepository: UserRepository,
 ) {
     @Transactional
     @GetMapping("")
@@ -361,7 +363,7 @@ class V1CompatNotificationController(
                 limit = limit,
                 offset = offset.toInt(),
             )
-        if (explicit > 0) legacyNotificationRepository.markChecked(user.id!!, Instant.now())
+        if (explicit > 0) userRepository.markNotificationChecked(user.id!!, Instant.now())
         val externalIdByUserId = v1Ids.v1Ids(V1IdTable.USER, notifications.mapNotNull { it.userId })
         val deeplinkIds = V1Deeplinks.idsOf(notifications.map { it.deeplink })
         val timetableIdV1s = v1Ids.v1Ids(V1IdTable.TIMETABLE, deeplinkIds.timetableIds)

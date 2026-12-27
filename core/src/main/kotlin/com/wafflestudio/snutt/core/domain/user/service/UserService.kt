@@ -44,7 +44,7 @@ class UserService(
         userId: Long,
         nickname: String,
     ): User {
-        val user = get(userId)
+        val user = userRepository.findForUpdateByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val generated = userNicknameService.generate(nickname)
         user.nickname = generated.name
         user.nicknameTag = generated.tag

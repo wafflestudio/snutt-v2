@@ -7,7 +7,6 @@ import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.common.pagination.MAX_PAGE_SIZE
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
-import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -45,18 +44,13 @@ class NotificationService(
                 cursorId = decoded?.notificationId,
                 limit = limit + 1,
             )
-        if (explicit) markChecked(user)
+        if (explicit) userRepository.markNotificationChecked(userId, Instant.now())
         return cursorCodec.pageOf(
             items = results,
             pageSize = limit,
             cursorOf = { NotificationCursor(checkNotNull(it.createdAt), it.id!!) },
             transform = { it },
         )
-    }
-
-    private fun markChecked(user: User) {
-        user.notificationCheckedAt = Instant.now()
-        userRepository.save(user)
     }
 
     fun getUnreadCount(userId: Long): Long {
