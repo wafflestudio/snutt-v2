@@ -36,7 +36,7 @@ class PasswordResetService(
     private val authService: AuthService,
     private val passwordResetTokenService: PasswordResetTokenService,
 ) {
-    private val store = CodeChallengeStore(redisTemplate, jsonMapper, "reset-password", ttl = Duration.ofMinutes(15))
+    private val store = CodeChallengeStore(redisTemplate, jsonMapper, "reset-password", ttl = Duration.ofMinutes(3))
 
     private data class FoundAccount(
         val user: User,

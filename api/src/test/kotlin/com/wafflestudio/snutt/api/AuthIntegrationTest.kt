@@ -1,5 +1,7 @@
 package com.wafflestudio.snutt.api
 
+import com.wafflestudio.snutt.core.domain.auth.service.AccessTokenPayload
+import com.wafflestudio.snutt.core.domain.auth.service.AccessTokenService
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -12,6 +14,9 @@ import tools.jackson.databind.JsonNode
 class AuthIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var userRepository: UserRepository
+
+    @Autowired
+    lateinit var accessTokenService: AccessTokenService
 
     private fun registerResponse(localId: String): JsonNode {
         val response = post("/v2/auth/register", """{"localId":"$localId","password":"password1","email":"$localId@snu.ac.kr"}""")
@@ -95,6 +100,23 @@ class AuthIntegrationTest : AbstractApiIntegrationTest() {
     fun `잘못된 형식의 토큰은 거부된다`() {
         val response = get("/v2/users/me", token = "invalid.token.value")
         assertEquals(401, response.statusCode.value())
+    }
+
+    @Test
+    fun `아이디가 없는 소셜 전용 계정의 비밀번호 변경은 로컬 계정 연동 오류를 반환한다`() {
+        val user =
+            userRepository.save(
+                User(
+                    nickname = "소셜유저",
+                    nicknameTag = "1234",
+                ),
+            )
+        val token = accessTokenService.issue(AccessTokenPayload(user.id!!, user.tokenVersion))
+
+        val response = patch("/v2/users/me/password", """{"currentPassword":"old123","newPassword":"new1234"}""", token)
+
+        assertEquals(400, response.statusCode.value())
+        assertEquals("/problems/local-account-required", body(response)["type"].asString())
     }
 
     @Test

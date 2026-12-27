@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient
 
 private data class GoogleOAuth2UserResponse(
     val id: String,
-    val email: String,
+    val email: String? = null,
 )
 
 @Component("GOOGLE")

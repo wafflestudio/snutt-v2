@@ -89,6 +89,14 @@ enum class ErrorType(
         LocalizedMessage(ko = "이미 로컬 계정이 존재합니다", en = "You already have an account with an ID and password"),
         LocalizedMessage(ko = "로컬 계정 중복", en = "Account already exists"),
     ),
+    LOCAL_ACCOUNT_REQUIRED(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(
+            ko = "아이디가 연동되지 않은 계정입니다. 먼저 아이디와 비밀번호를 연동해 주세요",
+            en = "This account has no linked ID. Link an ID and password to set a password",
+        ),
+        LocalizedMessage(ko = "아이디 미연동 계정", en = "No linked ID"),
+    ),
     ALREADY_SOCIAL_ACCOUNT(
         HttpStatus.BAD_REQUEST,
         LocalizedMessage(ko = "이미 소셜 계정이 존재합니다", en = "You already have a social account"),
