@@ -138,7 +138,7 @@ class SugangSnuSyncService(
                     input = LectureInput(new, row.classPlaceAndTimes),
                     changedLabels = changes.map { it.label }.distinct(),
                     notifiable = changes.any { it.notifiable },
-                    classTimesChanged = oldTimes != row.classPlaceAndTimes,
+                    classTimesChanged = oldTimes.normalized() != row.classPlaceAndTimes.normalized(),
                 )
             }
         val deleted = oldLectures.filter { (it.courseNumber to it.lectureNumber) !in newMap }
@@ -457,7 +457,7 @@ class SugangSnuSyncService(
             diff(LectureField.REMARK, true, old.remark, new.remark)
             diff(LectureField.CATEGORY, true, old.category, new.category)
             diff(LectureField.CATEGORY_PRE_2025, true, old.categoryPre2025, new.categoryPre2025)
-            diff(LectureField.CLASS_TIME_AND_PLACE, true, oldTimes, newTimes)
+            diff(LectureField.CLASS_TIME_AND_PLACE, true, oldTimes.normalized(), newTimes.normalized())
             diff(LectureField.CLASSIFICATION, false, old.classificationEn, new.classificationEn)
             diff(LectureField.DEPARTMENT, false, old.departmentEn, new.departmentEn)
             diff(LectureField.ACADEMIC_YEAR, false, old.academicYearEn, new.academicYearEn)
@@ -495,7 +495,15 @@ class SugangSnuSyncService(
         remarkEn = remarkEn.nullIfBlank(),
     )
 
-    private fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
+    private fun List<ClassPlaceAndTime>.normalized(): Map<ClassPlaceAndTime, Int> =
+        map { time ->
+            val rooms =
+                time.place
+                    .split("/")
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+            time.copy(place = rooms.toSortedSet().joinToString("/"))
+        }.groupingBy { it }.eachCount()
 
     companion object {
         private const val COURSE_LOOKUP_CHUNK_SIZE = 500

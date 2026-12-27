@@ -14,11 +14,13 @@ class SugangSnuLectureEnricher(
             .getResource("classpath:categoryPre2025.txt")
             .inputStream
             .bufferedReader()
-            .lineSequence()
-            .filter { it.contains(":") }
-            .associate { line ->
-                val (courseNumber, category) = line.split(":", limit = 2)
-                courseNumber to category
+            .useLines { lines ->
+                lines
+                    .filter { it.contains(":") }
+                    .associate { line ->
+                        val (courseNumber, category) = line.split(":", limit = 2)
+                        courseNumber to category
+                    }
             }
     }
 
@@ -30,52 +32,53 @@ class SugangSnuLectureEnricher(
         val info = sugangSnuLectureApi.getLectureInfo(year, semester, row.courseNumber, row.lectureNumber)
         val sub = info.subInfo
         val courseTitle =
-            sub.courseName?.let { name ->
-                if (sub.courseSubName.isNullOrEmpty()) name else "$name (${sub.courseSubName})"
+            sub.courseName.nullIfBlank()?.let { name ->
+                if (sub.courseSubName.isNullOrBlank()) name else "$name (${sub.courseSubName})"
             } ?: row.courseTitle
         val department =
-            sub.departmentKorNm?.let { dept ->
-                sub.majorKorNm?.let { "$dept($it)" } ?: dept
+            sub.departmentKorNm.nullIfBlank()?.let { dept ->
+                sub.majorKorNm.nullIfBlank()?.let { "$dept($it)" } ?: dept
             } ?: row.department
         val academicYear =
-            sub.academicCourse
-                ?.takeIf { it != "학사" }
-                ?: sub.academicYear?.let { "${it}학년" }
+            sub.academicCourse.nullIfBlank()?.takeIf { it != "학사" }
+                ?: formatAcademicYearKo(sub.academicYear)
                 ?: row.academicYear
         val courseTitleEn =
-            sub.courseNameEng?.let { name ->
-                if (sub.courseSubNameEng.isNullOrEmpty()) name else "$name (${sub.courseSubNameEng})"
+            sub.courseNameEng.nullIfBlank()?.let { name ->
+                if (sub.courseSubNameEng.isNullOrBlank()) name else "$name (${sub.courseSubNameEng})"
             } ?: row.courseTitleEn
         val departmentEn =
-            sub.departmentEngNm?.let { dept ->
-                sub.majorEngNm?.let { "$dept($it)" } ?: dept
+            sub.departmentEngNm.nullIfBlank()?.let { dept ->
+                sub.majorEngNm.nullIfBlank()?.let { "$dept($it)" } ?: dept
             } ?: row.departmentEn
         val academicYearEn =
-            sub.academicCourseEng
-                ?.takeIf { it != "Bachelor" }
-                ?: sub.academicYear?.let { "Year $it" }
+            sub.academicCourseEng.nullIfBlank()?.takeIf { it != "Bachelor" }
+                ?: formatAcademicYearEn(sub.academicYear)
                 ?: row.academicYearEn
         return row.copy(
             courseTitle = courseTitle,
-            instructor = (sub.professorName ?: row.instructor).substringBeforeLast(" ("),
-            category = sub.category ?: row.category,
+            instructor =
+                sub.professorName
+                    ?.substringBeforeLast(" (")
+                    ?.trim()
+                    .nullIfBlank() ?: row.instructor,
+            category = sub.category.nullIfBlank() ?: row.category,
             department = department,
             academicYear = academicYear,
             quota = sub.quota ?: row.quota,
-            remark = sub.remark ?: row.remark,
+            remark = sub.remark.nullIfBlank() ?: row.remark,
             courseTitleEn = courseTitleEn,
             instructorEn = sub.professorNameEng?.substringBeforeLast(" (")?.takeIf { it.isNotBlank() } ?: row.instructorEn,
-            categoryEn = sub.categoryEng ?: row.categoryEn,
+            categoryEn = sub.categoryEng.nullIfBlank() ?: row.categoryEn,
             departmentEn = departmentEn,
             academicYearEn = academicYearEn,
-            remarkEn = sub.remarkEng ?: row.remarkEn,
+            classificationEn = sub.classificationEng.nullIfBlank() ?: row.classificationEn,
+            remarkEn = sub.remarkEng.nullIfBlank() ?: row.remarkEn,
             classPlaceAndTimes =
                 SugangSnuClassTimeUtils
-                    .convertTextToClassTimeObject(
-                        info.ltTime,
-                        info.ltRoom.map { it.replace("(무선랜제공)", "") },
-                    ).ifEmpty { row.classPlaceAndTimes },
-            categoryPre2025 = categoryPre2025Map[row.courseNumber],
+                    .convertTextToClassTimeObject(info.ltTime, info.ltRoom)
+                    .ifEmpty { row.classPlaceAndTimes },
+            categoryPre2025 = categoryPre2025Map[row.courseNumber] ?: row.categoryPre2025,
         )
     }
 }
