@@ -40,5 +40,7 @@ snutt:
     push-sample-rate: 0.1
 
 springdoc:
+  api-docs:
+    enabled: false
   swagger-ui:
     enabled: false
