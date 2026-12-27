@@ -7,10 +7,10 @@ import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.common.pagination.validateLimit
+import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseAggregate
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationCursor
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationIdCursor
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSort
-import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationReport
@@ -103,6 +103,7 @@ class EvaluationService(
         return evaluation.toDisplay(userId, isLiked = false)
     }
 
+    @Transactional(readOnly = true)
     fun getEvaluationsOfCourse(
         userId: Long,
         courseId: Long,
@@ -114,11 +115,11 @@ class EvaluationService(
         includeMine: Boolean,
     ): CursorPage<EvaluationDisplay> {
         validateLimit(limit)
-        getCourse(courseId)
-        val totalCount = evaluationRepository.countVisible(courseId, year, semester)
+        val courseIds = reviewCourseIds(courseId)
+        val totalCount = evaluationRepository.countVisible(courseIds, year, semester)
         val page =
             evaluationRepository.findPageOfCourse(
-                courseId = courseId,
+                courseIds = courseIds,
                 userId = userId,
                 year = year,
                 semester = semester,
@@ -140,15 +141,23 @@ class EvaluationService(
             .toDisplays(userId)
             .groupBy { it.evaluation.courseId }
 
+    @Transactional(readOnly = true)
     fun getMyEvaluationsOfCourse(
         userId: Long,
         courseId: Long,
     ): List<EvaluationDisplay> {
-        getCourse(courseId)
+        val courseIds = reviewCourseIds(courseId)
         return evaluationRepository
-            .findByCourseIdAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(courseId, userId)
+            .findByCourseIdInAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(courseIds, userId)
             .toDisplays(userId)
     }
+
+    @Transactional(readOnly = true)
+    fun getCourseEvaluationSummary(courseId: Long): CourseAggregate = evaluationRepository.findCourseAggregate(reviewCourseIds(courseId))
+
+    private fun reviewCourseIds(courseId: Long): List<Long> =
+        courseRepository.findCourseIdsSharingTitleAndInstructor(courseId).takeIf { it.isNotEmpty() }
+            ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
 
     fun getMyEvaluations(
         userId: Long,
@@ -277,8 +286,6 @@ class EvaluationService(
         evaluation.likeCount = (evaluation.likeCount - 1).coerceAtLeast(0)
         return evaluation.toDisplay(userId, isLiked = false)
     }
-
-    fun getCourse(courseId: Long): Course = courseRepository.findByIdOrNull(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
 
     private fun getLecture(lectureId: Long): Lecture =
         lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)

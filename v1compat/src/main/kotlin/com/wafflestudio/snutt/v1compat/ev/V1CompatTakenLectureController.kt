@@ -264,7 +264,7 @@ class V1CompatCourseSearchController(
                     .groupBy { it.lecture.year to it.lecture.semester }
                     .values
                     .map { group ->
-                        val display = group.minBy { it.lecture.id!! }
+                        val display = group.minWith(compareBy({ it.lecture.courseId != courseId }, { it.lecture.id!! }))
                         val lecture = display.lecture
                         LegacySemesterLectureDto(
                             id = lecture.id!!,

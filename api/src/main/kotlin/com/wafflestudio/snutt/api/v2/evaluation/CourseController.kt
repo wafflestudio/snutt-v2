@@ -53,14 +53,17 @@ data class CourseDetailResponse(
     val lectures: List<CourseLectureResponse>,
 )
 
-private fun Course.toResponse(name: CourseName) =
-    CourseResponse(
-        id = id!!,
-        title = name.title,
-        instructor = name.instructor,
-        courseNumber = courseNumber,
-        evaluation = CourseEvaluationSummaryResponse(avgRating = avgRating, evalCount = evalCount),
-    )
+private fun Course.toResponse(
+    name: CourseName,
+    avgRating: Double?,
+    evalCount: Long,
+) = CourseResponse(
+    id = id!!,
+    title = name.title,
+    instructor = name.instructor,
+    courseNumber = courseNumber,
+    evaluation = CourseEvaluationSummaryResponse(avgRating = avgRating, evalCount = evalCount),
+)
 
 @RestController
 @EmailVerifiedRequired
@@ -103,7 +106,7 @@ class CourseController(
                 cursor,
                 limit,
             )
-        return page.map { it.toResponse(it.nameIn(clientInfo.language)) }
+        return page.map { hit -> hit.course.toResponse(hit.course.nameIn(clientInfo.language), hit.avgRating, hit.evalCount) }
     }
 
     private fun HttpServletRequest.rawValues(name: String): List<String> = getParameterValues(name)?.filter { it.isNotBlank() }.orEmpty()
@@ -118,7 +121,7 @@ class CourseController(
         val language = clientInfo.language
         val name = result.course.nameIn(language)
         return CourseDetailResponse(
-            course = result.course.toResponse(name),
+            course = result.course.toResponse(name, result.evaluation.avgRating, result.evaluation.evalCount),
             lectures =
                 result.lectures.map { display ->
                     val lecture = display.lecture

@@ -34,6 +34,12 @@ data class CourseVocabulary(
     val updatedAt: Instant?,
 )
 
+data class CourseSearchHit(
+    val course: Course,
+    val evalCount: Long,
+    val avgRating: Double?,
+)
+
 data class TakenLectureRow(
     val year: Int,
     val semester: Semester,
@@ -50,6 +56,12 @@ interface CourseRepository :
     ): Course?
 
     fun findAllByCourseNumberIn(courseNumbers: Collection<String>): List<Course>
+
+    @Query(
+        "select member.id from Course c join Course member on member.title = c.title and member.instructor = c.instructor " +
+            "where c.id = :courseId",
+    )
+    fun findCourseIdsSharingTitleAndInstructor(courseId: Long): List<Long>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findForUpdateById(id: Long): Course?
@@ -97,92 +109,94 @@ interface CourseRepository :
         criteria: CourseSearchCriteria,
         cursor: CourseSearchCursor?,
         limit: Int,
-    ): List<Course> =
-        findAll(offset = 0, limit = limit) {
-            jpql {
-                val conditions = mutableListOf<Predicate>()
-                val filters = lectureFilters(criteria)
-                // 학점·학년·구분·학기 단독 검색은 MySQL이 과목 순서로 읽다가 한 페이지에서 멈출 수 있다.
-                val joinLectures =
-                    filters.size == 1 && criteria.department.isEmpty() && criteria.category.isEmpty() && criteria.categoryPre2025.isEmpty()
-                val courses =
-                    if (joinLectures || criteria.query.isNotBlank()) {
-                        conditions += filters
-                        val lectures = if (filters.isEmpty()) leftJoin(Lecture::class) else join(Lecture::class)
-                        selectDistinct(entity(Course::class)).from(
-                            entity(Course::class),
-                            lectures.on(path(Lecture::courseId).equal(path(Course::id))),
-                        )
-                    } else {
-                        if (filters.isNotEmpty()) {
-                            val ids =
-                                jpql { select(path(Lecture::courseId)).from(entity(Lecture::class)).where(and(*filters.toTypedArray())) }
-                            conditions += path(Course::id).`in`(ids.asSubquery())
-                        }
-                        select(entity(Course::class)).from(entity(Course::class))
-                    }
-                criteria.query.split(' ').filter { it.isNotBlank() }.forEach { word ->
-                    val alternatives = mutableListOf<Predicate>()
-                    when (val intent = SearchKeywordClassifier.classify(word, criteria.language)) {
-                        KeywordIntent.Empty -> {
-                            Unit
-                        }
-
-                        KeywordIntent.Major -> {
-                            alternatives += path(Lecture::classification).`in`(listOf("전선", "전필"))
-                        }
-
-                        KeywordIntent.Graduate -> {
-                            alternatives += path(Lecture::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
-                        }
-
-                        KeywordIntent.Undergraduate -> {
-                            alternatives +=
-                                path(Lecture::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
-                        }
-
-                        KeywordIntent.PhysicalEducation -> {
-                            alternatives += path(Lecture::category).equal("체육")
-                        }
-
-                        is KeywordIntent.Fuzzy -> {
-                            text(alternatives, intent.keyword, true)
-                        }
-
-                        KeywordIntent.EnglishLecture -> {
-                            text(alternatives, "영강", true)
-                        }
-
-                        KeywordIntent.MilitaryLeave -> {
-                            text(alternatives, "군휴학", true)
-                        }
-
-                        KeywordIntent.Recommended -> {
-                            text(alternatives, "권장과목", true)
-                        }
-
-                        is KeywordIntent.Place -> {
-                            text(alternatives, intent.keyword, false)
-                        }
-
-                        is KeywordIntent.Plain -> {
-                            text(alternatives, intent.keyword, false)
-                        }
-                    }
-                    if (alternatives.isNotEmpty()) conditions += or(*alternatives.toTypedArray())
+    ): List<CourseSearchHit> {
+        val ranks =
+            findAll(offset = 0, limit = limit) {
+                jpql {
+                    val filters = lectureFilters(criteria)
+                    val matchingIds = if (criteria.query.isBlank() && filters.isEmpty()) null else matchingCourseIds(criteria, filters)
+                    groupedCourseSearch(matchingIds, cursor)
                 }
-                cursor?.let {
-                    conditions +=
-                        or(
-                            path(Course::evalCount).lessThan(it.evalCount),
-                            and(path(Course::evalCount).equal(it.evalCount), path(Course::id).greaterThan(it.courseId)),
-                        )
+            }.filterNotNull()
+        val courses = findAllById(ranks.map { it.courseId }).associateBy { it.id }
+        return ranks.map { CourseSearchHit(courses.getValue(it.courseId), it.evalCount, it.avgRating) }
+    }
+
+    private fun Jpql.matchingCourseIds(
+        criteria: CourseSearchCriteria,
+        filters: List<Predicate>,
+    ) = jpql {
+        val conditions = mutableListOf<Predicate>()
+        val joinLectures =
+            filters.size == 1 && criteria.department.isEmpty() && criteria.category.isEmpty() && criteria.categoryPre2025.isEmpty()
+        val courses =
+            if (joinLectures || criteria.query.isNotBlank()) {
+                conditions += filters
+                val lectures = if (filters.isEmpty()) leftJoin(Lecture::class) else join(Lecture::class)
+                select(min(path(Course::id))).from(
+                    entity(Course::class),
+                    lectures.on(path(Lecture::courseId).equal(path(Course::id))),
+                )
+            } else {
+                if (filters.isNotEmpty()) {
+                    val ids =
+                        jpql { select(path(Lecture::courseId)).from(entity(Lecture::class)).where(and(*filters.toTypedArray())) }
+                    conditions += path(Course::id).`in`(ids.asSubquery())
                 }
-                courses
-                    .where(and(*conditions.toTypedArray()))
-                    .orderBy(path(Course::evalCount).desc(), path(Course::id).asc())
+                select(min(path(Course::id))).from(entity(Course::class))
             }
-        }.filterNotNull()
+        criteria.query.split(' ').filter { it.isNotBlank() }.forEach { word ->
+            val alternatives = mutableListOf<Predicate>()
+            when (val intent = SearchKeywordClassifier.classify(word, criteria.language)) {
+                KeywordIntent.Empty -> {
+                    Unit
+                }
+
+                KeywordIntent.Major -> {
+                    alternatives += path(Lecture::classification).`in`(listOf("전선", "전필"))
+                }
+
+                KeywordIntent.Graduate -> {
+                    alternatives += path(Lecture::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
+                }
+
+                KeywordIntent.Undergraduate -> {
+                    alternatives +=
+                        path(Lecture::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
+                }
+
+                KeywordIntent.PhysicalEducation -> {
+                    alternatives += path(Lecture::category).equal("체육")
+                }
+
+                is KeywordIntent.Fuzzy -> {
+                    text(alternatives, intent.keyword, true)
+                }
+
+                KeywordIntent.EnglishLecture -> {
+                    text(alternatives, "영강", true)
+                }
+
+                KeywordIntent.MilitaryLeave -> {
+                    text(alternatives, "군휴학", true)
+                }
+
+                KeywordIntent.Recommended -> {
+                    text(alternatives, "권장과목", true)
+                }
+
+                is KeywordIntent.Place -> {
+                    text(alternatives, intent.keyword, false)
+                }
+
+                is KeywordIntent.Plain -> {
+                    text(alternatives, intent.keyword, false)
+                }
+            }
+            if (alternatives.isNotEmpty()) conditions += or(*alternatives.toTypedArray())
+        }
+        courses.where(and(*conditions.toTypedArray())).groupBy(path(Course::title), path(Course::instructor))
+    }.asSubquery()
 
     private fun Jpql.lectureFilters(criteria: CourseSearchCriteria): List<Predicate> {
         val english = criteria.language == Language.EN

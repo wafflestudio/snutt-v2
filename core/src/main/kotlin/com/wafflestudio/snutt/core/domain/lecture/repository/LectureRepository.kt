@@ -83,7 +83,7 @@ private fun wordPattern(keyword: String): String = "(?:^|$NON_WORD)${regexEscape
 interface LectureRepository :
     JpaRepository<Lecture, Long>,
     KotlinJdslJpqlExecutor {
-    fun findByCourseIdOrderByYearDescSemesterDesc(courseId: Long): List<Lecture>
+    fun findByCourseIdInOrderByYearDescSemesterDescIdAsc(courseIds: Collection<Long>): List<Lecture>
 
     fun findByYearAndSemester(
         year: Int,

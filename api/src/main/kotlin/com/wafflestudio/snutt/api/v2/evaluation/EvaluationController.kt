@@ -189,15 +189,15 @@ class EvaluationController(
     fun getEvaluationSummaryOfCourse(
         @PathVariable courseId: Long,
     ): CourseEvaluationDetailsResponse {
-        val course = evaluationService.getCourse(courseId)
+        val summary = evaluationService.getCourseEvaluationSummary(courseId)
         return CourseEvaluationDetailsResponse(
             courseId = courseId,
-            evalCount = course.evalCount,
-            avgGradeSatisfaction = course.avgGradeSatisfaction,
-            avgTeachingSkill = course.avgTeachingSkill,
-            avgGains = course.avgGains,
-            avgLifeBalance = course.avgLifeBalance,
-            avgRating = course.avgRating,
+            evalCount = summary.evalCount,
+            avgGradeSatisfaction = summary.avgGradeSatisfaction,
+            avgTeachingSkill = summary.avgTeachingSkill,
+            avgGains = summary.avgGains,
+            avgLifeBalance = summary.avgLifeBalance,
+            avgRating = summary.avgRating,
         )
     }
 

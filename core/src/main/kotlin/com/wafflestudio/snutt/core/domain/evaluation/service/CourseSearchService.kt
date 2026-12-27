@@ -5,10 +5,13 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.common.pagination.validateLimit
+import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseAggregate
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCursor
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
+import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseSearchHit
+import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluatedCourseSemester
 import com.wafflestudio.snutt.core.domain.evaluation.repository.EvaluationRepository
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
@@ -22,6 +25,7 @@ data class CourseLectureDisplay(
 
 data class CourseWithLectures(
     val course: Course,
+    val evaluation: CourseAggregate,
     val lectures: List<CourseLectureDisplay>,
 )
 
@@ -37,7 +41,7 @@ class CourseSearchService(
         criteria: CourseSearchCriteria,
         cursor: String?,
         limit: Int,
-    ): CursorPage<Course> {
+    ): CursorPage<CourseSearchHit> {
         validateLimit(limit)
         val decoded =
             cursorCodec.decode<CourseSearchCursor>(cursor)?.also {
@@ -46,7 +50,7 @@ class CourseSearchService(
         return cursorCodec.pageOf(
             items = courseRepository.search(criteria, decoded, limit + 1),
             pageSize = limit,
-            cursorOf = { CourseSearchCursor(it.evalCount, it.id!!) },
+            cursorOf = { CourseSearchCursor(it.evalCount, it.course.id!!) },
             transform = { it },
         )
     }
@@ -57,12 +61,16 @@ class CourseSearchService(
         userId: Long,
     ): CourseWithLectures {
         val course = courseRepository.findById(courseId).orElseThrow { SnuttException(ErrorType.COURSE_NOT_FOUND) }
-        val evaluated = evaluationRepository.findEvaluatedCourseSemesters(userId, listOf(courseId)).map { it.year to it.semester }.toSet()
+        val courseIds = courseRepository.findCourseIdsSharingTitleAndInstructor(courseId)
+        val evaluated = evaluationRepository.findEvaluatedCourseSemesters(userId, courseIds).toSet()
+        val lectures = lectureRepository.findByCourseIdInOrderByYearDescSemesterDescIdAsc(courseIds)
         return CourseWithLectures(
-            course,
-            lectureRepository.findByCourseIdOrderByYearDescSemesterDesc(courseId).map {
-                CourseLectureDisplay(it, (it.year to it.semester) in evaluated)
-            },
+            course = course,
+            evaluation = evaluationRepository.findCourseAggregate(courseIds),
+            lectures =
+                lectures.map {
+                    CourseLectureDisplay(it, EvaluatedCourseSemester(it.courseId!!, it.year, it.semester) in evaluated)
+                },
         )
     }
 }

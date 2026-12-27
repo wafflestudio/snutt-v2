@@ -178,6 +178,7 @@ class V1CompatEvController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvLectureSummaryResponse {
         val course = legacyCourseRepository.get(lectureId).localized(clientInfo.language)
+        val summary = evaluationService.getCourseEvaluationSummary(lectureId)
         return LegacyEvLectureSummaryResponse(
             id = course.id,
             title = course.title,
@@ -190,12 +191,12 @@ class V1CompatEvController(
             classification = course.classification,
             evaluation =
                 LegacyEvAveragesDto(
-                    avgGradeSatisfaction = course.avgGradeSatisfaction,
-                    avgTeachingSkill = course.avgTeachingSkill,
-                    avgGains = course.avgGains,
-                    avgLifeBalance = course.avgLifeBalance,
-                    avgRating = course.avgRating,
-                    evaluationCount = course.evalCount,
+                    avgGradeSatisfaction = summary.avgGradeSatisfaction,
+                    avgTeachingSkill = summary.avgTeachingSkill,
+                    avgGains = summary.avgGains,
+                    avgLifeBalance = summary.avgLifeBalance,
+                    avgRating = summary.avgRating,
+                    evaluationCount = summary.evalCount,
                 ),
         )
     }
