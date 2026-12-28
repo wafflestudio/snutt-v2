@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.util.EmailMask
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
 import com.wafflestudio.snutt.core.domain.device.service.DeviceService
@@ -46,6 +47,8 @@ data class LegacyLogoutRequest(
 data class LegacySendEmailRequest(
     @param:JsonAlias("user_email")
     val email: String,
+    @param:JsonProperty("user_id")
+    val localId: String? = null,
 )
 
 data class LegacyVerifyResetCodeRequest(
@@ -135,7 +138,9 @@ class V1CompatAuthController(
         if (EmailMask.mask(email) == email && '*' in email && '@' in email) {
             throw SnuttException(ErrorType.UPDATE_APP_VERSION)
         }
-        if (!passwordResetService.requestReset(email)) throw SnuttException(ErrorType.USER_NOT_FOUND)
+        // 아이디가 오면 그 계정 이메일과 맞을 때만 보낸다. `@` 없이 앞부분만 입력해도 받는다.
+        val target = body.localId?.let { linkedEmailMatching(it, email) } ?: email
+        if (!passwordResetService.requestReset(target)) throw SnuttException(ErrorType.USER_NOT_FOUND)
         return LegacyOkResponse()
     }
 
@@ -183,6 +188,16 @@ class V1CompatAuthController(
         provider: AuthProvider,
         token: String,
     ): LegacyLoginResponse = authService.loginSocial(provider, token).toLoginResponse()
+
+    private fun linkedEmailMatching(
+        localId: String,
+        input: String,
+    ): String {
+        val linked = activeUserByLocalId(localId).email ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        val expected = normalizeEmail(if ('@' in input) linked else linked.substringBefore('@'))
+        if (normalizeEmail(input) != expected) throw SnuttException(ErrorType.USER_NOT_FOUND)
+        return linked
+    }
 
     private fun activeUserByLocalId(localId: String): User =
         userRepository.findByLocalIdAndActiveTrue(localId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)

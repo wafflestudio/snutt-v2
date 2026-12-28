@@ -340,6 +340,40 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `비밀번호 재설정 메일은 아이디가 오면 그 계정 이메일과 맞을 때만 보낸다`() {
+        listOf("matchuser", "localpart", "otheruser").forEach { id ->
+            registerV1(id)
+            val user = userRepository.findByLocalIdAndActiveTrue(id)!!
+            user.isEmailVerified = true
+            userRepository.save(user)
+        }
+
+        // 다른 계정의 이메일, 틀린 앞부분, 없는 아이디는 메일을 보내지 않고 404로 응답한다
+        listOf(
+            """{"user_id":"matchuser","user_email":"otheruser@snu.ac.kr"}""",
+            """{"user_id":"matchuser","user_email":"otheruser"}""",
+            """{"user_id":"nobody","user_email":"matchuser@snu.ac.kr"}""",
+        ).forEach { request ->
+            val rejected = v1Post("/v1/auth/password/reset/email/send", request)
+            assertEquals(404, rejected.statusCode.value(), request)
+            assertEquals(0x4004L, body(rejected)["errcode"].asLong(), request)
+        }
+        verify(mailClient, never()).send(any(), any(), any())
+
+        // 대소문자·공백이 달라도, `@` 없이 앞부분만 입력해도 계정에 저장된 이메일로 보낸다
+        val exact = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":" MatchUser@SNU.ac.kr "}""")
+        assertEquals(200, exact.statusCode.value(), "body=${exact.body}")
+        verify(mailClient).send(eq("matchuser@snu.ac.kr"), any(), any())
+        val localPart = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"localpart","user_email":"localpart"}""")
+        assertEquals(200, localPart.statusCode.value(), "body=${localPart.body}")
+        verify(mailClient).send(eq("localpart@snu.ac.kr"), any(), any())
+
+        // 마스킹된 이메일은 아이디가 와도 업데이트를 안내한다
+        val masked = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"otheruser","user_email":"oth******@snu.ac.kr"}""")
+        assertEquals(40021L, body(masked)["errcode"].asLong())
+    }
+
+    @Test
     fun `v1 파라미터가 잘못되면 레거시 오류 형식으로 400을 응답한다`() {
         val invalidSemester = v1Get("/v1/bookmarks?year=2026&semester=9", legacyToken)
         assertEquals(400, invalidSemester.statusCode.value())
