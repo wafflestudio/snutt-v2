@@ -74,9 +74,10 @@ class V1CompatTakenLectureController(
     fun getMyLatestLectures(
         @V1CurrentUser user: User,
         @RequestParam(required = false) filter: String?,
+        @RequestParam(defaultValue = "100") limit: Int,
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTakenLecturesResponse {
-        val taken = takenLectureService.getMyLatestLectures(user.id!!, excludeEvaluated = filter == "no-my-evaluations")
+        val taken = takenLectureService.getMyLatestLectures(user.id!!, excludeEvaluated = filter == "no-my-evaluations", limit = limit)
         val metadata = legacyCourseRepository.getByIds(taken.map { it.course.id!! })
         val userIds = v1Ids.v1Ids(V1IdTable.USER, taken.flatMap { it.recentEvaluations }.mapNotNull { it.evaluation.userId })
         return LegacyTakenLecturesResponse(
