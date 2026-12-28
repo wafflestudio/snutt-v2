@@ -138,7 +138,6 @@ class V1CompatAuthController(
         if (EmailMask.mask(email) == email && '*' in email && '@' in email) {
             throw SnuttException(ErrorType.UPDATE_APP_VERSION)
         }
-        // 아이디가 오면 그 계정 이메일과 맞을 때만 보낸다. `@` 없이 앞부분만 입력해도 받는다.
         val target = body.localId?.let { linkedEmailMatching(it, email) } ?: email
         if (!passwordResetService.requestReset(target)) throw SnuttException(ErrorType.USER_NOT_FOUND)
         return LegacyOkResponse()
