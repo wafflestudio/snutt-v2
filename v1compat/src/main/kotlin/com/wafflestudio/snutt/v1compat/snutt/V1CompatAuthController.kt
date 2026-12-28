@@ -130,9 +130,8 @@ class V1CompatAuthController(
         @RequestBody body: LegacySendEmailRequest,
     ): LegacyOkResponse {
         val email = body.email.trim()
-        // /email/check가 준 마스킹 이메일을 그대로 보내는 구버전 앱이면 업데이트를 안내한다.
-        // `@`가 없거나 `@` 앞이 세 글자 이하인 입력까지 구버전으로 보지 않도록 `*`와 `@`가 모두 있을 때만 본다.
-        if ('*' in email && '@' in email) throw SnuttException(ErrorType.UPDATE_APP_VERSION)
+        // v1과 같은 판정: 이미 마스킹된 모양(/email/check 응답을 그대로 보낸 구 웹)이면 업데이트를 안내한다.
+        if (EmailMask.mask(email) == email) throw SnuttException(ErrorType.UPDATE_APP_VERSION)
         if (!passwordResetService.requestReset(email)) throw SnuttException(ErrorType.USER_NOT_FOUND)
         return LegacyOkResponse()
     }
