@@ -81,6 +81,7 @@ class CourseController(
         @RequestParam(required = false) year: Int?,
         @RequestParam(required = false) semester: Semester?,
         @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") limit: Int,
         request: HttpServletRequest,
         @CurrentClient clientInfo: ClientInfo,
     ): CursorPage<CourseResponse> {
@@ -100,6 +101,7 @@ class CourseController(
                     yearSemesters = yearSemesters,
                 ),
                 cursor,
+                limit,
             )
         return page.map { it.toResponse(it.nameIn(clientInfo.language)) }
     }

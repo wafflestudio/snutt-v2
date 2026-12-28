@@ -318,7 +318,6 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         assertEquals(400, masked.statusCode.value())
         assertEquals(40021L, body(masked)["errcode"].asLong())
 
-        // 마스킹해도 그대로이면서 `*`와 `@`가 모두 있어야 마스킹된 이메일로 본다. 나머지는 계정 조회로 넘어간다
         listOf("v1@snu.ac.kr", "resetuser", "v1u*er@snu.ac.kr").forEach { email ->
             val notMasked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"$email"}""")
             assertEquals(404, notMasked.statusCode.value(), email)
@@ -337,6 +336,25 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val sent = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
         assertEquals(200, sent.statusCode.value(), "body=${sent.body}")
         verify(mailClient).send(eq("resetuser@snu.ac.kr"), any(), any())
+    }
+
+    @Test
+    fun `비밀번호 재설정 메일은 아이디가 오면 그 계정 이메일과 맞을 때만 보낸다`() {
+        listOf("matchuser", "otheruser").forEach { id ->
+            registerV1(id)
+            val user = userRepository.findByLocalIdAndActiveTrue(id)!!
+            user.isEmailVerified = true
+            userRepository.save(user)
+        }
+
+        val mismatch = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":"otheruser@snu.ac.kr"}""")
+        assertEquals(404, mismatch.statusCode.value())
+        assertEquals(0x4004L, body(mismatch)["errcode"].asLong())
+        verify(mailClient, never()).send(any(), any(), any())
+
+        val localPart = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":"matchuser"}""")
+        assertEquals(200, localPart.statusCode.value(), "body=${localPart.body}")
+        verify(mailClient).send(eq("matchuser@snu.ac.kr"), any(), any())
     }
 
     @Test

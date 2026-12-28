@@ -4,7 +4,7 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
-import com.wafflestudio.snutt.core.common.pagination.MAX_PAGE_SIZE
+import com.wafflestudio.snutt.core.common.pagination.validateLimit
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
 import com.wafflestudio.snutt.core.domain.notification.repository.NotificationRepository
 import com.wafflestudio.snutt.core.domain.user.model.User
@@ -31,7 +31,7 @@ class NotificationService(
         limit: Int,
         explicit: Boolean,
     ): CursorPage<Notification> {
-        if (limit !in 1..MAX_PAGE_SIZE) throw SnuttException(ErrorType.INVALID_PARAMETER)
+        validateLimit(limit)
         val user = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val decoded =
             cursorCodec.decode<NotificationCursor>(cursor)?.also {
