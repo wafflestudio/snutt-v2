@@ -313,14 +313,17 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `비밀번호 재설정 메일은 v1처럼 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
+    fun `비밀번호 재설정 메일은 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
         val masked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1u***@snu.ac.kr"}""")
         assertEquals(400, masked.statusCode.value())
         assertEquals(40021L, body(masked)["errcode"].asLong())
 
-        // v1 판정은 앞 세 글자 뒤를 가린 결과가 원본과 같은지 보므로, 아이디가 세 글자 이하인 이메일도 마스킹된 것으로 본다
-        val short = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1@snu.ac.kr"}""")
-        assertEquals(40021L, body(short)["errcode"].asLong())
+        // 마스킹해도 그대로이면서 `*`와 `@`가 모두 있어야 마스킹된 이메일로 본다. 나머지는 계정 조회로 넘어간다
+        listOf("v1@snu.ac.kr", "resetuser", "v1u*er@snu.ac.kr").forEach { email ->
+            val notMasked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"$email"}""")
+            assertEquals(404, notMasked.statusCode.value(), email)
+            assertEquals(0x4004L, body(notMasked)["errcode"].asLong(), email)
+        }
 
         registerV1("resetuser")
         val unverified = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
