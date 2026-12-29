@@ -10,13 +10,7 @@ class WalkRouterTest {
         graph: WalkGraph,
         from: List<Long>,
         to: List<Long>,
-        allowIndoor: Boolean = true,
-    ) = WalkRouter.route(graph, from.map { graph.at(it) }, to.map { graph.at(it) }, allowIndoor)
-
-    private fun visited(
-        graph: WalkGraph,
-        route: WalkRoute,
-    ): List<Long> = listOf(graph.nodeId(route.start)) + route.steps.map { graph.nodeId(graph.end(it.edge, it.forward)) }
+    ) = WalkRouter.route(graph, from.map { graph.at(it) }, to.map { graph.at(it) })
 
     @Test
     fun uphillTakesAtLeastAsLongAsDownhill() {
@@ -41,28 +35,6 @@ class WalkRouterTest {
         assertThat(pathDown.descentM).isCloseTo(10.0, within(1e-9))
         assertThat(stepsUp.timeSec).isCloseTo(10 / 0.3, within(0.01))
         assertThat(stepsDown.timeSec).isCloseTo(30.0, within(0.01))
-    }
-
-    @Test
-    fun indoorPassagesCanBeExcluded() {
-        val graph =
-            TestGraph()
-                .apply {
-                    node(1, 0.0)
-                    node(2, 50.0)
-                    node(3, 0.0, eastM = 80.0)
-                    node(4, 50.0, eastM = 80.0)
-                    edge(1, 2, WalkEdgeKind.INDOOR)
-                    edge(1, 3)
-                    edge(3, 4)
-                    edge(4, 2)
-                }.build()
-
-        val through = route(graph, listOf(1), listOf(2))!!
-        val around = route(graph, listOf(1), listOf(2), allowIndoor = false)!!
-
-        assertThat(visited(graph, through)).containsExactly(1L, 2L)
-        assertThat(visited(graph, around)).containsExactly(1L, 3L, 4L, 2L)
     }
 
     @Test

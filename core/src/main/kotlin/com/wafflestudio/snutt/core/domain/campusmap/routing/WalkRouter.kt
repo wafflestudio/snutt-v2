@@ -8,7 +8,6 @@ object WalkRouter {
         graph: WalkGraph,
         sources: Collection<Int>,
         targets: Collection<Int>,
-        allowIndoor: Boolean = true,
     ): WalkRoute? {
         if (sources.isEmpty() || targets.isEmpty()) return null
         val isTarget = BooleanArray(graph.nodeCount)
@@ -30,7 +29,6 @@ object WalkRouter {
                 break
             }
             graph.forEachEdge(u) { edge ->
-                if (!allowIndoor && graph.kind(edge) == WalkEdgeKind.INDOOR) return@forEachEdge
                 val forward = graph.isForward(edge, u)
                 val v = graph.end(edge, forward)
                 val next = c + graph.edgeTimeSec(edge, forward)
