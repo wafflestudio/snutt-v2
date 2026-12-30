@@ -57,6 +57,7 @@ spring:
           json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
   flyway:
     locations: classpath:db/migration
+    out-of-order: true
 
 ---
 spring:

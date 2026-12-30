@@ -24,7 +24,7 @@ class DeviceService(
         registrationId: String,
         clientInfo: ClientInfo,
     ) {
-        val user = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        val user = userRepository.findForUpdateByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val deviceByRegistrationId = userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse(registrationId)
         val deviceByDeviceId =
             clientInfo.deviceId?.let { userDeviceRepository.findByUserIdAndDeviceIdAndIsDeletedFalse(userId, it) }
@@ -32,6 +32,7 @@ class DeviceService(
             if (deviceByRegistrationId?.user?.id == userId) {
                 if (deviceByDeviceId != null && deviceByDeviceId.id != deviceByRegistrationId.id) {
                     deviceByDeviceId.isDeleted = true
+                    userDeviceRepository.flush()
                 }
                 deviceByRegistrationId
             } else {
