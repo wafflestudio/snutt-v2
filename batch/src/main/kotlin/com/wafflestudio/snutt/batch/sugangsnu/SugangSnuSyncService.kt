@@ -129,7 +129,8 @@ class SugangSnuSyncService(
         val updated =
             newMap.mapNotNull { (key, row) ->
                 val old = oldMap[key] ?: return@mapNotNull null
-                val new = row.toLecture(year, semester, previousEnglish = old.takeUnless { row.hasEnglishRow })
+                val new = row.toLecture(year, semester)
+                if (!row.hasEnglishRow) new.reuseTranslationsFrom(old)
                 val oldTimes = oldClassTimesMap[old.id].orEmpty()
                 val changes = changedFields(old, new, oldTimes, row.classPlaceAndTimes)
                 if (changes.isEmpty()) return@mapNotNull null
@@ -474,10 +475,19 @@ class SugangSnuSyncService(
             diff(LectureField.CATEGORY, false, old.categoryEn, new.categoryEn)
         }
 
+    private fun Lecture.reuseTranslationsFrom(previous: Lecture) {
+        if (courseTitleEn == null && courseTitle == previous.courseTitle) courseTitleEn = previous.courseTitleEn
+        if (instructorEn == null && instructor == previous.instructor) instructorEn = previous.instructorEn
+        if (departmentEn == null && department == previous.department) departmentEn = previous.departmentEn
+        if (academicYearEn == null && academicYear == previous.academicYear) academicYearEn = previous.academicYearEn
+        if (categoryEn == null && category == previous.category) categoryEn = previous.categoryEn
+        if (classificationEn == null && classification == previous.classification) classificationEn = previous.classificationEn
+        if (remarkEn == null && remark == previous.remark) remarkEn = previous.remarkEn
+    }
+
     private fun SugangLectureRow.toLecture(
         year: Int,
         semester: Semester,
-        previousEnglish: Lecture? = null,
     ) = Lecture(
         year = year,
         semester = semester,
@@ -494,13 +504,13 @@ class SugangSnuSyncService(
         freshmanQuota = freshmanQuota,
         remark = remark.nullIfBlank(),
         categoryPre2025 = categoryPre2025.nullIfBlank(),
-        courseTitleEn = courseTitleEn.nullIfBlank() ?: previousEnglish?.courseTitleEn,
-        instructorEn = instructorEn.nullIfBlank() ?: previousEnglish?.instructorEn,
-        departmentEn = departmentEn.nullIfBlank() ?: previousEnglish?.departmentEn,
-        academicYearEn = academicYearEn.nullIfBlank() ?: previousEnglish?.academicYearEn,
-        categoryEn = categoryEn.nullIfBlank() ?: previousEnglish?.categoryEn,
-        classificationEn = classificationEn.nullIfBlank() ?: previousEnglish?.classificationEn,
-        remarkEn = remarkEn.nullIfBlank() ?: previousEnglish?.remarkEn,
+        courseTitleEn = courseTitleEn.nullIfBlank(),
+        instructorEn = instructorEn.nullIfBlank(),
+        departmentEn = departmentEn.nullIfBlank(),
+        academicYearEn = academicYearEn.nullIfBlank(),
+        categoryEn = categoryEn.nullIfBlank(),
+        classificationEn = classificationEn.nullIfBlank(),
+        remarkEn = remarkEn.nullIfBlank(),
     )
 
     private fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
