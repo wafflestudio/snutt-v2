@@ -4,7 +4,7 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
-import com.wafflestudio.snutt.core.common.pagination.MAX_PAGE_SIZE
+import com.wafflestudio.snutt.core.common.pagination.validateLimit
 import com.wafflestudio.snutt.core.domain.lecture.dto.LectureSearchCriteria
 import com.wafflestudio.snutt.core.domain.lecture.dto.LectureSearchCursor
 import com.wafflestudio.snutt.core.domain.lecture.model.ClassPlaceAndTime
@@ -26,7 +26,7 @@ class LectureService(
         cursor: String?,
         limit: Int = 20,
     ): CursorPage<LectureSearchRow> {
-        if (limit !in 1..MAX_PAGE_SIZE) throw SnuttException(ErrorType.INVALID_PARAMETER)
+        validateLimit(limit)
         val decoded =
             cursorCodec.decode<LectureSearchCursor>(cursor)?.also {
                 if (it.sort != criteria.sort || it.lectureId <= 0) {

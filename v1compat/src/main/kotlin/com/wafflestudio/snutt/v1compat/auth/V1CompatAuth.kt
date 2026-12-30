@@ -7,11 +7,9 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.HandlerInterceptor
-import tools.jackson.databind.json.JsonMapper
 
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
@@ -60,24 +58,12 @@ class V1UserAuthInterceptor(
 }
 
 @Component
-class V1ApiKeyInterceptor(
-    @Value("\${snutt.auth.legacy-secret-key}") legacySecretKey: String,
-    jsonMapper: JsonMapper,
-) : HandlerInterceptor {
-    private val legacyApiKeyVerifier = LegacyApiKeyVerifier(legacySecretKey, jsonMapper)
-
-    companion object {
-        private const val LEGACY_KEY_VERSION = "0"
-        private val LEGACY_PLATFORMS = setOf("ios", "web", "android", "test")
-    }
-
+class V1ClientInfoInterceptor : HandlerInterceptor {
     override fun preHandle(
         request: HttpServletRequest,
         response: HttpServletResponse,
         handler: Any,
     ): Boolean {
-        val apiKey = request.getHeader("x-access-apikey")
-        if (apiKey == null || !isLegacyApiKey(apiKey)) throw SnuttException(ErrorType.WRONG_API_KEY)
         request.setAttribute(
             CLIENT_INFO_ATTRIBUTE,
             clientInfoOf(
@@ -86,10 +72,5 @@ class V1ApiKeyInterceptor(
             ),
         )
         return true
-    }
-
-    private fun isLegacyApiKey(apiKey: String): Boolean {
-        val claims = legacyApiKeyVerifier.claimsOf(apiKey) ?: return false
-        return claims["string"] in LEGACY_PLATFORMS && claims["key_version"]?.toString() == LEGACY_KEY_VERSION
     }
 }

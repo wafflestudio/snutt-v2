@@ -29,7 +29,6 @@ abstract class AbstractApiIntegrationTest : AbstractIntegrationTest() {
                 .baseUrl("http://localhost:$port")
                 .defaultStatusHandler({ true }) { _, _ -> }
                 .defaultHeader("x-os-type", "ios")
-                .defaultHeader("x-client-key", "test-ios-key")
                 .defaultHeader("Content-Type", "application/json")
         language?.let { builder.defaultHeader("x-language", it.name.lowercase()) }
         return builder.build()
