@@ -13,7 +13,7 @@ class WalkRouterTest {
     ) = WalkRouter.route(graph, from.map { graph.at(it) }, to.map { graph.at(it) })
 
     @Test
-    fun uphillTakesAtLeastAsLongAsDownhill() {
+    fun `오르막은 내리막보다 오래 걸린다`() {
         val graph =
             TestGraph()
                 .apply {
@@ -38,7 +38,7 @@ class WalkRouterTest {
     }
 
     @Test
-    fun startsFromAnySourceAndStopsAtNearestTarget() {
+    fun `여러 출발점 중 가까운 곳에서 출발해 가장 가까운 도착점에서 멈춘다`() {
         val graph =
             TestGraph()
                 .apply {
@@ -59,7 +59,7 @@ class WalkRouterTest {
     }
 
     @Test
-    fun summaryCountsFlightsAndElevation() {
+    fun `경로 요약에 계단 구간 수와 고도 변화를 담는다`() {
         val graph =
             TestGraph()
                 .apply {
