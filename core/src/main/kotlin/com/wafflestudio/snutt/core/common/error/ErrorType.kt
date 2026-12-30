@@ -124,6 +124,11 @@ enum class ErrorType(
         LocalizedMessage(ko = "강의평은 20자 이상 작성해 주세요", en = "Course reviews must be at least 20 characters long"),
         LocalizedMessage(ko = "강의평 내용 부족", en = "Review too short"),
     ),
+    EVALUATION_CONTENT_TOO_LONG(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(ko = "강의평은 최대 1,000자까지 작성할 수 있습니다", en = "Course reviews can be up to 1,000 characters"),
+        LocalizedMessage(ko = "강의평 내용 초과", en = "Review too long"),
+    ),
     EVALUATION_RATING_OUT_OF_RANGE(
         HttpStatus.BAD_REQUEST,
         LocalizedMessage(ko = "평점은 1점부터 5점까지입니다", en = "Ratings must be between 1 and 5"),
@@ -133,6 +138,11 @@ enum class ErrorType(
         HttpStatus.BAD_REQUEST,
         LocalizedMessage(ko = "신고 내용을 입력해 주세요", en = "Please describe your report"),
         LocalizedMessage(ko = "신고 내용 없음", en = "No report content"),
+    ),
+    EVALUATION_REPORT_CONTENT_TOO_LONG(
+        HttpStatus.BAD_REQUEST,
+        LocalizedMessage(ko = "신고 내용은 최대 1,000자까지 입력할 수 있습니다", en = "Reports can be up to 1,000 characters"),
+        LocalizedMessage(ko = "신고 내용 초과", en = "Report too long"),
     ),
     INVALID_TIMETABLE_TITLE(
         HttpStatus.BAD_REQUEST,

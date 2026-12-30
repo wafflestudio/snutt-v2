@@ -392,6 +392,44 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `ev 경로에서 길이를 넘는 강의평과 신고는 20006과 20007을 돌려준다`() {
+        val user = userRepository.findByLocalIdAndActiveTrue("v1user")!!
+        user.isEmailVerified = true
+        userRepository.save(user)
+        val otherToken = registerV1("v1other")
+        val other = userRepository.findByLocalIdAndActiveTrue("v1other")!!
+        other.isEmailVerified = true
+        userRepository.save(other)
+        val numericLectureId = lectureRepository.findAll().single().id!!
+        val courseId = courseRepository.findAll().single().id!!
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(courseId)) }
+
+        val tooLongContent = "가".repeat(1_001)
+        val create =
+            v1Post(
+                "/v1/ev-service/v1/semester-lectures/$numericLectureId/evaluations",
+                """{"content":"$tooLongContent","grade_satisfaction":4.0,"teaching_skill":4.0,"gains":4.0,"life_balance":4.0,"rating":4.0}""",
+                legacyToken,
+            )
+        assertEquals(400, create.statusCode.value())
+        assertEquals(20006L, body(create)["errcode"].asLong())
+        assertEquals("", body(create)["title"].asString())
+
+        val created =
+            v1Post(
+                "/v1/ev-service/v1/semester-lectures/$numericLectureId/evaluations",
+                """{"content":"설명이 친절하고 과제 난이도도 적당한 좋은 강의입니다","grade_satisfaction":4.0,"teaching_skill":4.0,"gains":4.0,"life_balance":4.0,"rating":4.0}""",
+                otherToken,
+            )
+        assertEquals(200, created.statusCode.value(), "body=${created.body}")
+        val evaluationId = body(created)["id"].asLong()
+        val report = v1Post("/v1/ev-service/v1/evaluations/$evaluationId/report", """{"content":"$tooLongContent"}""", legacyToken)
+        assertEquals(400, report.statusCode.value())
+        assertEquals(20007L, body(report)["errcode"].asLong())
+        assertEquals("", body(report)["title"].asString())
+    }
+
+    @Test
     fun `ev 경로도 x-language를 따른다`() {
         val user = userRepository.findByLocalIdAndActiveTrue("v1user")!!
         user.isEmailVerified = true
