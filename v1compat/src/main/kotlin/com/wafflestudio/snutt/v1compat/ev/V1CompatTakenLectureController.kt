@@ -100,8 +100,8 @@ class V1CompatTakenLectureController(
         classification = metadata.classification,
         takenYear = takenYear,
         takenSemester = takenSemester.value,
-        avgRating = course.avgRating,
-        evaluationCount = course.evalCount,
+        avgRating = avgRating,
+        evaluationCount = evalCount,
         myEvaluationExists = myEvaluationExists,
         recentEvaluations = recentEvaluations.map { it.toLegacyWithSemester(it.evaluation.userId?.let(userIds::getValue)) },
     )
@@ -264,7 +264,10 @@ class V1CompatCourseSearchController(
                     .groupBy { it.lecture.year to it.lecture.semester }
                     .values
                     .map { group ->
-                        val display = group.minWith(compareBy({ it.lecture.courseId != courseId }, { it.lecture.id!! }))
+                        val display =
+                            group.minWith(
+                                compareBy({ !it.myEvaluationExists }, { it.lecture.courseId != courseId }, { it.lecture.id!! }),
+                            )
                         val lecture = display.lecture
                         LegacySemesterLectureDto(
                             id = lecture.id!!,

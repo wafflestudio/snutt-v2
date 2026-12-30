@@ -36,6 +36,8 @@ data class CourseEvaluationSummaryResponse(
 
 data class CourseLectureResponse(
     val id: Long,
+    val courseId: Long,
+    val courseNumber: String,
     val lectureNumber: String,
     val courseTitle: String,
     val credit: Int,
@@ -127,6 +129,8 @@ class CourseController(
                     val lecture = display.lecture
                     CourseLectureResponse(
                         id = lecture.id!!,
+                        courseId = checkNotNull(lecture.courseId),
+                        courseNumber = lecture.courseNumber,
                         lectureNumber = lecture.lectureNumber,
                         courseTitle = language.select(lecture.courseTitle, lecture.courseTitleEn),
                         credit = lecture.credit,

@@ -40,6 +40,13 @@ data class CourseSearchHit(
     val avgRating: Double?,
 )
 
+data class CourseGroupMember(
+    val courseId: Long,
+    val memberId: Long,
+    val evalCount: Long,
+    val avgRating: Double?,
+)
+
 data class TakenLectureRow(
     val year: Int,
     val semester: Semester,
@@ -58,10 +65,14 @@ interface CourseRepository :
     fun findAllByCourseNumberIn(courseNumbers: Collection<String>): List<Course>
 
     @Query(
-        "select member.id from Course c join Course member on member.title = c.title and member.instructor = c.instructor " +
-            "where c.id = :courseId",
+        "select new com.wafflestudio.snutt.core.domain.evaluation.repository.CourseGroupMember(" +
+            "c.id, member.id, member.evalCount, member.avgRating) " +
+            "from Course c join Course member on member.title = c.title and member.instructor = c.instructor " +
+            "where c.id in :courseIds",
     )
-    fun findCourseIdsSharingTitleAndInstructor(courseId: Long): List<Long>
+    fun findGroupMembers(courseIds: Collection<Long>): List<CourseGroupMember>
+
+    fun findCourseIdsSharingTitleAndInstructor(courseId: Long): List<Long> = findGroupMembers(listOf(courseId)).map { it.memberId }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findForUpdateById(id: Long): Course?

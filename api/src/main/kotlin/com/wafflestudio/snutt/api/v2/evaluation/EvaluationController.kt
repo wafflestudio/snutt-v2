@@ -78,8 +78,8 @@ internal fun LectureTakenByUser.toResponse(
     classification = language.select(lecture.classification, lecture.classificationEn),
     takenYear = takenYear,
     takenSemester = takenSemester,
-    avgRating = course.avgRating,
-    evalCount = course.evalCount,
+    avgRating = avgRating,
+    evalCount = evalCount,
     myEvaluationExists = myEvaluationExists,
     recentEvaluations = recentEvaluations,
 )

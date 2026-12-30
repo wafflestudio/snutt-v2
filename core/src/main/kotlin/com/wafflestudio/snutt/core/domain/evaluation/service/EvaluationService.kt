@@ -128,7 +128,7 @@ class EvaluationService(
                 sort = sort,
                 includeMine = includeMine,
             )
-        return cursorCodec.pageOf(page, limit, totalCount, { it.toCursor(sort) }) { it.toDisplays(userId) }
+        return cursorCodec.pageOf(page, limit, totalCount, { it.toCursor(sort, userId) }) { it.toDisplays(userId) }
     }
 
     fun getRecentEvaluationsOfCourses(
@@ -352,13 +352,17 @@ class EvaluationService(
         return map { it.toDisplay(userId, it.id in likedEvaluationIds) }
     }
 
-    private fun Evaluation.toCursor(sort: EvaluationSort): EvaluationCursor =
+    private fun Evaluation.toCursor(
+        sort: EvaluationSort,
+        viewerId: Long,
+    ): EvaluationCursor =
         EvaluationCursor(
             sort = sort,
             year = year,
             semester = semester,
             evaluationId = id!!,
             likeCount = likeCount.takeIf { sort == EvaluationSort.RECOMMENDED },
+            mine = userId == viewerId,
         )
 
     private fun Evaluation.toDisplay(

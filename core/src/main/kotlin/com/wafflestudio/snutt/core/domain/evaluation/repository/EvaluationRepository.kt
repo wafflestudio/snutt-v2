@@ -109,7 +109,7 @@ interface EvaluationRepository :
         sort: EvaluationSort,
         includeMine: Boolean,
     ): List<Evaluation> {
-        if (!includeMine || cursor != null) {
+        if (!includeMine || cursor?.mine == false) {
             return findAll(offset = null, limit = pageSize) {
                 jpql {
                     select(entity(Evaluation::class))
@@ -124,8 +124,13 @@ interface EvaluationRepository :
                 jpql {
                     select(entity(Evaluation::class))
                         .from(entity(Evaluation::class))
-                        .where(and(visibleOf(courseIds, year, semester), path(Evaluation::userId).equal(userId)))
-                        .orderBy(*sortOrder(sort).toTypedArray())
+                        .where(
+                            and(
+                                visibleOf(courseIds, year, semester),
+                                path(Evaluation::userId).equal(userId),
+                                cursor?.let { beforeCursor(it, sort) },
+                            ),
+                        ).orderBy(*sortOrder(sort).toTypedArray())
                 }
             }.filterNotNull()
         val remaining = pageSize - mine.size
