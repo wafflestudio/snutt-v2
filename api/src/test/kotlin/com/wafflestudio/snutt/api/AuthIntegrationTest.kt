@@ -67,12 +67,13 @@ class AuthIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `refresh 회전 후 이전 refresh 토큰은 거부되고 현재 로그인은 유지된다`() {
+    fun `새 access 토큰을 쓰면 이전 refresh 토큰은 거부되고 현재 로그인은 유지된다`() {
         val oldRefreshToken = registerResponse("testuser1")["refreshToken"].asString()
         val rotated = post("/v2/auth/refresh", """{"refreshToken":"$oldRefreshToken"}""")
         assertEquals(200, rotated.statusCode.value())
         val newRefreshToken = body(rotated)["refreshToken"].asString()
         assertNotEquals(oldRefreshToken, newRefreshToken)
+        assertEquals(200, get("/v2/users/me", token = body(rotated)["accessToken"].asString()).statusCode.value())
 
         val reuse = post("/v2/auth/refresh", """{"refreshToken":"$oldRefreshToken"}""")
         assertEquals(401, reuse.statusCode.value())

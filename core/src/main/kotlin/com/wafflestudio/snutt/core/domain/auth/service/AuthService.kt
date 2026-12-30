@@ -31,6 +31,9 @@ import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
+import java.util.HexFormat
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 data class TokenPair(
     val accessToken: String,
@@ -54,6 +57,7 @@ class AuthService(
     private val secureRandom = SecureRandom()
 
     companion object {
+        private const val MAC_ALGORITHM = "HmacSHA256"
         private val emailRegex = """^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$""".toRegex()
     }
 
@@ -106,28 +110,39 @@ class AuthService(
         return user
     }
 
+    /**
+     * 응답이 유실돼도 다시 시도할 수 있도록, 새 refresh token은 클라이언트가 받은 것이 확인될 때까지 pending으로 둔다.
+     * 그동안 이전 토큰으로 다시 갱신하면 같은 refresh token을 돌려준다.
+     */
     @Transactional
     fun refresh(refreshToken: String): Pair<User, TokenPair> {
         val presentedTokenHash = sha256Hex(refreshToken)
         val refreshTokenRecord =
-            refreshTokenRepository.findByTokenHash(presentedTokenHash)
+            findRefreshTokenForUpdate(presentedTokenHash)
                 ?: throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
+        val now = Instant.now()
+        val isPending = refreshTokenRecord.pendingTokenHash == presentedTokenHash
+        val expiresAt = if (isPending) refreshTokenRecord.pendingExpiresAt!! else refreshTokenRecord.expiresAt
+        if (expiresAt <= now) throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
         val user = refreshTokenRecord.user
         if (!user.active) throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
 
-        val newRefreshToken = generateRefreshToken()
-        val now = Instant.now()
-        val rotatedCount =
-            refreshTokenRepository.rotate(
-                presentedTokenHash = presentedTokenHash,
-                newTokenHash = sha256Hex(newRefreshToken),
-                newExpiresAt = now + refreshTokenTtl,
-                now = now,
-            )
-        if (rotatedCount == 0) throw SnuttException(ErrorType.INVALID_REFRESH_TOKEN)
+        // pending 토큰을 제시했다면 이미 받은 것이므로 access token 사용을 기다리지 않는다.
+        if (isPending) refreshTokenRecord.confirmPending()
 
-        val accessToken = accessTokenService.issue(AccessTokenPayload(userId = user.id!!, tokenVersion = user.tokenVersion))
+        val newRefreshToken = preparePendingToken(refreshTokenRecord, refreshToken)
+        refreshTokenRecord.pendingExpiresAt = now + refreshTokenTtl
+        val receipt = RefreshReceipt(refreshTokenId = refreshTokenRecord.id!!, generation = refreshTokenRecord.generation + 1)
+        val payload = AccessTokenPayload(userId = user.id!!, tokenVersion = user.tokenVersion, refreshReceipt = receipt)
+        val accessToken = accessTokenService.issue(payload)
         return user to TokenPair(accessToken = accessToken, refreshToken = newRefreshToken)
+    }
+
+    /** 갱신으로 받은 access token이 쓰였으므로 함께 나간 refresh token을 확정한다. 이미 확정됐거나 지난 세대면 아무 일도 하지 않는다. */
+    @Transactional
+    fun confirmRefresh(receipt: RefreshReceipt) {
+        val refreshTokenRecord = refreshTokenRepository.findForUpdateById(receipt.refreshTokenId) ?: return
+        if (refreshTokenRecord.generation + 1 == receipt.generation) refreshTokenRecord.confirmPending()
     }
 
     @Transactional
@@ -149,7 +164,7 @@ class AuthService(
         refreshToken: String,
         fcmRegistrationId: String?,
     ) {
-        val refreshTokenRecord = refreshTokenRepository.findByTokenHash(sha256Hex(refreshToken)) ?: return
+        val refreshTokenRecord = findRefreshTokenForUpdate(sha256Hex(refreshToken)) ?: return
         val userId = refreshTokenRecord.user.id!!
         refreshTokenRepository.delete(refreshTokenRecord)
         if (fcmRegistrationId == null) return
@@ -324,11 +339,43 @@ class AuthService(
             )
         }
 
-    private fun generateRefreshToken(): String {
-        val bytes = ByteArray(32)
-        secureRandom.nextBytes(bytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    /** 엔티티를 먼저 읽으면 잠근 뒤에도 잠그기 전 값이 보이므로, id만 찾아 잠근 다음 해시를 다시 확인한다. */
+    private fun findRefreshTokenForUpdate(tokenHash: String): RefreshToken? {
+        val id = refreshTokenRepository.findIdByCurrentOrPendingTokenHash(tokenHash) ?: return null
+        return refreshTokenRepository
+            .findForUpdateById(id)
+            ?.takeIf { it.tokenHash == tokenHash || it.pendingTokenHash == tokenHash }
     }
+
+    private fun preparePendingToken(
+        refreshTokenRecord: RefreshToken,
+        currentRefreshToken: String,
+    ): String {
+        refreshTokenRecord.pendingSalt
+            ?.let { derivePendingToken(currentRefreshToken, it) }
+            ?.takeIf { sha256Hex(it) == refreshTokenRecord.pendingTokenHash }
+            ?.let { return it }
+        val salt = HexFormat.of().formatHex(randomBytes())
+        val pendingToken = derivePendingToken(currentRefreshToken, salt)
+        refreshTokenRecord.pendingSalt = salt
+        refreshTokenRecord.pendingTokenHash = sha256Hex(pendingToken)
+        return pendingToken
+    }
+
+    /** 원문을 저장하지 않고도 같은 토큰을 다시 돌려주기 위해, 현재 refresh token 원문과 DB의 salt가 모두 있어야 나오는 값을 쓴다. */
+    private fun derivePendingToken(
+        currentRefreshToken: String,
+        salt: String,
+    ): String {
+        val mac = Mac.getInstance(MAC_ALGORITHM).apply { init(SecretKeySpec(currentRefreshToken.toByteArray(), MAC_ALGORITHM)) }
+        return encodeRefreshToken(mac.doFinal(salt.toByteArray()))
+    }
+
+    private fun generateRefreshToken(): String = encodeRefreshToken(randomBytes())
+
+    private fun encodeRefreshToken(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+    private fun randomBytes(): ByteArray = ByteArray(32).also(secureRandom::nextBytes)
 
     private fun sha256Hex(value: String): String =
         MessageDigest
