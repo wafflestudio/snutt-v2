@@ -20,7 +20,6 @@ object V1Deeplinks {
         )
     }
 
-    // 대상을 찾지 못한 링크는 이관(NotificationStep.unresolvedDeeplink)과 같이 null로 내린다.
     fun toV1(
         deeplink: String?,
         timetableIdV1s: Map<Long, String>,

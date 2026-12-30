@@ -74,10 +74,3 @@ project(":batch") {
     val bootJar = tasks.getByName<BootJar>("bootJar")
     bootJar.archiveFileName.set("snutt-batch.jar")
 }
-
-project(":migration") {
-    apply(plugin = "org.springframework.boot")
-
-    val bootJar = tasks.getByName<BootJar>("bootJar")
-    bootJar.archiveFileName.set("snutt-migration.jar")
-}
