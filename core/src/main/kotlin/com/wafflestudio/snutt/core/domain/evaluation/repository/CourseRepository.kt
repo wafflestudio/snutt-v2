@@ -106,11 +106,12 @@ interface CourseRepository :
                 val joinLectures =
                     filters.size == 1 && criteria.department.isEmpty() && criteria.category.isEmpty() && criteria.categoryPre2025.isEmpty()
                 val courses =
-                    if (joinLectures) {
+                    if (joinLectures || criteria.query.isNotBlank()) {
                         conditions += filters
+                        val lectures = if (filters.isEmpty()) leftJoin(Lecture::class) else join(Lecture::class)
                         selectDistinct(entity(Course::class)).from(
                             entity(Course::class),
-                            join(Lecture::class).on(path(Lecture::courseId).equal(path(Course::id))),
+                            lectures.on(path(Lecture::courseId).equal(path(Course::id))),
                         )
                     } else {
                         if (filters.isNotEmpty()) {
@@ -128,20 +129,20 @@ interface CourseRepository :
                         }
 
                         KeywordIntent.Major -> {
-                            alternatives += path(Course::classification).`in`(listOf("전선", "전필"))
+                            alternatives += path(Lecture::classification).`in`(listOf("전선", "전필"))
                         }
 
                         KeywordIntent.Graduate -> {
-                            alternatives += path(Course::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
+                            alternatives += path(Lecture::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
                         }
 
                         KeywordIntent.Undergraduate -> {
                             alternatives +=
-                                path(Course::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
+                                path(Lecture::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
                         }
 
                         KeywordIntent.PhysicalEducation -> {
-                            alternatives += path(Course::category).equal("체육")
+                            alternatives += path(Lecture::category).equal("체육")
                         }
 
                         is KeywordIntent.Fuzzy -> {
@@ -218,22 +219,22 @@ interface CourseRepository :
         fuzzy: Boolean,
     ) {
         val pattern = if (fuzzy) word.toCharArray().joinToString("%", prefix = "%", postfix = "%") else "%$word%"
-        conditions += path(Course::title).like(pattern)
+        conditions += coalesce(path(Lecture::courseTitle), path(Course::title)).like(pattern)
         conditions += path(Course::instructor).like(if (fuzzy) word else pattern)
         conditions += path(Course::courseNumber).like(word)
-        conditions += path(Course::titleEn).like(pattern)
-        conditions += path(Course::instructorEn).like(if (fuzzy) word else pattern)
+        conditions += path(Lecture::courseTitleEn).like(pattern)
+        conditions += path(Lecture::instructorEn).like(if (fuzzy) word else pattern)
         if (fuzzy) {
-            conditions += path(Course::category).like(pattern)
-            conditions += path(Course::academicYear).equal(word)
-            conditions += path(Course::classification).equal(word)
+            conditions += path(Lecture::category).like(pattern)
+            conditions += path(Lecture::academicYear).equal(word)
+            conditions += path(Lecture::classification).equal(word)
             val departmentPrefix =
                 when (word.last()) {
                     '과', '부' -> word.dropLast(1)
                     '학' -> null
                     else -> word
                 }
-            departmentPrefix?.let { conditions += path(Course::department).like(it.toCharArray().joinToString("%", postfix = "%")) }
+            departmentPrefix?.let { conditions += path(Lecture::department).like(it.toCharArray().joinToString("%", postfix = "%")) }
         }
     }
 
