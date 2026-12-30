@@ -577,18 +577,20 @@ class V1CompatPushPreferenceController(
     @GetMapping("")
     fun getPushPreferences(
         @V1CurrentUser user: User,
-    ): PushPreferenceDto {
-        val saved = pushPreferenceService.getPushPreferences(user.id!!).pushPreferences.associateBy { it.type }
-        val types = PushPreferenceType.entries.filter { it != PushPreferenceType.NORMAL || it in saved }
-        return PushPreferenceDto(types.map { saved[it] ?: PushPreferenceItem(it, isEnabled = true) })
-    }
+    ): PushPreferenceDto = pushPreferenceService.getPushPreferences(user.id!!).withDefaults()
 
     @PostMapping("")
     fun savePushPreferences(
         @V1CurrentUser user: User,
         @RequestBody dto: PushPreferenceDto,
     ) {
-        pushPreferenceService.savePushPreferences(user.id!!, dto)
+        pushPreferenceService.savePushPreferences(user.id!!, dto.withDefaults(includeNormal = true))
+    }
+
+    private fun PushPreferenceDto.withDefaults(includeNormal: Boolean = false): PushPreferenceDto {
+        val saved = pushPreferences.associateBy { it.type }
+        val types = PushPreferenceType.entries.filter { it != PushPreferenceType.NORMAL || includeNormal || it in saved }
+        return PushPreferenceDto(types.map { saved[it] ?: PushPreferenceItem(it, isEnabled = true) })
     }
 }
 
