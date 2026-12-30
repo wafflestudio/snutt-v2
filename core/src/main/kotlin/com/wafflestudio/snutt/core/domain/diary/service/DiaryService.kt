@@ -270,7 +270,7 @@ class DiaryService(
         val nowInKst = now.atZone(KST)
         val lectureId = lecture.id!!
         val primary = timetableRepository.findByUserIdAndYearAndSemesterAndIsPrimaryTrue(userId, lecture.year, lecture.semester)
-        val entry = primary?.let { timetableLectureRepository.findByTimetableId(it.id!!).firstOrNull { it.lectureId == lectureId } }
+        val entry = primary?.let { timetableLectureRepository.findFirstByTimetableIdAndLectureIdOrderById(it.id!!, lectureId) }
         val classPlaceAndTimes =
             entry?.overrides?.classPlaceAndTimes ?: lectureService.classTimesByLectureId(listOf(lectureId))[lectureId].orEmpty()
         val semesterDateRange = SemesterCalendar.dateRange(lecture.year, lecture.semester)
