@@ -32,9 +32,9 @@ dependencies {
     runtimeOnly("io.jsonwebtoken:jjwt-jackson")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-mysql")
-    api("com.linecorp.kotlin-jdsl:jpql-dsl:3.9.0")
-    api("com.linecorp.kotlin-jdsl:jpql-render:3.9.0")
-    api("com.linecorp.kotlin-jdsl:spring-data-jpa-boot4-support:3.9.0")
+    api("com.linecorp.kotlin-jdsl:jpql-dsl:3.10.0")
+    api("com.linecorp.kotlin-jdsl:jpql-render:3.10.0")
+    api("com.linecorp.kotlin-jdsl:spring-data-jpa-boot4-support:3.10.0")
     implementation("com.google.firebase:firebase-admin:9.12.0")
     // firebase-admin과 google-cloud-bigquery의 google-cloud 의존성 버전을 libraries-bom으로 맞춘다
     implementation(platform("com.google.cloud:libraries-bom:26.97.0"))
