@@ -12,9 +12,11 @@ class LegacySearchTagStep(
     context: MigrationContext,
     private val ev: EvSource,
 ) : MigrationStep(jdbc, context) {
-    override val tables = listOf("legacy_search_tag")
+    override val tables = emptyList<String>()
 
     override fun run() {
+        jdbc.execute("DELETE FROM legacy_search_tag")
+
         val count =
             writer(
                 "legacy_search_tag",

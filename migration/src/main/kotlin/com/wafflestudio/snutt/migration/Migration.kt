@@ -77,7 +77,7 @@ class BatchWriter(
     private val sql =
         "INSERT INTO `$table` (${columns.joinToString(",") { "`$it`" }}) " +
             "VALUES (${columns.joinToString(",") { "?" }})"
-    private val buffer = ArrayList<Array<out Any?>>(batchSize)
+    private val buffer = ArrayList<Array<Any?>>(batchSize)
 
     var count: Long = 0
         private set
@@ -86,7 +86,8 @@ class BatchWriter(
         require(values.size == columns.size) {
             "$table: 컬럼 ${columns.size}개인데 값 ${values.size}개가 왔다"
         }
-        buffer.add(values)
+        @Suppress("UNCHECKED_CAST")
+        buffer.add(values as Array<Any?>)
         count++
         if (buffer.size >= batchSize) flush()
     }
