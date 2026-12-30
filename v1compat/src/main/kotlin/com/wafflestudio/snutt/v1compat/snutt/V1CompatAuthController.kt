@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.util.EmailMask
+import com.wafflestudio.snutt.core.common.util.normalizeEmail
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.auth.service.AuthService
 import com.wafflestudio.snutt.core.domain.device.service.DeviceService
@@ -46,6 +47,8 @@ data class LegacyLogoutRequest(
 data class LegacySendEmailRequest(
     @param:JsonAlias("user_email")
     val email: String,
+    @param:JsonProperty("user_id")
+    val localId: String? = null,
 )
 
 data class LegacyVerifyResetCodeRequest(
@@ -130,9 +133,13 @@ class V1CompatAuthController(
         @RequestBody body: LegacySendEmailRequest,
     ): LegacyOkResponse {
         val email = body.email.trim()
-        // v1과 같은 판정: 이미 마스킹된 모양(/email/check 응답을 그대로 보낸 구 웹)이면 업데이트를 안내한다.
-        if (EmailMask.mask(email) == email) throw SnuttException(ErrorType.UPDATE_APP_VERSION)
-        if (!passwordResetService.requestReset(email)) throw SnuttException(ErrorType.USER_NOT_FOUND)
+        // /email/check가 준 마스킹 이메일을 그대로 보내는 구버전 앱이면 업데이트를 안내한다.
+        // 마스킹해도 그대로인 입력 중 `*`와 `@`가 모두 있는 것만 본다. `@`가 없거나 `@` 앞이 세 글자 이하인 입력은 계정 조회로 넘긴다.
+        if (EmailMask.mask(email) == email && '*' in email && '@' in email) {
+            throw SnuttException(ErrorType.UPDATE_APP_VERSION)
+        }
+        val target = body.localId?.let { linkedEmailMatching(it, email) } ?: email
+        if (!passwordResetService.requestReset(target)) throw SnuttException(ErrorType.USER_NOT_FOUND)
         return LegacyOkResponse()
     }
 
@@ -180,6 +187,16 @@ class V1CompatAuthController(
         provider: AuthProvider,
         token: String,
     ): LegacyLoginResponse = authService.loginSocial(provider, token).toLoginResponse()
+
+    private fun linkedEmailMatching(
+        localId: String,
+        input: String,
+    ): String {
+        val linked = activeUserByLocalId(localId).email ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        val expected = normalizeEmail(if ('@' in input) linked else linked.substringBefore('@'))
+        if (normalizeEmail(input) != expected) throw SnuttException(ErrorType.USER_NOT_FOUND)
+        return linked
+    }
 
     private fun activeUserByLocalId(localId: String): User =
         userRepository.findByLocalIdAndActiveTrue(localId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)

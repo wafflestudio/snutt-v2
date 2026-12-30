@@ -45,9 +45,13 @@ class FcmPushClient(
                     response.responses.forEachIndexed { index, sendResponse ->
                         if (sendResponse.isSuccessful) return@forEachIndexed
                         when (sendResponse.exception?.messagingErrorCode) {
-                            MessagingErrorCode.UNREGISTERED ->
+                            MessagingErrorCode.UNREGISTERED -> {
                                 invalidRegistrationIds += chunk[index].fcmRegistrationId
-                            else -> Unit
+                            }
+
+                            else -> {
+                                Unit
+                            }
                         }
                     }
                 }.onFailure { log.error("푸시 전송 실패", it) }
