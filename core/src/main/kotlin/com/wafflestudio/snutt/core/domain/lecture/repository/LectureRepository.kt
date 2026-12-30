@@ -130,15 +130,36 @@ interface LectureRepository :
                 criteria.query?.split(' ')?.forEach { keyword ->
                     when (val intent = SearchKeywordClassifier.classify(keyword, Language.KO)) {
                         KeywordIntent.Empty -> {}
-                        KeywordIntent.Major -> predicates += path(Lecture::classification).`in`(listOf("전선", "전필"))
-                        KeywordIntent.Graduate -> predicates += path(Lecture::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
-                        KeywordIntent.Undergraduate ->
+
+                        KeywordIntent.Major -> {
+                            predicates += path(Lecture::classification).`in`(listOf("전선", "전필"))
+                        }
+
+                        KeywordIntent.Graduate -> {
+                            predicates += path(Lecture::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
+                        }
+
+                        KeywordIntent.Undergraduate -> {
                             predicates +=
                                 path(Lecture::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
-                        KeywordIntent.PhysicalEducation -> predicates += path(Lecture::category).equal("체육")
-                        KeywordIntent.EnglishLecture -> predicates += regexp(path(Lecture::remark), ENGLISH_LECTURE_PATTERN)
-                        KeywordIntent.MilitaryLeave -> predicates += regexp(path(Lecture::remark), MILITARY_LEAVE_PATTERN)
-                        KeywordIntent.Recommended -> predicates += regexp(path(Lecture::remark), RECOMMENDED_PATTERN)
+                        }
+
+                        KeywordIntent.PhysicalEducation -> {
+                            predicates += path(Lecture::category).equal("체육")
+                        }
+
+                        KeywordIntent.EnglishLecture -> {
+                            predicates += regexp(path(Lecture::remark), ENGLISH_LECTURE_PATTERN)
+                        }
+
+                        KeywordIntent.MilitaryLeave -> {
+                            predicates += regexp(path(Lecture::remark), MILITARY_LEAVE_PATTERN)
+                        }
+
+                        KeywordIntent.Recommended -> {
+                            predicates += regexp(path(Lecture::remark), RECOMMENDED_PATTERN)
+                        }
+
                         is KeywordIntent.Place -> {
                             val escaped = regexEscape(intent.keyword)
                             val place =
@@ -159,6 +180,7 @@ interface LectureRepository :
                                 )
                             predicates += if (criteria.language == Language.EN) or(place, englishTitleWord(keyword)) else place
                         }
+
                         is KeywordIntent.Fuzzy -> {
                             val fuzzyKeyword = fuzzyPattern(intent.keyword)
                             val departmentPredicate =
@@ -179,7 +201,8 @@ interface LectureRepository :
                                     ).toTypedArray(),
                                 )
                         }
-                        is KeywordIntent.Plain ->
+
+                        is KeywordIntent.Plain -> {
                             if (criteria.language == Language.EN) {
                                 englishKeywords += intent.keyword
                             } else {
@@ -193,6 +216,7 @@ interface LectureRepository :
                                         ).toTypedArray(),
                                     )
                             }
+                        }
                     }
                 }
                 predicates += englishQueryPredicates(englishKeywords)
@@ -286,7 +310,7 @@ interface LectureRepository :
                 if (cursorRating != null) {
                     predicates +=
                         when (criteria.sort) {
-                            LectureSort.RATING_DESC ->
+                            LectureSort.RATING_DESC -> {
                                 if (cursorRating.avgRating == null) {
                                     and(
                                         path(Course::avgRating).isNull(),
@@ -302,7 +326,9 @@ interface LectureRepository :
                                         ),
                                     )
                                 }
-                            LectureSort.COUNT_DESC ->
+                            }
+
+                            LectureSort.COUNT_DESC -> {
                                 or(
                                     coalesce(path(Course::evalCount), 0L).lessThan(cursorRating.evalCount),
                                     and(
@@ -310,17 +336,27 @@ interface LectureRepository :
                                         path(Lecture::id).greaterThan(cursorLectureId!!),
                                     ),
                                 )
-                            LectureSort.DEFAULT -> throw IllegalStateException()
+                            }
+
+                            LectureSort.DEFAULT -> {
+                                throw IllegalStateException()
+                            }
                         }
                 }
 
                 val order =
                     when (criteria.sort) {
-                        LectureSort.DEFAULT -> listOf(path(Lecture::id).asc())
-                        LectureSort.RATING_DESC ->
+                        LectureSort.DEFAULT -> {
+                            listOf(path(Lecture::id).asc())
+                        }
+
+                        LectureSort.RATING_DESC -> {
                             listOf(path(Course::avgRating).desc(), path(Lecture::id).asc())
-                        LectureSort.COUNT_DESC ->
+                        }
+
+                        LectureSort.COUNT_DESC -> {
                             listOf(coalesce(path(Course::evalCount), 0L).desc(), path(Lecture::id).asc())
+                        }
                     }
 
                 selectNew<LectureSearchRow>(
@@ -346,9 +382,18 @@ interface LectureRepository :
         keywords.forEach { keyword ->
             val token = englishToken(keyword)
             when {
-                COURSE_NUMBER.matches(keyword) -> predicates += bineq(path(Lecture::courseNumber), keyword.uppercase())
-                LECTURE_NUMBER.matches(keyword) -> predicates += or(bineq(path(Lecture::lectureNumber), keyword), englishTitleWord(keyword))
-                token.isEmpty() -> predicates += englishPlainPredicate(keyword)
+                COURSE_NUMBER.matches(keyword) -> {
+                    predicates += bineq(path(Lecture::courseNumber), keyword.uppercase())
+                }
+
+                LECTURE_NUMBER.matches(keyword) -> {
+                    predicates += or(bineq(path(Lecture::lectureNumber), keyword), englishTitleWord(keyword))
+                }
+
+                token.isEmpty() -> {
+                    predicates += englishPlainPredicate(keyword)
+                }
+
                 else -> {
                     rawTokens += keyword
                     tokens += token

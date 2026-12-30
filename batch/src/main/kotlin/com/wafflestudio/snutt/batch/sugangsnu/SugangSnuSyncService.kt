@@ -388,11 +388,18 @@ class SugangSnuSyncService(
     ) {
         fun toMessage(): LocalizedPushMessage =
             when {
-                updated > 0 && deleted > 0 ->
+                updated > 0 && deleted > 0 -> {
                     NotificationTemplate.COURSEBOOK_UPDATE_CHANGED_AND_DELETED
                         .render(lectureCount(updated), lectureCount(deleted))
-                updated > 0 -> NotificationTemplate.COURSEBOOK_UPDATE_CHANGED.render(lectureCount(updated))
-                else -> NotificationTemplate.COURSEBOOK_UPDATE_DELETED.render(lectureCount(deleted))
+                }
+
+                updated > 0 -> {
+                    NotificationTemplate.COURSEBOOK_UPDATE_CHANGED.render(lectureCount(updated))
+                }
+
+                else -> {
+                    NotificationTemplate.COURSEBOOK_UPDATE_DELETED.render(lectureCount(deleted))
+                }
             }
     }
 
