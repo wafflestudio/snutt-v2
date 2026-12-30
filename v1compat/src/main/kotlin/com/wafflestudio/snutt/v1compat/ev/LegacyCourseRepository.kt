@@ -144,79 +144,88 @@ interface LegacyCourseRepository :
         }.first()!!
 
     private fun Jpql.predicates(criteria: LegacyCourseSearchCriteria): List<Predicate> {
+        if (criteria.yearSemesters.isEmpty()) return filters(criteria)
+        val ids =
+            jpql {
+                select(path(Lecture::courseId))
+                    .from(entity(Lecture::class))
+                    .where(and(*filters(criteria).toTypedArray()))
+            }
+        return listOf(path(Course::id).`in`(ids.asSubquery()))
+    }
+
+    private fun Jpql.filters(criteria: LegacyCourseSearchCriteria): List<Predicate> {
+        val historical = criteria.yearSemesters.isNotEmpty()
+        val classification = if (historical) path(Lecture::classification) else path(Course::classification)
+        val academicYear = if (historical) path(Lecture::academicYear) else path(Course::academicYear)
+        val category = if (historical) path(Lecture::category) else path(Course::category)
+        val department = if (historical) path(Lecture::department) else path(Course::department)
+        val credit = if (historical) path(Lecture::credit) else path(Course::credit)
         val conditions = mutableListOf<Predicate>()
-        criteria.department.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::department).`in`(it) }
-        if (criteria.yearSemesters.isEmpty()) {
-            criteria.credit.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::credit).`in`(it) }
-            criteria.classification.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::classification).`in`(it) }
-            criteria.academicYear.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::academicYear).`in`(it) }
-            criteria.category.takeIf { it.isNotEmpty() }?.let { conditions += path(Course::category).`in`(it) }
-        } else {
+        if (historical) {
             conditions +=
-                path(Course::id).`in`(
-                    jpql {
-                        val scoped = entity(Lecture::class, "scoped")
-                        val filters = mutableListOf<Predicate>()
-                        filters +=
-                            or(
-                                *criteria.yearSemesters
-                                    .map {
-                                        and(scoped.path(Lecture::year).equal(it.year), scoped.path(Lecture::semester).equal(it.semester))
-                                    }.toTypedArray(),
-                            )
-                        criteria.credit.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::credit).`in`(it) }
-                        criteria.classification.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::classification).`in`(it) }
-                        criteria.academicYear.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::academicYear).`in`(it) }
-                        criteria.category.takeIf { it.isNotEmpty() }?.let { filters += scoped.path(Lecture::category).`in`(it) }
-                        select(scoped.path(Lecture::courseId)).from(scoped).where(and(*filters.toTypedArray()))
-                    }.asSubquery(),
+                or(
+                    *criteria.yearSemesters
+                        .map { and(path(Lecture::year).equal(it.year), path(Lecture::semester).equal(it.semester)) }
+                        .toTypedArray(),
                 )
         }
+        if (criteria.department.isNotEmpty()) conditions += department.`in`(criteria.department)
+        if (criteria.credit.isNotEmpty()) conditions += credit.`in`(criteria.credit)
+        if (criteria.classification.isNotEmpty()) conditions += classification.`in`(criteria.classification)
+        if (criteria.academicYear.isNotEmpty()) conditions += academicYear.`in`(criteria.academicYear)
+        if (criteria.category.isNotEmpty()) conditions += category.`in`(criteria.category)
+        if (criteria.query.isBlank()) return conditions
+
+        val title = if (historical) path(Lecture::courseTitle) else path(Course::title)
+        val instructor = if (historical) path(Lecture::instructor) else path(Course::instructor)
+        val courseNumber = if (historical) path(Lecture::courseNumber) else path(Course::courseNumber)
+        val titleEn = if (historical) path(Lecture::courseTitleEn) else path(Course::titleEn)
+        val instructorEn = if (historical) path(Lecture::instructorEn) else path(Course::instructorEn)
+
+        fun plain(keyword: String) =
+            or(
+                title.like("%$keyword%"),
+                instructor.like("%$keyword%"),
+                courseNumber.like(keyword),
+                titleEn.like("%$keyword%"),
+                instructorEn.like("%$keyword%"),
+            )
+
+        fun fuzzy(keyword: String): Predicate {
+            val pattern = keyword.fold("%") { acc, character -> "$acc$character%" }
+            val departmentMatch =
+                when (keyword.last()) {
+                    '과', '부' -> department.like(pattern.substring(1, pattern.length - 2))
+                    '학' -> null
+                    else -> department.like(pattern.substring(1))
+                }
+            return or(
+                title.like(pattern),
+                category.like(pattern),
+                instructor.equal(keyword),
+                academicYear.equal(keyword),
+                classification.equal(keyword),
+                departmentMatch,
+            )
+        }
+
         criteria.query.split(' ').filter { it.isNotBlank() }.forEach { word ->
-            val alternatives = mutableListOf<Predicate>()
-            when (val intent = SearchKeywordClassifier.classify(word, criteria.language)) {
-                KeywordIntent.Empty -> Unit
-                KeywordIntent.Major -> alternatives += path(Course::classification).`in`(listOf("전선", "전필"))
-                KeywordIntent.Graduate -> alternatives += path(Course::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
-                KeywordIntent.Undergraduate -> alternatives += path(Course::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
-                KeywordIntent.PhysicalEducation -> alternatives += path(Course::category).equal("체육")
-                is KeywordIntent.Fuzzy -> fuzzy(alternatives, intent.keyword)
-                KeywordIntent.EnglishLecture -> fuzzy(alternatives, "영강")
-                KeywordIntent.MilitaryLeave -> fuzzy(alternatives, "군휴학")
-                KeywordIntent.Recommended -> fuzzy(alternatives, "권장과목")
-                is KeywordIntent.Place -> plain(alternatives, intent.keyword)
-                is KeywordIntent.Plain -> plain(alternatives, intent.keyword)
-            }
-            if (alternatives.isNotEmpty()) conditions += or(*alternatives.toTypedArray())
+            conditions +=
+                when (val intent = SearchKeywordClassifier.classify(word, criteria.language)) {
+                    KeywordIntent.Empty -> return@forEach
+                    KeywordIntent.Major -> classification.`in`(listOf("전선", "전필"))
+                    KeywordIntent.Graduate -> academicYear.`in`(SearchKeywordClassifier.GRADUATE_YEARS)
+                    KeywordIntent.Undergraduate -> academicYear.notIn(SearchKeywordClassifier.GRADUATE_YEARS)
+                    KeywordIntent.PhysicalEducation -> category.equal("체육")
+                    is KeywordIntent.Fuzzy -> fuzzy(intent.keyword)
+                    KeywordIntent.EnglishLecture -> fuzzy("영강")
+                    KeywordIntent.MilitaryLeave -> fuzzy("군휴학")
+                    KeywordIntent.Recommended -> fuzzy("권장과목")
+                    is KeywordIntent.Place -> plain(intent.keyword)
+                    is KeywordIntent.Plain -> plain(intent.keyword)
+                }
         }
         return conditions
-    }
-
-    private fun Jpql.plain(
-        conditions: MutableList<Predicate>,
-        keyword: String,
-    ) {
-        conditions += path(Course::title).like("%$keyword%")
-        conditions += path(Course::instructor).like("%$keyword%")
-        conditions += path(Course::courseNumber).like(keyword)
-        conditions += path(Course::titleEn).like("%$keyword%")
-        conditions += path(Course::instructorEn).like("%$keyword%")
-    }
-
-    private fun Jpql.fuzzy(
-        conditions: MutableList<Predicate>,
-        keyword: String,
-    ) {
-        val pattern = keyword.fold("%") { acc, character -> "$acc$character%" }
-        conditions += path(Course::title).like(pattern)
-        conditions += path(Course::category).like(pattern)
-        conditions += path(Course::instructor).equal(keyword)
-        conditions += path(Course::academicYear).equal(keyword)
-        conditions += path(Course::classification).equal(keyword)
-        when (keyword.last()) {
-            '과', '부' -> conditions += path(Course::department).like(pattern.substring(1, pattern.length - 2))
-            '학' -> Unit
-            else -> conditions += path(Course::department).like(pattern.substring(1))
-        }
     }
 }
