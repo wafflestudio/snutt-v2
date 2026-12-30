@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.user
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.domain.auth.OAuth2Client
 import com.wafflestudio.snutt.core.domain.auth.OAuth2UserResponse
@@ -82,7 +81,6 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/auth/register_local")
-                .header("x-access-apikey", legacyApiKey())
                 .body("""{"id":"v1newuser","password":"password1","email":"taken@snu.ac.kr"}""")
                 .retrieve()
                 .toEntity(String::class.java)
@@ -98,7 +96,12 @@ class DuplicateEmailIntegrationTest : AbstractApiIntegrationTest() {
 
         val response = post("/v2/users/me/email/verification", """{"email":"CaseUser@SNU.ac.kr"}""", token)
         assertEquals(409, response.statusCode.value())
+        assertEquals("이메일 중복", body(response)["title"].asString())
         assertEquals("이미 구글과(와) 연동된 계정이 있습니다.", body(response)["detail"].asString())
+
+        val english = post("/v2/users/me/email/verification", """{"email":"CaseUser@SNU.ac.kr"}""", token, Language.EN)
+        assertEquals(409, english.statusCode.value())
+        assertEquals("Email already in use", body(english)["title"].asString())
     }
 
     @Test

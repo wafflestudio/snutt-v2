@@ -105,19 +105,50 @@ interface CourseRepository :
                 criteria.query.split(' ').filter { it.isNotBlank() }.forEach { word ->
                     val alternatives = mutableListOf<Predicate>()
                     when (val intent = SearchKeywordClassifier.classify(word, criteria.language)) {
-                        KeywordIntent.Empty -> Unit
-                        KeywordIntent.Major -> alternatives += path(Course::classification).`in`(listOf("전선", "전필"))
-                        KeywordIntent.Graduate -> alternatives += path(Course::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
-                        KeywordIntent.Undergraduate ->
+                        KeywordIntent.Empty -> {
+                            Unit
+                        }
+
+                        KeywordIntent.Major -> {
+                            alternatives += path(Course::classification).`in`(listOf("전선", "전필"))
+                        }
+
+                        KeywordIntent.Graduate -> {
+                            alternatives += path(Course::academicYear).`in`(SearchKeywordClassifier.GRADUATE_YEARS)
+                        }
+
+                        KeywordIntent.Undergraduate -> {
                             alternatives +=
                                 path(Course::academicYear).notIn(SearchKeywordClassifier.GRADUATE_YEARS)
-                        KeywordIntent.PhysicalEducation -> alternatives += path(Course::category).equal("체육")
-                        is KeywordIntent.Fuzzy -> text(alternatives, intent.keyword, true)
-                        KeywordIntent.EnglishLecture -> text(alternatives, "영강", true)
-                        KeywordIntent.MilitaryLeave -> text(alternatives, "군휴학", true)
-                        KeywordIntent.Recommended -> text(alternatives, "권장과목", true)
-                        is KeywordIntent.Place -> text(alternatives, intent.keyword, false)
-                        is KeywordIntent.Plain -> text(alternatives, intent.keyword, false)
+                        }
+
+                        KeywordIntent.PhysicalEducation -> {
+                            alternatives += path(Course::category).equal("체육")
+                        }
+
+                        is KeywordIntent.Fuzzy -> {
+                            text(alternatives, intent.keyword, true)
+                        }
+
+                        KeywordIntent.EnglishLecture -> {
+                            text(alternatives, "영강", true)
+                        }
+
+                        KeywordIntent.MilitaryLeave -> {
+                            text(alternatives, "군휴학", true)
+                        }
+
+                        KeywordIntent.Recommended -> {
+                            text(alternatives, "권장과목", true)
+                        }
+
+                        is KeywordIntent.Place -> {
+                            text(alternatives, intent.keyword, false)
+                        }
+
+                        is KeywordIntent.Plain -> {
+                            text(alternatives, intent.keyword, false)
+                        }
                     }
                     if (alternatives.isNotEmpty()) conditions += or(*alternatives.toTypedArray())
                 }
@@ -264,6 +295,7 @@ interface CourseRepository :
                     jpql {
                         selectDistinct(path(Lecture::credit))
                             .from(entity(Lecture::class))
+                            .where(path(Lecture::courseId).isNotNull())
                             .orderBy(path(Lecture::credit).asc())
                     }
                 }.filterNotNull(),
@@ -274,6 +306,7 @@ interface CourseRepository :
                     jpql {
                         selectNew<YearAndSemester>(path(Lecture::year), path(Lecture::semester))
                             .from(entity(Lecture::class))
+                            .where(path(Lecture::courseId).isNotNull())
                             .groupBy(path(Lecture::year), path(Lecture::semester))
                             .orderBy(path(Lecture::year).desc(), path(Lecture::semester).desc())
                     }
@@ -292,7 +325,7 @@ interface CourseRepository :
             jpql {
                 selectDistinct(path(property))
                     .from(entity(Lecture::class))
-                    .where(and(path(property).isNotNull(), path(property).notEqual("")))
+                    .where(and(path(Lecture::courseId).isNotNull(), path(property).isNotNull(), path(property).notEqual("")))
                     .orderBy(path(property).asc())
             }
         }.filterNotNull()

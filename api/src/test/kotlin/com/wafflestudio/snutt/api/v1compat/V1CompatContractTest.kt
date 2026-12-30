@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.v1compat
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.OsType
@@ -147,7 +146,7 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
                 .builder()
                 .baseUrl("http://localhost:$port")
                 .defaultStatusHandler({ true }) { _, _ -> }
-                .defaultHeader("x-access-apikey", legacyApiKey("ios", "0"))
+                .defaultHeader("x-os-type", "ios")
                 .defaultHeader("Content-Type", "application/json")
         language?.let { builder.defaultHeader("x-language", it.name.lowercase()) }
         return builder.build()
@@ -253,26 +252,6 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `구 백엔드 apikey JWT로 v1 API를 호출할 수 있다`() {
-        fun callWith(apiKey: String): ResponseEntity<String> =
-            RestClient
-                .builder()
-                .baseUrl("http://localhost:$port")
-                .defaultStatusHandler({ true }) { _, _ -> }
-                .defaultHeader("x-access-apikey", apiKey)
-                .defaultHeader("Content-Type", "application/json")
-                .build()
-                .post()
-                .uri("/v1/auth/login_local")
-                .body("""{"id":"v1user","password":"password1"}""")
-                .retrieve()
-                .toEntity(String::class.java)
-
-        assertEquals(200, callWith(legacyApiKey("ios", "0")).statusCode.value())
-        assertEquals(403, callWith(legacyApiKey("ios", "9")).statusCode.value())
-    }
-
-    @Test
     fun `v1 경로`() {
         val add = v1Post("/v1/tables", """{"year":2026,"semester":3,"title":"테스트 시간표"}""", legacyToken)
         assertEquals(200, add.statusCode.value())
@@ -334,14 +313,16 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `비밀번호 재설정 메일은 v1처럼 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
+    fun `비밀번호 재설정 메일은 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
         val masked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1u***@snu.ac.kr"}""")
         assertEquals(400, masked.statusCode.value())
         assertEquals(40021L, body(masked)["errcode"].asLong())
 
-        // v1 판정은 앞 세 글자 뒤를 가린 결과가 원본과 같은지 보므로, 아이디가 세 글자 이하인 이메일도 마스킹된 것으로 본다
-        val short = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1@snu.ac.kr"}""")
-        assertEquals(40021L, body(short)["errcode"].asLong())
+        listOf("v1@snu.ac.kr", "resetuser", "v1u*er@snu.ac.kr").forEach { email ->
+            val notMasked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"$email"}""")
+            assertEquals(404, notMasked.statusCode.value(), email)
+            assertEquals(0x4004L, body(notMasked)["errcode"].asLong(), email)
+        }
 
         registerV1("resetuser")
         val unverified = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
@@ -355,6 +336,25 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val sent = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
         assertEquals(200, sent.statusCode.value(), "body=${sent.body}")
         verify(mailClient).send(eq("resetuser@snu.ac.kr"), any(), any())
+    }
+
+    @Test
+    fun `비밀번호 재설정 메일은 아이디가 오면 그 계정 이메일과 맞을 때만 보낸다`() {
+        listOf("matchuser", "otheruser").forEach { id ->
+            registerV1(id)
+            val user = userRepository.findByLocalIdAndActiveTrue(id)!!
+            user.isEmailVerified = true
+            userRepository.save(user)
+        }
+
+        val mismatch = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":"otheruser@snu.ac.kr"}""")
+        assertEquals(404, mismatch.statusCode.value())
+        assertEquals(0x4004L, body(mismatch)["errcode"].asLong())
+        verify(mailClient, never()).send(any(), any(), any())
+
+        val localPart = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":"matchuser"}""")
+        assertEquals(200, localPart.statusCode.value(), "body=${localPart.body}")
+        verify(mailClient).send(eq("matchuser@snu.ac.kr"), any(), any())
     }
 
     @Test
@@ -790,7 +790,6 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
                 .get()
                 .uri("/v2/configs")
                 .header("x-os-type", "ios")
-                .header("x-client-key", "test-ios-key")
                 .header("x-app-version", "3.5.0")
                 .retrieve()
                 .toEntity(String::class.java)
