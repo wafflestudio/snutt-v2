@@ -3,6 +3,5 @@ include(
     "api",
     "batch",
     "core",
-    "migration",
     "v1compat",
 )

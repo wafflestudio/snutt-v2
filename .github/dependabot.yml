@@ -33,7 +33,6 @@ updates:
     directories:
       - "/api"
       - "/batch"
-      - "/migration"
     target-branch: "develop"
     schedule:
       interval: "weekly"
