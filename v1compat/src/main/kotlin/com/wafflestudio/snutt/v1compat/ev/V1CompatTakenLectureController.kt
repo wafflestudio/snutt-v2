@@ -3,10 +3,10 @@ package com.wafflestudio.snutt.v1compat.ev
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.wafflestudio.snutt.core.common.client.ClientInfo
 import com.wafflestudio.snutt.core.common.client.CurrentClient
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.client.select
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
-import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.evaluation.service.CourseSearchService
 import com.wafflestudio.snutt.core.domain.evaluation.service.LectureTakenByUser
@@ -68,7 +68,6 @@ data class LegacyTakenLectureDto(
 class V1CompatTakenLectureController(
     private val v1Ids: V1IdRepository,
     private val takenLectureService: TakenLectureService,
-    private val legacyCourseRepository: LegacyCourseRepository,
 ) {
     @GetMapping("/users/me/lectures/latest")
     fun getMyLatestLectures(
@@ -78,26 +77,23 @@ class V1CompatTakenLectureController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTakenLecturesResponse {
         val taken = takenLectureService.getMyLatestLectures(user.id!!, excludeEvaluated = filter == "no-my-evaluations", limit = limit)
-        val metadata = legacyCourseRepository.getByIds(taken.map { it.course.id!! })
         val userIds = v1Ids.v1Ids(V1IdTable.USER, taken.flatMap { it.recentEvaluations }.mapNotNull { it.evaluation.userId })
-        return LegacyTakenLecturesResponse(
-            taken.map { it.toLegacyTakenLecture(metadata.getValue(it.course.id!!).localized(clientInfo.language), userIds) },
-        )
+        return LegacyTakenLecturesResponse(taken.map { it.toLegacyTakenLecture(clientInfo.language, userIds) })
     }
 
     private fun LectureTakenByUser.toLegacyTakenLecture(
-        metadata: LegacyCourseMetadata,
+        language: Language,
         userIds: Map<Long, String>,
     ) = LegacyTakenLectureDto(
         id = course.id,
-        title = metadata.title,
-        instructor = metadata.instructor,
-        department = metadata.department,
+        title = language.select(lecture.courseTitle, lecture.courseTitleEn),
+        instructor = language.select(lecture.instructor ?: course.instructor, lecture.instructorEn),
+        department = language.select(lecture.department, lecture.departmentEn),
         courseNumber = course.courseNumber,
-        credit = metadata.credit,
-        academicYear = metadata.academicYear,
-        category = metadata.category,
-        classification = metadata.classification,
+        credit = lecture.credit,
+        academicYear = language.select(lecture.academicYear, lecture.academicYearEn),
+        category = language.select(lecture.category, lecture.categoryEn),
+        classification = language.select(lecture.classification, lecture.classificationEn),
         takenYear = takenYear,
         takenSemester = takenSemester.value,
         avgRating = course.avgRating,
@@ -246,38 +242,41 @@ class V1CompatCourseSearchController(
         val language = clientInfo.language
         val result = courseSearchService.getCourseWithLectures(courseId, user.id!!)
         val course = result.course
-        val latestLecture = course.latestLectureId?.let { id -> result.lectures.firstOrNull { it.lecture.id == id }?.lecture }
-        val next = SemesterCalendar.next()
+        val semesterLectures =
+            result.lectures
+                .groupBy { it.lecture.year to it.lecture.semester }
+                .values
+                .map { group -> group.minBy { it.lecture.id!! } }
+        val representative = semesterLectures.firstOrNull()?.lecture
         return LegacyCourseWithSemestersResponse(
             id = course.id,
-            title = language.select(course.title, latestLecture?.courseTitleEn),
-            instructor = language.select(course.instructor, latestLecture?.instructorEn),
-            department = language.select(latestLecture?.department, latestLecture?.departmentEn),
+            title =
+                representative?.let { language.select(it.courseTitle, it.courseTitleEn) }
+                    ?: language.select(course.title, course.titleEn),
+            instructor =
+                representative?.let { language.select(it.instructor ?: course.instructor, it.instructorEn) }
+                    ?: language.select(course.instructor, course.instructorEn),
+            department = language.select(representative?.department, representative?.departmentEn),
             courseNumber = course.courseNumber,
-            credit = latestLecture?.credit,
-            academicYear = language.select(latestLecture?.academicYear, latestLecture?.academicYearEn),
-            category = language.select(latestLecture?.category, latestLecture?.categoryEn),
-            classification = language.select(latestLecture?.classification, latestLecture?.classificationEn),
+            credit = representative?.credit,
+            academicYear = language.select(representative?.academicYear, representative?.academicYearEn),
+            category = language.select(representative?.category, representative?.categoryEn),
+            classification = language.select(representative?.classification, representative?.classificationEn),
             semesterLectures =
-                result.lectures
-                    .filterNot { it.lecture.year == next.year && it.lecture.semester == next.semester }
-                    .groupBy { it.lecture.year to it.lecture.semester }
-                    .values
-                    .map { group ->
-                        val display = group.minBy { it.lecture.id!! }
-                        val lecture = display.lecture
-                        LegacySemesterLectureDto(
-                            id = lecture.id!!,
-                            year = lecture.year,
-                            semester = lecture.semester.value,
-                            credit = lecture.credit,
-                            extraInfo = language.select(lecture.remark, lecture.remarkEn).orEmpty(),
-                            academicYear = language.select(lecture.academicYear, lecture.academicYearEn).orEmpty(),
-                            category = language.select(lecture.category, lecture.categoryEn).orEmpty(),
-                            classification = language.select(lecture.classification, lecture.classificationEn).orEmpty(),
-                            myEvaluationExists = display.myEvaluationExists,
-                        )
-                    },
+                semesterLectures.map { display ->
+                    val lecture = display.lecture
+                    LegacySemesterLectureDto(
+                        id = lecture.id!!,
+                        year = lecture.year,
+                        semester = lecture.semester.value,
+                        credit = lecture.credit,
+                        extraInfo = language.select(lecture.remark, lecture.remarkEn).orEmpty(),
+                        academicYear = language.select(lecture.academicYear, lecture.academicYearEn).orEmpty(),
+                        category = language.select(lecture.category, lecture.categoryEn).orEmpty(),
+                        classification = language.select(lecture.classification, lecture.classificationEn).orEmpty(),
+                        myEvaluationExists = display.myEvaluationExists,
+                    )
+                },
         )
     }
 }
