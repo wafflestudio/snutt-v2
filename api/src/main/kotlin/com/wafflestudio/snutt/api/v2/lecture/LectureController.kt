@@ -69,7 +69,7 @@ class LectureController(
             row.lecture.toResponse(
                 classTimesMap[row.lecture.id].orEmpty(),
                 clientInfo.language,
-                LectureEvSummaryResponse(avgRating = row.avgRating, evalCount = row.evalCount),
+                row.lecture.courseId?.let { LectureEvSummaryResponse(avgRating = row.avgRating, evalCount = row.evalCount) },
             )
         }
     }

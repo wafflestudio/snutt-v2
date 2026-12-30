@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
+private const val LEGACY_EVALUATION_PAGE_SIZE = 20
+
 data class LegacyEvaluationWriteRequest(
     val content: String,
     @param:JsonProperty("grade_satisfaction")
@@ -131,6 +133,7 @@ class V1CompatEvController(
                 userId = user.id!!,
                 courseId = lectureId,
                 cursor = cursor,
+                limit = LEGACY_EVALUATION_PAGE_SIZE,
                 sort = legacyEvaluationSort(sort),
                 year = year,
                 semester = semester,
@@ -203,7 +206,7 @@ class V1CompatEvController(
         @RequestParam(required = false) cursor: String?,
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
-        val page = evaluationService.getMyEvaluations(user.id!!, cursor)
+        val page = evaluationService.getMyEvaluations(user.id!!, cursor, LEGACY_EVALUATION_PAGE_SIZE)
         val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
         val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
         return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
@@ -291,7 +294,7 @@ class V1CompatEvController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
         val tag = evaluationTagOfLegacyId(tagId) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor)
+        val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor, LEGACY_EVALUATION_PAGE_SIZE)
         val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
         val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
         return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }

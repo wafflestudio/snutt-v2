@@ -213,7 +213,7 @@ class SugangSnuSyncService(
         lecture: Lecture,
         courses: MutableMap<Pair<String, String>, Course>,
     ): Long? {
-        val instructor = lecture.instructor.orEmpty()
+        val instructor = lecture.instructor ?: return null
         val course =
             courses.getOrPut(lecture.courseNumber to instructor) {
                 courseRepository.findByCourseNumberAndInstructor(lecture.courseNumber, instructor)
@@ -388,11 +388,18 @@ class SugangSnuSyncService(
     ) {
         fun toMessage(): LocalizedPushMessage =
             when {
-                updated > 0 && deleted > 0 ->
+                updated > 0 && deleted > 0 -> {
                     NotificationTemplate.COURSEBOOK_UPDATE_CHANGED_AND_DELETED
                         .render(lectureCount(updated), lectureCount(deleted))
-                updated > 0 -> NotificationTemplate.COURSEBOOK_UPDATE_CHANGED.render(lectureCount(updated))
-                else -> NotificationTemplate.COURSEBOOK_UPDATE_DELETED.render(lectureCount(deleted))
+                }
+
+                updated > 0 -> {
+                    NotificationTemplate.COURSEBOOK_UPDATE_CHANGED.render(lectureCount(updated))
+                }
+
+                else -> {
+                    NotificationTemplate.COURSEBOOK_UPDATE_DELETED.render(lectureCount(deleted))
+                }
             }
     }
 

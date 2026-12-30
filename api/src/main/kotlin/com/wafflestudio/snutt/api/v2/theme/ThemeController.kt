@@ -167,14 +167,16 @@ class ThemePublicationController(
     fun getPublications(
         @CurrentUserId userId: Long,
         @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") limit: Int,
         @RequestParam(required = false) query: String?,
-    ): CursorPage<ThemePublicationResponse> = timetableThemeService.getPublications(userId, cursor, query).map { it.toResponse() }
+    ): CursorPage<ThemePublicationResponse> = timetableThemeService.getPublications(userId, cursor, limit, query).map { it.toResponse() }
 
     @GetMapping("/friends")
     fun getFriendsPublications(
         @CurrentUserId userId: Long,
         @RequestParam(required = false) cursor: String?,
-    ): CursorPage<ThemePublicationResponse> = timetableThemeService.getFriendsPublications(userId, cursor).map { it.toResponse() }
+        @RequestParam(defaultValue = "20") limit: Int,
+    ): CursorPage<ThemePublicationResponse> = timetableThemeService.getFriendsPublications(userId, cursor, limit).map { it.toResponse() }
 
     @GetMapping("/me")
     fun getMyPublications(

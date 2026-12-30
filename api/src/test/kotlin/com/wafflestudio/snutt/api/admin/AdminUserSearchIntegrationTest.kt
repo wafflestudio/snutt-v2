@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.admin
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.domain.auth.AuthProvider
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.model.UserSocialAuth
@@ -55,7 +54,6 @@ class AdminUserSearchIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/auth/login_local")
-                .header("x-access-apikey", legacyApiKey())
                 .body("""{"id":"searchadmin","password":"password1"}""")
                 .retrieve()
                 .toEntity(String::class.java)
@@ -63,7 +61,6 @@ class AdminUserSearchIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .get()
                 .uri("$prefix/users/search?email={email}", email)
-                .header("x-access-apikey", legacyApiKey())
                 .header("x-access-token", body(login)["token"].asString())
                 .retrieve()
                 .toEntity(String::class.java)
