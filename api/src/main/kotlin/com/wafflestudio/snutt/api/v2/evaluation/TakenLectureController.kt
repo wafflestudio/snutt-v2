@@ -17,9 +17,10 @@ class TakenLectureController(
     fun getMyLatestLectures(
         @CurrentUserId userId: Long,
         @RequestParam(defaultValue = "false") excludeEvaluated: Boolean,
+        @RequestParam(defaultValue = "100") limit: Int,
         @CurrentClient clientInfo: ClientInfo,
     ): List<TakenLectureResponse> {
-        val taken = takenLectureService.getMyLatestLectures(userId, excludeEvaluated)
+        val taken = takenLectureService.getMyLatestLectures(userId, excludeEvaluated, limit)
         val names = taken.associate { it.course.id!! to it.course.nameIn(clientInfo.language) }
         val evaluations =
             evaluationResponseMapper

@@ -197,7 +197,7 @@ interface EvaluationRepository :
         sort: EvaluationSort,
     ): Predicate =
         when (sort) {
-            EvaluationSort.LATEST ->
+            EvaluationSort.LATEST -> {
                 or(
                     path(Evaluation::year).lessThan(cursor.year),
                     and(
@@ -210,6 +210,8 @@ interface EvaluationRepository :
                         path(Evaluation::id).lessThan(cursor.evaluationId),
                     ),
                 )
+            }
+
             EvaluationSort.RECOMMENDED -> {
                 val likeCount = cursor.likeCount ?: 0
                 or(
@@ -221,16 +223,22 @@ interface EvaluationRepository :
 
     private fun Jpql.sortOrder(sort: EvaluationSort) =
         when (sort) {
-            EvaluationSort.LATEST ->
+            EvaluationSort.LATEST -> {
                 listOf(path(Evaluation::year).desc(), path(Evaluation::semester).desc(), path(Evaluation::id).desc())
-            EvaluationSort.RECOMMENDED ->
+            }
+
+            EvaluationSort.RECOMMENDED -> {
                 listOf(path(Evaluation::likeCount).desc(), path(Evaluation::id).desc())
+            }
         }
 
     private fun Jpql.tagPredicate(tag: EvaluationTag): Predicate? =
         when (tag) {
-            EvaluationTag.RECENT -> null
-            EvaluationTag.LIBERAL_EDUCATION ->
+            EvaluationTag.RECENT -> {
+                null
+            }
+
+            EvaluationTag.LIBERAL_EDUCATION -> {
                 exists(
                     jpql {
                         select(value(1))
@@ -243,21 +251,31 @@ interface EvaluationRepository :
                             )
                     }.asSubquery(),
                 )
-            EvaluationTag.RECOMMENDED -> path(Course::avgRating).greaterThanOrEqualTo(4.0)
-            EvaluationTag.WELL_TAUGHT ->
+            }
+
+            EvaluationTag.RECOMMENDED -> {
+                path(Course::avgRating).greaterThanOrEqualTo(4.0)
+            }
+
+            EvaluationTag.WELL_TAUGHT -> {
                 and(
                     path(Course::avgTeachingSkill).greaterThanOrEqualTo(4.0),
                     path(Course::avgGains).greaterThanOrEqualTo(4.0),
                 )
-            EvaluationTag.SWEET ->
+            }
+
+            EvaluationTag.SWEET -> {
                 and(
                     path(Course::avgGradeSatisfaction).greaterThanOrEqualTo(4.0),
                     path(Course::avgLifeBalance).greaterThanOrEqualTo(4.0),
                 )
-            EvaluationTag.HARD_BUT_WORTH ->
+            }
+
+            EvaluationTag.HARD_BUT_WORTH -> {
                 and(
                     path(Course::avgLifeBalance).lessThan(2.0),
                     path(Course::avgGains).greaterThanOrEqualTo(4.0),
                 )
+            }
         }
 }

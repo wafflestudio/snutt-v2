@@ -24,15 +24,18 @@ class DeviceService(
         registrationId: String,
         clientInfo: ClientInfo,
     ) {
-        if (registrationId.isBlank() || registrationId.length > 512) throw SnuttException(ErrorType.INVALID_PARAMETER)
-        val user = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
+        if (registrationId.isBlank() || registrationId.length > 512 || clientInfo.deviceId.orEmpty().length > 128) {
+            throw SnuttException(ErrorType.INVALID_PARAMETER)
+        }
+        val user = userRepository.findForUpdateByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val deviceByRegistrationId = userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse(registrationId)
-        val deviceId = clientInfo.deviceId?.take(128)
-        val deviceByDeviceId = deviceId?.let { userDeviceRepository.findByUserIdAndDeviceIdAndIsDeletedFalse(userId, it) }
+        val deviceByDeviceId =
+            clientInfo.deviceId?.let { userDeviceRepository.findByUserIdAndDeviceIdAndIsDeletedFalse(userId, it) }
         val device =
             if (deviceByRegistrationId?.user?.id == userId) {
                 if (deviceByDeviceId != null && deviceByDeviceId.id != deviceByRegistrationId.id) {
                     deviceByDeviceId.isDeleted = true
+                    userDeviceRepository.flush()
                 }
                 deviceByRegistrationId
             } else {
@@ -45,15 +48,18 @@ class DeviceService(
         val previousLanguage = if (device.id == null) null else device.language
         device.fcmRegistrationId = registrationId
         device.osType = clientInfo.osType.value
-        device.osVersion = clientInfo.osVersion?.take(32)
-        device.deviceId = deviceId
-        device.deviceModel = clientInfo.deviceModel?.take(64)
-        device.appType = clientInfo.appType?.take(16)
-        device.appVersion = clientInfo.appVersion?.take(32)
+        device.osVersion = clientInfo.osVersion?.truncate(32)
+        device.deviceId = clientInfo.deviceId
+        device.deviceModel = clientInfo.deviceModel?.truncate(64)
+        device.appType = clientInfo.appType?.truncate(16)
+        device.appVersion = clientInfo.appVersion?.truncate(32)
         device.language = clientInfo.language
         userDeviceRepository.save(device)
         afterCommit { pushClient.subscribeGlobalTopic(registrationId, clientInfo.language, previousLanguage) }
     }
+
+    private fun String.truncate(maxLength: Int): String =
+        if (codePointCount(0, length) <= maxLength) this else substring(0, offsetByCodePoints(0, maxLength))
 
     @Transactional
     fun removeRegistrationId(

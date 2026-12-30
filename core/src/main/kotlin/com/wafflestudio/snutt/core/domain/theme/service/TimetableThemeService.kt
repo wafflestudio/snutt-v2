@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
+import com.wafflestudio.snutt.core.common.pagination.validateLimit
 import com.wafflestudio.snutt.core.common.util.CopyTitle
 import com.wafflestudio.snutt.core.domain.friend.repository.FriendRepository
 import com.wafflestudio.snutt.core.domain.theme.dto.ThemePublicationDisplay
@@ -241,24 +242,28 @@ class TimetableThemeService(
     fun getPublications(
         userId: Long,
         cursor: String?,
+        limit: Int,
         query: String? = null,
     ): CursorPage<ThemePublicationDisplay> {
+        validateLimit(limit)
         val after = decodeCursor(cursor)
         return publishedThemeRepository
-            .findListed(query, after?.downloadCount, after?.publicationId, Limit.of(PAGE_SIZE + 1))
-            .toPublicationPage(userId)
+            .findListed(query, after?.downloadCount, after?.publicationId, Limit.of(limit + 1))
+            .toPublicationPage(userId, limit)
     }
 
     fun getFriendsPublications(
         userId: Long,
         cursor: String?,
+        limit: Int,
     ): CursorPage<ThemePublicationDisplay> {
+        validateLimit(limit)
         val userIds = friendRepository.findActiveByUserId(userId).map { it.getPartnerUserId(userId) }
-        if (userIds.isEmpty()) return CursorPage.of(emptyList(), null, PAGE_SIZE)
+        if (userIds.isEmpty()) return CursorPage.of(emptyList(), null, limit)
         val after = decodeCursor(cursor)
         return publishedThemeRepository
-            .findListedAuthoredOrDownloadedBy(userIds, after?.downloadCount, after?.publicationId, Limit.of(PAGE_SIZE + 1))
-            .toPublicationPage(userId)
+            .findListedAuthoredOrDownloadedBy(userIds, after?.downloadCount, after?.publicationId, Limit.of(limit + 1))
+            .toPublicationPage(userId, limit)
     }
 
     fun getMyPublications(userId: Long): List<ThemePublicationDisplay> =
@@ -329,10 +334,13 @@ class TimetableThemeService(
         }
     }
 
-    private fun List<PublishedTheme>.toPublicationPage(viewerId: Long): CursorPage<ThemePublicationDisplay> =
+    private fun List<PublishedTheme>.toPublicationPage(
+        viewerId: Long,
+        limit: Int,
+    ): CursorPage<ThemePublicationDisplay> =
         cursorCodec.pageOf(
             items = this,
-            pageSize = PAGE_SIZE,
+            pageSize = limit,
             cursorOf = { PublishedThemeCursor(it.downloadCount, it.id!!) },
             transform = { publicationDisplays(it, viewerId) },
         )
@@ -348,9 +356,5 @@ class TimetableThemeService(
 
     private fun validatePalette(colors: List<ColorSet>) {
         if (colors.size !in 1..9) throw SnuttException(ErrorType.INVALID_THEME_COLOR_COUNT)
-    }
-
-    companion object {
-        private const val PAGE_SIZE = 20
     }
 }

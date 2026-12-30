@@ -6,6 +6,7 @@ import com.wafflestudio.snutt.migration.MigrationContext
 import com.wafflestudio.snutt.migration.MigrationStep
 import com.wafflestudio.snutt.migration.MigrationSupport
 import com.wafflestudio.snutt.migration.MongoSource
+import com.wafflestudio.snutt.migration.nullIfBlank
 import com.wafflestudio.snutt.migration.requireStr
 import com.wafflestudio.snutt.migration.str
 import com.wafflestudio.snutt.migration.toSqlTimestamp
@@ -35,7 +36,7 @@ class CourseStep(
             ) { rs ->
                 val id = rs.getLong("id")
                 val courseNumber = rs.getString("course_number").trim()
-                val instructor = rs.getString("instructor").trim()
+                val instructor = rs.getString("instructor")?.trim().nullIfBlank() ?: return@query
                 val key = context.courseKey(courseNumber, instructor)
                 val existing = context.courseIds[key]
                 if (existing != null) {
@@ -57,12 +58,13 @@ class CourseStep(
         }
 
     private fun mintMissingCourses(): Long {
-        val ids = IdSequence((context.courseIds.values.maxOrNull() ?: 0L) + 1)
+        val firstId = ev.jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM lecture", Long::class.java)!!
+        val ids = IdSequence(firstId)
         val now = Instant.now().toSqlTimestamp()
         return writer("course", COLUMNS).use { out ->
             mongo.each("lectures") { doc ->
                 val courseNumber = doc.requireStr("course_number").trim()
-                val instructor = doc.str("instructor").orEmpty().trim()
+                val instructor = doc.str("instructor")?.trim().nullIfBlank() ?: return@each
                 val key = context.courseKey(courseNumber, instructor)
                 if (context.courseIds.containsKey(key)) return@each
                 val id = ids.next()
