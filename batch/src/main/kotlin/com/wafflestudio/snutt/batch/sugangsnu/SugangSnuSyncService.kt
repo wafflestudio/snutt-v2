@@ -213,7 +213,7 @@ class SugangSnuSyncService(
         lecture: Lecture,
         courses: MutableMap<Pair<String, String>, Course>,
     ): Long? {
-        val instructor = lecture.instructor.orEmpty()
+        val instructor = lecture.instructor ?: return null
         val course =
             courses.getOrPut(lecture.courseNumber to instructor) {
                 courseRepository.findByCourseNumberAndInstructor(lecture.courseNumber, instructor)
