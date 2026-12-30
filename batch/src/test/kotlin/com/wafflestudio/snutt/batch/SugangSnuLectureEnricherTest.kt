@@ -82,7 +82,7 @@ class SugangSnuLectureEnricherTest {
                 listOf("화(12:30~13:45)", "목(12:30~13:45)"),
                 listOf("1-102", "1-102"),
             )
-        assertEquals(2, times.size)
+        assertEquals(2, requireNotNull(times).size)
         assertEquals(750, times.first().startMinute)
         assertEquals(825, times.first().endMinute)
     }

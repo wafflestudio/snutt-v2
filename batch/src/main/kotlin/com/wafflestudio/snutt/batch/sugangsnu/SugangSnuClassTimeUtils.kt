@@ -12,8 +12,8 @@ object SugangSnuClassTimeUtils {
     fun convertTextToClassTimeObject(
         classTimesTexts: List<String>,
         locationsTexts: List<String>,
-    ): List<ClassPlaceAndTime> =
-        runCatching {
+    ): List<ClassPlaceAndTime>? =
+        try {
             val parsedTimes = classTimesTexts.filter { it.isNotBlank() }.map(::parseClassTime)
             val locations =
                 when (locationsTexts.size) {
@@ -34,9 +34,9 @@ object SugangSnuClassTimeUtils {
                         endMinute = time.endMinute,
                     )
                 }.sortedWith(compareBy({ it.day.value }, { it.startMinute }))
-        }.getOrElse {
-            log.error("강의 시간 변환 실패 (time: {}, location: {})", classTimesTexts, locationsTexts, it)
-            emptyList()
+        } catch (e: IllegalArgumentException) {
+            log.warn("강의 시간 변환 실패 (time: {}, location: {})", classTimesTexts, locationsTexts, e)
+            null
         }
 
     private fun parseClassTime(text: String): ParsedClassTime {

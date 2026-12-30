@@ -21,7 +21,8 @@ data class SugangLectureRow(
     val remark: String?,
     val quota: Int,
     val freshmanQuota: Int?,
-    val classPlaceAndTimes: List<ClassPlaceAndTime>,
+    // 파싱 실패(null)와 시간이 지정되지 않은 강의(빈 목록)를 구분한다.
+    val classPlaceAndTimes: List<ClassPlaceAndTime>?,
     val categoryPre2025: String? = null,
     val courseTitleEn: String? = null,
     val instructorEn: String? = null,

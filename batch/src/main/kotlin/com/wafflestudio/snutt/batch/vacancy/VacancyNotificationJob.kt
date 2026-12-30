@@ -82,34 +82,42 @@ class VacancyNotificationJob(
         val storedStatuses =
             lectureRegistrationStatusRepository.findByYearAndSemester(year, semester).associateBy { it.lectureId }
 
-        var processedChunks = 0
-        var allZero = true
+        val transaction = TransactionTemplate(transactionManager)
+
+        fun saveChunk(statuses: List<RegistrationStatus>) {
+            runCatching {
+                transaction.executeWithoutResult {
+                    pushService.sendBatchPushAndNotification(
+                        pushes = processChunk(lectureMap, storedStatuses, statuses, window),
+                        type = NotificationType.LECTURE_VACANCY,
+                        preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
+                    )
+                }
+            }.onFailure { log.error("빈자리 상태 반영/알림 실패, 해당 청크는 넘기고 계속한다", it) }
+        }
+
+        val pending = mutableListOf<List<RegistrationStatus>>()
+        var started = false
+        var hasFailure = false
         (1..pageCount).chunked(maxOf(1, pageCount / 20)).forEach { pages ->
             val result = crawler.getRegistrationStatus(year, semester, pages)
-            if (result.hasFailure) allZero = false
+            if (result.hasFailure) hasFailure = true
             if (result.statuses.isEmpty()) return@forEach
-            processedChunks++
-            if (result.statuses.any { it.registrationCount > 0 }) {
-                allZero = false
-                runCatching {
-                    TransactionTemplate(transactionManager).execute {
-                        val pendingPushes = processChunk(lectureMap, storedStatuses, result.statuses, window)
-                        pushService.sendBatchPushAndNotification(
-                            pushes = pendingPushes,
-                            type = NotificationType.LECTURE_VACANCY,
-                            preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
-                        )
-                    }
-                }.onFailure { log.error("빈자리 상태 반영/알림 실패, 해당 청크는 넘기고 계속한다", it) }
+            pending += result.statuses
+            // 수강신청 시작이 확인되면 앞서 읽은 0명 강의의 마지막 취소도 반영한다.
+            if (result.statuses.any { it.registrationCount > 0 }) started = true
+            if (started) {
+                pending.forEach(::saveChunk)
+                pending.clear()
             }
             Thread.sleep(DELAY_PER_CHUNK_MS)
         }
-        // 계절학기는 청크가 1페이지(강의 10개)라서 청크 하나가 0명이어도 미시작으로 판단하지 않는다.
-        if (allZero) {
+        if (started) return true
+        if (!hasFailure) {
             log.info("수강신청이 시작되지 않아 종료한다")
             return false
         }
-        if (processedChunks == 0) {
+        if (pending.isEmpty()) {
             log.error("수강스누 페이지를 하나도 읽지 못했다, 잠시 뒤 다시 조회한다")
             Thread.sleep(OVERLOAD_RETRY_DELAY_MS)
         }

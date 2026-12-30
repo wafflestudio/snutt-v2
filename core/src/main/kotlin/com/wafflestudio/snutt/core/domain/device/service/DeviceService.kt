@@ -1,6 +1,7 @@
 package com.wafflestudio.snutt.core.domain.device.service
 
 import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.push.PushClient
@@ -52,10 +53,8 @@ class DeviceService(
         device.appVersion = clientInfo.appVersion
         device.language = clientInfo.language
         userDeviceRepository.save(device)
-        afterCommitAsync {
-            replacedRegistrationId?.let { pushClient.syncGlobalTopic(it, null) }
-            pushClient.syncGlobalTopic(registrationId, clientInfo.language)
-        }
+        replacedRegistrationId?.let { syncTopicAfterCommit(it, null) }
+        syncTopicAfterCommit(registrationId, device.language)
     }
 
     @Transactional
@@ -68,15 +67,30 @@ class DeviceService(
             userDeviceRepository.findByUserIdAndFcmRegistrationIdAndIsDeletedFalse(userId, registrationId)
                 ?: return
         device.isDeleted = true
-        afterCommitAsync { pushClient.syncGlobalTopic(registrationId, null) }
+        syncTopicAfterCommit(registrationId, null)
     }
 
     @Transactional
     fun removeAllByUserId(userId: Long) {
-        val devices = userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userId))
-        devices.forEach { it.isDeleted = true }
-        val registrationIds = devices.map { it.fcmRegistrationId }
-        afterCommitAsync { registrationIds.forEach { pushClient.syncGlobalTopic(it, null) } }
+        userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userId)).forEach { device ->
+            device.isDeleted = true
+            syncTopicAfterCommit(device.fcmRegistrationId, null)
+        }
+    }
+
+    private fun syncTopicAfterCommit(
+        registrationId: String,
+        language: Language?,
+    ) {
+        afterCommitAsync {
+            var target = language
+            do {
+                val requested = target
+                pushClient.syncGlobalTopic(registrationId, requested)
+                // FCM 호출 중 토큰이 다른 언어로 등록되거나 해제될 수 있다.
+                target = userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse(registrationId)?.language
+            } while (target != requested)
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

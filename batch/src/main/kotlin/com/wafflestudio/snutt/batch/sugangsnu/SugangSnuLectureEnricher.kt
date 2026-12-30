@@ -55,6 +55,7 @@ class SugangSnuLectureEnricher(
             sub.academicCourseEng.nullIfBlank()?.takeIf { it != "Bachelor" }
                 ?: formatAcademicYearEn(sub.academicYear)
                 ?: row.academicYearEn
+        val times = SugangSnuClassTimeUtils.convertTextToClassTimeObject(info.ltTime, info.ltRoom)
         return row.copy(
             courseTitle = courseTitle,
             instructor =
@@ -75,9 +76,12 @@ class SugangSnuLectureEnricher(
             classificationEn = sub.classificationEng.nullIfBlank() ?: row.classificationEn,
             remarkEn = sub.remarkEng.nullIfBlank() ?: row.remarkEn,
             classPlaceAndTimes =
-                SugangSnuClassTimeUtils
-                    .convertTextToClassTimeObject(info.ltTime, info.ltRoom)
-                    .ifEmpty { row.classPlaceAndTimes },
+                when {
+                    !times.isNullOrEmpty() -> times
+                    !row.classPlaceAndTimes.isNullOrEmpty() -> row.classPlaceAndTimes
+                    times == null || row.classPlaceAndTimes == null -> null
+                    else -> emptyList()
+                },
             categoryPre2025 = categoryPre2025Map[row.courseNumber] ?: row.categoryPre2025,
         )
     }
