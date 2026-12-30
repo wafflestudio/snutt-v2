@@ -47,20 +47,53 @@ object SearchKeywordClassifier {
         language: Language,
     ): KeywordIntent =
         when {
-            keyword.isEmpty() -> KeywordIntent.Empty
-            language == Language.EN -> KeywordIntent.Plain(keyword)
-            keyword == "전공" -> KeywordIntent.Major
-            keyword in graduateKeywords -> KeywordIntent.Graduate
-            keyword in undergraduateKeywords -> KeywordIntent.Undergraduate
-            keyword == "체육" -> KeywordIntent.PhysicalEducation
-            keyword in englishLectureKeywords -> KeywordIntent.EnglishLecture
-            keyword in militaryLeaveKeywords -> KeywordIntent.MilitaryLeave
-            keyword == "권장과목" -> KeywordIntent.Recommended
-            placePattern.matches(keyword) || buildingPattern.matches(keyword) ->
-                KeywordIntent.Place(keyword.replace("동", "").uppercase())
+            keyword.isEmpty() -> {
+                KeywordIntent.Empty
+            }
 
-            keyword.hasKorean() -> KeywordIntent.Fuzzy(keyword)
-            else -> KeywordIntent.Plain(keyword)
+            language == Language.EN -> {
+                KeywordIntent.Plain(keyword)
+            }
+
+            keyword == "전공" -> {
+                KeywordIntent.Major
+            }
+
+            keyword in graduateKeywords -> {
+                KeywordIntent.Graduate
+            }
+
+            keyword in undergraduateKeywords -> {
+                KeywordIntent.Undergraduate
+            }
+
+            keyword == "체육" -> {
+                KeywordIntent.PhysicalEducation
+            }
+
+            keyword in englishLectureKeywords -> {
+                KeywordIntent.EnglishLecture
+            }
+
+            keyword in militaryLeaveKeywords -> {
+                KeywordIntent.MilitaryLeave
+            }
+
+            keyword == "권장과목" -> {
+                KeywordIntent.Recommended
+            }
+
+            placePattern.matches(keyword) || buildingPattern.matches(keyword) -> {
+                KeywordIntent.Place(keyword.replace("동", "").uppercase())
+            }
+
+            keyword.hasKorean() -> {
+                KeywordIntent.Fuzzy(keyword)
+            }
+
+            else -> {
+                KeywordIntent.Plain(keyword)
+            }
         }
 }
 

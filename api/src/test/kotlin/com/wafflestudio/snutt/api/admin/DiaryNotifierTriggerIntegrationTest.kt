@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.api.admin
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
-import com.wafflestudio.snutt.api.testutil.legacyApiKey
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.domain.coursebook.model.Coursebook
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
@@ -40,14 +39,12 @@ class DiaryNotifierTriggerIntegrationTest : AbstractApiIntegrationTest() {
             client()
                 .post()
                 .uri("/v1/auth/login_local")
-                .header("x-access-apikey", legacyApiKey())
                 .body("""{"id":"diaryadmin","password":"password1"}""")
                 .retrieve()
                 .toEntity(String::class.java)
         return client()
             .post()
             .uri("$prefix/diary/notifier/trigger")
-            .header("x-access-apikey", legacyApiKey())
             .header("x-access-token", body(login)["token"].asString())
             .retrieve()
             .toEntity(String::class.java)

@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.domain.auth.OAuth2UserResponse
 import com.wafflestudio.snutt.core.domain.auth.fetchSocialProfile
 import com.wafflestudio.snutt.core.domain.auth.oidc.OidcJwtVerifier
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 
@@ -35,6 +36,7 @@ class FacebookClient(
                 restClient
                     .get()
                     .uri("$USER_INFO_URI?access_token={token}", token)
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(FacebookOAuth2UserResponse::class.java)
             }

@@ -144,13 +144,14 @@ class EvaluationController(
         @CurrentUserId userId: Long,
         @PathVariable courseId: Long,
         @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") limit: Int,
         @RequestParam(defaultValue = "LATEST") sort: EvaluationSort,
         @RequestParam(required = false) year: Int?,
         @RequestParam(required = false) semester: Semester?,
         @CurrentClient clientInfo: ClientInfo,
     ): CursorPage<EvaluationResponse> =
         evaluationService
-            .getEvaluationsOfCourse(userId, courseId, cursor, sort, year, semester, includeMine = true)
+            .getEvaluationsOfCourse(userId, courseId, cursor, limit, sort, year, semester, includeMine = true)
             .let { evaluationResponseMapper.toResponse(it, clientInfo.language) }
 
     @PostMapping("/v2/lectures/{lectureId}/evaluations")
@@ -204,9 +205,10 @@ class EvaluationController(
     fun getMyEvaluations(
         @CurrentUserId userId: Long,
         @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") limit: Int,
         @CurrentClient clientInfo: ClientInfo,
     ): CursorPage<EvaluationResponse> =
-        evaluationService.getMyEvaluations(userId, cursor).let {
+        evaluationService.getMyEvaluations(userId, cursor, limit).let {
             evaluationResponseMapper.toResponse(it, clientInfo.language)
         }
 
@@ -227,9 +229,10 @@ class EvaluationController(
         @CurrentUserId userId: Long,
         @PathVariable tag: EvaluationTag,
         @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") limit: Int,
         @CurrentClient clientInfo: ClientInfo,
     ): CursorPage<EvaluationResponse> =
-        evaluationService.getEvaluationsByTag(userId, tag, cursor).let {
+        evaluationService.getEvaluationsByTag(userId, tag, cursor, limit).let {
             evaluationResponseMapper.toResponse(it, clientInfo.language)
         }
 
