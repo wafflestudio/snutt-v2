@@ -26,6 +26,23 @@ object SemesterCalendar {
         return YearAndSemester(date.year + 1, Semester.SPRING)
     }
 
+    fun latestStarted(date: LocalDate = LocalDate.now(KST)): YearAndSemester? {
+        for (year in date.year downTo date.year - 1) {
+            val started = ranges(year).filter { (_, range) -> date >= range.first }
+            if (started.isNotEmpty()) {
+                val (semester, _) = started.last()
+                return YearAndSemester(year, semester)
+            }
+        }
+        return null
+    }
+
+    fun hasStarted(
+        year: Int,
+        semester: Semester,
+        date: LocalDate = LocalDate.now(KST),
+    ): Boolean = date >= dateRange(year, semester).start
+
     fun dateRange(
         year: Int,
         semester: Semester,

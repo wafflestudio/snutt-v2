@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.common.pagination.validateLimit
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseAggregate
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCursor
@@ -68,7 +69,7 @@ class CourseSearchService(
             course = course,
             evaluation = evaluationRepository.findCourseAggregate(courseIds),
             lectures =
-                lectures.map {
+                lectures.filter { SemesterCalendar.hasStarted(it.year, it.semester) }.map {
                     CourseLectureDisplay(it, EvaluatedCourseSemester(it.courseId!!, it.year, it.semester) in evaluated)
                 },
         )

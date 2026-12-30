@@ -7,6 +7,7 @@ import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.common.pagination.validateLimit
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseAggregate
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationCursor
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationIdCursor
@@ -77,7 +78,7 @@ class EvaluationService(
         request: EvaluationWriteRequest,
     ): EvaluationDisplay {
         val content = normalizeContent(request.content)
-        val lecture = getLecture(lectureId)
+        val lecture = getLectureForEvaluation(lectureId)
         val courseId = lecture.courseId ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
         val course = courseRepository.findForUpdateById(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
@@ -194,7 +195,7 @@ class EvaluationService(
         evaluationId: Long,
         request: EvaluationUpdateRequest,
     ): EvaluationDisplay {
-        val moveTo = request.moveToLectureId?.let(::getLecture)
+        val moveTo = request.moveToLectureId?.let(::getLectureForEvaluation)
         val evaluation = lockMyEvaluation(userId, evaluationId)
         val course = courseRepository.findForUpdateById(evaluation.courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
@@ -287,8 +288,11 @@ class EvaluationService(
         return evaluation.toDisplay(userId, isLiked = false)
     }
 
-    private fun getLecture(lectureId: Long): Lecture =
-        lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+    private fun getLectureForEvaluation(lectureId: Long): Lecture {
+        val lecture = lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+        if (!SemesterCalendar.hasStarted(lecture.year, lecture.semester)) throw SnuttException(ErrorType.EVALUATION_SEMESTER_NOT_STARTED)
+        return lecture
+    }
 
     private fun lockEvaluation(evaluationId: Long): Evaluation =
         evaluationRepository.findForUpdateByIdAndIsHiddenFalse(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
