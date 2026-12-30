@@ -154,6 +154,7 @@ class DiaryService(
                 .displayOf(timetable)
                 .lectures
                 .filterNot { it.lectureId == null }
+                .sortedBy { it.id }
                 .distinctBy { it.lectureId }
                 .map { it to lastClassDate(it.classPlaceAndTimes, semesterDateRange, nowInKst) }
         // 수업 시간이 있는데 아직 시작된 수업이 없으면(개강 전, 첫 수업 전) 쓸 수 있는 수업일이 없다.
