@@ -23,6 +23,11 @@ interface TimetableLectureRepository :
     KotlinJdslJpqlExecutor {
     fun findByTimetableId(timetableId: Long): List<TimetableLecture>
 
+    fun findFirstByTimetableIdAndLectureIdOrderById(
+        timetableId: Long,
+        lectureId: Long,
+    ): TimetableLecture?
+
     fun findByIdAndTimetableId(
         id: Long,
         timetableId: Long,
