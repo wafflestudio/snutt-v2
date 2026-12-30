@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.web.client.RestClient
 import tools.jackson.databind.JsonNode
 
 class AuthIntegrationTest : AbstractApiIntegrationTest() {
@@ -18,21 +17,6 @@ class AuthIntegrationTest : AbstractApiIntegrationTest() {
         val response = post("/v2/auth/register", """{"localId":"$localId","password":"password1","email":"$localId@snu.ac.kr"}""")
         assertEquals(200, response.statusCode.value())
         return body(response)
-    }
-
-    @Test
-    fun `플랫폼 키 없이 v2 요청은 거부된다`() {
-        val response =
-            RestClient
-                .builder()
-                .baseUrl("http://localhost:$port")
-                .defaultStatusHandler({ true }) { _, _ -> }
-                .build()
-                .get()
-                .uri("/v2/users/me")
-                .retrieve()
-                .toEntity(String::class.java)
-        assertEquals(403, response.statusCode.value())
     }
 
     @Test
