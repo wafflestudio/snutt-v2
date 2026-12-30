@@ -33,6 +33,8 @@ import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
@@ -148,6 +150,40 @@ class CoverageGapIntegrationTest : AbstractApiIntegrationTest() {
         assertEquals(200, removed.statusCode.value())
         assertEquals(0, activeDeviceCount("device-1"))
         verify(pushClient).unsubscribeGlobalTopic("fcm-token-def")
+    }
+
+    @Test
+    fun `같은 사용자가 같은 기기를 서로 다른 토큰으로 동시에 등록하면 활성 기기 하나만 남는다`() {
+        val pool = Executors.newFixedThreadPool(2)
+        val start = CountDownLatch(1)
+        try {
+            val results =
+                listOf("concurrent-token-a", "concurrent-token-b").map { registrationId ->
+                    pool.submit<ResponseEntity<String>> {
+                        start.await()
+                        registerDevice(registrationId, "same-device", userAToken)
+                    }
+                }
+            start.countDown()
+            results.forEach { assertEquals(200, it.get().statusCode.value()) }
+        } finally {
+            pool.shutdownNow()
+        }
+        assertEquals(1, activeDeviceCount("same-device"))
+    }
+
+    @Test
+    fun `다른 사용자에게 등록된 FCM 토큰을 등록하면 이전 사용자의 기기 연결을 끊고 새 사용자에게 연결한다`() {
+        assertEquals(200, registerDevice("shared-token", "shared-device", userAToken).statusCode.value())
+
+        assertEquals(200, registerDevice("shared-token", "shared-device", userBToken).statusCode.value())
+
+        assertEquals(0, userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userA.id!!)).size)
+        assertEquals(1, userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userB.id!!)).size)
+        assertEquals(
+            userB.id,
+            userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse("shared-token")!!.user.id,
+        )
     }
 
     @Test
