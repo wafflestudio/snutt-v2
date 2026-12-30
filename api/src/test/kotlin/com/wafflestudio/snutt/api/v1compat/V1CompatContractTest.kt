@@ -313,14 +313,16 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
     }
 
     @Test
-    fun `비밀번호 재설정 메일은 v1처럼 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
+    fun `비밀번호 재설정 메일은 마스킹된 이메일과 인증 안 한 이메일을 거절한다`() {
         val masked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1u***@snu.ac.kr"}""")
         assertEquals(400, masked.statusCode.value())
         assertEquals(40021L, body(masked)["errcode"].asLong())
 
-        // v1 판정은 앞 세 글자 뒤를 가린 결과가 원본과 같은지 보므로, 아이디가 세 글자 이하인 이메일도 마스킹된 것으로 본다
-        val short = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"v1@snu.ac.kr"}""")
-        assertEquals(40021L, body(short)["errcode"].asLong())
+        listOf("v1@snu.ac.kr", "resetuser", "v1u*er@snu.ac.kr").forEach { email ->
+            val notMasked = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"$email"}""")
+            assertEquals(404, notMasked.statusCode.value(), email)
+            assertEquals(0x4004L, body(notMasked)["errcode"].asLong(), email)
+        }
 
         registerV1("resetuser")
         val unverified = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
@@ -334,6 +336,25 @@ class V1CompatContractTest : AbstractApiIntegrationTest() {
         val sent = v1Post("/v1/auth/password/reset/email/send", """{"user_email":"resetuser@snu.ac.kr"}""")
         assertEquals(200, sent.statusCode.value(), "body=${sent.body}")
         verify(mailClient).send(eq("resetuser@snu.ac.kr"), any(), any())
+    }
+
+    @Test
+    fun `비밀번호 재설정 메일은 아이디가 오면 그 계정 이메일과 맞을 때만 보낸다`() {
+        listOf("matchuser", "otheruser").forEach { id ->
+            registerV1(id)
+            val user = userRepository.findByLocalIdAndActiveTrue(id)!!
+            user.isEmailVerified = true
+            userRepository.save(user)
+        }
+
+        val mismatch = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":"otheruser@snu.ac.kr"}""")
+        assertEquals(404, mismatch.statusCode.value())
+        assertEquals(0x4004L, body(mismatch)["errcode"].asLong())
+        verify(mailClient, never()).send(any(), any(), any())
+
+        val localPart = v1Post("/v1/auth/password/reset/email/send", """{"user_id":"matchuser","user_email":"matchuser"}""")
+        assertEquals(200, localPart.statusCode.value(), "body=${localPart.body}")
+        verify(mailClient).send(eq("matchuser@snu.ac.kr"), any(), any())
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.wafflestudio.snutt.core.domain.evaluation.service
 
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.model.YearAndSemester
+import com.wafflestudio.snutt.core.common.pagination.validateLimit
 import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
@@ -37,7 +38,9 @@ class TakenLectureService(
     fun getMyLatestLectures(
         userId: Long,
         excludeEvaluated: Boolean,
+        limit: Int,
     ): List<LectureTakenByUser> {
+        validateLimit(limit)
         val latestStarted = SemesterCalendar.latestStarted() ?: return emptyList()
         val targetSemesters =
             coursebookRepository
@@ -57,11 +60,9 @@ class TakenLectureService(
                 .map { Triple(it.courseId, it.year, it.semester) }
                 .toSet()
         val targetRows =
-            if (excludeEvaluated) {
-                rows.filterNot { Triple(it.course.id, it.year, it.semester) in evaluated }
-            } else {
-                rows
-            }
+            rows
+                .filterNot { excludeEvaluated && Triple(it.course.id, it.year, it.semester) in evaluated }
+                .take(limit)
         if (targetRows.isEmpty()) return emptyList()
 
         val recentEvaluations =

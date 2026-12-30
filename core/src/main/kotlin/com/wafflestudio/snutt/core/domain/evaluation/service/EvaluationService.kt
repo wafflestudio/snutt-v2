@@ -6,6 +6,7 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
+import com.wafflestudio.snutt.core.common.pagination.validateLimit
 import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationCursor
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationIdCursor
@@ -67,7 +68,6 @@ class EvaluationService(
     private val cursorCodec: CursorCodec,
 ) {
     companion object {
-        private const val PAGE_SIZE = 20
         private const val MIN_CONTENT_LENGTH = 20
     }
 
@@ -108,11 +108,13 @@ class EvaluationService(
         userId: Long,
         courseId: Long,
         cursor: String?,
+        limit: Int,
         sort: EvaluationSort = EvaluationSort.LATEST,
         year: Int? = null,
         semester: Semester? = null,
         includeMine: Boolean,
     ): CursorPage<EvaluationDisplay> {
+        validateLimit(limit)
         getCourse(courseId)
         val totalCount = evaluationRepository.countVisible(courseId, year, semester)
         val page =
@@ -122,11 +124,11 @@ class EvaluationService(
                 year = year,
                 semester = semester,
                 cursor = decodeEvaluationCursor(cursor, sort),
-                pageSize = PAGE_SIZE + 1,
+                pageSize = limit + 1,
                 sort = sort,
                 includeMine = includeMine,
             )
-        return cursorCodec.pageOf(page, PAGE_SIZE, totalCount, { it.toCursor(sort) }) { it.toDisplays(userId) }
+        return cursorCodec.pageOf(page, limit, totalCount, { it.toCursor(sort) }) { it.toDisplays(userId) }
     }
 
     fun getRecentEvaluationsOfCourses(
@@ -152,19 +154,23 @@ class EvaluationService(
     fun getMyEvaluations(
         userId: Long,
         cursor: String?,
+        limit: Int,
     ): CursorPage<EvaluationDisplay> {
+        validateLimit(limit)
         val totalCount = evaluationRepository.countByUserIdAndIsHiddenFalse(userId)
-        val page = evaluationRepository.findMine(userId, decodeEvaluationIdCursor(cursor), Limit.of(PAGE_SIZE + 1))
-        return cursorCodec.pageOf(page, PAGE_SIZE, totalCount, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
+        val page = evaluationRepository.findMine(userId, decodeEvaluationIdCursor(cursor), Limit.of(limit + 1))
+        return cursorCodec.pageOf(page, limit, totalCount, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
     }
 
     fun getEvaluationsByTag(
         userId: Long,
         tag: EvaluationTag,
         cursor: String?,
+        limit: Int,
     ): CursorPage<EvaluationDisplay> {
-        val page = evaluationRepository.findByTag(tag, decodeEvaluationIdCursor(cursor), PAGE_SIZE + 1)
-        return cursorCodec.pageOf(page, PAGE_SIZE, null, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
+        validateLimit(limit)
+        val page = evaluationRepository.findByTag(tag, decodeEvaluationIdCursor(cursor), limit + 1)
+        return cursorCodec.pageOf(page, limit, null, { EvaluationIdCursor(it.id!!) }) { it.toDisplays(userId) }
     }
 
     fun getEvaluation(

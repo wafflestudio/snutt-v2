@@ -4,6 +4,7 @@ import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
+import com.wafflestudio.snutt.core.common.pagination.validateLimit
 import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCriteria
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCursor
@@ -36,14 +37,16 @@ class CourseSearchService(
     fun search(
         criteria: CourseSearchCriteria,
         cursor: String?,
+        limit: Int,
     ): CursorPage<Course> {
+        validateLimit(limit)
         val decoded =
             cursorCodec.decode<CourseSearchCursor>(cursor)?.also {
                 if (it.evalCount < 0 || it.courseId <= 0) throw SnuttException(ErrorType.INVALID_CURSOR)
             }
         return cursorCodec.pageOf(
-            items = courseRepository.search(criteria, decoded, PAGE_SIZE + 1),
-            pageSize = PAGE_SIZE,
+            items = courseRepository.search(criteria, decoded, limit + 1),
+            pageSize = limit,
             cursorOf = { CourseSearchCursor(it.evalCount, it.id!!) },
             transform = { it },
         )
@@ -63,9 +66,5 @@ class CourseSearchService(
                 .filter { SemesterCalendar.hasStarted(it.year, it.semester) }
                 .map { CourseLectureDisplay(it, (it.year to it.semester) in evaluated) },
         )
-    }
-
-    companion object {
-        private const val PAGE_SIZE = 20
     }
 }
