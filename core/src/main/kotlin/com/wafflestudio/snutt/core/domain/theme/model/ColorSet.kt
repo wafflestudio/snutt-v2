@@ -13,12 +13,6 @@ data class ColorSet(
         }
     }
 
-    fun paletteIndexIn(palette: List<ColorSet>): Int? =
-        palette.indices.lastOrNull {
-            backgroundColor.equals(palette[it].backgroundColor, ignoreCase = true) &&
-                foregroundColor.equals(palette[it].foregroundColor, ignoreCase = true)
-        }
-
     companion object {
         private val HEX_COLOR = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
     }
