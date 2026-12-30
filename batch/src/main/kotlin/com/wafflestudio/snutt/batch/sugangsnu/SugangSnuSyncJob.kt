@@ -52,13 +52,17 @@ class SugangSnuSyncJob(
         }
         val comparison = compareValuesBy(latest, sugangSnu, Coursebook::year, Coursebook::semester)
         when {
-            comparison > 0 -> throw IllegalStateException(
-                "최신 수강편람(${latest.year} ${latest.semester})이 수강신청 사이트(${sugangSnu.year} ${sugangSnu.semester})보다 최신이다",
-            )
+            comparison > 0 -> {
+                throw IllegalStateException(
+                    "최신 수강편람(${latest.year} ${latest.semester})이 수강신청 사이트(${sugangSnu.year} ${sugangSnu.semester})보다 최신이다",
+                )
+            }
+
             comparison == 0 -> {
                 syncCoursebook(latest)
                 coursebookRepository.touchUpdatedAt(latest.year, latest.semester, Instant.now())
             }
+
             else -> {
                 val next = nextCoursebook(latest)
                 log.info("신규 수강편람 감지: {} {}", next.year, next.semester)

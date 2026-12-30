@@ -67,11 +67,15 @@ class NotificationStep(
                 if (timetableId == null || lectureId == null) return unresolvedDeeplink()
                 "${scheme}timetable-lecture?timetableId=$timetableId&lectureId=$lectureId"
             }
+
             deeplink.contains("://bookmarks") || deeplink.contains("://diary") -> {
                 if (lectureId == null) return unresolvedDeeplink()
                 deeplink.replace(LECTURE_ID, "lectureId=$lectureId")
             }
-            else -> unresolvedDeeplink()
+
+            else -> {
+                unresolvedDeeplink()
+            }
         }
     }
 
