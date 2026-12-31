@@ -13,6 +13,10 @@ interface UserRepository : JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findForUpdateByIdAndActiveTrue(id: Long): User?
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = (SELECT t.user.id FROM RefreshToken t WHERE t.tokenHash = :tokenHash)")
+    fun findForUpdateByRefreshTokenHash(tokenHash: String): User?
+
     fun findByLocalIdAndActiveTrue(localId: String): User?
 
     fun findByEmailAndIsEmailVerifiedTrueAndActiveTrue(email: String): User?

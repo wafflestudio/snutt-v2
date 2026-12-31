@@ -149,11 +149,10 @@ class AuthService(
         refreshToken: String,
         fcmRegistrationId: String?,
     ) {
-        val refreshTokenRecord = refreshTokenRepository.findByTokenHash(sha256Hex(refreshToken)) ?: return
-        val userId = refreshTokenRecord.user.id!!
-        refreshTokenRepository.delete(refreshTokenRecord)
-        if (fcmRegistrationId == null) return
-        deviceService.removeRegistrationId(userId, fcmRegistrationId)
+        val tokenHash = sha256Hex(refreshToken)
+        val user = userRepository.findForUpdateByRefreshTokenHash(tokenHash) ?: return
+        if (refreshTokenRepository.deleteByTokenHash(tokenHash) == 0) return
+        fcmRegistrationId?.let { deviceService.removeRegistrationId(user.id!!, it) }
     }
 
     @Transactional

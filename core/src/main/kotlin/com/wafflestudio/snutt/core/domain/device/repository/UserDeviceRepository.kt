@@ -29,7 +29,7 @@ interface UserDeviceRepository : JpaRepository<UserDevice, Long> {
         deviceId: String,
     ): UserDevice?
 
-    @Modifying(flushAutomatically = true)
+    @Modifying
     @Query(
         "UPDATE UserDevice d SET d.isDeleted = true, d.updatedAt = instant " +
             "WHERE d.user.id = :userId AND d.fcmRegistrationId = :registrationId AND d.isDeleted = false",

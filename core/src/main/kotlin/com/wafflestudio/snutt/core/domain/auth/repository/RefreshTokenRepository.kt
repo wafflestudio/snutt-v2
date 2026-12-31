@@ -23,6 +23,10 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
         now: Instant,
     ): Int
 
+    @Modifying
+    @Query("DELETE FROM RefreshToken t WHERE t.tokenHash = :tokenHash")
+    fun deleteByTokenHash(tokenHash: String): Int
+
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM RefreshToken t WHERE t.user.id = :userId")
     fun deleteAllByUserId(userId: Long): Int
