@@ -18,6 +18,7 @@ import com.wafflestudio.snutt.core.domain.theme.model.UserPreference
 import com.wafflestudio.snutt.core.domain.theme.repository.PublishedThemeRepository
 import com.wafflestudio.snutt.core.domain.theme.repository.TimetableThemeRepository
 import com.wafflestudio.snutt.core.domain.theme.repository.UserPreferenceRepository
+import com.wafflestudio.snutt.core.domain.timetable.model.TimetableLecture
 import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableLectureRepository
 import com.wafflestudio.snutt.core.domain.timetable.repository.TimetableRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
@@ -88,16 +89,28 @@ class TimetableThemeService(
         colors?.let { palette ->
             validatePalette(palette)
             val timetableIds = timetableRepository.findForUpdateByUserIdAndThemeId(userId, themeId).map { it.id!! }
-            val legacyColorMap = theme.colors.withIndex().associate { (i, color) -> color to palette.getOrNull(i) }
             timetableLectureRepository.findForUpdateByTimetableIdIn(timetableIds).forEach { lecture ->
-                if (lecture.paletteIndex >= palette.size) lecture.paletteIndex %= palette.size
-                if (lecture.legacyColorIndex != null) {
-                    legacyColorMap[lecture.customColor]?.let { lecture.customColor = it }
+                lecture.legacyPaletteSlot(theme.colors)?.let { slot ->
+                    lecture.customColor = palette[slot % palette.size]
                 }
+                lecture.paletteIndex %= palette.size
+                lecture.legacyColorIndex = lecture.legacyColorIndex?.let { (it - 1) % palette.size + 1 }
             }
             theme.colors = palette.toList()
         }
         return displays(listOf(theme), getDefaultThemeId(userId), viewerId = userId).getValue(themeId)
+    }
+
+    private fun TimetableLecture.legacyPaletteSlot(palette: List<ColorSet>): Int? {
+        val color = customColor ?: return null
+        val index = legacyColorIndex ?: return null
+
+        fun matches(candidate: ColorSet): Boolean =
+            color.backgroundColor.equals(candidate.backgroundColor, ignoreCase = true) &&
+                color.foregroundColor.equals(candidate.foregroundColor, ignoreCase = true)
+
+        if (index == paletteIndex + 1 && palette.getOrNull(paletteIndex)?.let(::matches) == true) return paletteIndex
+        return palette.indexOfLast(::matches).takeIf { it >= 0 }
     }
 
     @Transactional
@@ -129,7 +142,12 @@ class TimetableThemeService(
         timetables.forEach { it.themeId = fallbackId }
         val paletteSize = fallback.colors.size
         timetableLectureRepository.findForUpdateByTimetableIdIn(timetables.map { it.id!! }).forEach { lecture ->
-            if (lecture.paletteIndex >= paletteSize) lecture.paletteIndex %= paletteSize
+            lecture.legacyPaletteSlot(theme.colors)?.let { slot ->
+                lecture.paletteIndex = slot
+                lecture.customColor = null
+            }
+            lecture.legacyColorIndex = null
+            lecture.paletteIndex %= paletteSize
         }
         timetableRepository.flush()
         timetableThemeRepository.delete(theme)
