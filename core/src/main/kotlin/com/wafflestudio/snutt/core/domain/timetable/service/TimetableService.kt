@@ -171,6 +171,7 @@ class TimetableService(
         timetableId: Long,
         themeId: Long,
     ): TimetableDisplay {
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val timetable =
             timetableRepository.findForUpdateByIdAndUserId(timetableId, userId)
                 ?: throw SnuttException(ErrorType.TIMETABLE_NOT_FOUND)
@@ -205,6 +206,7 @@ class TimetableService(
         userId: Long,
         timetableId: Long,
     ) {
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val timetable = getTimetable(userId, timetableId)
         if (!timetable.isPrimary) return
         timetable.isPrimary = false
