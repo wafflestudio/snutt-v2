@@ -132,7 +132,7 @@ class V1CompatEvController(
             evaluationService.getEvaluationsOfCourse(
                 userId = user.id!!,
                 courseId = lectureId,
-                cursor = cursor,
+                cursor = cursor?.ifEmpty { null },
                 limit = LEGACY_EVALUATION_PAGE_SIZE,
                 sort = legacyEvaluationSort(sort),
                 year = year,
@@ -206,7 +206,7 @@ class V1CompatEvController(
         @RequestParam(required = false) cursor: String?,
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
-        val page = evaluationService.getMyEvaluations(user.id!!, cursor, LEGACY_EVALUATION_PAGE_SIZE)
+        val page = evaluationService.getMyEvaluations(user.id!!, cursor?.ifEmpty { null }, LEGACY_EVALUATION_PAGE_SIZE)
         val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
         val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
         return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
@@ -242,7 +242,7 @@ class V1CompatEvController(
                 rating = body.rating,
             )
         val display = evaluationService.updateEvaluation(user.id!!, evaluationId, request)
-        return display.toLegacyWithSemester(display.evaluation.userId?.let { v1Ids.v1Id(V1IdTable.USER, it) })
+        return display.toLegacyWithSemester(display.evaluation.userId?.let { v1Ids.v1Id(V1IdTable.USER, it) }, missingScore = null)
     }
 
     @DeleteMapping("/evaluations/{evaluationId}")
@@ -294,7 +294,7 @@ class V1CompatEvController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyEvCursorPage<LegacyEvaluationWithLectureDto> {
         val tag = evaluationTagOfLegacyId(tagId) ?: throw SnuttException(ErrorType.INVALID_PARAMETER)
-        val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor, LEGACY_EVALUATION_PAGE_SIZE)
+        val page = evaluationService.getEvaluationsByTag(user.id!!, tag, cursor?.ifEmpty { null }, LEGACY_EVALUATION_PAGE_SIZE)
         val courseMap = courseMap(page.content.map { it.evaluation.courseId }, clientInfo.language)
         val userIds = v1Ids.v1Ids(V1IdTable.USER, page.content.mapNotNull { it.evaluation.userId })
         return page.toLegacyEvPage { it.toLegacyWithLecture(courseMap, it.evaluation.userId?.let(userIds::getValue)) }
