@@ -60,6 +60,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.EVALUATION_REPORT_CONTENT_BLANK -> V1Error(HttpStatus.BAD_REQUEST, 40030)
             ErrorType.INVALID_TIMETABLE_TITLE -> V1Error(HttpStatus.BAD_REQUEST, 0x1007)
             ErrorType.INVALID_CLASS_TIME -> V1Error(HttpStatus.BAD_REQUEST, 0x100C)
+            ErrorType.EVALUATION_SEMESTER_NOT_STARTED -> V1Error(HttpStatus.BAD_REQUEST, 40040)
             ErrorType.INVALID_EVALUATION_SORT -> V1Error(HttpStatus.BAD_REQUEST, 40034)
             ErrorType.INVALID_CURSOR -> V1Error(HttpStatus.BAD_REQUEST, 40035)
             ErrorType.DIARY_SUBMISSION_TOO_FREQUENT -> V1Error(HttpStatus.BAD_REQUEST, 40028)
@@ -188,9 +189,9 @@ class V1CompatExceptionHandler {
                 ErrorType.EVALUATION_CONTENT_TOO_SHORT to 20004L,
                 ErrorType.INVALID_EVALUATION_SORT to 20005L,
                 ErrorType.NOT_MY_EVALUATION to 23001L,
-                ErrorType.LECTURE_NOT_FOUND to 24001L,
-                ErrorType.EVALUATION_TARGET_NOT_FOUND to 24001L,
-                ErrorType.COURSE_NOT_FOUND to 24002L,
+                ErrorType.COURSE_NOT_FOUND to 24001L,
+                ErrorType.LECTURE_NOT_FOUND to 24002L,
+                ErrorType.EVALUATION_TARGET_NOT_FOUND to 24002L,
                 ErrorType.EVALUATION_NOT_FOUND to 24005L,
                 ErrorType.DUPLICATE_EVALUATION to 29001L,
                 ErrorType.MY_EVALUATION_REPORT to 29002L,

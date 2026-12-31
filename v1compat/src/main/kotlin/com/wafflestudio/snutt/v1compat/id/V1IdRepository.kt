@@ -51,6 +51,16 @@ class V1IdRepository(
             ).singleOrNull()
     }
 
+    fun courseIdByLectureId(lectureIdV1: String): Long? {
+        if (!ObjectId.isValid(lectureIdV1)) return null
+        return jdbc
+            .queryForList(
+                "SELECT course_id FROM lecture WHERE idv1 = :idv1 AND course_id IS NOT NULL",
+                mapOf("idv1" to lectureIdV1.lowercase()),
+                Long::class.java,
+            ).singleOrNull()
+    }
+
     fun timetableLectureId(
         timetableIdV1: String,
         lectureIdV1: String,

@@ -12,6 +12,7 @@ import com.wafflestudio.snutt.core.common.model.YearAndSemester
 import com.wafflestudio.snutt.core.common.search.KeywordIntent
 import com.wafflestudio.snutt.core.common.search.SearchKeywordClassifier
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
+import com.wafflestudio.snutt.core.domain.evaluation.repository.groupedCourseSearch
 import com.wafflestudio.snutt.core.domain.lecture.model.Lecture
 import org.springframework.data.repository.Repository
 
@@ -38,10 +39,6 @@ data class LegacyCourseMetadata(
     val classification: String?,
     val evalCount: Long,
     val avgRating: Double?,
-    val avgGradeSatisfaction: Double?,
-    val avgTeachingSkill: Double?,
-    val avgGains: Double?,
-    val avgLifeBalance: Double?,
     val titleEn: String?,
     val instructorEn: String?,
     val departmentEn: String?,
@@ -81,10 +78,6 @@ interface LegacyCourseRepository :
                     path(Course::classification),
                     path(Course::evalCount),
                     path(Course::avgRating),
-                    path(Course::avgGradeSatisfaction),
-                    path(Course::avgTeachingSkill),
-                    path(Course::avgGains),
-                    path(Course::avgLifeBalance),
                     path(Course::titleEn),
                     path(Course::instructorEn),
                     path(Course::departmentEn),
@@ -103,45 +96,34 @@ interface LegacyCourseRepository :
         size: Int,
     ): List<LegacyCourseMetadata> {
         if (page < 0 || size <= 0 || page > Int.MAX_VALUE / size) throw SnuttException(ErrorType.INVALID_PARAMETER)
-        return findAll(offset = page * size, limit = size) {
-            jpql {
-                selectNew<LegacyCourseMetadata>(
-                    path(Course::id),
-                    path(Course::courseNumber),
-                    path(Course::instructor),
-                    path(Course::title),
-                    path(Course::department),
-                    path(Course::credit),
-                    path(Course::academicYear),
-                    path(Course::category),
-                    path(Course::classification),
-                    path(Course::evalCount),
-                    path(Course::avgRating),
-                    path(Course::avgGradeSatisfaction),
-                    path(Course::avgTeachingSkill),
-                    path(Course::avgGains),
-                    path(Course::avgLifeBalance),
-                    path(Course::titleEn),
-                    path(Course::instructorEn),
-                    path(Course::departmentEn),
-                    path(Course::academicYearEn),
-                    path(Course::categoryEn),
-                    path(Course::classificationEn),
-                ).from(entity(Course::class))
-                    .where(and(*predicates(criteria).toTypedArray()))
-                    .orderBy(path(Course::evalCount).desc(), path(Course::id).asc())
-            }
-        }.filterNotNull()
+        val hits =
+            findAll(offset = page * size, limit = size) {
+                jpql {
+                    val filters = predicates(criteria)
+                    groupedCourseSearch(filters.takeIf { it.isNotEmpty() }?.let { matchingCourseIds(it) })
+                }
+            }.filterNotNull()
+        val metadata = getByIds(hits.map { it.courseId })
+        return hits.map { hit ->
+            metadata.getValue(hit.courseId).copy(evalCount = hit.evalCount, avgRating = hit.avgRating)
+        }
     }
 
     fun count(criteria: LegacyCourseSearchCriteria): Long =
         findAll {
             jpql {
-                select(count(path(Course::id)))
-                    .from(entity(Course::class))
-                    .where(and(*predicates(criteria).toTypedArray()))
+                val id = path(Course::id)
+                select(count(id)).from(entity(Course::class)).where(id.`in`(matchingCourseIds(predicates(criteria))))
             }
         }.first()!!
+
+    private fun Jpql.matchingCourseIds(filters: List<Predicate>) =
+        jpql {
+            select(min(path(Course::id)))
+                .from(entity(Course::class))
+                .where(and(*filters.toTypedArray()))
+                .groupBy(path(Course::title), path(Course::instructor))
+        }.asSubquery()
 
     private fun Jpql.predicates(criteria: LegacyCourseSearchCriteria): List<Predicate> {
         if (criteria.yearSemesters.isEmpty()) return filters(criteria)

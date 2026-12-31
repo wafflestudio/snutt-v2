@@ -21,14 +21,13 @@ class TakenLectureController(
         @CurrentClient clientInfo: ClientInfo,
     ): List<TakenLectureResponse> {
         val taken = takenLectureService.getMyLatestLectures(userId, excludeEvaluated, limit)
-        val names = taken.associate { it.course.id!! to it.course.nameIn(clientInfo.language) }
         val evaluations =
             evaluationResponseMapper
-                .toResponse(taken.flatMap { it.recentEvaluations }.distinctBy { it.evaluation.id }, names)
+                .toResponse(taken.flatMap { it.recentEvaluations }.distinctBy { it.evaluation.id }, clientInfo.language)
                 .associateBy { it.id }
         return taken.map { lecture ->
             lecture.toResponse(
-                names.getValue(lecture.course.id!!),
+                lecture.course.nameIn(clientInfo.language),
                 clientInfo.language,
                 lecture.recentEvaluations.map { evaluations.getValue(it.evaluation.id!!) },
             )

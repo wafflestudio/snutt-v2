@@ -21,7 +21,7 @@ class CourseAggregateUpdater(
 
     @Transactional
     fun update(course: Course) {
-        val aggregate = evaluationRepository.findCourseAggregate(course.id!!)
+        val aggregate = evaluationRepository.findCourseAggregate(listOf(course.id!!))
         course.evalCount = aggregate.evalCount
         course.avgRating = aggregate.avgRating
         course.avgGradeSatisfaction = aggregate.avgGradeSatisfaction

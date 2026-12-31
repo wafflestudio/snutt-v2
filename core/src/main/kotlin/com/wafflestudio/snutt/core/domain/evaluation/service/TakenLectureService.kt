@@ -3,6 +3,7 @@ package com.wafflestudio.snutt.core.domain.evaluation.service
 import com.wafflestudio.snutt.core.common.enums.Semester
 import com.wafflestudio.snutt.core.common.model.YearAndSemester
 import com.wafflestudio.snutt.core.common.pagination.validateLimit
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
 import com.wafflestudio.snutt.core.domain.coursebook.repository.CoursebookRepository
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
@@ -16,6 +17,8 @@ data class LectureTakenByUser(
     val lecture: Lecture,
     val takenYear: Int,
     val takenSemester: Semester,
+    val evalCount: Long,
+    val avgRating: Double?,
     val myEvaluationExists: Boolean,
     val recentEvaluations: List<EvaluationDisplay>,
 ) {
@@ -40,11 +43,10 @@ class TakenLectureService(
         limit: Int,
     ): List<LectureTakenByUser> {
         validateLimit(limit)
+        val latestStarted = SemesterCalendar.latestStarted() ?: return emptyList()
         val targetSemesters =
             coursebookRepository
-                .findAllByOrderByYearDescSemesterDesc()
-                .drop(1)
-                .take(2)
+                .findLatestTwoUpTo(latestStarted.year, latestStarted.semester)
                 .map { YearAndSemester(it.year, it.semester) }
         if (targetSemesters.isEmpty()) return emptyList()
 
@@ -65,20 +67,34 @@ class TakenLectureService(
                 .take(limit)
         if (targetRows.isEmpty()) return emptyList()
 
+        val members = courseRepository.findGroupMembers(targetRows.map { it.course.id!! }.distinct())
+        val groups = members.groupBy { it.courseId }
         val recentEvaluations =
             evaluationService.getRecentEvaluationsOfCourses(
                 userId,
-                targetRows.map { it.course.id!! }.distinct(),
+                members.map { it.memberId }.distinct(),
                 RECENT_EVALUATION_COUNT,
             )
         return targetRows.map { row ->
+            val group = groups.getValue(row.course.id!!)
+            val count = group.sumOf { it.evalCount }
+            val recent =
+                group
+                    .flatMap { recentEvaluations[it.memberId].orEmpty() }
+                    .sortedWith(
+                        compareByDescending<EvaluationDisplay> {
+                            it.evaluation.year
+                        }.thenByDescending { it.evaluation.semester }.thenByDescending { it.evaluation.id },
+                    ).take(RECENT_EVALUATION_COUNT)
             LectureTakenByUser(
                 course = row.course,
                 lecture = row.lecture,
                 takenYear = row.year,
                 takenSemester = row.semester,
+                evalCount = count,
+                avgRating = if (count == 0L) null else group.sumOf { (it.avgRating ?: 0.0) * it.evalCount } / count,
                 myEvaluationExists = Triple(row.course.id, row.year, row.semester) in evaluated,
-                recentEvaluations = recentEvaluations[row.course.id].orEmpty(),
+                recentEvaluations = recent,
             )
         }
     }

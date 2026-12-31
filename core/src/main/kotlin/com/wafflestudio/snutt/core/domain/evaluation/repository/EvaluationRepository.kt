@@ -28,8 +28,8 @@ interface EvaluationRepository :
         userId: Long,
     ): Boolean
 
-    fun findByCourseIdAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(
-        courseId: Long,
+    fun findByCourseIdInAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(
+        courseIds: Collection<Long>,
         userId: Long,
     ): List<Evaluation>
 
@@ -85,22 +85,22 @@ interface EvaluationRepository :
     @Query(
         "SELECT new com.wafflestudio.snutt.core.domain.evaluation.dto.CourseAggregate(" +
             "COUNT(e), AVG(e.gradeSatisfaction), AVG(e.teachingSkill), AVG(e.gains), AVG(e.lifeBalance), AVG(e.rating)) " +
-            "FROM Evaluation e WHERE e.courseId = :courseId AND e.isHidden = false",
+            "FROM Evaluation e WHERE e.courseId IN :courseIds AND e.isHidden = false",
     )
-    fun findCourseAggregate(courseId: Long): CourseAggregate
+    fun findCourseAggregate(courseIds: Collection<Long>): CourseAggregate
 
     @Query(
-        "SELECT COUNT(e) FROM Evaluation e WHERE e.courseId = :courseId AND e.isHidden = false " +
+        "SELECT COUNT(e) FROM Evaluation e WHERE e.courseId IN :courseIds AND e.isHidden = false " +
             "AND (:year IS NULL OR e.year = :year) AND (:semester IS NULL OR e.semester = :semester)",
     )
     fun countVisible(
-        courseId: Long,
+        courseIds: Collection<Long>,
         year: Int?,
         semester: Semester?,
     ): Long
 
     fun findPageOfCourse(
-        courseId: Long,
+        courseIds: Collection<Long>,
         userId: Long,
         year: Int?,
         semester: Semester?,
@@ -109,12 +109,12 @@ interface EvaluationRepository :
         sort: EvaluationSort,
         includeMine: Boolean,
     ): List<Evaluation> {
-        if (!includeMine || cursor != null) {
+        if (!includeMine || cursor?.mine == false) {
             return findAll(offset = null, limit = pageSize) {
                 jpql {
                     select(entity(Evaluation::class))
                         .from(entity(Evaluation::class))
-                        .where(and(othersOf(courseId, userId, year, semester), cursor?.let { beforeCursor(it, sort) }))
+                        .where(and(othersOf(courseIds, userId, year, semester), cursor?.let { beforeCursor(it, sort) }))
                         .orderBy(*sortOrder(sort).toTypedArray())
                 }
             }.filterNotNull()
@@ -124,8 +124,13 @@ interface EvaluationRepository :
                 jpql {
                     select(entity(Evaluation::class))
                         .from(entity(Evaluation::class))
-                        .where(and(visibleOf(courseId, year, semester), path(Evaluation::userId).equal(userId)))
-                        .orderBy(*sortOrder(sort).toTypedArray())
+                        .where(
+                            and(
+                                visibleOf(courseIds, year, semester),
+                                path(Evaluation::userId).equal(userId),
+                                cursor?.let { beforeCursor(it, sort) },
+                            ),
+                        ).orderBy(*sortOrder(sort).toTypedArray())
                 }
             }.filterNotNull()
         val remaining = pageSize - mine.size
@@ -135,7 +140,7 @@ interface EvaluationRepository :
                 jpql {
                     select(entity(Evaluation::class))
                         .from(entity(Evaluation::class))
-                        .where(othersOf(courseId, userId, year, semester))
+                        .where(othersOf(courseIds, userId, year, semester))
                         .orderBy(*sortOrder(sort).toTypedArray())
                 }
             }.filterNotNull()
@@ -143,23 +148,23 @@ interface EvaluationRepository :
     }
 
     private fun Jpql.othersOf(
-        courseId: Long,
+        courseIds: Collection<Long>,
         userId: Long,
         year: Int?,
         semester: Semester?,
     ): Predicate =
         and(
-            visibleOf(courseId, year, semester),
+            visibleOf(courseIds, year, semester),
             or(path(Evaluation::userId).isNull(), path(Evaluation::userId).notEqual(userId)),
         )
 
     private fun Jpql.visibleOf(
-        courseId: Long,
+        courseIds: Collection<Long>,
         year: Int?,
         semester: Semester?,
     ): Predicate =
         and(
-            path(Evaluation::courseId).equal(courseId),
+            path(Evaluation::courseId).`in`(courseIds),
             path(Evaluation::isHidden).equal(false),
             year?.let { path(Evaluation::year).equal(it) },
             semester?.let { path(Evaluation::semester).equal(it) },

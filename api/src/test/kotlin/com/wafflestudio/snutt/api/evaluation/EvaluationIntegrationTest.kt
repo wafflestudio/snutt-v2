@@ -1,10 +1,12 @@
 package com.wafflestudio.snutt.api.evaluation
 
 import com.wafflestudio.snutt.api.AbstractApiIntegrationTest
+import com.wafflestudio.snutt.api.error.problemType
 import com.wafflestudio.snutt.api.testutil.saveLectureWithTimes
 import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.enums.DayOfWeek
 import com.wafflestudio.snutt.core.common.enums.Semester
+import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
@@ -18,6 +20,7 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureClassTimeRep
 import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
+import com.wafflestudio.snutt.v1compat.auth.LegacyTokenService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -28,6 +31,9 @@ import org.springframework.transaction.support.TransactionTemplate
 class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
     @Autowired
     lateinit var courseRepository: CourseRepository
+
+    @Autowired
+    lateinit var legacyTokenService: LegacyTokenService
 
     @Autowired
     lateinit var lectureRepository: LectureRepository
@@ -152,6 +158,60 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
         post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
         val duplicate = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
         assertEquals(409, duplicate.statusCode.value())
+    }
+
+    @Test
+    fun `개강 전 학기 강좌는 강의평 등록과 학기 변경이 거절되고 상세 목록에서 빠진다`() {
+        val futureYear =
+            java.time.LocalDate
+                .now(java.time.ZoneId.of("Asia/Seoul"))
+                .year + 2
+        val futureLectureId =
+            saveLectureWithTimes(
+                lectureRepository,
+                lectureClassTimeRepository,
+                Lecture(
+                    year = futureYear,
+                    semester = Semester.SPRING,
+                    courseNumber = "FUTURE.001",
+                    lectureNumber = "001",
+                    courseTitle = "미래학기강좌",
+                    instructor = "미래교수",
+                    department = "컴퓨터공학부",
+                    credit = 4,
+                    courseId = courseId,
+                ),
+                listOf(ClassPlaceAndTime(DayOfWeek.MONDAY, "301", 600, 675)),
+            ).id!!
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(courseId)) }
+
+        val create = post("/v2/lectures/$futureLectureId/evaluations", evalBody(), verifiedToken)
+        assertEquals(400, create.statusCode.value())
+        assertEquals(ErrorType.EVALUATION_SEMESTER_NOT_STARTED.problemType.toString(), body(create)["type"].asString())
+
+        val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
+        assertEquals(200, created.statusCode.value())
+        val evaluationId = body(created)["id"].asLong()
+        val move = patch("/v2/evaluations/$evaluationId", """{"lectureId":$futureLectureId}""", verifiedToken)
+        assertEquals(400, move.statusCode.value())
+        assertEquals(ErrorType.EVALUATION_SEMESTER_NOT_STARTED.problemType.toString(), body(move)["type"].asString())
+
+        val detail = body(get("/v2/courses/$courseId", verifiedToken))["lectures"].values().map { it["id"].asLong() }
+        assertTrue(lectureId in detail)
+        assertTrue(futureLectureId !in detail)
+
+        val v1Token = legacyTokenService.issue(userRepository.findByLocalIdAndActiveTrue("evaluser1")!!)
+        val v1Move =
+            client()
+                .patch()
+                .uri("/v1/ev-service/v1/evaluations/$evaluationId")
+                .header("x-access-token", v1Token)
+                .body("""{"semester_lecture_id":"$futureLectureId"}""")
+                .retrieve()
+                .onStatus({ true }) { _, _ -> }
+                .toEntity(String::class.java)
+        assertEquals(400, v1Move.statusCode.value(), "body=${v1Move.body}")
+        assertEquals(40040L, body(v1Move)["errcode"].asLong())
     }
 
     @Test

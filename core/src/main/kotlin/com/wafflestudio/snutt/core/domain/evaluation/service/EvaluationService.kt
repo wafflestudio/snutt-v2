@@ -7,10 +7,11 @@ import com.wafflestudio.snutt.core.common.error.conflictAs
 import com.wafflestudio.snutt.core.common.pagination.CursorCodec
 import com.wafflestudio.snutt.core.common.pagination.CursorPage
 import com.wafflestudio.snutt.core.common.pagination.validateLimit
+import com.wafflestudio.snutt.core.common.util.SemesterCalendar
+import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseAggregate
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationCursor
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationIdCursor
 import com.wafflestudio.snutt.core.domain.evaluation.dto.EvaluationSort
-import com.wafflestudio.snutt.core.domain.evaluation.model.Course
 import com.wafflestudio.snutt.core.domain.evaluation.model.Evaluation
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationLike
 import com.wafflestudio.snutt.core.domain.evaluation.model.EvaluationReport
@@ -77,7 +78,7 @@ class EvaluationService(
         request: EvaluationWriteRequest,
     ): EvaluationDisplay {
         val content = normalizeContent(request.content)
-        val lecture = getLecture(lectureId)
+        val lecture = getLectureForEvaluation(lectureId)
         val courseId = lecture.courseId ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
         val course = courseRepository.findForUpdateById(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
@@ -103,6 +104,7 @@ class EvaluationService(
         return evaluation.toDisplay(userId, isLiked = false)
     }
 
+    @Transactional(readOnly = true)
     fun getEvaluationsOfCourse(
         userId: Long,
         courseId: Long,
@@ -114,11 +116,11 @@ class EvaluationService(
         includeMine: Boolean,
     ): CursorPage<EvaluationDisplay> {
         validateLimit(limit)
-        getCourse(courseId)
-        val totalCount = evaluationRepository.countVisible(courseId, year, semester)
+        val courseIds = reviewCourseIds(courseId)
+        val totalCount = evaluationRepository.countVisible(courseIds, year, semester)
         val page =
             evaluationRepository.findPageOfCourse(
-                courseId = courseId,
+                courseIds = courseIds,
                 userId = userId,
                 year = year,
                 semester = semester,
@@ -127,7 +129,7 @@ class EvaluationService(
                 sort = sort,
                 includeMine = includeMine,
             )
-        return cursorCodec.pageOf(page, limit, totalCount, { it.toCursor(sort) }) { it.toDisplays(userId) }
+        return cursorCodec.pageOf(page, limit, totalCount, { it.toCursor(sort, userId) }) { it.toDisplays(userId) }
     }
 
     fun getRecentEvaluationsOfCourses(
@@ -140,15 +142,23 @@ class EvaluationService(
             .toDisplays(userId)
             .groupBy { it.evaluation.courseId }
 
+    @Transactional(readOnly = true)
     fun getMyEvaluationsOfCourse(
         userId: Long,
         courseId: Long,
     ): List<EvaluationDisplay> {
-        getCourse(courseId)
+        val courseIds = reviewCourseIds(courseId)
         return evaluationRepository
-            .findByCourseIdAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(courseId, userId)
+            .findByCourseIdInAndUserIdAndIsHiddenFalseOrderByYearDescSemesterDescIdDesc(courseIds, userId)
             .toDisplays(userId)
     }
+
+    @Transactional(readOnly = true)
+    fun getCourseEvaluationSummary(courseId: Long): CourseAggregate = evaluationRepository.findCourseAggregate(reviewCourseIds(courseId))
+
+    private fun reviewCourseIds(courseId: Long): List<Long> =
+        courseRepository.findCourseIdsSharingTitleAndInstructor(courseId).takeIf { it.isNotEmpty() }
+            ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
 
     fun getMyEvaluations(
         userId: Long,
@@ -185,7 +195,7 @@ class EvaluationService(
         evaluationId: Long,
         request: EvaluationUpdateRequest,
     ): EvaluationDisplay {
-        val moveTo = request.moveToLectureId?.let(::getLecture)
+        val moveTo = request.moveToLectureId?.let(::getLectureForEvaluation)
         val evaluation = lockMyEvaluation(userId, evaluationId)
         val course = courseRepository.findForUpdateById(evaluation.courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         validateRatings(request.gradeSatisfaction, request.teachingSkill, request.gains, request.lifeBalance, request.rating)
@@ -278,10 +288,11 @@ class EvaluationService(
         return evaluation.toDisplay(userId, isLiked = false)
     }
 
-    fun getCourse(courseId: Long): Course = courseRepository.findByIdOrNull(courseId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
-
-    private fun getLecture(lectureId: Long): Lecture =
-        lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+    private fun getLectureForEvaluation(lectureId: Long): Lecture {
+        val lecture = lectureRepository.findByIdOrNull(lectureId) ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+        if (!SemesterCalendar.hasStarted(lecture.year, lecture.semester)) throw SnuttException(ErrorType.EVALUATION_SEMESTER_NOT_STARTED)
+        return lecture
+    }
 
     private fun lockEvaluation(evaluationId: Long): Evaluation =
         evaluationRepository.findForUpdateByIdAndIsHiddenFalse(evaluationId) ?: throw SnuttException(ErrorType.EVALUATION_NOT_FOUND)
@@ -345,13 +356,17 @@ class EvaluationService(
         return map { it.toDisplay(userId, it.id in likedEvaluationIds) }
     }
 
-    private fun Evaluation.toCursor(sort: EvaluationSort): EvaluationCursor =
+    private fun Evaluation.toCursor(
+        sort: EvaluationSort,
+        viewerId: Long,
+    ): EvaluationCursor =
         EvaluationCursor(
             sort = sort,
             year = year,
             semester = semester,
             evaluationId = id!!,
             likeCount = likeCount.takeIf { sort == EvaluationSort.RECOMMENDED },
+            mine = userId == viewerId,
         )
 
     private fun Evaluation.toDisplay(

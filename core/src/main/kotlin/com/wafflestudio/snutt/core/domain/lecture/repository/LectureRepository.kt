@@ -15,6 +15,7 @@ import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.search.KeywordIntent
 import com.wafflestudio.snutt.core.common.search.SearchKeywordClassifier
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
+import com.wafflestudio.snutt.core.domain.evaluation.repository.courseGroupRatings
 import com.wafflestudio.snutt.core.domain.lecture.dto.LectureSearchCriteria
 import com.wafflestudio.snutt.core.domain.lecture.dto.LectureSort
 import com.wafflestudio.snutt.core.domain.lecture.dto.SearchTime
@@ -83,7 +84,7 @@ private fun wordPattern(keyword: String): String = "(?:^|$NON_WORD)${regexEscape
 interface LectureRepository :
     JpaRepository<Lecture, Long>,
     KotlinJdslJpqlExecutor {
-    fun findByCourseIdOrderByYearDescSemesterDesc(courseId: Long): List<Lecture>
+    fun findByCourseIdInOrderByYearDescSemesterDescIdAsc(courseIds: Collection<Long>): List<Lecture>
 
     fun findByYearAndSemester(
         year: Int,
@@ -100,17 +101,16 @@ interface LectureRepository :
             if (cursorLectureId != null && criteria.sort != LectureSort.DEFAULT) {
                 findAll(offset = null, limit = 1) {
                     jpql {
-                        selectNew<LectureSearchCursorRating>(
-                            path(Course::avgRating),
-                            coalesce(path(Course::evalCount), 0L),
-                        ).from(
-                            entity(Lecture::class),
-                            leftJoin(Course::class).on(
-                                path(Lecture::courseId).equal(path(Course::id)),
-                            ),
-                        ).where(
-                            path(Lecture::id).equal(cursorLectureId),
-                        )
+                        val (evalCount, avgRating) = courseGroupRatings()
+                        selectNew<LectureSearchCursorRating>(avgRating, evalCount)
+                            .from(
+                                entity(Lecture::class),
+                                leftJoin(Course::class).on(
+                                    path(Lecture::courseId).equal(path(Course::id)),
+                                ),
+                            ).where(
+                                path(Lecture::id).equal(cursorLectureId),
+                            )
                     }
                 }.firstOrNull() ?: throw SnuttException(ErrorType.INVALID_CURSOR)
             } else {
@@ -307,21 +307,22 @@ interface LectureRepository :
                     predicates += regexp(path(Lecture::remark), pattern)
                 }
 
+                val (evalCount, avgRating) = courseGroupRatings()
                 if (cursorRating != null) {
                     predicates +=
                         when (criteria.sort) {
                             LectureSort.RATING_DESC -> {
                                 if (cursorRating.avgRating == null) {
                                     and(
-                                        path(Course::avgRating).isNull(),
+                                        avgRating.isNull(),
                                         path(Lecture::id).greaterThan(cursorLectureId!!),
                                     )
                                 } else {
                                     or(
-                                        path(Course::avgRating).lessThan(cursorRating.avgRating),
-                                        path(Course::avgRating).isNull(),
+                                        avgRating.lessThan(cursorRating.avgRating),
+                                        avgRating.isNull(),
                                         and(
-                                            path(Course::avgRating).equal(cursorRating.avgRating),
+                                            avgRating.equal(cursorRating.avgRating),
                                             path(Lecture::id).greaterThan(cursorLectureId!!),
                                         ),
                                     )
@@ -330,9 +331,9 @@ interface LectureRepository :
 
                             LectureSort.COUNT_DESC -> {
                                 or(
-                                    coalesce(path(Course::evalCount), 0L).lessThan(cursorRating.evalCount),
+                                    evalCount.lessThan(cursorRating.evalCount),
                                     and(
-                                        coalesce(path(Course::evalCount), 0L).equal(cursorRating.evalCount),
+                                        evalCount.equal(cursorRating.evalCount),
                                         path(Lecture::id).greaterThan(cursorLectureId!!),
                                     ),
                                 )
@@ -351,18 +352,18 @@ interface LectureRepository :
                         }
 
                         LectureSort.RATING_DESC -> {
-                            listOf(path(Course::avgRating).desc(), path(Lecture::id).asc())
+                            listOf(avgRating.desc(), path(Lecture::id).asc())
                         }
 
                         LectureSort.COUNT_DESC -> {
-                            listOf(coalesce(path(Course::evalCount), 0L).desc(), path(Lecture::id).asc())
+                            listOf(evalCount.desc(), path(Lecture::id).asc())
                         }
                     }
 
                 selectNew<LectureSearchRow>(
                     entity(Lecture::class),
-                    coalesce(path(Course::evalCount), 0L),
-                    path(Course::avgRating),
+                    evalCount,
+                    avgRating,
                 ).from(
                     entity(Lecture::class),
                     leftJoin(Course::class).on(path(Lecture::courseId).equal(path(Course::id))),

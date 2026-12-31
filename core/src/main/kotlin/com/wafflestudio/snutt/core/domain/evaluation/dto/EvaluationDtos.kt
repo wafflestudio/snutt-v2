@@ -8,6 +8,7 @@ data class EvaluationCursor(
     val semester: Semester,
     val evaluationId: Long,
     val likeCount: Long? = null,
+    val mine: Boolean = false,
 )
 
 data class EvaluationIdCursor(
