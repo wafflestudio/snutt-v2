@@ -21,8 +21,10 @@ data class SugangLectureRow(
     val remark: String?,
     val quota: Int,
     val freshmanQuota: Int?,
-    val classPlaceAndTimes: List<ClassPlaceAndTime>,
+    // 파싱 실패(null)와 시간이 지정되지 않은 강의(빈 목록)를 구분한다.
+    val classPlaceAndTimes: List<ClassPlaceAndTime>?,
     val categoryPre2025: String? = null,
+    val hasEnglishRow: Boolean = false,
     val courseTitleEn: String? = null,
     val instructorEn: String? = null,
     val departmentEn: String? = null,
@@ -48,7 +50,9 @@ class SugangSnuXlsxParser {
 
     private fun parseEnglish(englishXlsx: Resource): Map<Pair<String, String>, SugangLectureRowEnglish> =
         WorkbookFactory.create(englishXlsx.inputStream).use { workbook ->
+            if (workbook.numberOfSheets == 0) return emptyMap()
             val sheet = workbook.getSheetAt(0)
+            if ((sheet.getRow(2)?.physicalNumberOfCells ?: 0) == 0) return emptyMap()
             val headerIndex = headerIndex(sheet, REQUIRED_ENGLISH_HEADERS)
             (3..sheet.lastRowNum)
                 .mapNotNull { rowNum ->
@@ -69,7 +73,9 @@ class SugangSnuXlsxParser {
                             courseTitleEn = if (subtitle.isEmpty()) courseTitle else "$courseTitle ($subtitle)",
                             instructorEn = get("Instructor").ifEmpty { null },
                             departmentEn = department.replace("null", "").ifEmpty { college }.ifEmpty { null },
-                            academicYearEn = academicCourse.takeIf { it != "Bachelor" } ?: academicYear.ifEmpty { null },
+                            academicYearEn =
+                                academicCourse.takeIf { it.isNotEmpty() && it != "Bachelor" }
+                                    ?: formatAcademicYearEn(academicYear),
                             classificationEn = get("Course Classification").ifEmpty { null },
                             remarkEn = get("Remark").ifEmpty { null },
                         )
@@ -80,7 +86,7 @@ class SugangSnuXlsxParser {
         koreanXlsx: Resource,
         englishXlsx: Resource,
     ): List<SugangLectureRow> {
-        val englishByKey = parseEnglish(englishXlsx)
+        val englishByKey = if (englishXlsx.contentLength() == 0L) emptyMap() else parseEnglish(englishXlsx)
         return WorkbookFactory.create(koreanXlsx.inputStream).use { workbook ->
             val sheet = workbook.getSheetAt(0)
             val headerIndex = headerIndex(sheet, REQUIRED_KOREAN_HEADERS)
@@ -97,10 +103,8 @@ class SugangSnuXlsxParser {
         sheet: Sheet,
         requiredHeaders: Set<String>,
     ): Map<String, Int> {
-        val headerIndex =
-            sheet
-                .getRow(2)
-                .let { row -> (0 until row.lastCellNum).associate { row.getCell(it)?.stringCellValue.orEmpty() to it } }
+        val row = requireNotNull(sheet.getRow(2)) { "xlsx에 헤더 행이 없다" }
+        val headerIndex = (0 until row.lastCellNum).associate { row.getCell(it)?.stringCellValue.orEmpty() to it }
         val missing = requiredHeaders - headerIndex.keys
         if (missing.isNotEmpty()) throw IllegalArgumentException("xlsx 필수 컬럼이 없다: ${missing.sorted()}")
         return headerIndex
@@ -125,7 +129,8 @@ class SugangSnuXlsxParser {
         val college = get("개설대학")
         val department = get("개설학과").replace("null", "").ifEmpty { college }
         val academicCourse = get("이수과정")
-        val academicYear = academicCourse.takeIf { it.isNotEmpty() && it != "학사" } ?: get("학년")
+        val academicYear =
+            academicCourse.takeIf { it.isNotEmpty() && it != "학사" } ?: formatAcademicYearKo(get("학년")).orEmpty()
         val courseTitle = get("교과목명")
         val courseSubtitle = get("부제명")
         val fullTitle = if (courseSubtitle.isEmpty()) courseTitle else "$courseTitle ($courseSubtitle)"
@@ -139,13 +144,13 @@ class SugangSnuXlsxParser {
                 ?.groups
                 ?.get("quota")
                 ?.value
-                ?.toInt() ?: 0
+                ?.toIntOrNull() ?: 0
         val freshmanQuota =
             quotaMatch
                 ?.groups
                 ?.get("quotaForCurrentStudent")
                 ?.value
-                ?.toInt()
+                ?.toIntOrNull()
                 ?.let { (quota - it).takeIf { diff -> diff > 0 } }
         val remark = get("비고").ifEmpty { null }
         val english = englishByKey[courseNumber to lectureNumber]
@@ -164,6 +169,7 @@ class SugangSnuXlsxParser {
             quota = quota,
             freshmanQuota = freshmanQuota,
             classPlaceAndTimes = SugangSnuClassTimeUtils.convertTextToClassTimeObject(classTimeTexts, locationTexts),
+            hasEnglishRow = english != null,
             courseTitleEn = english?.courseTitleEn,
             instructorEn = english?.instructorEn,
             departmentEn = english?.departmentEn,
@@ -208,3 +214,11 @@ class SugangSnuXlsxParser {
             )
     }
 }
+
+internal fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
+
+internal fun formatAcademicYearKo(raw: String?): String? =
+    raw?.trim().nullIfBlank()?.let { value -> value.toIntOrNull()?.let { "${it}학년" } ?: value }
+
+internal fun formatAcademicYearEn(raw: String?): String? =
+    raw?.trim().nullIfBlank()?.let { value -> value.toIntOrNull()?.let { "Year $it" } ?: value }

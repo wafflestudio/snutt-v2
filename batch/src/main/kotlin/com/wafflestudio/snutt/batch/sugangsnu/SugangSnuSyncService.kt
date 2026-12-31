@@ -125,20 +125,23 @@ class SugangSnuSyncService(
         val created =
             (newMap - oldMap.keys)
                 .values
-                .map { LectureInput(it.toLecture(year, semester), it.classPlaceAndTimes) }
+                .map { LectureInput(it.toLecture(year, semester), it.classPlaceAndTimes.orEmpty()) }
         val updated =
             newMap.mapNotNull { (key, row) ->
                 val old = oldMap[key] ?: return@mapNotNull null
                 val new = row.toLecture(year, semester)
+                if (!row.hasEnglishRow) new.reuseTranslationsFrom(old)
                 val oldTimes = oldClassTimesMap[old.id].orEmpty()
-                val changes = changedFields(old, new, oldTimes, row.classPlaceAndTimes)
+                val newTimes = row.classPlaceAndTimes ?: oldTimes
+                val classTimesChanged = oldTimes.normalized() != newTimes.normalized()
+                val changes = changedFields(old, new, classTimesChanged)
                 if (changes.isEmpty()) return@mapNotNull null
                 LectureUpdate(
                     lecture = old,
-                    input = LectureInput(new, row.classPlaceAndTimes),
+                    input = LectureInput(new, newTimes),
                     changedLabels = changes.map { it.label }.distinct(),
                     notifiable = changes.any { it.notifiable },
-                    classTimesChanged = oldTimes != row.classPlaceAndTimes,
+                    classTimesChanged = classTimesChanged,
                 )
             }
         val deleted = oldLectures.filter { (it.courseNumber to it.lectureNumber) !in newMap }
@@ -441,8 +444,7 @@ class SugangSnuSyncService(
     private fun changedFields(
         old: Lecture,
         new: Lecture,
-        oldTimes: List<ClassPlaceAndTime>,
-        newTimes: List<ClassPlaceAndTime>,
+        classTimesChanged: Boolean,
     ): List<FieldChange> =
         buildList {
             fun diff(
@@ -464,7 +466,7 @@ class SugangSnuSyncService(
             diff(LectureField.REMARK, true, old.remark, new.remark)
             diff(LectureField.CATEGORY, true, old.category, new.category)
             diff(LectureField.CATEGORY_PRE_2025, true, old.categoryPre2025, new.categoryPre2025)
-            diff(LectureField.CLASS_TIME_AND_PLACE, true, oldTimes, newTimes)
+            if (classTimesChanged) add(FieldChange(LectureField.CLASS_TIME_AND_PLACE.label, true))
             diff(LectureField.CLASSIFICATION, false, old.classificationEn, new.classificationEn)
             diff(LectureField.DEPARTMENT, false, old.departmentEn, new.departmentEn)
             diff(LectureField.ACADEMIC_YEAR, false, old.academicYearEn, new.academicYearEn)
@@ -473,6 +475,16 @@ class SugangSnuSyncService(
             diff(LectureField.REMARK, false, old.remarkEn, new.remarkEn)
             diff(LectureField.CATEGORY, false, old.categoryEn, new.categoryEn)
         }
+
+    private fun Lecture.reuseTranslationsFrom(previous: Lecture) {
+        if (courseTitleEn == null && courseTitle == previous.courseTitle) courseTitleEn = previous.courseTitleEn
+        if (instructorEn == null && instructor == previous.instructor) instructorEn = previous.instructorEn
+        if (departmentEn == null && department == previous.department) departmentEn = previous.departmentEn
+        if (academicYearEn == null && academicYear == previous.academicYear) academicYearEn = previous.academicYearEn
+        if (categoryEn == null && category == previous.category) categoryEn = previous.categoryEn
+        if (classificationEn == null && classification == previous.classification) classificationEn = previous.classificationEn
+        if (remarkEn == null && remark == previous.remark) remarkEn = previous.remarkEn
+    }
 
     private fun SugangLectureRow.toLecture(
         year: Int,
@@ -502,7 +514,15 @@ class SugangSnuSyncService(
         remarkEn = remarkEn.nullIfBlank(),
     )
 
-    private fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
+    private fun List<ClassPlaceAndTime>.normalized(): Map<ClassPlaceAndTime, Int> =
+        map { time ->
+            val rooms =
+                time.place
+                    .split("/")
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+            time.copy(place = rooms.sorted().joinToString("/"))
+        }.groupingBy { it }.eachCount()
 
     companion object {
         private const val COURSE_LOOKUP_CHUNK_SIZE = 500
