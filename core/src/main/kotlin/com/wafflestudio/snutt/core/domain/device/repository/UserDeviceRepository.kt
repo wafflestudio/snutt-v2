@@ -5,6 +5,7 @@ import com.wafflestudio.snutt.core.domain.device.model.UserDevice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.transaction.annotation.Transactional
 
 data class PushTarget(
     val userId: Long,
@@ -36,6 +37,7 @@ interface UserDeviceRepository : JpaRepository<UserDevice, Long> {
 
     fun findByFcmRegistrationIdAndIsDeletedFalse(fcmRegistrationId: String): UserDevice?
 
+    @Transactional
     @Modifying
     @Query(
         "UPDATE UserDevice d SET d.isDeleted = true " +

@@ -45,10 +45,13 @@ class LocalPushClient : PushClient {
         pushId: String,
     ) = log.info("push topic={} push_id={} {}", topic, pushId, message)
 
-    override fun syncGlobalTopic(
+    override fun subscribeGlobalTopic(
         registrationId: String,
-        language: Language?,
+        language: Language,
+        previousLanguage: Language?,
     ) = Unit
+
+    override fun unsubscribeGlobalTopic(registrationId: String) = Unit
 }
 
 @Component

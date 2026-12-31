@@ -8,7 +8,6 @@ import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
 import com.wafflestudio.snutt.core.domain.theme.dto.TimetableThemeDisplay
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
-import com.wafflestudio.snutt.core.domain.theme.model.ThemeKind
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
 import com.wafflestudio.snutt.core.domain.timetable.model.LectureOverrideField
@@ -100,7 +99,6 @@ class TimetableLectureService(
         userId: Long,
         timetableId: Long,
         request: CustomTimetableLectureAddRequest,
-        legacyColorIndex: Int? = null,
     ): TimetableDisplay {
         val timetable = lockTimetable(userId, timetableId)
         if (request.courseTitle.isBlank()) throw SnuttException(ErrorType.INVALID_REQUEST_BODY)
@@ -108,24 +106,17 @@ class TimetableLectureService(
         validateClassTimes(request.classPlaceAndTimes)
 
         val display = timetableService.displayOf(timetable)
-        val selected = legacyColorIndex?.minus(1) ?: request.paletteIndex
-        selected?.let { validatePaletteIndex(display.theme, it) }
         val remaining = resolveTimeConflict(display, request.classPlaceAndTimes, request.isForced, null)
-        val paletteIndex = selected ?: newPaletteIndex(display.theme, remaining)
-        val customColor =
-            when {
-                legacyColorIndex == null -> request.customColor
-                display.theme.kind == ThemeKind.BUILTIN -> null
-                else -> request.customColor ?: display.theme.colors[paletteIndex]
-            }
+
+        val paletteIndex =
+            request.paletteIndex?.also { validatePaletteIndex(display.theme, it) } ?: newPaletteIndex(display.theme, remaining)
         val saved =
             timetableLectureRepository.save(
                 TimetableLecture(
                     timetableId = timetable.id!!,
                     lectureId = null,
-                    customColor = customColor,
+                    customColor = request.customColor,
                     paletteIndex = paletteIndex,
-                    legacyColorIndex = legacyColorIndex?.takeIf { customColor != null },
                     overrides =
                         LectureOverrides(
                             courseTitle = request.courseTitle,
