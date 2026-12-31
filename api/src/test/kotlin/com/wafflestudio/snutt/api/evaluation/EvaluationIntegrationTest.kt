@@ -411,6 +411,35 @@ class EvaluationIntegrationTest : AbstractApiIntegrationTest() {
     }
 
     @Test
+    fun `쉼표가 포함된 학과 필터로 과목을 찾는다`() {
+        val department = "Department of Civil, Urban and Environmental Engineering"
+        val course = courseRepository.save(Course(courseNumber = "CIV.101", instructor = "교수", title = "토목공학개론"))
+        lectureRepository.save(
+            Lecture(
+                year = 2026,
+                semester = Semester.AUTUMN,
+                courseNumber = "CIV.101",
+                lectureNumber = "001",
+                courseTitle = "토목공학개론",
+                instructor = "교수",
+                department = department,
+                classification = "전필",
+                credit = 3,
+                courseId = course.id,
+            ),
+        )
+        transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(listOf(course.id!!)) }
+        val request =
+            client()
+                .get()
+                .uri { it.path("/v2/courses").queryParam("department", department).build() }
+        request.headers { it.setBearerAuth(verifiedToken) }
+        val response = request.retrieve().toEntity(String::class.java)
+        assertEquals(200, response.statusCode.value(), "body=${response.body}")
+        assertEquals(listOf("CIV.101"), body(response)["content"].values().map { it["courseNumber"].asString() })
+    }
+
+    @Test
     fun `x-language가 en이면 과목명과 교수명, 태그 문구를 영문으로 돌려준다`() {
         transactionTemplate.executeWithoutResult { courseRepository.refreshLatestLectures(courseRepository.findAll().map { it.id!! }) }
         val created = post("/v2/lectures/$lectureId/evaluations", evalBody(), verifiedToken)
