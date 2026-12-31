@@ -55,10 +55,10 @@ class UserService(
     fun deactivate(userId: Long) {
         val user = userRepository.findForUpdateByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         user.active = false
+        authService.revokeSessions(user)
         userSocialAuthRepository.deleteByUserId(userId)
         deviceService.removeAllByUserId(userId)
         friendRepository.deleteByUserId(userId)
-        authService.revokeSessions(user)
     }
 }
 
