@@ -125,22 +125,20 @@ class SugangSnuSyncService(
         val created =
             (newMap - oldMap.keys)
                 .values
-                .map { LectureInput(it.toLecture(year, semester), it.classPlaceAndTimes.orEmpty()) }
+                .map { LectureInput(it.toLecture(year, semester), it.classPlaceAndTimes) }
         val updated =
             newMap.mapNotNull { (key, row) ->
                 val old = oldMap[key] ?: return@mapNotNull null
                 val new = row.toLecture(year, semester)
                 val oldTimes = oldClassTimesMap[old.id].orEmpty()
-                val newTimes = row.classPlaceAndTimes ?: oldTimes
-                val classTimesChanged = oldTimes.normalized() != newTimes.normalized()
-                val changes = changedFields(old, new, classTimesChanged)
+                val changes = changedFields(old, new, oldTimes, row.classPlaceAndTimes)
                 if (changes.isEmpty()) return@mapNotNull null
                 LectureUpdate(
                     lecture = old,
-                    input = LectureInput(new, newTimes),
+                    input = LectureInput(new, row.classPlaceAndTimes),
                     changedLabels = changes.map { it.label }.distinct(),
                     notifiable = changes.any { it.notifiable },
-                    classTimesChanged = classTimesChanged,
+                    classTimesChanged = oldTimes != row.classPlaceAndTimes,
                 )
             }
         val deleted = oldLectures.filter { (it.courseNumber to it.lectureNumber) !in newMap }
@@ -443,7 +441,8 @@ class SugangSnuSyncService(
     private fun changedFields(
         old: Lecture,
         new: Lecture,
-        classTimesChanged: Boolean,
+        oldTimes: List<ClassPlaceAndTime>,
+        newTimes: List<ClassPlaceAndTime>,
     ): List<FieldChange> =
         buildList {
             fun diff(
@@ -465,7 +464,7 @@ class SugangSnuSyncService(
             diff(LectureField.REMARK, true, old.remark, new.remark)
             diff(LectureField.CATEGORY, true, old.category, new.category)
             diff(LectureField.CATEGORY_PRE_2025, true, old.categoryPre2025, new.categoryPre2025)
-            if (classTimesChanged) add(FieldChange(LectureField.CLASS_TIME_AND_PLACE.label, true))
+            diff(LectureField.CLASS_TIME_AND_PLACE, true, oldTimes, newTimes)
             diff(LectureField.CLASSIFICATION, false, old.classificationEn, new.classificationEn)
             diff(LectureField.DEPARTMENT, false, old.departmentEn, new.departmentEn)
             diff(LectureField.ACADEMIC_YEAR, false, old.academicYearEn, new.academicYearEn)
@@ -503,15 +502,7 @@ class SugangSnuSyncService(
         remarkEn = remarkEn.nullIfBlank(),
     )
 
-    private fun List<ClassPlaceAndTime>.normalized(): Map<ClassPlaceAndTime, Int> =
-        map { time ->
-            val rooms =
-                time.place
-                    .split("/")
-                    .map(String::trim)
-                    .filter(String::isNotEmpty)
-            time.copy(place = rooms.sorted().joinToString("/"))
-        }.groupingBy { it }.eachCount()
+    private fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
 
     companion object {
         private const val COURSE_LOOKUP_CHUNK_SIZE = 500

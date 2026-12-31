@@ -28,8 +28,6 @@ data class SugangSnuLectureSubInfo(
     val academicCourse: String? = null,
     @param:JsonProperty("openShyr")
     val academicYear: String? = null,
-    @param:JsonProperty("submattFgEngNm")
-    val classificationEng: String? = null,
     @param:JsonProperty("tlsnAplyCapaCnt")
     val quota: Int? = null,
     @param:JsonProperty("openLtRemk")
