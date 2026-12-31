@@ -197,8 +197,8 @@ class TimetableService(
         if (newPrimary.isPrimary) return
         timetableRepository
             .findByUserIdAndYearAndSemesterAndIsPrimaryTrue(userId, newPrimary.year, newPrimary.semester)
-            ?.let { it.isPrimary = false }
-        newPrimary.isPrimary = true
+            ?.let { timetableRepository.updatePrimary(it.id!!, false) }
+        timetableRepository.updatePrimary(timetableId, true)
     }
 
     @Transactional
@@ -206,10 +206,9 @@ class TimetableService(
         userId: Long,
         timetableId: Long,
     ) {
-        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val timetable = getTimetable(userId, timetableId)
         if (!timetable.isPrimary) return
-        timetable.isPrimary = false
+        timetableRepository.updatePrimary(timetableId, false)
     }
 
     @Transactional(readOnly = true)
