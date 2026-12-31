@@ -11,11 +11,11 @@ import org.springframework.web.client.RestClient
 private data class KakaoOAuth2UserResponse(
     val id: Long,
     @param:JsonProperty("kakao_account")
-    val kakaoAccount: KakaoAccountDto,
+    val kakaoAccount: KakaoAccountDto? = null,
 )
 
 private data class KakaoAccountDto(
-    val email: String,
+    val email: String? = null,
 )
 
 @Component("KAKAO")
@@ -36,6 +36,6 @@ class KakaoClient(
                     .retrieve()
                     .body(KakaoOAuth2UserResponse::class.java)
             }
-        return OAuth2UserResponse(socialId = response.id.toString(), email = response.kakaoAccount.email, name = null)
+        return OAuth2UserResponse(socialId = response.id.toString(), email = response.kakaoAccount?.email, name = null)
     }
 }

@@ -238,7 +238,7 @@ class AuthService(
         newPassword: String,
     ): User {
         val user = getActiveUserForUpdate(userId)
-        if (user.localPw == null) throw SnuttException(ErrorType.INVALID_LOCAL_ID)
+        if (user.localPw == null) throw SnuttException(ErrorType.LOCAL_ACCOUNT_REQUIRED)
         if (!passwordEncoder.matches(currentPassword, user.localPw)) throw SnuttException(ErrorType.PASSWORD_MISMATCH)
         if (!PasswordPolicy.isValidPassword(newPassword)) throw SnuttException(ErrorType.INVALID_PASSWORD)
         user.localPw = passwordEncoder.encode(newPassword)

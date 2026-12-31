@@ -1,5 +1,6 @@
 package com.wafflestudio.snutt.api.v2.feedback
 
+import com.wafflestudio.snutt.api.auth.Public
 import com.wafflestudio.snutt.core.common.client.ClientInfo
 import com.wafflestudio.snutt.core.common.client.CurrentClient
 import com.wafflestudio.snutt.core.domain.feedback.service.FeedbackService
@@ -15,6 +16,7 @@ data class FeedbackPostRequest(
     @field:NotBlank val message: String,
 )
 
+@Public
 @RestController
 @RequestMapping("/v2/feedback")
 class FeedbackController(

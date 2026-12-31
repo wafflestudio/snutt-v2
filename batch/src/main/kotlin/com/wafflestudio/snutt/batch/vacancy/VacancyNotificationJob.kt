@@ -82,31 +82,42 @@ class VacancyNotificationJob(
         val storedStatuses =
             lectureRegistrationStatusRepository.findByYearAndSemester(year, semester).associateBy { it.lectureId }
 
-        var processedChunks = 0
+        val transaction = TransactionTemplate(transactionManager)
+
+        fun saveChunk(statuses: List<RegistrationStatus>) {
+            runCatching {
+                transaction.executeWithoutResult {
+                    pushService.sendBatchPushAndNotification(
+                        pushes = processChunk(lectureMap, storedStatuses, statuses, window),
+                        type = NotificationType.LECTURE_VACANCY,
+                        preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
+                    )
+                }
+            }.onFailure { log.error("빈자리 상태 반영/알림 실패, 해당 청크는 넘기고 계속한다", it) }
+        }
+
+        val pending = mutableListOf<List<RegistrationStatus>>()
+        var started = false
+        var hasFailure = false
         (1..pageCount).chunked(maxOf(1, pageCount / 20)).forEach { pages ->
-            val statuses =
-                runCatching { crawler.getRegistrationStatus(year, semester, pages) }
-                    .getOrElse {
-                        log.error("수강스누 페이지 크롤링 실패, 해당 청크는 건너뛴다: {}", it.message)
-                        return@forEach
-                    }
-            processedChunks++
-            if (statuses.all { it.registrationCount == 0 }) {
-                log.info("수강신청이 시작되지 않아 종료한다")
-                return false
+            val result = crawler.getRegistrationStatus(year, semester, pages)
+            if (result.hasFailure) hasFailure = true
+            if (result.statuses.isEmpty()) return@forEach
+            pending += result.statuses
+            // 수강신청 시작이 확인되면 앞서 읽은 0명 강의의 마지막 취소도 반영한다.
+            if (result.statuses.any { it.registrationCount > 0 }) started = true
+            if (started) {
+                pending.forEach(::saveChunk)
+                pending.clear()
             }
-            val pendingPushes =
-                TransactionTemplate(transactionManager)
-                    .execute { processChunk(lectureMap, storedStatuses, statuses, window) }
-                    .orEmpty()
-            pushService.sendBatchPushAndNotification(
-                pushes = pendingPushes,
-                type = NotificationType.LECTURE_VACANCY,
-                preferenceType = PushPreferenceType.VACANCY_NOTIFICATION,
-            )
             Thread.sleep(DELAY_PER_CHUNK_MS)
         }
-        if (processedChunks == 0) {
+        if (started) return true
+        if (!hasFailure) {
+            log.info("수강신청이 시작되지 않아 종료한다")
+            return false
+        }
+        if (pending.isEmpty()) {
             log.error("수강스누 페이지를 하나도 읽지 못했다, 잠시 뒤 다시 조회한다")
             Thread.sleep(OVERLOAD_RETRY_DELAY_MS)
         }

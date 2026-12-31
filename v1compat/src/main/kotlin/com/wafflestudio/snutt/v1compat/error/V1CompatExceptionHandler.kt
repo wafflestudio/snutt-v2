@@ -86,6 +86,7 @@ internal val ErrorType.v1: V1Error
             ErrorType.CANNOT_RESET_CUSTOM_LECTURE -> V1Error(HttpStatus.FORBIDDEN, 0x300D)
             ErrorType.INVALID_EMAIL -> V1Error(HttpStatus.FORBIDDEN, 0x300F)
             ErrorType.EMAIL_NOT_REGISTERED -> V1Error(HttpStatus.BAD_REQUEST, 40037)
+            ErrorType.LOCAL_ACCOUNT_REQUIRED -> V1Error(HttpStatus.BAD_REQUEST, 40038)
             ErrorType.EMAIL_NOT_VERIFIED -> V1Error(HttpStatus.FORBIDDEN, 0x3011)
             ErrorType.TIMETABLE_NOT_FOUND -> V1Error(HttpStatus.NOT_FOUND, 40400)
             ErrorType.PRIMARY_TIMETABLE_NOT_FOUND -> V1Error(HttpStatus.NOT_FOUND, 40401)

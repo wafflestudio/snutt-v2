@@ -22,7 +22,6 @@ import com.wafflestudio.snutt.core.domain.notification.service.NotificationServi
 import com.wafflestudio.snutt.core.domain.notification.service.PushService
 import com.wafflestudio.snutt.core.domain.popup.service.PopupService
 import com.wafflestudio.snutt.core.domain.popup.service.PopupWriteRequest
-import com.wafflestudio.snutt.core.domain.pushpreference.model.PushPreferenceType
 import com.wafflestudio.snutt.core.domain.registrationperiod.model.RegistrationDate
 import com.wafflestudio.snutt.core.domain.registrationperiod.service.SemesterRegistrationPeriodService
 import com.wafflestudio.snutt.core.domain.user.service.UserService
@@ -132,7 +131,7 @@ class AdminController(
     fun insertNotification(
         @Valid @RequestBody body: InsertNotificationRequest,
     ) {
-        val userId = body.userId
+        val userId = body.userId?.also { userService.get(it) }
         val message =
             LocalizedPushMessage(
                 title = LocalizedMessage(ko = body.title, en = body.titleEn?.takeIf { it.isNotBlank() } ?: body.title),
@@ -142,7 +141,7 @@ class AdminController(
             )
         when {
             !body.sendPush -> notificationService.sendNotification(message.toNotification(userId, body.type))
-            userId != null -> pushService.sendPushAndNotification(listOf(userId), message, body.type, PushPreferenceType.NORMAL)
+            userId != null -> pushService.sendPushAndNotification(listOf(userId), message, body.type, body.type.pushPreference())
             else -> pushService.sendGlobalPushAndNotification(message, body.type)
         }
     }

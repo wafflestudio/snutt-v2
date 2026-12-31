@@ -545,7 +545,7 @@ class V1CompatDiaryController(
                             )
                         },
                 )
-            }
+            }.sortedWith(compareByDescending<LegacyDiarySemesterSubmissionsDto> { it.year }.thenByDescending { it.semester })
     }
 
     @PostMapping("")

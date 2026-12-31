@@ -1,7 +1,6 @@
 package com.wafflestudio.snutt.v1compat.snutt
 
 import com.wafflestudio.snutt.core.domain.notification.model.Notification
-import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
 import java.time.Instant
@@ -26,11 +25,4 @@ interface LegacyNotificationRepository : Repository<Notification, Long> {
         limit: Int,
         offset: Int,
     ): List<Notification>
-
-    @Modifying
-    @Query("UPDATE User u SET u.notificationCheckedAt = :checkedAt WHERE u.id = :userId")
-    fun markChecked(
-        userId: Long,
-        checkedAt: Instant,
-    )
 }

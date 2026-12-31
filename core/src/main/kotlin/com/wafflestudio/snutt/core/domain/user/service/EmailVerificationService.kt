@@ -72,7 +72,6 @@ class EmailVerificationService(
     fun resetEmailVerification(userId: Long) {
         val user = getUser(userId)
         user.isEmailVerified = false
-        userRepository.save(user)
     }
 
     private fun getUser(userId: Long): User = userRepository.findByIdAndActiveTrue(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
