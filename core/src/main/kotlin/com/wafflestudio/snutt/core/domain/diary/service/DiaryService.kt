@@ -82,6 +82,7 @@ class DiaryService(
         private val KST = ZoneId.of("Asia/Seoul")
     }
 
+    @Transactional(readOnly = true)
     fun generateQuestionnaire(
         userId: Long,
         request: DiaryQuestionnaireRequest,
@@ -111,6 +112,7 @@ class DiaryService(
         )
     }
 
+    @Transactional(readOnly = true)
     fun getDiaryTargetLecture(
         userId: Long,
         year: Int,
@@ -133,6 +135,7 @@ class DiaryService(
         return candidates.randomOrNull()
     }
 
+    @Transactional(readOnly = true)
     fun getDiaryTargetCandidates(
         userId: Long,
         year: Int,

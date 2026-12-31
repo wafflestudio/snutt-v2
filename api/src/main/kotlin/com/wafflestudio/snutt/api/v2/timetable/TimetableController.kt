@@ -12,6 +12,7 @@ import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableBriefDto
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableLectureDisplay
+import com.wafflestudio.snutt.core.domain.timetable.dto.toBrief
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -146,7 +147,7 @@ class TimetableController(
         @CurrentClient clientInfo: ClientInfo,
     ): TimetableResponse =
         timetableService
-            .displayOf(timetableService.getMostRecentlyUpdatedTimetable(userId))
+            .getMostRecentlyUpdatedTimetable(userId)
             .toResponse(clientInfo.language)
 
     @GetMapping("/{year}/{semester}")
@@ -157,8 +158,7 @@ class TimetableController(
         @CurrentClient clientInfo: ClientInfo,
     ): List<TimetableResponse> =
         timetableService
-            .displaysOf(timetableService.getTimetablesBySemester(userId, year, semester))
-            .values
+            .getTimetablesBySemester(userId, year, semester)
             .map { it.toResponse(clientInfo.language) }
 
     @PostMapping("")
@@ -232,5 +232,5 @@ class TimetableController(
     }
 
     private fun briefs(userId: Long): List<TimetableBriefResponse> =
-        timetableService.toBriefs(timetableService.getTimetables(userId)).map { it.toResponse() }
+        timetableService.getTimetables(userId).map { it.toBrief().toResponse() }
 }

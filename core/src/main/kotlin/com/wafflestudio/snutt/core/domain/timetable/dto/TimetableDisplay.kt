@@ -100,16 +100,14 @@ data class TimetableBriefDto(
     val totalCredit: Int,
 )
 
-fun TimetableBriefDto(
-    timetable: Timetable,
-    totalCredit: Int,
-) = TimetableBriefDto(
-    id = checkNotNull(timetable.id),
-    idV1 = timetable.idV1,
-    year = timetable.year,
-    semester = timetable.semester,
-    title = timetable.title,
-    isPrimary = timetable.isPrimary,
-    updatedAt = checkNotNull(timetable.updatedAt),
-    totalCredit = totalCredit,
-)
+fun TimetableDisplay.toBrief() =
+    TimetableBriefDto(
+        id = checkNotNull(timetable.id),
+        idV1 = timetable.idV1,
+        year = timetable.year,
+        semester = timetable.semester,
+        title = timetable.title,
+        isPrimary = timetable.isPrimary,
+        updatedAt = checkNotNull(timetable.updatedAt),
+        totalCredit = lectures.sumOf { it.credit ?: 0 },
+    )

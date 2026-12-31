@@ -132,8 +132,7 @@ class FriendController(
     ): TimetableResponse {
         val friend = friendService.getAccepted(userId, friendId)
         val partnerId = friend.getPartnerUserId(userId)
-        val timetable = timetableService.getUserPrimaryTable(partnerId, year, semester)
-        return timetableService.displayOf(timetable).toResponse(clientInfo.language)
+        return timetableService.getUserPrimaryTable(partnerId, year, semester).toResponse(clientInfo.language)
     }
 
     @GetMapping("/{friendId}/coursebooks")

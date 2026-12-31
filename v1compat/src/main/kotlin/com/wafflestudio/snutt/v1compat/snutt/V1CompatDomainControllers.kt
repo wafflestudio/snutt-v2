@@ -300,8 +300,7 @@ class V1CompatFriendController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyFriendTimetableDto {
         val partnerId = friendService.getAccepted(user.id!!, v1Ids.id(V1IdTable.FRIEND, friendId)).getPartnerUserId(user.id!!)
-        val timetable = timetableService.getUserPrimaryTable(partnerId, year, semester)
-        val display = timetableService.getTimetableDisplay(partnerId, timetable.id!!)
+        val display = timetableService.getUserPrimaryTable(partnerId, year, semester)
         return display.toLegacyFriendTimetable(v1Ids.v1Id(V1IdTable.USER, partnerId), clientInfo.language)
     }
 

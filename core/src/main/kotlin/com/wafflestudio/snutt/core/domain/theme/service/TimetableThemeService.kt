@@ -80,6 +80,7 @@ class TimetableThemeService(
         name: String?,
         colors: List<ColorSet>?,
     ): TimetableThemeDisplay {
+        userRepository.findForUpdateById(userId) ?: throw SnuttException(ErrorType.USER_NOT_FOUND)
         val theme = editableTheme(userId, themeId)
         name?.let {
             validateName(it)
