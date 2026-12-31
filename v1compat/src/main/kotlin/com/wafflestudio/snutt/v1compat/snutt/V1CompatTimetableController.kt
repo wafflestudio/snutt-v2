@@ -203,12 +203,18 @@ class V1CompatTimetableController(
         @RequestBody body: LegacyCustomLectureRequest,
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getTimetable(user.id!!, v1Ids.id(V1IdTable.TIMETABLE, timetableId))
-        val (paletteIndex, customColor) = colorSelection(user.id!!, timetable, body.color, body.colorIndex)
+        val id = v1Ids.id(V1IdTable.TIMETABLE, timetableId)
+        val legacyColorIndex = body.colorIndex?.takeIf { it > 0 }
+        val (paletteIndex, customColor) =
+            if (legacyColorIndex != null) {
+                null to body.color?.toColorSet()
+            } else {
+                colorSelection(user.id!!, timetableService.getTimetable(user.id!!, id), body.color, body.colorIndex)
+            }
         val display =
             timetableLectureService.addCustomLecture(
                 user.id!!,
-                timetable.id!!,
+                id,
                 CustomTimetableLectureAddRequest(
                     courseTitle = body.courseTitle,
                     instructor = body.instructor,
@@ -219,6 +225,7 @@ class V1CompatTimetableController(
                     paletteIndex = paletteIndex,
                     isForced = isForced ?: body.isForced ?: false,
                 ),
+                legacyColorIndex = legacyColorIndex,
             )
         return toLegacy(user, display, clientInfo.language)
     }
@@ -335,11 +342,10 @@ class V1CompatTimetableController(
         if (theme.kind == ThemeKind.BUILTIN) return null to value
         val palette = theme.colors
         val index =
-            palette.indices
-                .filter {
-                    palette[it].backgroundColor.equals(value.backgroundColor, true) &&
-                        palette[it].foregroundColor.equals(value.foregroundColor, true)
-                }.singleOrNull()
+            palette.indices.lastOrNull {
+                palette[it].backgroundColor.equals(value.backgroundColor, true) &&
+                    palette[it].foregroundColor.equals(value.foregroundColor, true)
+            }
         return if (index == null) null to value else index to null
     }
 
