@@ -1,10 +1,11 @@
 package com.wafflestudio.snutt.core.domain.device.service
 
 import com.wafflestudio.snutt.core.common.client.ClientInfo
+import com.wafflestudio.snutt.core.common.client.Language
 import com.wafflestudio.snutt.core.common.error.ErrorType
 import com.wafflestudio.snutt.core.common.error.SnuttException
 import com.wafflestudio.snutt.core.common.push.PushClient
-import com.wafflestudio.snutt.core.common.transaction.afterCommit
+import com.wafflestudio.snutt.core.common.transaction.afterCommitAsync
 import com.wafflestudio.snutt.core.domain.device.model.UserDevice
 import com.wafflestudio.snutt.core.domain.device.repository.UserDeviceRepository
 import com.wafflestudio.snutt.core.domain.user.repository.UserRepository
@@ -31,6 +32,7 @@ class DeviceService(
         val deviceByRegistrationId = userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse(registrationId)
         val deviceByDeviceId =
             clientInfo.deviceId?.let { userDeviceRepository.findByUserIdAndDeviceIdAndIsDeletedFalse(userId, it) }
+        val replacedRegistrationId = deviceByDeviceId?.fcmRegistrationId?.takeIf { it != registrationId }
         val device =
             if (deviceByRegistrationId?.user?.id == userId) {
                 if (deviceByDeviceId != null && deviceByDeviceId.id != deviceByRegistrationId.id) {
@@ -45,7 +47,6 @@ class DeviceService(
                 }
                 deviceByDeviceId ?: UserDevice(user = user, fcmRegistrationId = registrationId)
             }
-        val previousLanguage = if (device.id == null) null else device.language
         device.fcmRegistrationId = registrationId
         device.osType = clientInfo.osType.value
         device.osVersion = clientInfo.osVersion?.truncate(32)
@@ -55,7 +56,8 @@ class DeviceService(
         device.appVersion = clientInfo.appVersion?.truncate(32)
         device.language = clientInfo.language
         userDeviceRepository.save(device)
-        afterCommit { pushClient.subscribeGlobalTopic(registrationId, clientInfo.language, previousLanguage) }
+        replacedRegistrationId?.let { syncTopicAfterCommit(it, null) }
+        syncTopicAfterCommit(registrationId, device.language)
     }
 
     private fun String.truncate(maxLength: Int): String =
@@ -66,19 +68,30 @@ class DeviceService(
         userId: Long,
         registrationId: String,
     ) {
-        val device =
-            userDeviceRepository.findByUserIdAndFcmRegistrationIdAndIsDeletedFalse(userId, registrationId)
-                ?: return
-        device.isDeleted = true
-        afterCommit { pushClient.unsubscribeGlobalTopic(registrationId) }
+        if (userDeviceRepository.unregister(userId, registrationId) > 0) syncTopicAfterCommit(registrationId, null)
     }
 
     @Transactional
     fun removeAllByUserId(userId: Long) {
-        val devices = userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userId))
-        devices.forEach { it.isDeleted = true }
-        val registrationIds = devices.map { it.fcmRegistrationId }
-        afterCommit { registrationIds.forEach(pushClient::unsubscribeGlobalTopic) }
+        userDeviceRepository.findAllByUserIdInAndIsDeletedFalse(listOf(userId)).forEach { device ->
+            device.isDeleted = true
+            syncTopicAfterCommit(device.fcmRegistrationId, null)
+        }
+    }
+
+    private fun syncTopicAfterCommit(
+        registrationId: String,
+        language: Language?,
+    ) {
+        afterCommitAsync {
+            var target = language
+            do {
+                val requested = target
+                pushClient.syncGlobalTopic(registrationId, requested)
+                // FCM 호출 중 토큰이 다른 언어로 등록되거나 해제될 수 있다.
+                target = userDeviceRepository.findByFcmRegistrationIdAndIsDeletedFalse(registrationId)?.language
+            } while (target != requested)
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

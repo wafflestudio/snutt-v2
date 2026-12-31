@@ -12,13 +12,10 @@ interface PushClient {
         pushId: String,
     )
 
-    fun subscribeGlobalTopic(
+    fun syncGlobalTopic(
         registrationId: String,
-        language: Language,
-        previousLanguage: Language?,
+        language: Language?,
     )
-
-    fun unsubscribeGlobalTopic(registrationId: String)
 }
 
 data class PushMessage(

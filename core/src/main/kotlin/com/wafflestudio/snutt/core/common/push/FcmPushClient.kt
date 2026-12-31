@@ -75,23 +75,19 @@ class FcmPushClient(
         }.onFailure { log.error("토픽 푸시 전송 실패", it) }
     }
 
-    override fun subscribeGlobalTopic(
+    override fun syncGlobalTopic(
         registrationId: String,
-        language: Language,
-        previousLanguage: Language?,
+        language: Language?,
     ) {
-        val topic = globalTopicOf(language)
-        val subscribed =
-            runCatching {
-                FirebaseMessaging.getInstance().subscribeToTopic(listOf(registrationId), topic)
-            }.onFailure { log.error("글로벌 토픽 구독 실패: {}", topic, it) }.isSuccess
-        if (!subscribed) return
-        val previousTopic = previousLanguage?.let(::globalTopicOf) ?: return
-        if (previousTopic != topic) unsubscribeTopic(registrationId, previousTopic)
-    }
-
-    override fun unsubscribeGlobalTopic(registrationId: String) {
-        globalTopics().forEach { unsubscribeTopic(registrationId, it) }
+        val topic = language?.let(::globalTopicOf)
+        if (topic != null) {
+            val response =
+                runCatching {
+                    FirebaseMessaging.getInstance().subscribeToTopic(listOf(registrationId), topic)
+                }.onFailure { log.error("글로벌 토픽 구독 실패: {}", topic, it) }
+            if (response.getOrNull()?.successCount != 1) return
+        }
+        globalTopics().filter { it != topic }.forEach { unsubscribeTopic(registrationId, it) }
     }
 
     private fun unsubscribeTopic(
