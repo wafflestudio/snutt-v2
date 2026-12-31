@@ -14,7 +14,6 @@ import com.wafflestudio.snutt.core.domain.diary.service.DiaryService
 import com.wafflestudio.snutt.core.domain.diary.service.DiarySubmissionRequest
 import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.friend.repository.FriendRepository
-import com.wafflestudio.snutt.core.domain.lecture.service.LectureService
 import com.wafflestudio.snutt.core.domain.theme.dto.TimetableThemeDisplay
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.core.domain.theme.model.PublishedTheme
@@ -649,16 +648,13 @@ class V1CompatReminderController(
 class V1CompatEvSummaryController(
     private val v1Ids: V1IdRepository,
     private val courseRepository: CourseRepository,
-    private val lectureService: LectureService,
 ) {
     @V1Public
     @GetMapping("/lectures/{lectureId}/summary")
     fun getLectureEvaluationSummary(
         @PathVariable lectureId: String,
     ): LegacyEvSummary {
-        val courseId =
-            lectureService.get(v1Ids.id(V1IdTable.LECTURE, lectureId, ErrorType.EVALUATION_TARGET_NOT_FOUND)).courseId
-                ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
+        val courseId = v1Ids.courseIdByLectureId(lectureId) ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
         val course = courseRepository.findByIdOrNull(courseId)
         return LegacyEvSummary(
             evLectureId = courseId,

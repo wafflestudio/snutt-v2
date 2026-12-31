@@ -11,14 +11,12 @@ import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
 import com.wafflestudio.snutt.core.domain.evaluation.service.CourseSearchService
 import com.wafflestudio.snutt.core.domain.evaluation.service.LectureTakenByUser
 import com.wafflestudio.snutt.core.domain.evaluation.service.TakenLectureService
-import com.wafflestudio.snutt.core.domain.lecture.repository.LectureRepository
 import com.wafflestudio.snutt.core.domain.user.model.User
 import com.wafflestudio.snutt.v1compat.auth.V1CurrentUser
 import com.wafflestudio.snutt.v1compat.auth.V1EmailVerifiedRequired
 import com.wafflestudio.snutt.v1compat.id.V1IdRepository
 import com.wafflestudio.snutt.v1compat.id.V1IdTable
 import io.swagger.v3.oas.annotations.media.Schema
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -187,7 +185,6 @@ class V1CompatCourseSearchController(
     private val legacySearchTagService: LegacySearchTagService,
     private val legacyCourseRepository: LegacyCourseRepository,
     private val courseRepository: CourseRepository,
-    private val lectureRepository: LectureRepository,
 ) {
     @GetMapping("/tags/search")
     fun getSearchTags(): LegacySearchTagGroupsResponse = LegacySearchTagGroupsResponse(tagGroups = legacySearchTagService.searchTagGroups())
@@ -199,7 +196,7 @@ class V1CompatCourseSearchController(
     ): LegacyLectureIdResponse {
         val course =
             courseRepository.findByCourseNumberAndInstructor(courseNumber, instructor)
-                ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+                ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         return LegacyLectureIdResponse(id = course.id!!)
     }
 
@@ -207,10 +204,7 @@ class V1CompatCourseSearchController(
     fun getCourseIdByLectureId(
         @RequestParam semesterLectureSnuttId: String,
     ): LegacyLectureIdResponse {
-        val lectureId = v1Ids.id(V1IdTable.LECTURE, semesterLectureSnuttId)
-        val courseId =
-            lectureRepository.findByIdOrNull(lectureId)?.courseId
-                ?: throw SnuttException(ErrorType.LECTURE_NOT_FOUND)
+        val courseId = v1Ids.courseIdByLectureId(semesterLectureSnuttId) ?: throw SnuttException(ErrorType.COURSE_NOT_FOUND)
         return LegacyLectureIdResponse(id = courseId, snuttId = semesterLectureSnuttId)
     }
 
