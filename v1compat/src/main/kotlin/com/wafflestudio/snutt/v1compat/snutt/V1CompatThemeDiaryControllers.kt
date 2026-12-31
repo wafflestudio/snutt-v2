@@ -12,7 +12,7 @@ import com.wafflestudio.snutt.core.domain.diary.model.QuestionAnswer
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryQuestionnaireRequest
 import com.wafflestudio.snutt.core.domain.diary.service.DiaryService
 import com.wafflestudio.snutt.core.domain.diary.service.DiarySubmissionRequest
-import com.wafflestudio.snutt.core.domain.evaluation.repository.CourseRepository
+import com.wafflestudio.snutt.core.domain.evaluation.service.EvaluationService
 import com.wafflestudio.snutt.core.domain.friend.repository.FriendRepository
 import com.wafflestudio.snutt.core.domain.theme.dto.TimetableThemeDisplay
 import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
@@ -35,7 +35,6 @@ import com.wafflestudio.snutt.v1compat.snutt.dto.LegacyPageResponse
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyBuiltinCode
 import com.wafflestudio.snutt.v1compat.snutt.dto.legacyThemeValue
 import org.springframework.data.domain.PageRequest
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -647,7 +646,7 @@ class V1CompatReminderController(
 @RequestMapping("/v1/ev", "/ev")
 class V1CompatEvSummaryController(
     private val v1Ids: V1IdRepository,
-    private val courseRepository: CourseRepository,
+    private val evaluationService: EvaluationService,
 ) {
     @V1Public
     @GetMapping("/lectures/{lectureId}/summary")
@@ -655,11 +654,7 @@ class V1CompatEvSummaryController(
         @PathVariable lectureId: String,
     ): LegacyEvSummary {
         val courseId = v1Ids.courseIdByLectureId(lectureId) ?: throw SnuttException(ErrorType.EVALUATION_TARGET_NOT_FOUND)
-        val course = courseRepository.findByIdOrNull(courseId)
-        return LegacyEvSummary(
-            evLectureId = courseId,
-            avgRating = course?.avgRating,
-            evaluationCount = course?.evalCount ?: 0L,
-        )
+        val summary = evaluationService.getCourseEvaluationSummary(courseId)
+        return LegacyEvSummary(courseId, summary.avgRating, summary.evalCount)
     }
 }

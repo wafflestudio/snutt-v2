@@ -1,6 +1,8 @@
 package com.wafflestudio.snutt.core.domain.evaluation.repository
 
 import com.linecorp.kotlinjdsl.dsl.jpql.Jpql
+import com.linecorp.kotlinjdsl.dsl.jpql.jpql
+import com.linecorp.kotlinjdsl.querymodel.jpql.entity.Entity
 import com.linecorp.kotlinjdsl.querymodel.jpql.expression.Subquery
 import com.wafflestudio.snutt.core.domain.evaluation.dto.CourseSearchCursor
 import com.wafflestudio.snutt.core.domain.evaluation.model.Course
@@ -11,6 +13,27 @@ data class CourseSearchRank(
     val avgRating: Double?,
 )
 
+private fun Jpql.weightedRating(member: Entity<Course>) =
+    customExpression(
+        Double::class,
+        "sum({0} * {1}) / nullif(sum({1}), 0)",
+        member.path(Course::avgRating),
+        member.path(Course::evalCount),
+    )
+
+internal fun Jpql.courseGroupRatings() =
+    run {
+        val member = entity(Course::class, "reviewCourse")
+        val sameGroup =
+            and(
+                member.path(Course::title).equal(path(Course::title)),
+                member.path(Course::instructor).equal(path(Course::instructor)),
+            )
+        val count = jpql { select(sum(member.path(Course::evalCount))).from(member).where(sameGroup) }.asSubquery()
+        val rating = jpql { select(weightedRating(member)).from(member).where(sameGroup) }.asSubquery()
+        coalesce(count, 0L) to rating
+    }
+
 fun Jpql.groupedCourseSearch(
     representativeIds: Subquery<Long>?,
     cursor: CourseSearchCursor? = null,
@@ -18,15 +41,8 @@ fun Jpql.groupedCourseSearch(
     val course = entity(Course::class, "representative")
     val member = entity(Course::class, "reviewCourse")
     val courseId = if (representativeIds == null) min(member.path(Course::id)) else course.path(Course::id)
-    val memberCount = member.path(Course::evalCount)
-    val evalCount = sum(memberCount)
-    val avgRating =
-        customExpression(
-            Double::class,
-            "sum({0} * {1}) / nullif(sum({1}), 0)",
-            member.path(Course::avgRating),
-            memberCount,
-        )
+    val evalCount = sum(member.path(Course::evalCount))
+    val avgRating = weightedRating(member)
     val selection = selectNew<CourseSearchRank>(courseId, evalCount, avgRating)
     val groups =
         if (representativeIds == null) {

@@ -72,6 +72,18 @@ interface CourseRepository :
     )
     fun findGroupMembers(courseIds: Collection<Long>): List<CourseGroupMember>
 
+    fun findGroupSummaries(courseIds: Collection<Long>): Map<Long, CourseSearchRank> {
+        if (courseIds.isEmpty()) return emptyMap()
+        return findAll {
+            jpql {
+                val (evalCount, avgRating) = courseGroupRatings()
+                selectNew<CourseSearchRank>(path(Course::id), evalCount, avgRating)
+                    .from(entity(Course::class))
+                    .where(path(Course::id).`in`(courseIds))
+            }
+        }.filterNotNull().associateBy { it.courseId }
+    }
+
     fun findCourseIdsSharingTitleAndInstructor(courseId: Long): List<Long> = findGroupMembers(listOf(courseId)).map { it.memberId }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

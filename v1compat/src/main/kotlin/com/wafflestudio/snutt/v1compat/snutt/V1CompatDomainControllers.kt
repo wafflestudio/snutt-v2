@@ -411,7 +411,7 @@ class V1CompatBookmarkController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyBookmarksResponse {
         val display = bookmarkService.getBookmark(user.id!!, year, semester)
-        val courses = courseRepository.findAllById(display.lectures.mapNotNull { it.courseId }).associateBy { it.id!! }
+        val courses = courseRepository.findGroupSummaries(display.lectures.mapNotNull { it.courseId })
         val classTimesMap = lectureService.classTimesByLectureId(display.lectures.mapNotNull { it.id })
         return LegacyBookmarksResponse(
             year = year,
@@ -471,7 +471,7 @@ class V1CompatVacancyNotificationController(
     ): LegacyVacancyLecturesResponse {
         val displays = vacancyNotificationService.getVacancyNotificationLectures(user.id!!)
         val lectureIds = displays.mapNotNull { it.lecture.id }
-        val courses = courseRepository.findAllById(displays.mapNotNull { it.lecture.courseId }).associateBy { it.id!! }
+        val courses = courseRepository.findGroupSummaries(displays.mapNotNull { it.lecture.courseId })
         val classTimesMap = lectureService.classTimesByLectureId(lectureIds)
         return LegacyVacancyLecturesResponse(
             lectures =
