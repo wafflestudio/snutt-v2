@@ -21,7 +21,8 @@ data class SugangLectureRow(
     val remark: String?,
     val quota: Int,
     val freshmanQuota: Int?,
-    val classPlaceAndTimes: List<ClassPlaceAndTime>,
+    // 파싱 실패(null)와 시간이 지정되지 않은 강의(빈 목록)를 구분한다.
+    val classPlaceAndTimes: List<ClassPlaceAndTime>?,
     val categoryPre2025: String? = null,
     val hasEnglishRow: Boolean = false,
     val courseTitleEn: String? = null,
@@ -72,7 +73,9 @@ class SugangSnuXlsxParser {
                             courseTitleEn = if (subtitle.isEmpty()) courseTitle else "$courseTitle ($subtitle)",
                             instructorEn = get("Instructor").ifEmpty { null },
                             departmentEn = department.replace("null", "").ifEmpty { college }.ifEmpty { null },
-                            academicYearEn = academicCourse.takeIf { it != "Bachelor" } ?: academicYear.ifEmpty { null },
+                            academicYearEn =
+                                academicCourse.takeIf { it.isNotEmpty() && it != "Bachelor" }
+                                    ?: formatAcademicYearEn(academicYear),
                             classificationEn = get("Course Classification").ifEmpty { null },
                             remarkEn = get("Remark").ifEmpty { null },
                         )
@@ -126,7 +129,8 @@ class SugangSnuXlsxParser {
         val college = get("개설대학")
         val department = get("개설학과").replace("null", "").ifEmpty { college }
         val academicCourse = get("이수과정")
-        val academicYear = academicCourse.takeIf { it.isNotEmpty() && it != "학사" } ?: get("학년")
+        val academicYear =
+            academicCourse.takeIf { it.isNotEmpty() && it != "학사" } ?: formatAcademicYearKo(get("학년")).orEmpty()
         val courseTitle = get("교과목명")
         val courseSubtitle = get("부제명")
         val fullTitle = if (courseSubtitle.isEmpty()) courseTitle else "$courseTitle ($courseSubtitle)"
@@ -140,13 +144,13 @@ class SugangSnuXlsxParser {
                 ?.groups
                 ?.get("quota")
                 ?.value
-                ?.toInt() ?: 0
+                ?.toIntOrNull() ?: 0
         val freshmanQuota =
             quotaMatch
                 ?.groups
                 ?.get("quotaForCurrentStudent")
                 ?.value
-                ?.toInt()
+                ?.toIntOrNull()
                 ?.let { (quota - it).takeIf { diff -> diff > 0 } }
         val remark = get("비고").ifEmpty { null }
         val english = englishByKey[courseNumber to lectureNumber]
@@ -210,3 +214,11 @@ class SugangSnuXlsxParser {
             )
     }
 }
+
+internal fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
+
+internal fun formatAcademicYearKo(raw: String?): String? =
+    raw?.trim().nullIfBlank()?.let { value -> value.toIntOrNull()?.let { "${it}학년" } ?: value }
+
+internal fun formatAcademicYearEn(raw: String?): String? =
+    raw?.trim().nullIfBlank()?.let { value -> value.toIntOrNull()?.let { "Year $it" } ?: value }
