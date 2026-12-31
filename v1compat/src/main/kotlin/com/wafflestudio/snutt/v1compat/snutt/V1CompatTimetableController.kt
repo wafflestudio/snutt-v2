@@ -14,6 +14,7 @@ import com.wafflestudio.snutt.core.domain.theme.model.ColorSet
 import com.wafflestudio.snutt.core.domain.theme.model.ThemeKind
 import com.wafflestudio.snutt.core.domain.theme.service.TimetableThemeService
 import com.wafflestudio.snutt.core.domain.timetable.dto.TimetableDisplay
+import com.wafflestudio.snutt.core.domain.timetable.dto.toBrief
 import com.wafflestudio.snutt.core.domain.timetable.model.Timetable
 import com.wafflestudio.snutt.core.domain.timetable.service.CustomTimetableLectureAddRequest
 import com.wafflestudio.snutt.core.domain.timetable.service.TimetableLectureAddRequest
@@ -78,7 +79,8 @@ class V1CompatTimetableController(
         @V1CurrentUser user: User,
     ): List<LegacyTimetableBriefDto> {
         val userId = user.id!!
-        return timetableService.toBriefs(timetableService.getTimetables(userId).inCreatedOrder()).map { brief ->
+        return timetableService.getTimetables(userId).inCreatedOrder().map { display ->
+            val brief = display.toBrief()
             LegacyTimetableBriefDto(
                 id = brief.idV1,
                 year = brief.year,
@@ -96,8 +98,8 @@ class V1CompatTimetableController(
         @V1CurrentUser user: User,
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
-        val timetable = timetableService.getMostRecentlyUpdatedTimetable(user.id!!)
-        return toLegacy(user, timetable, clientInfo.language)
+        val display = timetableService.getMostRecentlyUpdatedTimetable(user.id!!)
+        return toLegacy(user, display, clientInfo.language)
     }
 
     @GetMapping("/{year}/{semester}")
@@ -134,7 +136,7 @@ class V1CompatTimetableController(
         @CurrentClient clientInfo: ClientInfo,
     ): LegacyTimetableDto {
         val id = v1Ids.id(V1IdTable.TIMETABLE, timetableId)
-        return toLegacy(user, timetableService.getTimetable(user.id!!, id), clientInfo.language)
+        return toLegacy(user, timetableService.getTimetableDisplay(user.id!!, id), clientInfo.language)
     }
 
     @PutMapping("/{timetableId}")
@@ -360,13 +362,7 @@ class V1CompatTimetableController(
     }
 
     // v1은 시간표를 생성 순으로 응답했다. 이관된 시간표의 createdAt은 v1 생성 시각이다.
-    private fun List<Timetable>.inCreatedOrder() = sortedWith(compareBy({ it.createdAt }, { it.id }))
-
-    private fun toLegacy(
-        user: User,
-        timetable: Timetable,
-        language: Language,
-    ): LegacyTimetableDto = toLegacy(user, timetableService.getTimetableDisplay(user.id!!, timetable.id!!), language)
+    private fun List<TimetableDisplay>.inCreatedOrder() = sortedWith(compareBy({ it.timetable.createdAt }, { it.timetable.id }))
 
     private fun toLegacy(
         user: User,
